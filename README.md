@@ -1,18 +1,45 @@
 # Grey.ooo agent-standards
 
-Shared Claude Code working agreement for Grey.ooo's Symfony projects: answering style, the
-git/VCS ground rules, and the slash commands that enforce them. Extracted from
-`someones.computer` so every repo stays coherent instead of drifting copy-by-copy.
+Shared Claude Code working agreement for Grey.ooo projects: answering style, git/VCS ground
+rules, and the slash commands that enforce them — plus optional, layered language- and
+framework-specific conventions. Extracted from `someones.computer`, Printshop, and Interchange
+so every repo stays coherent instead of drifting copy-by-copy.
+
+## Layering
+
+Three layers, each independently importable — a project only pulls in what applies to it:
+
+| Layer | Path | Applies to |
+|---|---|---|
+| Universal | `CLAUDE.md`, `docs/Topics/*.md`, `commands/*.md` | Every project, any language |
+| Language | `languages/<lang>/CLAUDE.md` (+ topic docs) | Every project in that language |
+| Framework | `frameworks/<name>/CLAUDE.md` (+ topic docs) | Every project on that framework |
+
+Only `languages/php/` and `frameworks/symfony/` exist today, since that's what's been audited
+so far. Add a new layer the same way: a `CLAUDE.md` entry point, only facts confirmed across
+**two or more repos** (a single project's quirk belongs in that project's own `docs/Topics/`,
+not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conventions.md)).
 
 ## What's in here
 
 | Path | Purpose |
 |---|---|
-| `CLAUDE.md` | Portable "Answering style" + "Documentation style" sections — `@`-import this into a project's root `CLAUDE.md`. |
-| `docs/Topics/VCS.md` | Full git/VCS working agreement (branching, commits, PRs, CI, WIP rules). `@`-import this from a project's own `docs/Topics/VCS.md` reference, or point straight at this copy. |
+| `CLAUDE.md` | Portable "Answering style" / "Documentation style" sections, a Forgejo-not-GitHub callout, and the "seeing changes through" habits (watch CI to green, run the app). `@`-import into a project's root `CLAUDE.md`. |
+| `docs/Topics/VCS.md` | Full git/VCS working agreement (branching, commits, PRs, CI, WIP rules). `@`-import from a project's own `docs/Topics/VCS.md` reference, or point straight at this copy. |
+| `docs/Topics/Documentation-Conventions.md` | The `docs/Topics/` + `Errata.md` + `Plans/` + `Issues/` documentation structure. **Optional** — only adopt if the project actually organises docs this way. |
 | `commands/audit-docs.md` | `/audit-docs` — checks docs against the codebase for drift. Fully generic. |
-| `commands/vcs-check.md` | `/vcs-check` — runs the Symfony quality gate (`composer test:coverage`, `composer validate`, YAML/Twig lints) and checks branch naming. |
-| `commands/ci-local.md` | `/ci-local` — reproduces `.github/workflows/ci.yml` locally via `act`. |
+| `commands/vcs-check.md` | `/vcs-check` — checks branch naming, then runs whatever quality gate the *consuming project's own* `CLAUDE.md` documents. Generic by design — see [Requirements on the consuming project](#requirements-on-the-consuming-project). |
+| `commands/ci-local.md` | `/ci-local` — reproduces the project's CI/CD pipeline locally via `act` (Forgejo Actions semantics, not GitHub's). Generic by design, same requirement. |
+| `languages/php/CLAUDE.md` | PHP-specific gotchas — currently just the shared `matthewbaggett/php*` base image's prod-tuned opcache footgun, confirmed independently in all three source repos. |
+| `frameworks/symfony/CLAUDE.md` | Symfony/API Platform-specific gotchas — currently just the `routes.yaml` prefix vs. `uriTemplate` behaviour. |
+
+### Requirements on the consuming project
+
+`vcs-check` and `ci-local` don't hardcode tool invocations — projects differ (host `composer`
+vs. `docker compose exec <service> ...`; PHPUnit-only vs. PHPUnit+PHPStan+php-cs-fixer). Instead
+they read the consuming project's own root `CLAUDE.md` for a "Quality gate" table (or
+equivalent — a link to `docs/Topics/Testing.md`/`CI.md`) that names the concrete checks and how
+to run them. Keep that table accurate locally; these commands are only as good as it is.
 
 ## Consuming this in a project
 
@@ -37,6 +64,14 @@ local `docs/Topics/VCS.md`:
 @.claude/agent-standards/docs/Topics/VCS.md
 ```
 
+**Language/framework layers (optional):** import only the ones that apply, alongside the
+universal `CLAUDE.md` import:
+
+```markdown
+@.claude/agent-standards/languages/php/CLAUDE.md
+@.claude/agent-standards/frameworks/symfony/CLAUDE.md
+```
+
 **Slash commands:** symlink each one into `.claude/commands/` so Claude Code picks it up:
 
 ```bash
@@ -58,7 +93,8 @@ git commit -m "Bump agent-standards"
 
 ## Scope
 
-This assumes the Grey.ooo Symfony stack: Composer, `php bin/console`, PHPUnit/ParaTest with a
-100% coverage gate, AssetMapper/Twig, `act`-reproducible GitHub Actions CI, and Forgejo
-(`git.grey.ooo`) as canonical with `tea` for PR/issue management. A non-Symfony project can
-still use `CLAUDE.md` and the VCS ground rules, but `vcs-check`/`ci-local` assume this stack.
+The universal layer assumes only: git + Forgejo (`git.grey.ooo`, canonical) with `tea`, and
+`act`-reproducible CI defined under `.github/workflows/`. That's true for any Grey.ooo repo
+regardless of language. Anything more specific — Composer, `php bin/console`,
+PHPUnit/coverage gates, AssetMapper/Twig — belongs in the `languages/`/`frameworks/` layers
+above, imported only where it applies.
