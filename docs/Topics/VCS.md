@@ -1,8 +1,11 @@
 # Version Control
 
 How we use git in this repo: what's expected when committing, branching, and opening a pull
-request. These are the working rules — some are hard constraints, noted inline. Forgejo at
-`git.grey.ooo` is canonical; GitHub is a read-only mirror.
+request. These are the working rules — some are hard constraints, noted inline.
+
+**Forgejo at `git.grey.ooo` is canonical — code, issues, PRs, and CI all live there.** GitHub
+is a read-only mirror kept for visibility only; never treat it as a source of truth, and never
+push to it, comment on it, or open issues/PRs against it.
 
 ## Ground rules (hard constraints)
 
@@ -12,8 +15,11 @@ request. These are the working rules — some are hard constraints, noted inline
 - **No AI attribution in commit messages.** Do not add `Co-Authored-By: Claude`,
   "Generated with Claude Code", or any similar trailer or line. Commit messages describe the
   change, nothing else.
-- **Use `tea`, never `gh`.** Forgejo is the source of truth for code, issues, and PRs. The
-  `gh` CLI talks to the GitHub mirror and must not be used, not even read-only.
+- **Use `tea`, never `gh` — for everything, not just PRs.** Forgejo is the source of truth
+  for code, issues, PRs, *and* CI run state. The `gh` CLI talks to the GitHub mirror, which
+  can silently show stale or absent data (mirrored CI doesn't run there); it must not be
+  used, not even read-only. If a task seems to need `gh`, that's a sign to reach for `tea`
+  instead, not a reason to make an exception.
 - **Don't commit secrets.** `.env` carries dev defaults; real secrets belong in `.env.local`
   or the deploy host's `prod.env`, never in a tracked file.
 
@@ -32,6 +38,14 @@ php bin/console lint:twig templates                  # Twig templates parse
 `composer test:coverage` runs the suite under coverage and fails if it drops below 100%
 (`bin/coverage-gate.php`). `composer test` is the faster no-coverage run for the inner loop.
 `/vcs-check` runs the whole gate at once and reports each result.
+
+**Before pushing, reproduce the CI/CD pipeline locally with `act`.** `.github/workflows/*.yml`
+defines the pipeline, but it runs on Forgejo Actions at `git.grey.ooo`, not GitHub — `act` runs
+those same workflow files locally and is the closest thing to a guarantee before a push.
+`/ci-local` wraps it. Treat "local checks pass" and "`act` passes" as two separate gates: a
+green `composer test:coverage` run doesn't catch a broken Docker build, a bad secret reference,
+or a job ordering issue that only shows up when the workflow actually runs — `act` does. Lean
+on it instead of a push-and-watch loop.
 
 Then review what you're about to record:
 
@@ -111,6 +125,12 @@ PRs merge into `main` and are the review gate. Use `tea` (Forgejo):
 git push -u origin <branch>              # only with permission (see ground rules)
 tea pulls create --base main             # add --title / --description, or it will prompt
 ```
+
+**Opening the PR is not the finish line — watch it to green.** A local pass doesn't guarantee
+CI passes: it runs against the freshly merged result and can hit integration problems with
+what's landed on `main` since, environment differences, or checks `act`/local commands don't
+cover. After pushing, check state rather than assuming (`tea pulls <index> --fields state,ci`)
+and stay with it until the checks resolve, fixing anything red, before calling the work done.
 
 Expectations:
 
