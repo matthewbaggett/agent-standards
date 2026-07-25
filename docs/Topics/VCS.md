@@ -132,6 +132,13 @@ what's landed on `main` since, environment differences, or checks `act`/local co
 cover. After pushing, check state rather than assuming (`tea pulls <index> --fields state,ci`)
 and stay with it until the checks resolve, fixing anything red, before calling the work done.
 
+**A merge conflict makes the run moot — don't wait it out.** If `tea pulls <index>
+--fields state,ci` (or the PR page) shows a merge conflict against `main` while a build is
+still running, that build cannot merge no matter how it finishes. Rebase/resolve first, then
+re-push — the conflict blocks the merge regardless of CI's outcome, so there is no reason to
+sit through it. If the running checks are expensive (e.g. billed CI minutes, a slow `act`
+run), cancel them once the conflict is confirmed rather than letting them finish for nothing.
+
 Expectations:
 
 - **Title:** same style as a commit subject — short, imperative, capitalized.
