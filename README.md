@@ -24,9 +24,10 @@ not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conven
 
 | Path | Purpose |
 |---|---|
-| `CLAUDE.md` | Portable "Answering style" / "Documentation style" sections, a Forgejo-not-GitHub callout, and the "seeing changes through" habits (watch CI to green, run the app). `@`-import into a project's root `CLAUDE.md`. |
+| `CLAUDE.md` | Portable "Answering style" / "Documentation style" sections, a Forgejo-not-GitHub callout, a tooling callout, and the "seeing changes through" habits (watch CI to green, run the app). `@`-import into a project's root `CLAUDE.md`. |
 | `docs/Topics/VCS.md` | Full git/VCS working agreement (branching, commits, PRs, CI, WIP rules). `@`-import from a project's own `docs/Topics/VCS.md` reference, or point straight at this copy. |
 | `docs/Topics/Documentation-Conventions.md` | The `docs/Topics/` + `Errata.md` + `Plans/` + `Issues/` documentation structure. **Optional** — only adopt if the project actually organises docs this way. |
+| `docs/Topics/Tooling.md` | Prefer `docker run` for one-off tooling over local installs; never extend a project's own `docker-compose.yml` just to get a tool. `@`-import from a project's own `docs/Topics/Tooling.md` reference, or point straight at this copy. |
 | `commands/audit-docs.md` | `/audit-docs` — checks docs against the codebase for drift. Fully generic. |
 | `commands/vcs-check.md` | `/vcs-check` — checks branch naming, then runs whatever quality gate the *consuming project's own* `CLAUDE.md` documents. Generic by design — see [Requirements on the consuming project](#requirements-on-the-consuming-project). |
 | `commands/ci-local.md` | `/ci-local` — reproduces the project's CI/CD pipeline locally via `act` (Forgejo Actions semantics, not GitHub's). Generic by design, same requirement. |
@@ -64,6 +65,13 @@ local `docs/Topics/VCS.md`:
 @.claude/agent-standards/docs/Topics/VCS.md
 ```
 
+**Tooling doc:** same pattern — `CLAUDE.md`'s tooling callout links to `docs/Topics/Tooling.md`
+by relative path, so a consuming project needs that path to resolve too:
+
+```markdown
+@.claude/agent-standards/docs/Topics/Tooling.md
+```
+
 **Language/framework layers (optional):** import only the ones that apply, alongside the
 universal `CLAUDE.md` import:
 
@@ -93,8 +101,9 @@ git commit -m "Bump agent-standards"
 
 ## Scope
 
-The universal layer assumes only: git + Forgejo (`git.grey.ooo`, canonical) with `tea`, and
-`act`-reproducible CI defined under `.github/workflows/`. That's true for any Grey.ooo repo
-regardless of language. Anything more specific — Composer, `php bin/console`,
-PHPUnit/coverage gates, AssetMapper/Twig — belongs in the `languages/`/`frameworks/` layers
-above, imported only where it applies.
+The universal layer assumes only: git + Forgejo (`git.grey.ooo`, canonical) with `tea`,
+`act`-reproducible CI defined under `.github/workflows/`, and Docker available on the host for
+one-off tooling (see `docs/Topics/Tooling.md`). That's true for any Grey.ooo repo regardless of
+language. Anything more specific — Composer, `php bin/console`, PHPUnit/coverage gates,
+AssetMapper/Twig — belongs in the `languages/`/`frameworks/` layers above, imported only where
+it applies.

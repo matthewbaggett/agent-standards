@@ -1,6 +1,6 @@
 <!--
-  Grey.ooo shared agent-standards — answering + documentation style, and the working habits
-  that keep a change from being "done" prematurely.
+  Grey.ooo shared agent-standards — answering + documentation style, Forgejo/tooling ground
+  rules, and the working habits that keep a change from being "done" prematurely.
   Import from a project's root CLAUDE.md with: @.claude/agent-standards/CLAUDE.md
   Keep anything repo-specific (stack tables, paths, commands) in the importing file, not here.
 -->
@@ -8,6 +8,9 @@
 > **Forgejo (`git.grey.ooo`) is canonical; GitHub is a read-only mirror.** Always use `tea`
 > for issues/PRs/CI status — never `gh`, not even read-only. See
 > [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints).
+
+> **Prefer `docker run` for one-off tooling over local installs**, and never extend a
+> project's own `docker-compose.yml` just to get a tool. See [Tooling.md](docs/Topics/Tooling.md).
 
 ## Answering style — clear, concise, short
 
