@@ -33,11 +33,30 @@ composer test:coverage                              # ParaTest + 100% coverage g
 composer validate --strict --no-check-publish       # composer.json is well-formed
 php bin/console lint:yaml config --parse-tags        # YAML config parses
 php bin/console lint:twig templates                  # Twig templates parse
+actionlint                                          # the workflows themselves parse
 ```
 
 `composer test:coverage` runs the suite under coverage and fails if it drops below 100%
 (`bin/coverage-gate.php`). `composer test` is the faster no-coverage run for the inner loop.
 `/vcs-check` runs the whole gate at once and reports each result.
+
+**Lint the workflows, not just the code.** `actionlint` (`brew install actionlint shellcheck`)
+is the one check here that isn't language-specific — it applies to any repo with
+`.github/workflows/`, which is all of them. A YAML linter can't stand in for it: a typo'd
+`needs:`, a bad `${{ }}` expression, or a step referencing an output that no earlier step
+sets is all *valid YAML*, so it parses clean and then fails on the runner. Install shellcheck
+alongside it — actionlint shells out to it to check every `run:` block and silently skips
+that half of its checks when it isn't on `PATH`.
+
+Two caveats specific to us, since actionlint is written for GitHub and we run Forgejo:
+
+- **Suppress in `.github/actionlint.yaml`, with a reason.** Some checks are true on GitHub's
+  hosted runners and wrong here — the "action is too old" check fires on versions we pin
+  deliberately because this Forgejo doesn't implement the newer API. Config lives in
+  `paths.<glob>.ignore`, and every entry needs a comment saying which GitHub assumption it
+  is that doesn't hold. "Inconvenient" is not a reason.
+- **A clean actionlint run is not a green `act` run.** It checks the workflow files as text;
+  it never executes them.
 
 **Before pushing, reproduce the CI/CD pipeline locally with `act`.** `.github/workflows/*.yml`
 defines the pipeline, but it runs on Forgejo Actions at `git.grey.ooo`, not GitHub — `act` runs
@@ -83,8 +102,9 @@ other non-code files. For those, tag the commit with **`[skip ci]`** (or `[ci sk
 run won't queue.
 
 - **Docs-only means docs-only.** Use it only when the commit changes nothing CI would
-  exercise (build, tests/coverage, YAML/Twig lints). If a commit mixes docs with any code,
-  config, or CI change, let CI run.
+  exercise (build, tests/coverage, YAML/Twig/workflow lints). If a commit mixes docs with any
+  code, config, or CI change, let CI run — and note that a change to a workflow file is
+  itself a CI change, so it never qualifies however docs-like it looks.
 - **It's checked on the pushed head commit** — put the tag on the tip of the push, not an
   earlier commit.
 - **It won't leak into history.** PRs are squash-merged and the *PR title* becomes the
@@ -182,8 +202,8 @@ for review, and the PR must advertise that it is unfinished.
 - **All-green means both sides pass, not just one.** A local run can be green while CI is red,
   and CI can be green on code you never ran locally. Both must be green on the same commit
   before the branch leaves WIP.
-  - **Local:** `composer test:coverage` passes and the YAML/Twig/`composer validate` lints are
-    clean (see [Before you commit](#before-you-commit)).
+  - **Local:** `composer test:coverage` passes and the YAML/Twig/`composer validate`/
+    `actionlint` lints are clean (see [Before you commit](#before-you-commit)).
   - **CI:** `.github/workflows/ci.yml` is green on the pushed commit. After pushing, check the
     run rather than assuming — `tea pulls <index> --fields state,ci` shows the PR's CI state
     (there is no built-in `--watch`; re-run it or watch the PR page). `/ci-local` reproduces
