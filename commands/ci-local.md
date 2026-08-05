@@ -36,6 +36,16 @@ act push --matrix <leg>         # a single matrix leg, if the workflow uses a ma
 act push                        # the whole default gate
 ```
 
+**Run `act` from the repo root, and don't override what a repo `.actrc` sets.** `act` reads
+`~/.config/act/actrc`, then `~/.actrc`, then `./.actrc`, so a repo-local file is how a project
+pins the flags its workflows actually need — invoke `act` from elsewhere and they silently
+don't apply. The usual one is `--env-file`: act's default injects the repo's `.env` into every
+job at a precedence *above* the workflow's own `env:`, which in a framework repo overrides
+`APP_ENV`/`RAILS_ENV`/`NODE_ENV` and can fail an entire test job in a way the real runner never
+would (the runner has no `.env` in its environment). If a local run fails at a scale or in a
+manner that looks impossible on CI, suspect the local environment before the code, and check
+the project's docs before reporting a regression.
+
 Run it, then give a short pass/fail summary per job/leg. If a step fails, surface the relevant
 output. Do **not** commit, push, modify files, or run a job that deploys/publishes — this is a
 read-only check (and commits/pushes require explicit permission per `docs/Topics/VCS.md`).
