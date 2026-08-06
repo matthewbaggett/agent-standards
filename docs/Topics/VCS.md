@@ -137,6 +137,31 @@ Name branches `type/short-description` with a `/` separator. Common types: `feat
 `fix/`, `docs/`, `chore/`. Keep the description short and hyphenated
 (e.g. `feature/traefik-http-ingestion`, `fix/org-required-before-app`).
 
+### Session titles mirror the branch
+
+A Claude Code desktop session is titled **`<ticket> <branch>`** — the branch it works on,
+prefixed by the Forgejo index it belongs to as `#236` (issue) or `PR#241` (pull request).
+
+| Situation | Title |
+|---|---|
+| Working an issue | `#236 fix/staging-production-collapse-guard` |
+| PR is open for it | `PR#241 fix/staging-production-collapse-guard` |
+| No ticket, or a sweep spanning many | `fix/prodcheck-sweep-compose-project` |
+
+The PR index supersedes the issue index once a PR exists. With a dozen worktree sessions open
+at once, the sidebar is the only view of all of them — an auto-title like "Sc issue triage"
+repeats across sessions and doesn't say which branch the session will push, so a row can't be
+matched to a worktree or a `tea` command without opening it.
+
+- **Read the branch from git in the session's cwd.** A session's reported branch is often the
+  *worktree directory name*, which routinely differs from the branch it has checked out
+  (`determined-kalam-3d1822` sits on `fix/prodcheck-sweep-compose-project`).
+- **Re-title as reality moves** — branch renamed (including a `claude/<slug>` renamed to
+  conform), issue picked up, PR opened, work repointed at a different ticket.
+- **A session cannot rename itself**; the rename tool refuses the session it is called from.
+  Titles are corrected by whichever session notices, so fix stale sibling titles whenever you
+  list sessions for any other reason.
+
 ## Pull requests
 
 PRs merge into `main` and are the review gate. Use `tea` (Forgejo):
@@ -344,6 +369,7 @@ once. A skill that is exempt names the row above that exempts it.
 |----------------------------------------|--------------------------------------------|
 | New branch off main                    | `git switch -c fix/thing main`             |
 | Rename a non-conforming branch         | `git branch -m fix/thing`                  |
+| Title a session                        | `#<issue>`/`PR#<idx>` + branch — see [Session titles](#session-titles-mirror-the-branch) |
 | Stage a file                           | `git add path/to/file`                     |
 | Review staged diff                     | `git diff --staged`                        |
 | Commit (**with permission only**)      | `git commit`                               |
