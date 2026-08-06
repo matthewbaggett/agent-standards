@@ -209,6 +209,106 @@ for review, and the PR must advertise that it is unfinished.
     (there is no built-in `--watch`; re-run it or watch the PR page). `/ci-local` reproduces
     the pipeline with `act` before you ever push.
 
+## Claiming work in flight
+
+**Before you start on an index, claim it; when you stop, release it.** Sessions run in
+parallel here — several worktrees, several agents, the same tracker — and the failure mode is
+two of them resolving the same conflict or triaging the same issue, then racing each other's
+pushes.
+
+The claim is the label **`⏳ in-progress`**. Create it once per repo if it isn't there:
+
+```bash
+tea labels create --name "⏳ in-progress" --color FBCA04 \
+  --description "Someone is actively working this right now — do not start a second pass on it"
+```
+
+| Step | Command |
+|---|---|
+| Check before starting | `tea issues list --state open --fields index,title,labels` (or `tea api '/repos/{owner}/{repo}/issues/<idx>'`) |
+| Claim | `tea issues edit <idx> -L "⏳ in-progress"` |
+| Release | `tea issues edit <idx> --remove-labels "⏳ in-progress"` |
+
+- **A running stopwatch is not a claim.** `tea api /user/stopwatches` reports *your* timers
+  only — there is no endpoint that shows someone else's. The label is the only signal another
+  session can see, which is why it's the label that gates the work and the timer that measures
+  it. Claim and start the timer together; release and stop it together.
+- **An index already carrying the label is not yours to start.** Skip it and say so in the
+  report. If you believe the claim is stale — no commits, comments or tracked time behind it —
+  say *that*, and say you took it; don't silently steal it.
+- **Release on every exit path**, not just success. Blocked, handed back, skipped after a
+  closer look: the label comes off, or the next session treats a dead claim as live work.
+- **`-L` adds, `--remove-labels` removes, and there is no combined form** — claiming and
+  releasing are separate commands, and `tea issues edit` prints the issue body rather than the
+  label set, so its output is not confirmation. Re-read the index to check.
+- **Never mark a claim in the title.** PR titles become the permanent squash-merge subject
+  (see [Pull requests](#pull-requests)), so a marker left in one leaks into history exactly the
+  way a stray `WIP:` does. The emoji lives *in the label name*, where it is just as visible in
+  the UI and on `--fields labels`, and cannot end up in a commit message.
+
+PRs take the same label through the same `tea issues edit` command — PR and issue indexes
+share one space.
+
+## Tracking time
+
+**Work done on an issue or PR is logged against it.** Forgejo gives every index a stopwatch and
+a tracked-time ledger, enabled per repo via the internal tracker
+(`internal_tracker.enable_time_tracker` on `GET /repos/{owner}/{repo}`). Start the stopwatch
+when you start working an index, stop it when you stop — a git log says what changed, not what
+it cost, and unlogged time is unrecoverable after the fact.
+
+`tea` covers the ledger but has **no stopwatch verb**, so start/stop go through `tea api`. It
+expands `{owner}`/`{repo}` from the repo in `$PWD`; quote the endpoint so the shell leaves the
+braces alone.
+
+| Task | Command |
+|---|---|
+| Start a timer | `tea api -X POST '/repos/{owner}/{repo}/issues/<idx>/stopwatch/start'` |
+| Stop it (**logs** the elapsed time) | `tea api -X POST '/repos/{owner}/{repo}/issues/<idx>/stopwatch/stop'` |
+| Cancel it (**discards** it) | `tea api -X DELETE '/repos/{owner}/{repo}/issues/<idx>/stopwatch/delete'` |
+| What is running right now | `tea api /user/stopwatches` — `[]` when nothing is |
+| Log time by hand | `tea times add <idx> 1h25m` |
+| Read one index's ledger | `tea times list '#<idx>' --total` |
+| Read your own, everywhere | `tea times list --mine --total` |
+
+Five things the endpoints will not warn you about:
+
+- **One stopwatch per user, instance-wide.** Starting a second one anywhere — another index,
+  another repo — silently **stops and logs** the first. The elapsed time lands on the index you
+  walked away from, in full, whether or not you were still working on it. You cannot run two in
+  parallel, and the timer you started is not necessarily the one running: `tea api
+  /user/stopwatches` is the only source of truth.
+- **`stop` records, `delete` discards.** Finishing is a `stop`; abandoning (a skipped PR, an
+  issue that turned out to be blocked) is a `delete`. The wrong one either invents time you
+  didn't spend or silently bins time you did.
+- **Starting a timer on the index that already has yours running returns `409`.** That is not a
+  failure to react to — it means the timer you wanted is already running.
+- **PRs share the issue index space.** A PR's timer is `/issues/<pr-index>/stopwatch/start`;
+  there is no `/pulls/` form.
+- **Start and stop both write to the index's timeline**, so timing is visible activity. Time
+  the *work*, not the reading — a triage sweep that opens forty issues must not start forty
+  timers and spray forty pairs of timeline entries to prove it.
+
+Don't leave one running. `tea api /user/stopwatches` printing `[]` is part of finishing, the
+same as a clean `git status`.
+
+**If the stopwatch can't be used, log the time by hand — the ledger is the deliverable, the
+stopwatch is only the convenient way to fill it.** A timer is unavailable more often than you'd
+think: the work was already underway when you picked it up, a previous session died holding it,
+you were timing a different index and couldn't stop it, the endpoint refused
+(`allow_only_contributors_to_track_time`), or you simply forgot. None of those are reasons to
+leave an index reading zero.
+
+```bash
+tea times add <idx> 1h25m          # h/m/s; also accepts a bare 90m or 45s
+tea times list '#<idx>' --total    # confirm it landed
+```
+
+Estimate honestly and say in your report that the figure was added by hand rather than
+measured — a rounded number you flagged is worth far more than a gap, and far more than a
+precise-looking one nobody can trust. If you're mid-task and the timer is blocked, log the time
+as you go rather than reconstructing the whole session from memory at the end.
+
 ## Quick reference
 
 | Task                                   | Command                                    |
@@ -224,3 +324,10 @@ for review, and the PR must advertise that it is unfinished.
 | Mark draft ready (drop `WIP:`)         | `tea pulls edit <index> --title '<title>'` |
 | Show a PR's CI state                   | `tea pulls <index> --fields state,ci`      |
 | Reproduce CI locally                   | `/ci-local` (`act`)                        |
+| Start a timer (issue **or** PR index)  | `tea api -X POST '/repos/{owner}/{repo}/issues/<idx>/stopwatch/start'` |
+| Stop a timer, logging the time         | `tea api -X POST '/repos/{owner}/{repo}/issues/<idx>/stopwatch/stop'` |
+| Cancel a timer, discarding it          | `tea api -X DELETE '/repos/{owner}/{repo}/issues/<idx>/stopwatch/delete'` |
+| Is a timer running?                    | `tea api /user/stopwatches`                |
+| Log time without a timer               | `tea times add <idx> 1h25m`                |
+| Claim an index (issue **or** PR)       | `tea issues edit <idx> -L "⏳ in-progress"` |
+| Release it                             | `tea issues edit <idx> --remove-labels "⏳ in-progress"` |
