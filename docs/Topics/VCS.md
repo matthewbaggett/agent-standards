@@ -234,8 +234,19 @@ tea labels create --name "⏳ in-progress" --color FBCA04 \
   session can see, which is why it's the label that gates the work and the timer that measures
   it. Claim and start the timer together; release and stop it together.
 - **An index already carrying the label is not yours to start.** Skip it and say so in the
-  report. If you believe the claim is stale — no commits, comments or tracked time behind it —
-  say *that*, and say you took it; don't silently steal it.
+  report. A claim is **stale**, and yours to take, only when both of these hold — check, don't
+  judge:
+
+  ```bash
+  tea api '/repos/{owner}/{repo}/issues/<idx>/timeline'   # label, comment, commit, *_tracking events
+  ```
+
+  1. The `label` event that applied `⏳ in-progress` is **more than 24h old**, and
+  2. **nothing on the index is newer than it** — no commit, push, comment, or
+     `start_tracking`/`stop_tracking` entry.
+
+  Say you took it and which of the two you checked; don't silently steal it. One rule, one
+  wording — a skill that repeats it in its own words is the bug this section exists to prevent.
 - **Release on every exit path**, not just success. Blocked, handed back, skipped after a
   closer look: the label comes off, or the next session treats a dead claim as live work.
 - **`-L` adds, `--remove-labels` removes, and there is no combined form** — claiming and
@@ -309,6 +320,24 @@ measured — a rounded number you flagged is worth far more than a gap, and far 
 precise-looking one nobody can trust. If you're mid-task and the timer is blocked, log the time
 as you go rather than reconstructing the whole session from memory at the end.
 
+### What gets timed, and what doesn't
+
+**A timer belongs to an index, so work that isn't about one index doesn't get one.** The test
+is not "was this effort real" — it is "is there a single index this time is *owed* to". Every
+start and stop writes to that index's timeline, so timing a sweep sprays the record it exists
+to keep.
+
+| Kind of work | Timed |
+|---|---|
+| One issue or PR — reading it, verifying it, fixing it, deciding it's blocked | **Yes**, from before the first edit until you stop |
+| A long pass over a single index (a triage narrowed to it, a scoping rewrite) | **Yes** — all of it is owed to that index |
+| A sweep across many indexes — a mergeability scan, a tracker-wide triage, a backlog read | **No** |
+| Work that names no index at all — `/vcs-check`, `/ci-local`, `/audit-docs` | **No.** They gate or audit the repo, not an index. `/audit-docs` reports findings; the issues someone files from them are timed when someone *works* them |
+
+A skill that works one index at a time is covered by this section and states only *when* it
+starts and stops — the endpoints, the verbs and the traps stay here, so a correction lands
+once. A skill that is exempt names the row above that exempts it.
+
 ## Quick reference
 
 | Task                                   | Command                                    |
@@ -331,3 +360,4 @@ as you go rather than reconstructing the whole session from memory at the end.
 | Log time without a timer               | `tea times add <idx> 1h25m`                |
 | Claim an index (issue **or** PR)       | `tea issues edit <idx> -L "⏳ in-progress"` |
 | Release it                             | `tea issues edit <idx> --remove-labels "⏳ in-progress"` |
+| Is a claim stale?                      | `tea api '/repos/{owner}/{repo}/issues/<idx>/timeline'` — see [Claiming work in flight](#claiming-work-in-flight) |
