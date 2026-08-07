@@ -40,6 +40,40 @@ actionlint                                          # the workflows themselves p
 (`bin/coverage-gate.php`). `composer test` is the faster no-coverage run for the inner loop.
 `/vcs-check` runs the whole gate at once and reports each result.
 
+### Scope the gate to the diff
+
+A full gate on a one-line change is minutes of waiting for checks that could not have
+noticed it. Skip what the branch cannot have broken — but **reduce by input, never by
+hope**: a check may be dropped only when you can name the files it reads and show
+`git diff --name-only main...HEAD` (plus anything uncommitted) touches none of them.
+"It's probably fine" is not that.
+
+| Check | Reads | So run it when the diff touches |
+|---|---|---|
+| `composer validate` | `composer.json`, `composer.lock` | either of those |
+| `lint:yaml config` | `config/**/*.{yaml,yml}` | any of them |
+| `lint:twig templates` | `templates/**/*.twig` | any of them |
+| `hadolint` | `**/Dockerfile*` | any of them |
+| `actionlint` | `.github/workflows/**` | any of them |
+| `composer test:coverage` | everything the app loads | anything outside docs (see below) |
+
+**The coverage gate is the one that does not reduce.** 100% is a property of the whole
+suite, not of the files you edited: a change in `src/` is exercised by whichever tests
+happen to reach it, and a template edit can break any functional test that renders it, so
+there is no subset whose green proves the gate. `--filter`-ing to the obvious tests is a
+fast signal while you iterate, not a substitute — the full run still has to pass once
+before you commit.
+
+The exception is a **docs-only diff** — nothing outside `docs/`, `*.md` and images. There
+the suite has no input at all, so the gate is the branch-name lint and nothing else. That
+is the same boundary as [`[skip ci]`](#skipping-ci-on-docs-only-commits), and it is drawn
+the same way: a diff that mixes docs with any code, config or workflow change is not
+docs-only, however docs-like it looks.
+
+**Say what you skipped and why.** A summary reading "4 passed" when three checks never ran
+is a false green. List the skipped ones with the reason (`hadolint — no Dockerfile in the
+diff`), so the reader can disagree.
+
 **Lint the workflows, not just the code.** `actionlint` (`brew install actionlint shellcheck`)
 is the one check here that isn't language-specific — it applies to any repo with
 `.github/workflows/`, which is all of them. A YAML linter can't stand in for it: a typo'd
