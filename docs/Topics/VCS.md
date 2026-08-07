@@ -66,7 +66,7 @@ before you commit.
 
 The exception is a **docs-only diff** — nothing outside `docs/`, `*.md` and images. There
 the suite has no input at all, so the gate is the branch-name lint and nothing else. That
-is the same boundary as [`[skip ci]`](#skipping-ci-on-docs-only-commits), and it is drawn
+is the same boundary as [`[skip ci]`](#skipping-ci-on-docs-only-changes), and it is drawn
 the same way: a diff that mixes docs with any code, config or workflow change is not
 docs-only, however docs-like it looks.
 
