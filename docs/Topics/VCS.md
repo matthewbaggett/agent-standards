@@ -94,24 +94,52 @@ Run local docker stack on port 7500
   `tea pulls create --description "$(cat <file>)"`. Inline heredocs and quoted `--description`
   strings break on apostrophes, backticks, and nested `$(...)`; a file sidesteps all of it.
 
-### Skipping CI on docs-only commits
+### Skipping CI on docs-only changes
 
 CI (`.github/workflows/ci.yml`) triggers on `push` and `pull_request`, so it fires even for
-changes it can't meaningfully test — a commit that only touches `docs/`, `README.md`, or
-other non-code files. For those, tag the commit with **`[skip ci]`** (or `[ci skip]`) and the
-run won't queue.
+changes it can't meaningfully test. There are two ways to deal with that and they are **not**
+interchangeable — one of them makes a PR unmergeable:
 
-- **Docs-only means docs-only.** Use it only when the commit changes nothing CI would
-  exercise (build, tests/coverage, YAML/Twig/workflow lints). If a commit mixes docs with any
-  code, config, or CI change, let CI run — and note that a change to a workflow file is
-  itself a CI change, so it never qualifies however docs-like it looks.
+| The change | Do |
+|---|---|
+| A docs-only commit pushed to a branch with **no PR open** | Tag it **`[skip ci]`** (or `[ci skip]`) and no run queues |
+| A docs-only **pull request** | **Let CI run.** It already attenuates itself — see below |
+
+**`[skip ci]` on a PR head is a trap, and it is the expensive kind.** A skipped run is not a
+green run: the checks sit *pending* rather than passing, so the PR can never satisfy
+[Work in progress](#work-in-progress--mark-wip-until-all-green), can never leave draft, and
+if branch protection requires the checks it cannot merge at all. What you save is close to
+nothing wherever `ci.yml` attenuates a docs-only run itself — classify the diff once, gate the
+expensive jobs on the verdict, and what remains is the Markdown lint and seconds of runner
+time. You skip a run that was going to be one lint, and pay for it with a PR nobody can merge.
+
+- **Docs-only means `*.md`, `*.markdown` and `docs/**`, and nothing else.** `config/`,
+  `templates/`, `.github/`, a `Makefile`, a lockfile are all code. A workflow file never
+  qualifies however docs-like it looks, and neither does `.markdownlint.yaml` or
+  `bin/lint-markdown.sh` — changing how the docs are linted is a pipeline change. **`false` is
+  the safe answer and every uncertainty resolves to it:** guessing wrong towards docs-only
+  ships untested code, guessing wrong the other way costs a pipeline that was going to run.
+- **Where a repo ships a classifier, it decides — not your sense of what is significant.**
+  In this one that is `scripts/docs-only-change.sh`, which CI's own `changes` job uses, so
+  asking it gives exactly the verdict the pipeline will reach. Pipe a diff through it rather
+  than eyeballing the file list:
+
+  ```bash
+  git diff --name-only main...HEAD | ./scripts/docs-only-change.sh    # true | false
+  ```
+
+  A repo without one applies the rule above by hand, and leans on `false` when unsure.
+
+- **A submodule bump is code**, however prose-only the change inside it is. The parent repo
+  sees a gitlink rather than a `*.md` path, and a submodule pointer can carry anything. A
+  change to these standards therefore lands as two PRs: prose in the `agent-standards` repo,
+  which can skip the draft, and the pointer bump in the consuming repo, which cannot.
+
 - **It's checked on the pushed head commit** — put the tag on the tip of the push, not an
   earlier commit.
 - **It won't leak into history.** PRs are squash-merged and the *PR title* becomes the
   permanent subject (see [Pull requests](#pull-requests)), so a `[skip ci]` in a branch
   commit disappears on merge.
-- **A skipped run is not a green run.** If branch protection requires the CI checks, skipping
-  leaves them pending rather than passing; only skip where that won't block the merge.
 
 ## Branching
 
@@ -208,6 +236,32 @@ for review, and the PR must advertise that it is unfinished.
     run rather than assuming — `tea pulls <index> --fields state,ci` shows the PR's CI state
     (there is no built-in `--watch`; re-run it or watch the PR page). `/ci-local` reproduces
     the pipeline with `act` before you ever push.
+
+### Pure-docs PRs skip the draft
+
+**A pull request whose diff is documentation and nothing else opens ready, not draft.**
+
+```bash
+tea pulls create --base main --title '…' --description "$(cat <file>)"   # no --draft
+```
+
+Draft exists to advertise that something is still *unknown* — a check that hasn't run, or ran
+red. A docs-only change has nothing unknown about it: the entire gate that applies is
+`make lint-markdown`, you can run all of it locally before you push, and CI's docs-only path
+runs that same lint and nothing else. There is no second opinion still coming, so there is
+nothing for a `WIP:` prefix to warn a reader about — it would only mean "this is finished but
+the title says otherwise".
+
+- **Run the lint before you push**, not after. `make lint-markdown` (`bin/lint-markdown.sh`)
+  is the local half of all-green, and for this kind of change it is the whole of it.
+- **Still let CI run** — see [Skipping CI](#skipping-ci-on-docs-only-changes). Opening ready
+  costs no extra pipeline: `docs_only` gates the expensive jobs off already, exactly as
+  `draft` would have. Pairing this exemption with `[skip ci]` is the one combination that
+  fails, because then there is no run to be green.
+- **Classify the diff, don't eyeball it** — see [Skipping CI](#skipping-ci-on-docs-only-changes)
+  for what counts and for the classifier this repo ships. A mixed diff takes the ordinary
+  draft-first path however small the code half is: a one-line `Makefile` tweak alongside a
+  page of prose is a code change.
 
 ## Claiming work in flight
 
@@ -350,6 +404,8 @@ once. A skill that is exempt names the row above that exempts it.
 | Push branch (**with permission only**) | `git push -u origin fix/thing`             |
 | Open PR                                | `tea pulls create --base main`             |
 | Open draft PR (not yet all-green)      | `tea pulls create --base main --draft`     |
+| Open a pure-docs PR (no draft)         | `tea pulls create --base main` — see [Pure-docs PRs](#pure-docs-prs-skip-the-draft) |
+| Is this diff docs-only?                | `git diff --name-only main...HEAD \| ./scripts/docs-only-change.sh` (where the repo ships one) |
 | Mark draft ready (drop `WIP:`)         | `tea pulls edit <index> --title '<title>'` |
 | Show a PR's CI state                   | `tea pulls <index> --fields state,ci`      |
 | Reproduce CI locally                   | `/ci-local` (`act`)                        |
