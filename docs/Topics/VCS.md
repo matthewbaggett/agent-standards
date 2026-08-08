@@ -282,10 +282,14 @@ for review, and the PR must advertise that it is unfinished.
 
 - **Open unfinished work as a draft.** `tea pulls create --draft` prepends `WIP:` to the
   title, and Forgejo treats a `WIP:`-prefixed PR as a draft that cannot be merged.
+  **Needs tea ≥ 0.14.2** — older builds fail with `flag provided but not defined: -draft`
+  rather than ignoring it, so no PR is created at all; there, pass `--title "WIP: <subject>"`
+  instead, which is byte-for-byte what the flag does.
 - **Take the `WIP:` off before merge.** Because the PR title becomes the squash-merge subject
   here, a leftover `WIP:` prefix would leak into permanent history. Once the branch is
-  all-green, edit the title to drop it (`tea pulls edit <index> --title '<final title>'` or
-  the PR page) — that is what marks the draft ready.
+  all-green, strip it with `tea pulls edit <index> --ready` (also ≥ 0.14.2; retitle in full
+  with `--title '<final title>'` on older builds, or use the PR page) — that is what marks the
+  draft ready.
 - **All-green means both sides pass, not just one.** A local run can be green while CI is red,
   and CI can be green on code you never ran locally. Both must be green on the same commit
   before the branch leaves WIP.
@@ -301,7 +305,7 @@ for review, and the PR must advertise that it is unfinished.
 **A pull request whose diff is documentation and nothing else opens ready, not draft.**
 
 ```bash
-tea pulls create --base main --title '…' --description "$(cat <file>)"   # no --draft
+tea pulls create --base main --title '…' --description "$(cat <file>)"   # no --draft, no WIP:
 ```
 
 Draft exists to advertise that something is still *unknown* — a check that hasn't run, or ran
@@ -463,10 +467,10 @@ once. A skill that is exempt names the row above that exempts it.
 | Commit (**with permission only**)      | `git commit`                               |
 | Push branch (**with permission only**) | `git push -u origin fix/thing`             |
 | Open PR                                | `tea pulls create --base main`             |
-| Open draft PR (not yet all-green)      | `tea pulls create --base main --draft`     |
+| Open draft PR (not yet all-green)      | `tea pulls create --base main --draft` (tea ≥ 0.14.2; else `--title 'WIP: <title>'`) |
 | Open a pure-docs PR (no draft)         | `tea pulls create --base main` — see [Pure-docs PRs](#pure-docs-prs-skip-the-draft) |
 | Is this diff docs-only?                | `git diff --name-only main...HEAD \| ./scripts/docs-only-change.sh` (where the repo ships one) |
-| Mark draft ready (drop `WIP:`)         | `tea pulls edit <index> --title '<title>'` |
+| Mark draft ready (drop `WIP:`)         | `tea pulls edit <index> --ready` (tea ≥ 0.14.2; else `--title '<title>'`) |
 | Show a PR's CI state                   | `tea pulls <index> --fields state,ci`      |
 | Reproduce CI locally                   | `/ci-local` (`act`)                        |
 | Start a timer (issue **or** PR index)  | `tea api -X POST '/repos/{owner}/{repo}/issues/<idx>/stopwatch/start'` |
