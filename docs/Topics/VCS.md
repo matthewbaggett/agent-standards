@@ -333,18 +333,28 @@ parallel here — several worktrees, several agents, the same tracker — and th
 two of them resolving the same conflict or triaging the same issue, then racing each other's
 pushes.
 
-The claim is the label **`⏳ in-progress`**. Create it once per repo if it isn't there:
+The claim is the label **`⏳in-progress`**. Create it once per repo if it isn't there:
 
 ```bash
-tea labels create --name "⏳ in-progress" --color FBCA04 \
+tea labels create --name "⏳in-progress" --color FBCA04 \
   --description "Someone is actively working this right now — do not start a second pass on it"
+```
+
+**The name must not contain a space.** `tea issues edit` matches labels by name and silently
+drops any name containing one — it exits 0 and prints the issue body while applying nothing,
+so a claim fails open and a release leaves a dead claim behind, and numeric label ids are not
+accepted as a way round it. Emoji are fine; only the space breaks it. A repo still carrying
+the spaced name renames it in place, so the indexes already labelled keep it:
+
+```bash
+tea api -X PATCH '/repos/{owner}/{repo}/labels/<id>' -d '{"name":"⏳in-progress"}'
 ```
 
 | Step | Command |
 |---|---|
 | Check before starting | `tea issues list --state open --fields index,title,labels` (or `tea api '/repos/{owner}/{repo}/issues/<idx>'`) |
-| Claim | `tea issues edit <idx> -L "⏳ in-progress"` |
-| Release | `tea issues edit <idx> --remove-labels "⏳ in-progress"` |
+| Claim | `tea issues edit <idx> -L "⏳in-progress"` |
+| Release | `tea issues edit <idx> --remove-labels "⏳in-progress"` |
 
 - **A running stopwatch is not a claim.** `tea api /user/stopwatches` reports *your* timers
   only — there is no endpoint that shows someone else's. The label is the only signal another
@@ -358,7 +368,7 @@ tea labels create --name "⏳ in-progress" --color FBCA04 \
   tea api '/repos/{owner}/{repo}/issues/<idx>/timeline'   # label, comment, commit, *_tracking events
   ```
 
-  1. The `label` event that applied `⏳ in-progress` is **more than 24h old**, and
+  1. The `label` event that applied `⏳in-progress` is **more than 24h old**, and
   2. **nothing on the index is newer than it** — no commit, push, comment, or
      `start_tracking`/`stop_tracking` entry.
 
@@ -478,6 +488,6 @@ once. A skill that is exempt names the row above that exempts it.
 | Cancel a timer, discarding it          | `tea api -X DELETE '/repos/{owner}/{repo}/issues/<idx>/stopwatch/delete'` |
 | Is a timer running?                    | `tea api /user/stopwatches`                |
 | Log time without a timer               | `tea times add <idx> 1h25m`                |
-| Claim an index (issue **or** PR)       | `tea issues edit <idx> -L "⏳ in-progress"` |
-| Release it                             | `tea issues edit <idx> --remove-labels "⏳ in-progress"` |
+| Claim an index (issue **or** PR)       | `tea issues edit <idx> -L "⏳in-progress"` |
+| Release it                             | `tea issues edit <idx> --remove-labels "⏳in-progress"` |
 | Is a claim stale?                      | `tea api '/repos/{owner}/{repo}/issues/<idx>/timeline'` — see [Claiming work in flight](#claiming-work-in-flight) |
