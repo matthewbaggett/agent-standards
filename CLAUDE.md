@@ -39,6 +39,12 @@ Two habits that catch a change being reported done before it actually is:
   first** — the pipeline defined in `.github/workflows/*.yml` runs on Forgejo Actions via
   `act`, so a local `act` run catches most failures before you ever push, instead of relying
   on a push-and-watch loop.
+- **Green CI isn't the same as mergeable.** Whenever you're watching a PR for a check to
+  resolve, watch its merge state alongside it (`tea pulls <index> --fields state,mergeable`,
+  or the PR page for conflicts/required-review/protection status) — `main` can move underneath
+  the branch while CI runs, turning a clean run into a conflicted PR. Keep watching both until
+  they hold *at the same time*: if either regresses (new commits on `main` cause a conflict, a
+  review gets requested, CI goes red again), that's not done, it's back to in-progress.
 - **Actually run the app.** When a change affects anything runnable, run it and say how to
   view it (a URL, a command). Don't stop at "tests pass" — tests prove behaviour, but a human
   wants to see the result. Leave whatever you started running (or say how to start it) rather
