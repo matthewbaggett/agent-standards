@@ -233,11 +233,19 @@ git push -u origin <branch>              # only with permission (see ground rule
 tea pulls create --base main             # add --title / --description, or it will prompt
 ```
 
-**Opening the PR is not the finish line — watch it to green.** A local pass doesn't guarantee
-CI passes: it runs against the freshly merged result and can hit integration problems with
-what's landed on `main` since, environment differences, or checks `act`/local commands don't
-cover. After pushing, check state rather than assuming (`tea pulls <index> --fields state,ci`)
-and stay with it until the checks resolve, fixing anything red, before calling the work done.
+**Opening the PR is not the finish line — watch it to green *and* mergeable.** A local pass
+doesn't guarantee CI passes: it runs against the freshly merged result and can hit integration
+problems with what's landed on `main` since, environment differences, or checks `act`/local
+commands don't cover. After pushing, check state rather than assuming
+(`tea pulls <index> --fields state,ci,mergeable`) and stay with it until both the checks
+resolve *and* the PR is mergeable, fixing anything red, before calling the work done.
+
+Green and mergeable are independent signals — a fully green run can still be blocked by a
+conflict with `main`, a newly-required review, or a branch-protection rule, so checking one and
+assuming the other is how a PR reports "done" while it's actually stuck. Watch both together
+for as long as either is unresolved, re-checking mergeable state after CI resolves rather than
+only before, and treat a regression in either — a new conflict, a requested review, a check
+going red again — as still in progress, not a blip to wave off.
 
 **A merge conflict makes the run moot — don't wait it out.** If `tea pulls <index>
 --fields state,ci` (or the PR page) shows a merge conflict against `main` while a build is
@@ -275,10 +283,10 @@ Expectations:
   branches/PRs. Before you stage, check `git status` and leave anything that doesn't belong
   to the task at hand out of the commit (stash it, or move it to its own branch).
 
-## Work in progress — mark WIP until all-green
+## Work in progress — mark WIP until all-green and mergeable
 
-**A branch is WIP until both local checks and CI are all-green.** Until then it is not ready
-for review, and the PR must advertise that it is unfinished.
+**A branch is WIP until local checks, CI, and mergeability are all green.** Until then it is
+not ready for review, and the PR must advertise that it is unfinished.
 
 - **Open unfinished work as a draft.** `tea pulls create --draft` prepends `WIP:` to the
   title, and Forgejo treats a `WIP:`-prefixed PR as a draft that cannot be merged.
@@ -287,18 +295,24 @@ for review, and the PR must advertise that it is unfinished.
   instead, which is byte-for-byte what the flag does.
 - **Take the `WIP:` off before merge.** Because the PR title becomes the squash-merge subject
   here, a leftover `WIP:` prefix would leak into permanent history. Once the branch is
-  all-green, strip it with `tea pulls edit <index> --ready` (also ≥ 0.14.2; retitle in full
-  with `--title '<final title>'` on older builds, or use the PR page) — that is what marks the
-  draft ready.
-- **All-green means both sides pass, not just one.** A local run can be green while CI is red,
-  and CI can be green on code you never ran locally. Both must be green on the same commit
-  before the branch leaves WIP.
+  all-green and mergeable, strip it with `tea pulls edit <index> --ready` (also ≥ 0.14.2;
+  retitle in full with `--title '<final title>'` on older builds, or use the PR page) — that is
+  what marks the draft ready.
+- **All-green means local, CI, *and* mergeable, not just one or two of them.** A local run can
+  be green while CI is red, CI can be green on code you never ran locally, and both can be
+  green while the PR itself can't merge (conflict with `main`, a required review, a
+  branch-protection rule). All three must hold on the same commit before the branch leaves WIP
+  — and since `main` can move while you wait on CI, re-check mergeable state after CI resolves,
+  not only before.
   - **Local:** `composer test:coverage` passes and the YAML/Twig/`composer validate`/
     `actionlint` lints are clean (see [Before you commit](#before-you-commit)).
   - **CI:** `.github/workflows/ci.yml` is green on the pushed commit. After pushing, check the
     run rather than assuming — `tea pulls <index> --fields state,ci` shows the PR's CI state
     (there is no built-in `--watch`; re-run it or watch the PR page). `/ci-local` reproduces
     the pipeline with `act` before you ever push.
+  - **Mergeable:** the PR has no conflicts with `main`, no outstanding required reviews, and no
+    branch-protection rule blocking it — `tea pulls <index> --fields state,mergeable` or the PR
+    page. Check it alongside CI, not as an afterthought once CI is already green.
 
 ### Pure-docs PRs skip the draft
 
@@ -482,6 +496,7 @@ once. A skill that is exempt names the row above that exempts it.
 | Is this diff docs-only?                | `git diff --name-only main...HEAD \| ./scripts/docs-only-change.sh` (where the repo ships one) |
 | Mark draft ready (drop `WIP:`)         | `tea pulls edit <index> --ready` (tea ≥ 0.14.2; else `--title '<title>'`) |
 | Show a PR's CI state                   | `tea pulls <index> --fields state,ci`      |
+| Show a PR's CI + merge state           | `tea pulls <index> --fields state,ci,mergeable` |
 | Reproduce CI locally                   | `/ci-local` (`act`)                        |
 | Start a timer (issue **or** PR index)  | `tea api -X POST '/repos/{owner}/{repo}/issues/<idx>/stopwatch/start'` |
 | Stop a timer, logging the time         | `tea api -X POST '/repos/{owner}/{repo}/issues/<idx>/stopwatch/stop'` |
