@@ -15,3 +15,24 @@ module name), an ApiPlatform resource must embed that prefix directly in its own
 (`Shapeways\Deprecated\*Service` modules, each with its own `/api/<module>` prefix baked into
 every operation's `uriTemplate`) — worth checking for the same shape wherever a project mixes
 plain-`#[Route]` controllers and ApiPlatform resources under a shared prefix convention.
+
+## The Symfony Web Debug Toolbar breaks full-page screenshots
+
+The dev-environment toolbar (`web_profiler` bundle) is `position: fixed` to the viewport
+bottom. A Playwright `page.screenshot({ fullPage: true })` composites the whole scrollable
+page into one image, but does not re-pin fixed-position elements to the bottom of that
+composed image — the toolbar renders at its position relative to the *initial* viewport
+instead, so it shows up floating mid-page in anything taller than one screen. Before a
+full-page shot on a dev-environment page, hide it or force it to the true bottom:
+
+The fixed wrapper is `<div class="sf-toolbar">` (the actual content lives in a child
+`#sfwdt<token>`, `token` being per-request — target the stable `.sf-toolbar` class, not that id):
+
+```js
+await page.addStyleTag({ content: '.sf-toolbar { display: none !important; }' });
+// or, to keep it visible at the bottom of the composed image:
+await page.addStyleTag({ content: '.sf-toolbar { position: absolute !important; bottom: 0; }' });
+```
+
+Confirmed on someones.computer (Symfony 8.1, `web_profiler` v8.1.4) — do this proactively for
+any full-page PR screenshot rather than waiting for a reviewer to point out the floating bar.
