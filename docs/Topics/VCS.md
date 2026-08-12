@@ -237,9 +237,11 @@ tea pulls create --base main             # add --title / --description, or it wi
 it's small in scope or impact — a docs tweak, a one-file fix, a dependency bump, anything
 low-risk and easy to reason about — ask the author whether to turn on automerge, using an
 actual choice control (e.g. `AskUserQuestion` or equivalent), not a yes/no buried in prose.
-Never enable it unasked, and never offer it on something substantial (a multi-file feature,
-a migration, anything touching auth/security/billing) — those get a human merge regardless
-of how green CI is.
+**Name the PR by its title, not just its number** — "enable automerge on #204 (Require
+durable image/video evidence...)?", not "enable automerge on #204?" — a bare number forces
+the author to go look it up before they can answer. Never enable it unasked, and never offer
+it on something substantial (a multi-file feature, a migration, anything touching
+auth/security/billing) — those get a human merge regardless of how green CI is.
 
 **Opening the PR is not the finish line — watch it to green *and* mergeable.** A local pass
 doesn't guarantee CI passes: it runs against the freshly merged result and can hit integration
