@@ -58,11 +58,14 @@ only when asked:
 - **Screenshot any visual or UI change** — a new component, a layout tweak, a template edit,
   a Stimulus/Turbo behaviour change. Before/after for existing UI, one shot per new page/state
   (empty, filled, error/flash) for new UI. This is a **hard requirement on PR bodies** that
-  touch anything visual — see [VCS.md](docs/Topics/VCS.md#pull-requests) — but don't wait for
-  the PR to show it; share it as soon as the change is verified.
+  touch anything visual, and the evidence has to be attached **durably** — committed into the
+  repo with a commit-pinned link, or a Forgejo PR attachment, not just shown in chat — see
+  [VCS.md § Pull requests](docs/Topics/VCS.md#pull-requests) for the full checklist. Don't wait
+  for the PR to show it, though; share it as soon as the change is verified.
 - **Record a playthrough for anything interaction-heavy** — a multi-step flow, drag-and-drop,
   an animation, a state machine a single frame can't convey. A short screen recording or GIF
-  beats a string of screenshots the reader has to sequence themselves.
+  beats a string of screenshots the reader has to sequence themselves, and it's held to the
+  same durable-attachment bar as a screenshot — same section of VCS.md.
 - **Diagram non-trivial structure** — architecture, a request/data flow, a sequence of
   services talking to each other, a state machine. If a design would take a paragraph of
   prose to trace correctly, draw it instead: a Mermaid diagram in a doc/PR body, or an

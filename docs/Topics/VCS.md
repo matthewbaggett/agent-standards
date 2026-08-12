@@ -233,6 +233,16 @@ git push -u origin <branch>              # only with permission (see ground rule
 tea pulls create --base main             # add --title / --description, or it will prompt
 ```
 
+**Offer automerge on small PRs, via a button, don't just enable it.** Once a PR is open, if
+it's small in scope or impact — a docs tweak, a one-file fix, a dependency bump, anything
+low-risk and easy to reason about — ask the author whether to turn on automerge, using an
+actual choice control (e.g. `AskUserQuestion` or equivalent), not a yes/no buried in prose.
+**Name the PR by its title, not just its number** — "enable automerge on #204 (Require
+durable image/video evidence...)?", not "enable automerge on #204?" — a bare number forces
+the author to go look it up before they can answer. Never enable it unasked, and never offer
+it on something substantial (a multi-file feature, a migration, anything touching
+auth/security/billing) — those get a human merge regardless of how green CI is.
+
 **Opening the PR is not the finish line — watch it to green *and* mergeable.** A local pass
 doesn't guarantee CI passes: it runs against the freshly merged result and can hit integration
 problems with what's landed on `main` since, environment differences, or checks `act`/local
@@ -260,18 +270,42 @@ Expectations:
 - **Body:** what changed and why, plus how it was verified (tests run, manual checks). Call
   out anything a reviewer needs to know: migrations, new env vars, config changes, follow-ups
   deliberately left out of scope.
-- **Screenshots on every PR that changes anything visual.** If the change touches a template,
-  stylesheet, or Stimulus behaviour, the PR body must include screenshots of the result —
-  before/after for changes to existing UI, each new page/state for new UI (empty state, filled
-  state, error/flash banners). A reviewer should see the feature without checking out the
-  branch. Two ways to get them rendering inline, in order of preference:
-  1. **Commit them to the user guide** (`docs/user-guide/images/<topic>/`, referenced from a
-     `docs/user-guide/<topic>.md` page) and embed them in the PR body via raw-branch URLs
-     (`https://git.grey.ooo/<owner>/<repo>/raw/branch/<branch>/docs/user-guide/images/…`).
-     The screenshots then outlive the PR as end-user documentation.
-  2. **Upload them as PR attachments** via the Forgejo API
-     (`POST /repos/{owner}/{repo}/issues/{index}/assets` — `tea` has no attachment command;
-     needs an API token) when the images aren't worth keeping in the repo.
+- **Image or video evidence, attached durably, on every PR that changes anything visual.**
+  This is a hard constraint, not a nice-to-have — do not open (or un-draft) such a PR
+  without it, and do not consider the underlying task done until it's there.
+  - **What counts as "visual":** any change to a template, stylesheet, or
+    Stimulus/Turbo/frontend behaviour — anything a user would see or interact with
+    differently. Pure backend/API/test/doc-only changes are exempt.
+  - **Screenshots** for static/layout changes — before/after for changes to existing UI,
+    one shot per new page/state for new UI (empty state, filled state, error/flash
+    banners).
+  - **Video (a short screen recording or GIF)** for anything interaction-heavy — a
+    multi-step flow, drag-and-drop, an animation, or any behaviour a single frame can't
+    convey. A string of screenshots the reviewer has to sequence themselves is not a
+    substitute once there's a *sequence* to show.
+  - **"Durably" means attached to the PR itself, not just pasted in chat** — a reviewer
+    (or anyone reading the PR after the fact, once the branch is long gone) must be able
+    to see it without having been in the conversation that produced it. Two ways, in
+    order of preference:
+    1. **Commit the file to the repo** (e.g. `docs/user-guide/images/<topic>/` for a
+       repo with a user guide, or an equivalent `docs/` location) and embed it in the PR
+       body via a **commit-pinned** raw URL —
+       `https://git.grey.ooo/<owner>/<repo>/raw/commit/<sha>/<path>` — not a branch-pinned
+       one, which breaks the moment the branch is deleted post-merge. This outlives the
+       PR as documentation and survives an issue-tracker migration, since the file lives
+       in the repo rather than Forgejo's attachment storage.
+    2. **Upload as a PR attachment** via the Forgejo API
+       (`POST /repos/{owner}/{repo}/issues/{index}/assets` — `tea` has no attachment
+       command; needs an API token) when the media isn't worth keeping in the repo
+       long-term. Still durable (it's part of the PR's permanent record on Forgejo), just
+       not version-controlled.
+  - **Before calling a visual task done, check this list:**
+    - [ ] Local checks pass (see [Before you commit](#before-you-commit))
+    - [ ] The change was actually driven in a browser/app, not just inferred from the diff
+    - [ ] Screenshot (or video, if interaction-heavy) captured for every new state
+    - [ ] Evidence attached to the PR **durably** (commit-pinned repo link or Forgejo
+          attachment) — not only shown in chat
+    - [ ] CI watched to green *and* mergeable (see below)
 - **CI must pass.** `.github/workflows/ci.yml` builds the production image, validates
   `composer.json`, lints YAML and Twig, and runs `composer test:coverage` (100% gate) before
   it will push an image or deploy. A red PR won't merge.
