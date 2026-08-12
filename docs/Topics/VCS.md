@@ -233,6 +233,14 @@ git push -u origin <branch>              # only with permission (see ground rule
 tea pulls create --base main             # add --title / --description, or it will prompt
 ```
 
+**Offer automerge on small PRs, via a button, don't just enable it.** Once a PR is open, if
+it's small in scope or impact — a docs tweak, a one-file fix, a dependency bump, anything
+low-risk and easy to reason about — ask the author whether to turn on automerge, using an
+actual choice control (e.g. `AskUserQuestion` or equivalent), not a yes/no buried in prose.
+Never enable it unasked, and never offer it on something substantial (a multi-file feature,
+a migration, anything touching auth/security/billing) — those get a human merge regardless
+of how green CI is.
+
 **Opening the PR is not the finish line — watch it to green *and* mergeable.** A local pass
 doesn't guarantee CI passes: it runs against the freshly merged result and can hit integration
 problems with what's landed on `main` since, environment differences, or checks `act`/local
