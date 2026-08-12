@@ -25,6 +25,36 @@ push to it, comment on it, or open issues/PRs against it.
 
 ## Before you commit
 
+The checklist first, because the detail below is long and the order matters. Everything
+here is expanded further down; this is the part worth having in front of you.
+
+- [ ] **The branch name conforms** — `<type>/<short-description>`, and a tool-generated
+      `claude/<slug>` gets renamed rather than excused.
+- [ ] **The diff is the task and nothing else.** `git status`, then stash or re-home
+      anything that wandered in. One compact change per commit.
+- [ ] **Classify the diff before deciding what to run** — pipe it through the repo's
+      docs-only classifier rather than eyeballing it, and let `false` win any doubt.
+- [ ] **Run the checks the diff earns**, reduced by input and never by hope. The coverage
+      gate is the one that does not reduce.
+- [ ] **Lint what you touched** — YAML, Twig, `composer validate`, hadolint, actionlint,
+      markdownlint. Each reads a knowable set of files; skip one only when the diff
+      misses all of them.
+- [ ] **A linter passing is not the standard being met.** The written conventions — this
+      file, and the project's `CLAUDE.md` — cover what a linter has no opinion about:
+      how issues and pull requests are referenced, what a docs-only change may contain,
+      whether prose should have been a table.
+- [ ] **Reproduce the pipeline with `act`** for anything touching `.github/`, a
+      Dockerfile, or a lockfile. A green local run is not a green CI run.
+- [ ] **Say what you skipped and why.** "4 passed" when three checks never ran is a
+      false green.
+- [ ] **No secrets.** Real ones live in `.env.local` or on the deploy host, never in a
+      tracked file.
+- [ ] **The message describes the change** — imperative, capitalized, ≤72 characters, no
+      AI-attribution trailers, and a body for the *why* when it is not obvious.
+      Multi-line bodies go in a file and are passed with `-F`.
+- [ ] **You have explicit permission to commit.** Staging and drafting a message on
+      request is fine; committing on your own initiative is not.
+
 There is no phpstan or php-cs-fixer in this project. The quality gate is the test suite at
 100% coverage plus the lints CI runs — all must pass:
 
