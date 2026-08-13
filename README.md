@@ -11,7 +11,7 @@ Three layers, each independently importable — a project only pulls in what app
 
 | Layer | Path | Applies to |
 |---|---|---|
-| Universal | `CLAUDE.md`, `docs/Topics/*.md`, `commands/*.md` | Every project, any language |
+| Universal | `CLAUDE.md`, `docs/Topics/*.md`, `commands/*.md`, `skills/*/SKILL.md` | Every project, any language |
 | Language | `languages/<lang>/CLAUDE.md` (+ topic docs) | Every project in that language |
 | Framework | `frameworks/<name>/CLAUDE.md` (+ topic docs) | Every project on that framework |
 
@@ -30,8 +30,28 @@ not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conven
 | `commands/audit-docs.md` | `/audit-docs` — checks docs against the codebase for drift. Fully generic. |
 | `commands/vcs-check.md` | `/vcs-check` — checks branch naming, then runs whatever quality gate the *consuming project's own* `CLAUDE.md` documents. Generic by design — see [Requirements on the consuming project](#requirements-on-the-consuming-project). |
 | `commands/ci-local.md` | `/ci-local` — reproduces the project's CI/CD pipeline locally via `act` (Forgejo Actions semantics, not GitHub's). Generic by design, same requirement. |
+| `skills/*/SKILL.md` | Four Forgejo-tracker skills extracted from `someones.computer` — see [Skills](#skills) below for what each does and what it needs. |
 | `languages/php/CLAUDE.md` | PHP-specific gotchas — currently just the shared `matthewbaggett/php*` base image's prod-tuned opcache footgun, confirmed independently in all three source repos. |
 | `frameworks/symfony/CLAUDE.md` | Symfony/API Platform-specific gotchas — currently just the `routes.yaml` prefix vs. `uriTemplate` behaviour. |
+
+### Skills
+
+Unlike `commands/`, these are not all-or-nothing — each one assumes something about how a
+project runs beyond the universal git+Forgejo+`tea` baseline, and adopting one that doesn't fit
+just produces a skill that stalls or asks for things the project doesn't have. Check the
+"Needs" column before symlinking:
+
+| Skill | Does | Needs |
+|---|---|---|
+| `resolve-pr-conflicts` | Sweeps open PRs for merge conflicts and stale-red CI against `main`, merges and pushes the fix back | Nothing beyond the universal baseline, plus the project's own quality-gate command to prove a resolution (Phase 6 reads it from the same place `/vcs-check` does) |
+| `ask-me-questions` | Harvests open decisions from the tracker and code, puts them to the user as `AskUserQuestion` popups, writes the answers back | Nothing beyond the universal baseline |
+| `issue-triage` | Verifies the whole tracker against the code, orders it into waves, groups related issues, unsticks conflicted PRs, starts the top group as a PR | An actively-used Forgejo tracker (milestones, labels) worth verifying against — a project with a handful of untriaged issues gets less out of this than one running a real backlog. Runs `resolve-pr-conflicts` internally, so needs the same quality-gate hookup. |
+| `triage-loop` | Runs `issue-triage`'s read/verify/order/group, then fans out across as many *disjoint* groups as the machine can carry, offering one work chip each | Everything `issue-triage` needs, plus a workflow that can actually run several worktrees in parallel (a stack-per-worktree setup, or equivalent) — on a machine that can only carry one, this collapses to `issue-triage` with extra measurement overhead |
+
+Each skill states its own project-specific seams inline (frontmatter `allowed-tools` that need
+extending with the project's build/test commands, illustrative script and Makefile-target names
+to swap for whatever the project actually ships) rather than assuming a stack. Read the skill
+before symlinking it, not just this table.
 
 ### Requirements on the consuming project
 
@@ -40,6 +60,8 @@ vs. `docker compose exec <service> ...`; PHPUnit-only vs. PHPUnit+PHPStan+php-cs
 they read the consuming project's own root `CLAUDE.md` for a "Quality gate" table (or
 equivalent — a link to `docs/Topics/Testing.md`/`CI.md`) that names the concrete checks and how
 to run them. Keep that table accurate locally; these commands are only as good as it is.
+`resolve-pr-conflicts` and `issue-triage` read the same table to prove a merge or a started
+group — one table, several consumers.
 
 ## Consuming this in a project
 
@@ -79,6 +101,17 @@ cd .claude/commands
 ln -s ../agent-standards/commands/audit-docs.md audit-docs.md
 ln -s ../agent-standards/commands/vcs-check.md vcs-check.md
 ln -s ../agent-standards/commands/ci-local.md ci-local.md
+```
+
+**Skills (optional, pick per project):** symlink the *directory*, not just `SKILL.md` — Claude
+Code discovers a skill by its containing folder. Only symlink the ones whose "Needs" column
+(above) actually matches this project; symlinking one that doesn't fit costs nothing to try but
+won't do anything useful:
+
+```bash
+cd .claude/skills
+ln -s ../agent-standards/skills/resolve-pr-conflicts resolve-pr-conflicts
+ln -s ../agent-standards/skills/issue-triage issue-triage
 ```
 
 ## Updating
