@@ -294,6 +294,40 @@ re-push — the conflict blocks the merge regardless of CI's outcome, so there i
 sit through it. If the running checks are expensive (e.g. billed CI minutes, a slow `act`
 run), cancel them once the conflict is confirmed rather than letting them finish for nothing.
 
+**`tea pulls <index> --fields ci` is not fully authoritative — it can drop a job's row
+entirely** (a PR read all-green while `CI / E2E (Playwright)` had already failed and simply
+wasn't in the table). It also emits OSC-8 hyperlink escapes around each job's link text, and
+that text itself contains a colon (`https://…`) — a naive `CI / Test.*?:\s*(.+)` regex matches
+the URL's colon, not the job's actual status, and silently returns garbage instead of erroring.
+Strip both ANSI and OSC-8 sequences first
+(`sed 's/\x1b\[[0-9;]*m//g; s/\x1b\]8;id=[0-9]*;[^\x07]*\x07//g; s/\x1b\]8;;\x07//g'` or
+equivalent), then take each job's status from **after the last colon** in its block, not the
+first. Before calling a PR green off `--fields ci` alone, cross-check the commit statuses API,
+which doesn't drop rows:
+
+```bash
+tea api "/repos/{owner}/{repo}/commits/<sha>/statuses" \
+  | jq -r 'sort_by(.created_at) | reverse | group_by(.context) | map(.[0]) | .[] | "\(.status)\t\(.context)"'
+```
+
+(group by context and take the newest — a context accumulates one row per state transition, so
+naive dedup on status+context leaves stale `pending` rows sitting next to the real outcome.)
+
+**Watching CI shouldn't keep the session reading as "busy" for the whole wait.** A backgrounded
+shell loop and a persistent `Monitor` both hold a real process open for as long as they run —
+from the outside that's indistinguishable from active work, even though you're just polling.
+Where that matters (a user watching for the session to go idle between checks), don't poll
+from inside one turn at all: drive the wait through `/loop` in dynamic mode (no fixed interval)
+with **no Monitor armed** — check once in the foreground, then end the turn via
+`ScheduleWakeup`, which re-invokes you later with nothing running in the meantime. Adapt the
+delay each iteration to what was just observed instead of reusing a fixed number: narrow it
+while state is actively moving (a job just finished, another started), widen it when a check
+comes back unchanged from the one before. Fold that "recompute and widen/narrow" instruction
+into the `/loop` prompt text handed back to `ScheduleWakeup` itself — that prompt is what
+re-enters the loop on the next firing, so leaving the instruction out reverts every iteration
+to a fixed guess. `ScheduleWakeup` and `Monitor` are wired into `/loop`'s own resume mechanism;
+calling `ScheduleWakeup` directly outside a `/loop` turn errors for lack of a prompt to resume.
+
 Expectations:
 
 - **Title:** same style as a commit subject — short, imperative, capitalized.
