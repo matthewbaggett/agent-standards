@@ -31,6 +31,7 @@ not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conven
 | `commands/audit-docs.md` | `/audit-docs` — checks docs against the codebase for drift. Fully generic. |
 | `commands/vcs-check.md` | `/vcs-check` — checks branch naming, then runs whatever quality gate the *consuming project's own* `CLAUDE.md` documents. Generic by design — see [Requirements on the consuming project](#requirements-on-the-consuming-project). |
 | `commands/ci-local.md` | `/ci-local` — reproduces the project's CI/CD pipeline locally via `act` (Forgejo Actions semantics, not GitHub's). Generic by design, same requirement. |
+| `hooks/stop-recap.sh` | `Stop` hook — enforces the "Answering style" section by blocking the first attempt to end a turn with an instruction to give a clean, concise recap. Fully generic; needs only `jq`. |
 | `skills/*/SKILL.md` | Four Forgejo-tracker skills extracted from `someones.computer` — see [Skills](#skills) below for what each does and what it needs. |
 | `languages/php/CLAUDE.md` | PHP-specific gotchas — currently just the shared `matthewbaggett/php*` base image's prod-tuned opcache footgun, confirmed independently in all three source repos. |
 | `frameworks/symfony/CLAUDE.md` | Symfony/API Platform-specific gotchas — currently just the `routes.yaml` prefix vs. `uriTemplate` behaviour. |
@@ -102,6 +103,27 @@ cd .claude/commands
 ln -s ../agent-standards/commands/audit-docs.md audit-docs.md
 ln -s ../agent-standards/commands/vcs-check.md vcs-check.md
 ln -s ../agent-standards/commands/ci-local.md ci-local.md
+```
+
+**Stop hook (optional):** symlink the script into `.claude/hooks/`, then wire it up in
+`.claude/settings.json` (there's no auto-discovery for hooks the way there is for commands and
+skills):
+
+```bash
+mkdir -p .claude/hooks
+cd .claude/hooks
+ln -s ../agent-standards/hooks/stop-recap.sh stop-recap.sh
+```
+
+```jsonc
+// .claude/settings.json
+{
+  "hooks": {
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/stop-recap.sh" }] }
+    ]
+  }
+}
 ```
 
 **Skills (optional, pick per project):** symlink the *directory*, not just `SKILL.md` — Claude
