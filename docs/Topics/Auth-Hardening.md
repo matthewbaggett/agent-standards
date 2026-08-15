@@ -262,10 +262,39 @@ Four things the library will not do for you:
    off for exactly the traffic it exists to stop.
 4. **Rate limit the challenge endpoint too.** It is public and it mints signed tokens.
 
-**Do not add a kill switch to skip it in tests.** A bypass flag on a security control is a
-thing that can end up set in production, and a control disabled in every test is one whose
+**No kill switch the unit or functional suite can reach.** A bypass flag on a security control
+is a thing that can end up set in production, and a control disabled in every test is one whose
 wiring nothing proves. Turn the *work factor* down instead (a `maxNumber` of ~100 solves in
-microseconds) and have the suite solve challenges honestly.
+microseconds) and have those suites solve challenges honestly.
+
+**A browser-automation stack is the one exception** — Playwright, Cypress or Selenium driving a
+real browser, not PHPUnit. Three things are true there and nowhere else:
+
+- **The check has nothing to catch.** What proof of work stops is a script that POSTs without
+  executing JavaScript, and the driver executes it. There is no version of that suite in which
+  it could ever have caught anything.
+- **It loses a race rather than costing time.** The driver fills a form and clicks submit in
+  well under a second, while the widget still has to dynamic-import ~110KB through the import
+  map, fetch a challenge and solve it. The hidden input is empty at click time and the server
+  refuses a submission a human would have got through. Turning the work factor down does not
+  fix that — the import and the round trip are what lose the race, so a lower number only makes
+  the flake rarer and harder to read.
+- **`when@test` cannot reach it.** An E2E stack runs the *built image* at `APP_ENV=prod` on
+  purpose, so there is no test environment for such a block to key on. An env var read at
+  runtime is the only mechanism that reaches a compiled prod container.
+
+Build that exception so it cannot become the thing the paragraph above warns about:
+
+| Guardrail | Why |
+|---|---|
+| **Default on, in the committed `.env`** | Every environment that is not that one stack keeps the check by omission; turning it off takes an explicit `ALTCHA_ENABLED=0` in that stack's compose file, next to a comment saying so |
+| **Read in exactly one place** — the verify method every demanding surface already comes through | One branch to audit, rather than one per caller with a chance to miss the second |
+| **The test env does not set it either** | The functional suite goes on solving challenges for real, so the control stays exercised end to end somewhere — which is what the no-kill-switch rule is actually protecting |
+| **The rate limiters stay on in that stack** | They are the layer that actually holds an attacker off, and they cost the suite nothing to satisfy. The asymmetry is the point, not a half-finished job |
+
+None of this generalises past proof of work. It is the one control here whose value against a
+real browser is *zero*, which is what makes dropping it free; anything else asked for the same
+treatment is being asked to stop testing something.
 
 **Render your own hidden input and copy the solution into it**, rather than letting the widget
 name its own. Otherwise the only input carrying the answer exists solely because JavaScript
@@ -278,7 +307,9 @@ the answer is ready before anybody finishes typing.
 
 > **As built:** `src/Service/Altcha/AltchaChallenges.php`,
 > `src/Validator/SolvedAltchaChallengeValidator.php`,
-> `assets/controllers/altcha_controller.js`, `tests/Support/SolvesAltchaChallenges.php`.
+> `assets/controllers/altcha_controller.js`, `tests/Support/SolvesAltchaChallenges.php`; the
+> browser-automation exception and the argument for it in `config/packages/altcha.yaml`,
+> `.env` and `compose.ci.yaml`.
 
 ---
 
@@ -298,7 +329,10 @@ the answer is ready before anybody finishes typing.
 - [ ] Sign-in successes *and* failures are logged with IP and identifier; throttled attempts
       are louder
 - [ ] Session cookie flags pinned explicitly
-- [ ] Proof of work on anonymous forms, single-use, with no bypass flag
+- [ ] Proof of work on anonymous forms, single-use, and solved honestly by the unit and
+      functional suites — no bypass flag those suites can reach
+- [ ] Any browser-automation exception defaults on in the committed `.env`, is opted out in
+      that one stack's config, and is read in a single place
 
 ## Deliberately not here
 
