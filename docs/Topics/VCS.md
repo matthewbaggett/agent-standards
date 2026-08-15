@@ -32,6 +32,9 @@ here is expanded further down; this is the part worth having in front of you.
       `claude/<slug>` gets renamed rather than excused.
 - [ ] **The diff is the task and nothing else.** `git status`, then stash or re-home
       anything that wandered in. One compact change per commit.
+- [ ] **No gitlink moved that you did not mean to move.** A submodule pin can go
+      *backwards* through a clean merge without conflicting — see
+      [Submodule pins go backwards silently](#submodule-pins-go-backwards-silently).
 - [ ] **Classify the diff before deciding what to run** — pipe it through the repo's
       docs-only classifier rather than eyeballing it, and let `false` win any doubt.
 - [ ] **Run the checks the diff earns**, reduced by input and never by hope. The coverage
@@ -228,6 +231,53 @@ git switch -c <type>/<short-description> main
 Name branches `type/short-description` with a `/` separator. Common types: `feature/`,
 `fix/`, `docs/`, `chore/`. Keep the description short and hyphenated
 (e.g. `feature/traefik-http-ingestion`, `fix/org-required-before-app`).
+
+### Submodule pins go backwards silently
+
+**A long-lived branch drags every submodule pin back to where it forked, and the merge does
+not conflict.** Nothing on the branch touched the gitlink, so from git's point of view only
+one side moved — and a 3-way merge takes the side that moved. That side is the branch's,
+which is *older*. No conflict, no marker, one line in a diff nobody reads.
+
+This is not hypothetical: one merge of a long-lived feature branch reverted four gitlinks at
+once, quietly un-shipping three separate standards changes across every repo that consumed
+them. It survived review because a gitlink renders as a single opaque `-Subproject commit` /
+`+Subproject commit` pair, and a reviewer reading a PR about something else has no reason to
+resolve those hashes.
+
+| | |
+|---|---|
+| **When it bites** | Merging `main` into a branch that forked before a pin moved — so, any branch that has been open a while |
+| **Why it's invisible** | Only one side moved the gitlink, so there is nothing to conflict; the diff is two hashes with no dates, subjects or ordering |
+| **Who it hits** | Every consumer of the submodule, not just the PR's author — shared standards and shared clients revert for everyone |
+
+**Check before you commit a merge, not after it lands:**
+
+```bash
+git diff --name-only <base> HEAD -- <each submodule path>     # anything listed is a pin move
+```
+
+**A pin move is only correct when it goes forward.** Prove it rather than eyeballing the
+hashes — inside the submodule, ask whether the new pin descends from the old one:
+
+```bash
+git -C <submodule> merge-base --is-ancestor <old> <new> && echo "forward" || echo "BACKWARDS"
+```
+
+- **Forward** — fine, that is an ordinary bump.
+- **Backwards** — your merge reverted it. Restore the descendant. Fixing a pin your own merge
+  regressed is finishing that merge, not a second change, so it belongs in the same commit.
+- **Diverged** (neither is an ancestor of the other) — that is a real decision about which
+  tree ships, and it is the author's, not yours. Stop and ask.
+
+Two corollaries worth stating outright:
+
+- **Resolving a submodule conflict by picking a side is almost always wrong.** `--ours` silently
+  reverts whatever the other side shipped; `--theirs` silently reverts yours. Establish ancestry
+  first; the descendant is the answer whenever one exists.
+- **Never bundle a pin move with an unrelated change.** A gitlink moving inside a commit about
+  test coverage is invisible in review and unattributable afterwards. Pin bumps are their own
+  commit, ideally their own PR, with the submodule commits they bring named in the body.
 
 ### Session titles mirror the branch
 
@@ -592,6 +642,8 @@ once. A skill that is exempt names the row above that exempts it.
 | Open draft PR (not yet all-green)      | `tea pulls create --base main --draft` (tea ≥ 0.14.2; else `--title 'WIP: <title>'`) |
 | Open a pure-docs PR (no draft)         | `tea pulls create --base main` — see [Pure-docs PRs](#pure-docs-prs-skip-the-draft) |
 | Is this diff docs-only?                | `git diff --name-only main...HEAD \| ./scripts/docs-only-change.sh` (where the repo ships one) |
+| Did a merge move a submodule pin?      | `git diff --name-only <base> HEAD -- <submodule path>` |
+| Is that pin move forward or backwards? | `git -C <submodule> merge-base --is-ancestor <old> <new>` — exit 0 = forward |
 | Mark draft ready (drop `WIP:`)         | `tea pulls edit <index> --ready` (tea ≥ 0.14.2; else `--title '<title>'`) |
 | Show a PR's CI state                   | `tea pulls <index> --fields state,ci`      |
 | Show a PR's CI + merge state           | `tea pulls <index> --fields state,ci,mergeable` |
