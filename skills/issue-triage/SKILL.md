@@ -437,26 +437,44 @@ By *dependency and signal quality*, not by severity alone.
    be verified — a migration before the feature reading the column, auth before anything gated
    behind it, a shared service before whatever calls it. State the dependency explicitly — "B
    needs A" is the reason B is in a later wave, and a reviewer should not have to re-derive it.
-4. **Deferred and gated last** — issues waiting on something you cannot reach from here.
+4. **Deferred and gated goes to `Wave X`, not to the last number.** Postponed work sits
+   *outside* the sequence, not at the end of it. Numbering it — `Wave 4` when there are four
+   waves — reads fine until the backlog earns a fifth, and then every wave added afterwards
+   appears to come *after* the parking lot. `X` never collides, so the numbered waves stay a
+   contiguous run and new ones append without a renumber.
 
-The four-wave shape is generic; the *names* below are illustrative, not a fixed taxonomy — a
-repo's actual backlog domains should replace "dependencies and infra" and "feature work" with
-whatever it's actually building. What's load-bearing is the ordering principle, not the label
-text. Detect milestones already in use with `tea milestones list` and **extend, never
-duplicate** (a second milestone with a near-identical title splits the progress bar):
+The wave shape is generic; the *names* below are illustrative, not a fixed taxonomy — a repo's
+actual backlog domains should replace "dependencies and infra" and "feature work" with whatever
+it's actually building. What's load-bearing is the ordering principle, not the label text.
+Detect milestones already in use with `tea milestones list` and **extend, never duplicate** (a
+second milestone with a near-identical title splits the progress bar):
 
 | Wave (illustrative) | Holds |
 |---|---|
 | Wave 1: Signals and dev environment | Broken/misleading signals, CI and local-stack friction |
 | Wave 2: Dependencies and infra | Real prerequisites — auth, migrations, shared services — that later waves build on |
 | Wave 3: Feature work | Everything gated behind Waves 1–2 |
-| Wave 4: Deferred and gated | Blocked on something external, or deliberately postponed |
+| Wave X: Deferred and gated | Blocked on something external, or deliberately postponed |
 
-Starting fresh on a repo with no milestones? Create this same four-wave shape, named for what
-this repo is actually building:
+**A milestone is an ordering, never a subject.** The temptation, once a programme of work grows
+past a handful of issues, is to give it its own milestone — `Managed services`, `Billing`,
+`Mobile`. Don't: an issue gets exactly one milestone, so a topic-milestone buys visibility for
+the topic by spending the issue's place in the queue, and the whole programme drops out of the
+ordering. someones.computer did this and had to unpick it (2026-08-15) — a third of the tracker
+sat in a `Managed services` milestone, outside every wave, while `--fields labels` said nothing
+about what those issues were.
+
+Subject belongs on a **label**, where it costs nothing and stacks: an issue is then both *what
+it is about* and *when it happens*. So when a cluster feels big enough to deserve its own
+milestone, that is the signal to give it a label and split it across waves by dependency —
+which is what that retirement turned into, three waves deep rather than one bucket wide.
+
+Starting fresh on a repo with no milestones? Create the numbered waves plus the parking lot,
+named for what this repo is actually building, and add waves as the backlog earns them:
 
 ```bash
 tea milestones create -t "Wave 1: Signals and dev environment" -d "Broken signals and dev-env friction — everything that invalidates or slows the work around it"
+tea milestones create -t "Wave X: Deferred and gated" -d "Blocked on something external, or deliberately postponed"
 ```
 
 ### Group what should be worked together
@@ -517,7 +535,9 @@ actually made of; the type and status columns are project-agnostic:
 | Status | `needs-scoping` (title-only/underspecified), `blocked` (waiting on something external), `⏳in-progress` (claimed by a live session — never apply it in bulk here, only to the issues of the group you start in Phase 6) |
 
 `tea labels list` first; create only what's genuinely missing. Reusing a near-match beats
-minting a synonym.
+minting a synonym — but a cluster of four or more issues that no existing area describes has
+earned its own label, and leaving it under a vaguer one is how a whole programme of work
+becomes findable only by reading titles.
 
 ```bash
 tea labels create --name observability --color 1D76DB --description "Logging, metrics, health and anything that reports state"
@@ -525,6 +545,21 @@ tea issues edit 12 14 19 -m "Wave 1: Signals and dev environment"    # multiple 
 tea issues edit 12 -L "bug,observability"                            # -L *adds*, never replaces
 tea issues edit 12 --remove-labels blocked                           # the only way to take one off
 ```
+
+**`-L` takes a comma list, and is not repeatable.** `-L "bug,observability"` applies both;
+`-L bug -L observability` applies only `observability`, silently dropping the rest and exiting
+0 either way. Across many issues the labels API is easier to get right, and is additive the
+same way:
+
+```bash
+tea api -X POST '/repos/{owner}/{repo}/issues/<n>/labels' -d '{"labels":["bug","observability"]}'
+```
+
+**`tea api` expands `{owner}`/`{repo}` from `$PWD`.** Run it from anywhere outside the repo —
+a scratch directory you `cd`'d to because that's where the output was going — and every call
+returns a bare `404 page not found` on *stdout*, which then surfaces downstream as a parse
+error rather than as "you are in the wrong directory". Stay in the repo and redirect the output
+out instead.
 
 **`-L` is `--add-labels`.** It does not replace the set, whatever the label list you pass —
 so listing an issue's intended final labels leaves any extras in place, and the edit reports
