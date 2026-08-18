@@ -204,9 +204,11 @@ time. You skip a run that was going to be one lint, and pay for it with a PR nob
 
 - **It's checked on the pushed head commit** — put the tag on the tip of the push, not an
   earlier commit.
-- **It won't leak into history.** PRs are squash-merged and the *PR title* becomes the
-  permanent subject (see [Pull requests](#pull-requests)), so a `[skip ci]` in a branch
-  commit disappears on merge.
+- **It won't leak into history — on a squash-merge repo.** There the PR title becomes the
+  permanent subject (see [Merge style](#pull-requests)), so a `[skip ci]` in a branch commit
+  disappears on merge. On a repo set to `merge` style, the branch's own commits — `[skip ci]`
+  text included — persist in `main`'s history verbatim; harmless, since the tag only affects
+  whether CI queued on that push, not anything read from history afterwards.
 
 ## Branching
 
@@ -423,9 +425,14 @@ Expectations:
 - **CI must pass.** `.github/workflows/ci.yml` builds the production image, validates
   `composer.json`, lints YAML and Twig, and runs `composer test:coverage` (100% gate) before
   it will push an image or deploy. A red PR won't merge.
-- **Merge style:** PRs are squash-merged and Forgejo appends the PR number to the resulting
-  commit subject (e.g. `Add Traefik ingress planner ... (#20)`). Because history is squashed,
-  the *PR title* becomes the permanent commit subject — make it good.
+- **Merge style:** the convention here is squash — PRs are squash-merged and Forgejo appends
+  the PR number to the resulting commit subject (e.g. `Add Traefik ingress planner ... (#20)`).
+  Because history is squashed, the *PR title* becomes the permanent commit subject — make it
+  good. **This is a per-repo Forgejo setting (`default_merge_style`), not a hard rule** — check
+  a repo's actual setting before assuming squash. `Grey.ooo/Someones.Computer` overrides it to
+  `merge` (a merge commit per PR, no squashing) because it reads better in that repo's git
+  history viewer; there, the PR title only labels the merge commit and does not replace the
+  branch's own commit history.
 - **One compact PR per distinct task.** Aim for the smallest change that fully delivers a
   single task, so review stays small and revertable. Split unrelated changes into separate
   branches/PRs. Before you stage, check `git status` and leave anything that doesn't belong
@@ -442,7 +449,8 @@ not ready for review, and the PR must advertise that it is unfinished.
   rather than ignoring it, so no PR is created at all; there, pass `--title "WIP: <subject>"`
   instead, which is byte-for-byte what the flag does.
 - **Take the `WIP:` off before merge.** Because the PR title becomes the squash-merge subject
-  here, a leftover `WIP:` prefix would leak into permanent history. Once the branch is
+  on repos using that style (see [Merge style](#pull-requests)), a leftover `WIP:` prefix
+  would leak into permanent history there. Once the branch is
   all-green and mergeable, strip it with `tea pulls edit <index> --ready` (also ≥ 0.14.2;
   retitle in full with `--title '<final title>'` on older builds, or use the PR page) — that is
   what marks the draft ready.
