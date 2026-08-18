@@ -28,12 +28,11 @@ scratchpad files (issue bodies staged for `tea`), not for repo source. A decisio
 implies a code change becomes an issue, not a diff.
 
 **Claiming and timing** follow `.claude/agent-standards/docs/Topics/VCS.md` (*Claiming work in
-flight*, *Tracking time*), with the same stopwatch override `/issue-triage` uses — Forgejo
-allows one stopwatch per user instance-wide and several sessions run in parallel here, so
-stamp `date -u +%s > "$SCRATCH/timer-<idx>"` instead and `tea times add <idx> <duration>` at
-the end. What applies here:
+flight*, *Tracking time*) exactly — the `⏳in-progress` label with a claim line naming this
+host and session, a row in `time-ledger.md` opened before the first edit, and
+`tea times add <idx> <duration>` at the end. What applies here:
 
-| Scope | Claim | Timer |
+| Scope | Claim | Ledger row |
 |---|---|---|
 | A sweep of the whole tracker | **No** — a sweep is not work on one index | **No** (VCS.md, *What gets timed*) |
 | `$1` narrowed to one index whose body you rewrite | **Yes**, before the first edit | **Yes**, the whole pass is owed to it |

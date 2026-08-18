@@ -56,41 +56,29 @@ unchanged:
 
 Phases 1–5 stay read-only against the repo: they write to the *tracker*, never to the code.
 
-**Claiming follows the house convention; timing deliberately departs from it.** The
-`⏳in-progress` label, the stale-claim test and the ledger commands live in
+**Claiming and timing both follow the house convention — this skill overrides neither.** The
+`⏳in-progress` label, the claim line naming host and session, the liveness check, the memory
+ledger and the `tea times add` commands all live in
 `.claude/agent-standards/docs/Topics/VCS.md` (*Claiming work in flight*, *Tracking time*) —
-imported into every session by `CLAUDE.md`, so they are already in front of you. What this
-skill overrides is the **stopwatch**:
+imported into every session by `CLAUDE.md`, so they are already in front of you. Two things
+this skill adds on top of them:
 
-> **Don't start Forgejo's stopwatch. Time yourself in the session scratchpad and write the
-> figure to the ledger by hand.** Forgejo allows one stopwatch per user across the whole
-> instance, and several of these passes run in parallel here — so a second session's start
-> silently stops the first and dumps its elapsed time onto whatever index that session had
-> walked away from. A shared timer measures the wrong index more often than the right one; a
-> file in `$SCRATCH` belongs to one session and cannot be clobbered by another.
-
-| Step | Command |
+| Step | What this skill does |
 |---|---|
-| Start — before the first edit, alongside the claim | `date -u +%s > "$SCRATCH/timer-<idx>"` (one file per group, named for its lead index) |
-| Stop | `date -u +%s`, then subtract the stored value and round to whole minutes (floor `1m`) |
-| Log it | `tea times add <idx> 47m` |
+| Claim | Label **and** claim line, together, before the first edit — a pass that runs a dozen worktrees deep is exactly the case the claim line exists for |
+| Open a ledger row | Alongside the claim, one row per unit of work, `index` being the group's lead index |
+| Close it | Whenever you stop working that index — including going into a CI wait — and sum the rows at release |
+| Log it | `tea times add <idx> 47m`, then stamp `logged` on the rows you just added up |
 | Confirm it landed | `tea times list '#<idx>' --total` |
 
-- **The file *is* the timer.** A start time held in your head does not survive a context
-  compaction; one on disk does. One file per unit of work, named after its lead index, in the
-  scratchpad — never in the repo. `$SCRATCH` here means *the session scratchpad path this session was
-  given*; substitute it, it is not an exported variable, and an unset one puts the file at
-  `/timer-<idx>`.
-- **The ledger entry stays mandatory.** It is the deliverable; the stopwatch was only ever the
-  convenient way to fill it. An index left reading zero is the failure this replaces, not a
-  saving.
-- **Report it as measured, not estimated.** VCS.md asks hand-added figures to be flagged, and
-  "measured against a local clock, added with `tea times add`" is a different claim from a
-  number reconstructed at the end. If the start file is missing — session resumed, timer never
-  started — estimate honestly and say *that* instead.
-- **`tea api /user/stopwatches` should print `[]` for the whole pass.** If it shows one left
-  running by an earlier session, stop it: it is accruing time against an index nobody is
-  working.
+- **The ledger row is the timer, and it survives you.** A start time held in your head does not
+  survive a context compaction, and a file in the session scratchpad does not survive the
+  session — a row in `time-ledger.md` in the project's memory directory survives both, which is
+  what lets a later session finish the row if this one dies mid-pass.
+- **The ledger entry stays mandatory.** It is the deliverable. An index left reading zero is
+  the failure this exists to prevent, not a saving.
+- **A row you can't fill from the clock is estimated and said to be** — a pass resumed from a
+  compaction with no open row gets an honest estimate, flagged as one, rather than a gap.
 
 When timing applies at all:
 
@@ -102,8 +90,9 @@ When timing applies at all:
 | A conflicted PR you commit to unsticking | **Both, against the PR index** — stamp before the first `git merge`, log when you push or hand it back. PRs and issues share one index space. |
 
 An issue already carrying `⏳in-progress` belongs to another session: **skip it in Phase 6 and
-pick the next one**, saying so in the report. Take it only if it passes VCS.md's stale-claim
-test, and say that you applied it. In a group, a claimed member drops *out of the group* — work
+pick the next one**, saying so in the report. Take it only if VCS.md's liveness check proves
+the claiming session dead, or — for a claim from a host that isn't yours — its 24h stale-claim
+test passes; say which of the two you applied. In a group, a claimed member drops *out of the group* — work
 the rest — unless it is the group's prerequisite, in which case the whole group waits. **The same
 rule covers a PR** — one carrying the label is another session's resolution in progress; leave it.
 
@@ -727,7 +716,7 @@ What this pass narrows:
 | Budget | If there are more conflicted PRs than the pass can carry, resolve in Phase 3's order and stop when the next one would crowd out starting a group. Unstuck PRs and a started group is the deliverable; a pass that resolved eight merges and started nothing has quietly become a different skill. Whatever is left goes in the Phase 7 chip, named. |
 | Both sides intentional | `/resolve-pr-conflicts` hands these back because it has no dialog. **This skill does** — a conflict whose resolution is a product decision is exactly what `AskUserQuestion` is for. Resolve everything mechanical across *all* the in-scope PRs first and bank the judgement calls; then fire one dialog, recommendation first; then commit and push. Leaving several merges open at once while you do is the normal state (they are separate worktrees), not a mistake. Only if the dialog is declined does it become a hand-back: leave the merge unmade rather than guessing at semantics. |
 | Hand back | A dirty worktree, a diverged branch, a `⏳in-progress` label, or a resolution nobody answered: leave it unmerged, say what the question is, and move on to the next PR. |
-| Claim and time | Per PR index, as the table at the top of this file says — claim and stamp before the first `git merge`, log and release when you push or hand back. PRs and issues share one index space, so these are the same commands. |
+| Claim and time | Per PR index, as the table at the top of this file says — claim and open a ledger row before the first `git merge`, log and release when you push or hand back. PRs and issues share one index space, so these are the same commands. |
 | Board | **One after each PR, pushed or handed back**, not one at the end of them all. Its Build row is the whole result — `✖ conflict, 3 files` becoming `✔` with a run against your merge commit is what "unstuck" means, and a reader watching a sweep of four wants to see it happen three times. |
 | Not yours | Merging the PR, or arming auto-merge on it. You unblocked the review; you are not the review. |
 
@@ -738,12 +727,12 @@ What this pass narrows:
    group of one and competes on the same footing. If the top item *is* `needs-scoping`, scoping
    it — rewriting the body to the shape above, with the answers from Phase 5's dialog — **is**
    the work.
-2. **Claim every member and stamp the start time** — the `⏳in-progress` label on each index
-   (VCS.md, *Claiming work in flight*), and one `date -u +%s > "$SCRATCH/timer-<lead-idx>"` for
-   the group. Both before the branch and before the first edit: a claim staked after the fact
-   prevents nothing, a start time written down when you remember it is a guess rather than a
-   measurement, and an unclaimed member is exactly what another session will pick up and
-   duplicate.
+2. **Claim every member and open the ledger row** — on each index the `⏳in-progress` label
+   *and* the claim line naming this host and session (VCS.md, *Claiming work in flight*), plus
+   one row in `time-ledger.md` for the group, under its lead index. Both before the branch and
+   before the first edit: a claim staked after the fact prevents nothing, a start time written
+   down when you remember it is a guess rather than a measurement, and an unclaimed member is
+   exactly what another session will pick up and duplicate.
 3. Branch off `main` with a conforming name — `<type>/<short-description>` per VCS.md's
    *Branching* section. **Name it for the outcome, not for the indexes** —
    `fix/mailer-transport-missing`, never `fix/issues-12-14-19`:
@@ -794,21 +783,21 @@ What this pass narrows:
    one where no group was started at all — because everything was `blocked`, or because
    unsticking the conflicted PRs took the whole pass. Say which in the report rather than
    silently skipping it; the unstuck merges are that pass's deliverable.
-6. **Log the elapsed time and release every claim when you stop working** — handing back,
-   running out of scope, or hitting a blocker all count. Read the clock, subtract
-   `$SCRATCH/timer-<lead-idx>`, and write the ledger. Discovering the work is blocked *is* work,
-   so it gets logged; the only pass that logs nothing is one where you stamped the file and then
-   did nothing behind it.
+6. **Log the summed minutes and release every claim when you stop working** — handing back,
+   running out of scope, or hitting a blocker all count. Close the open ledger row at the
+   current clock, add up every unlogged row for the group, and write the total. Discovering the
+   work is blocked *is* work, so it gets logged; the only pass that logs nothing is one where
+   you opened a row and then did nothing behind it.
 
    | Group of | Ledger |
    |---|---|
-   | One issue | The whole elapsed time to that index — `tea times add <idx> 47m`. |
-   | Several | **Apportion the one measured total across the members** by the share of the work each accounts for, floor `1m` so no member reads zero, and make the split add up to the total. Say in the report that the figures are apportioned from a single measured total rather than measured individually — a group is worked as one thing, so per-member stopwatches would be fiction either way; an apportioned figure you flagged is honest, an unflagged one is not. |
+   | One issue | The whole summed time to that index — `tea times add <idx> 47m`, then stamp `logged` on the rows. |
+   | Several | **Apportion the one measured total across the members** by the share of the work each accounts for, floor `1m` so no member reads zero, and make the split add up to the total. Say in the report that the figures are apportioned from a single measured total rather than measured individually — a group is worked as one thing, so per-member rows would be fiction either way; an apportioned figure you flagged is honest, an unflagged one is not. |
 
-   The `⏳in-progress` label comes off **every** member on every one of those paths — a released
-   lead with a still-claimed sibling is the exact dead claim the convention exists to prevent —
-   and `tea times list '#<idx>' --total` showing the entry on each is what closes the pass, not a
-   stopwatch you never started.
+   The `⏳in-progress` label **and its claim line** come off **every** member on every one of
+   those paths — a released lead with a still-claimed sibling is the exact dead claim the
+   convention exists to prevent — and `tea times list '#<idx>' --total` showing the entry on
+   each, with no ledger row left open, is what closes the pass.
 
 ## Phase 7 — Offer the next pass
 
@@ -870,9 +859,9 @@ click lands on nothing in between.
 | Promote it once green | `tea pulls edit <index> --title '<title without WIP:>'` |
 | PR CI state | `tea pulls <index> --fields state,ci` |
 | Actions runs | `tea api "repos/{owner}/{repo}/actions/runs"` — the list works, `?limit=` is ignored, `status` is the verdict, match on `prettyref`. Only the **log** endpoints 404 on a token → that is what makes an issue `blocked` |
-| Start timing a group | `date -u +%s > "$SCRATCH/timer-<lead-idx>"` — **not** Forgejo's stopwatch |
+| Start timing a group | Open a `time-ledger.md` row under the lead index, `started` = `date -u +%FT%TZ` |
 | Log the elapsed time | `tea times add <idx> 47m`, then `tea times list '#<idx>' --total` — one entry per group member (Phase 6) |
-| Claims, the stale-claim test | VCS.md, *Claiming work in flight* — not repeated here |
+| Claims, the claim line, the liveness check | VCS.md, *Claiming work in flight* — not repeated here |
 | Board — build state of every PR | `tea pulls list --state open --limit 100 --fields index,title,mergeable,head,ci,labels` |
 | Board — build state of `main` | `tea api "repos/{owner}/{repo}/actions/runs?limit=20"` — `unknown` if it doesn't answer, never blank |
 | Board — progress | `tea milestones list --state all --fields title,items_open,items_closed`, `tea times list --mine --total` |
@@ -908,8 +897,8 @@ Then, in order:
 6. **Blocked** — what's waiting, and on what.
 7. **Started** — the group (every index), the branch name, what the change is, **the PR and
    whether it is still draft with what is left before it isn't**, that every member is claimed
-   with `⏳in-progress`, and the time logged — say whether it was measured from the scratchpad
-   stamp or estimated, and whether it was apportioned across members.
+   with `⏳in-progress` **and a claim line**, and the time logged — say whether it was summed
+   from ledger rows or estimated, and whether it was apportioned across members.
 8. **Asked** — the questions put to the dialog and the answers taken, including any you had to
    answer yourself because the dialog was dismissed. Short: one line each.
 9. **Already claimed** — issues and PRs you passed over because another session holds them, and
