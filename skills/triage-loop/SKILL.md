@@ -27,7 +27,7 @@ to re-run:
 **No commit permission is taken or needed.** `Write` is for scratchpad files staged for `tea`,
 not for repo source. A decision that implies a code change becomes an issue, not a diff.
 
-**Neither claim nor timer.** A fan-out is a sweep across many indexes and works none of them —
+**Neither claim nor ledger row.** A fan-out is a sweep across many indexes and works none of them —
 VCS.md, *What gets timed*. Forty issues must not produce forty ledger entries, and a claim
 staked by a session that is not doing the work is the dead claim the convention exists to
 prevent. **The sessions the chips start claim and time their own indexes**; this one tells them
@@ -196,8 +196,9 @@ they start no work on their own and need no permission.
 > clicks, and the next session would skip real work on the strength of a claim behind which
 > nothing is happening. A chip that is never clicked must leave the tracker exactly as it found
 > it. **Every chip prompt therefore instructs its session to claim on start** and to release on
-> every exit path (VCS.md, *Claiming work in flight*) — that is the sentence that makes the
-> fan-out safe, so it is not optional and not paraphrasable away.
+> every exit path (VCS.md, *Claiming work in flight*) — label *and* claim line, so the claim
+> names the session that is actually doing the work rather than this one. That is the sentence
+> that makes the fan-out safe, so it is not optional and not paraphrasable away.
 
 | Field | Content |
 |---|---|
@@ -230,7 +231,7 @@ this pass has just watched land, or whose territory has been taken by something 
 The name is the point: one fan-out fills the fleet, and the fleet drains as PRs land. Each
 iteration is Phases 1–4 again against a tracker that has moved.
 
-**Re-running is cheap by construction** — the pass takes no claim, holds no timer, starts no
+**Re-running is cheap by construction** — the pass takes no claim, opens no ledger row, starts no
 work, and `/issue-triage`'s Phase 2 rule means every verification stamped by the last iteration
 is trusted rather than repeated. A loop that re-verifies the whole tracker every twenty minutes
 is a misconfigured loop, not a thorough one.

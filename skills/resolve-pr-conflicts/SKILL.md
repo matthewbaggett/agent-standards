@@ -38,59 +38,47 @@ anything else you happen to notice, amending the author's commits, rebasing, or 
 If getting the branch green needs a hand-written change on top of the merge, stop and say so —
 that is the author's call, not yours.
 
-**Claiming follows the house convention; timing deliberately departs from it.** The
-`⏳in-progress` label, the stale-claim test and the ledger commands live in
+**Claiming and timing both follow the house convention — this skill overrides neither.** The
+`⏳in-progress` label, the claim line naming host and session, the liveness check, the memory
+ledger and the `tea times add` commands live in
 `.claude/agent-standards/docs/Topics/VCS.md` (*Claiming work in flight*, *Tracking time*) —
-imported into every session by `CLAUDE.md`, so they are already in front of you. What this
-skill overrides is the **stopwatch**:
-
-> **Don't start Forgejo's stopwatch. Time each PR in the session scratchpad and write the
-> figure to the ledger by hand.** Forgejo allows one stopwatch per user across the whole
-> instance, so any second start silently stops the first and dumps its elapsed time onto
-> whatever index it was left on. A *sweep* is where that bites hardest, because the trap fires
-> against you as well as against other sessions: PR B's start would stop and log PR A's in
-> full, so a resolution you abandoned halfway gets billed for everything you did afterwards. A
-> file in `$SCRATCH` is per-PR and per-session, so neither the next PR in your own sweep nor a
-> parallel session can clobber it.
+imported into every session by `CLAUDE.md`, so they are already in front of you. What a sweep
+adds is that several rows are open at once:
 
 | Step | Command |
 |---|---|
-| Start — before the first `git merge`, alongside the claim | `date -u +%s > "$SCRATCH/timer-<idx>"` |
-| Stop | `date -u +%s`, then subtract the stored value and round to whole minutes (floor `1m`) |
-| Log it | `tea times add <idx> 47m` |
+| Claim — before the first `git merge` | `tea issues edit <idx> -L "⏳in-progress"` and the claim line |
+| Open the ledger row | A row in `time-ledger.md` under that PR's index, `started` = `date -u +%FT%TZ` |
+| Close it | `ended` = the clock when you stop working that PR, `minutes` = the difference, floor `1m` |
+| Log it | `tea times add <idx> 47m`, then stamp `logged` on the rows |
 | Confirm it landed | `tea times list '#<idx>' --total` |
 
-- **The file *is* the timer.** A start time held in your head does not survive a context
-  compaction; one on disk does. One file per PR index, named after it, in the scratchpad —
-  never in the repo. `$SCRATCH` here means *the session scratchpad path this session was
-  given*; substitute it, it is not an exported variable, and an unset one puts the file at
-  `/timer-<idx>`.
-- **Several stamps open at once is the normal state of a sweep**, not a mistake. Nothing is
-  shared between them, so a PR you are still resolving is unaffected by the next one you start.
-- **The ledger entry stays mandatory.** It is the deliverable; the stopwatch was only ever the
-  convenient way to fill it. A PR you resolved that reads zero is the failure this replaces,
-  not a saving.
-- **Report it as measured, not estimated.** VCS.md asks hand-added figures to be flagged, and
-  "measured against a local clock, added with `tea times add`" is a different claim from a
-  number reconstructed at the end. If the start file is missing — session resumed, stamp never
-  written — estimate honestly and say *that* instead.
-- **`tea api /user/stopwatches` should print `[]` for the whole sweep.** If it shows one left
-  running by an earlier session, stop it: it is accruing time against an index nobody is
-  working.
+- **Several open rows at once is the normal state of a sweep**, not a mistake. Rows are keyed
+  by index and nothing is shared between them, so a PR you are still resolving is unaffected by
+  the next one you start — which is exactly what one instance-wide stopwatch could not do.
+- **The row survives the session; a start time in your head does not.** `time-ledger.md` lives
+  in the project's memory directory, so a sweep that dies halfway leaves its open rows behind
+  for the next session to close and log rather than losing the time.
+- **The ledger entry stays mandatory.** It is the deliverable. A PR you resolved that reads
+  zero is the failure this exists to prevent, not a saving.
+- **A row summed from the clock is reported as such; anything else is flagged as an estimate.**
+  If the row is missing — session resumed, row never opened — estimate honestly and say *that*
+  instead of reporting a figure you cannot support.
 
 When timing applies, and how it pairs with the claim:
 
 | Point in the sweep | Timing | Claim |
 |---|---|---|
 | Phase 1's mergeability scan | **None** — a sweep is not work on any one PR (VCS.md, *What gets timed*). | none |
-| A PR you commit to — real conflict confirmed, working tree in hand | **Stamp**, before the first `git merge`. | **Claim** |
+| A PR you commit to — real conflict confirmed, working tree in hand | **Open a row**, before the first `git merge`. | **Claim** |
 | Pushed and commented | **Log it** — `tea times add`. | **Release** |
-| Skipped after stamping (dirty worktree, diverged branch) | **Discard the stamp**, log nothing — you did none of the work. | **Release** |
+| Skipped after opening a row (dirty worktree, diverged branch) | **Delete the row**, log nothing — you did none of the work. | **Release** |
 | Handed back to the author mid-resolution | **Log it.** Deciding it needs the author *is* the work. | **Release** |
 
 **A PR already carrying `⏳in-progress` is not yours to touch** — skip it and report it, the
-same as a dirty worktree. Take it only if it passes VCS.md's stale-claim test, and say that you
-applied it. Release on every exit path.
+same as a dirty worktree. Take it only if VCS.md's liveness check proves the claiming session dead,
+or — for a claim from a host that isn't yours — its 24h stale-claim test passes; say which of
+the two you applied. Release on every exit path.
 
 **Argument `$1` (optional):** a single PR index. Empty means every open PR.
 
@@ -429,12 +417,13 @@ git worktree remove <scratch>/<head>
 
 A claim left behind is the same class of mess as a leftover worktree, and a worse one: it is
 indistinguishable from live work, so the next session skips a PR nobody is touching. An
-unlogged PR is the other half — a scratchpad stamp nobody wrote to the ledger dies with the
-session. The sweep is not over until both are clear:
+unlogged PR is the other half — but a row left open in `time-ledger.md` outlives the session
+that opened it, so read the rows rather than writing the time off. The sweep is not over until both are clear:
 
 ```bash
 tea issues list --state open --fields index,title,labels     # no ⏳in-progress you left behind
 tea times list --mine --total                                # every PR you resolved appears
+# and no ledger row left open, and no claim comment of yours left behind
 ```
 
 Any PR you worked without a stamp gets its time added by hand before the sweep closes, flagged
@@ -465,9 +454,11 @@ as estimated — VCS.md, *Tracking time*.
 | List action runs | `tea api "repos/<o>/<r>/actions/runs?limit=50"` |
 | Jobs of a run | `tea api "repos/<o>/<r>/actions/runs/<run_id>/jobs"` |
 | A job's log | `tea api "repos/<o>/<r>/actions/jobs/<job_id>/logs"` |
-| Start timing a PR | `date -u +%s > "$SCRATCH/timer-<idx>"` — **not** Forgejo's stopwatch |
-| Log the elapsed time | `tea times add <idx> 47m`, then `tea times list '#<idx>' --total` |
-| Claims, the stale-claim test | VCS.md, *Claiming work in flight* — not repeated here |
+| Start timing a PR | Open a `time-ledger.md` row under that index, `started` = `date -u +%FT%TZ` |
+| Log the summed minutes | `tea times add <idx> 47m`, then `tea times list '#<idx>' --total` |
+| The claim line | `⏳ claim host=$(hostname -s) session=$CLAUDE_CODE_SESSION_ID pid=$CLAUDE_PID since=$(date -u +%FT%TZ)` |
+| Read a claim line (full body + id) | `tea api '/repos/{owner}/{repo}/issues/<idx>/comments'` |
+| Claims, the claim line, the liveness check | VCS.md, *Claiming work in flight* — not repeated here |
 | Who is claimed | `tea pulls list --state open --fields index,title,labels` |
 
 ## Output
@@ -495,8 +486,7 @@ Close with:
 - **Claimed elsewhere** — PRs you left alone because another session held `⏳in-progress`, and
   any claim you judged stale and took anyway, with what made you judge it stale.
 - **Time** — what was logged against each PR (`tea times list '#<index>' --total`), and per
-  figure whether it was measured from the scratchpad stamp or estimated because the stamp was
-  missing. Plus confirmation that no claim is still held. A sweep that reports resolutions but
+  figure whether it was summed from ledger rows or estimated because the row was missing. Plus confirmation that no claim is still held. A sweep that reports resolutions but
   leaves a PR reading zero or an `⏳in-progress` label behind isn't finished.
 
 No narration of the phases. The pushed merges are the artefact.

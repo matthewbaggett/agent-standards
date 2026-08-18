@@ -495,7 +495,11 @@ parallel here — several worktrees, several agents, the same tracker — and th
 two of them resolving the same conflict or triaging the same issue, then racing each other's
 pushes.
 
-The claim is the label **`⏳in-progress`**. Create it once per repo if it isn't there:
+**A claim is two things and needs both.** The label **`⏳in-progress`** is what a sweep can
+filter on; the **claim comment** naming the host and session is what makes the claim
+*checkable* rather than merely visible. The label says someone is on it — the comment says
+who, so the next session can ask whether that someone still exists instead of waiting out a
+clock. Create the label once per repo if it isn't there:
 
 ```bash
 tea labels create --name "⏳in-progress" --color FBCA04 \
@@ -514,107 +518,176 @@ tea api -X PATCH '/repos/{owner}/{repo}/labels/<id>' -d '{"name":"⏳in-progress
 
 | Step | Command |
 |---|---|
-| Check before starting | `tea issues list --state open --fields index,title,labels` (or `tea api '/repos/{owner}/{repo}/issues/<idx>'`) |
-| Claim | `tea issues edit <idx> -L "⏳in-progress"` |
-| Release | `tea issues edit <idx> --remove-labels "⏳in-progress"` |
+| Check before starting | `tea issues list --state open --fields index,title,labels`, then read the claim comment (below) on anything labelled |
+| Claim — label | `tea issues edit <idx> -L "⏳in-progress"` |
+| Claim — comment | `tea comments add <idx> "<the claim line>"` — see below |
+| Release — comment | `tea comments delete <comment-id>` |
+| Release — label | `tea issues edit <idx> --remove-labels "⏳in-progress"` |
 
-- **A running stopwatch is not a claim.** `tea api /user/stopwatches` reports *your* timers
-  only — there is no endpoint that shows someone else's. The label is the only signal another
-  session can see, which is why it's the label that gates the work and the timer that measures
-  it. Claim and start the timer together; release and stop it together.
-- **An index already carrying the label is not yours to start.** Skip it and say so in the
-  report. A claim is **stale**, and yours to take, only when both of these hold — check, don't
-  judge:
+### The claim line
+
+One comment, one line, four fields, posted as the label goes on and deleted as it comes off:
+
+```bash
+tea comments add <idx> "⏳ claim host=$(hostname -s) session=${CLAUDE_CODE_SESSION_ID:-?} pid=${CLAUDE_PID:-?} since=$(date -u +%FT%TZ)"
+```
+
+```text
+⏳ claim host=MatthewcBookNeo session=c1953e1f-84db-48cc-85c2-997b43e05f7d pid=75701 since=2026-08-18T10:21Z
+```
+
+- **Always all four fields**, in that order, on the first line of the comment — a reader parses
+  them positionally. A field you genuinely can't fill is `?`, never omitted: an absent `pid=`
+  and a `pid=?` are the same claim to a human and different strings to `grep`.
+- **`host` is `hostname -s`, not the pretty name.** `scutil --get ComputerName` returns
+  `Matthew’s MacBook Neo` — spaces and a curly apostrophe, in a field that gets split on
+  whitespace.
+- **`session` and `pid` come from the environment, not from a guess** —
+  `$CLAUDE_CODE_SESSION_ID` and `$CLAUDE_PID` are exported into every session's shell. They are
+  what make the claim checkable; a claim line carrying `session=?` is a claim nobody can verify,
+  so it falls back to the 24h rule like a foreign host's.
+- **A subagent is not a separate claimant.** An `Agent` dispatched from a session inherits its
+  `$CLAUDE_CODE_SESSION_ID` and `$CLAUDE_PID`, so every claim a fan-out writes names the one
+  session — which is right, because the workers die with it and one liveness check answers for
+  all of them. Don't invent per-worker identifiers.
+- **Read claims through the API, never `tea comments list`.** The listing truncates each body
+  at ~80 characters with an ellipsis — in *every* output format including `-o json` — which
+  lands mid-claim-line and silently eats `since=`, usually `pid=` too. The API returns bodies
+  whole, and the id you need to delete on release:
 
   ```bash
-  tea api '/repos/{owner}/{repo}/issues/<idx>/timeline'   # label, comment, commit, *_tracking events
+  tea api '/repos/{owner}/{repo}/issues/<idx>/comments' \
+    | jq -r '.[] | select(.body | startswith("⏳ claim")) | "\(.id)\t\(.body)"'
+  ```
+
+- **One live claim line per index.** Finding two means a session died without releasing —
+  resolve it by the liveness check below, then delete the dead one rather than adding a third.
+
+### Is the claiming session still alive?
+
+A claim line naming **this** host is verifiable, and proof beats the clock: a session that is
+demonstrably gone is not holding anything, whatever the timestamps say.
+
+| The claim says | What you can check | Verdict |
+|---|---|---|
+| A host that isn't yours | Nothing — there is no cross-host signal | Unverifiable: fall back to the 24h rule below |
+| This host, transcript written within the last 30 min | `stat` on the session transcript | **Live.** Skip the index and say so |
+| This host, transcript stale **and** the pid gone or not a `claude` | `stat` + `ps` | **Dead.** Take it, and say what proved it |
+| This host, `session=?` or `pid=?` | Not enough to identify it | Unverifiable: 24h rule |
+
+```bash
+find ~/.claude/projects -maxdepth 2 -name "<session>.jsonl" \
+  -exec stat -f '%Sm %N' {} \;      # BSD/macOS; GNU: -exec stat -c '%y %n' {} \;
+ps -p <pid> -o command=             # empty, or a command that isn't claude, = gone
+```
+
+- **The transcript is the liveness signal; the pid is the corroboration.** A live session
+  appends to `~/.claude/projects/<slugified-cwd>/<session-id>.jsonl` on every message and tool
+  result, so its mtime tracks activity to the second. A pid on its own does not: pids are
+  reused after a reboot, and the desktop app runs several `claude` processes that are not the
+  session. Both signals must agree before you take a claim — a stale transcript with the pid
+  still alive is a session that is *stuck*, which is someone's problem to look at, not yours to
+  overwrite.
+- **The transcript path is found, not constructed.** The slug is the session's cwd, so a
+  worktree session's transcript is not under the project's own directory — `find` for the
+  session id rather than deriving a path from the repo you happen to be in.
+- **A claim from a host that isn't yours is stale, and yours to take, only when both of these
+  hold** — check, don't judge:
+
+  ```bash
+  tea api '/repos/{owner}/{repo}/issues/<idx>/timeline'   # label, comment, commit events
   ```
 
   1. The `label` event that applied `⏳in-progress` is **more than 24h old**, and
-  2. **nothing on the index is newer than it** — no commit, push, comment, or
-     `start_tracking`/`stop_tracking` entry.
+  2. **nothing on the index is newer than it** — no commit, push, or comment.
 
   Say you took it and which of the two you checked; don't silently steal it. One rule, one
   wording — a skill that repeats it in its own words is the bug this section exists to prevent.
+- **Taking a claim takes its open ledger row with it.** A session that died holding an index
+  left time unlogged as well as a label — close its row and log the minutes before you start
+  your own, see [Tracking time](#tracking-time).
 - **Release on every exit path**, not just success. Blocked, handed back, skipped after a
-  closer look: the label comes off, or the next session treats a dead claim as live work.
+  closer look: the comment goes, the label comes off, or the next session treats a dead claim
+  as live work.
 - **`-L` adds, `--remove-labels` removes, and there is no combined form** — claiming and
   releasing are separate commands, and `tea issues edit` prints the issue body rather than the
   label set, so its output is not confirmation. Re-read the index to check.
 - **Never mark a claim in the title.** PR titles become the permanent squash-merge subject
   (see [Pull requests](#pull-requests)), so a marker left in one leaks into history exactly the
-  way a stray `WIP:` does. The emoji lives *in the label name*, where it is just as visible in
-  the UI and on `--fields labels`, and cannot end up in a commit message.
+  way a stray `WIP:` does. The emoji lives *in the label name* and in a comment, both of which
+  are just as visible in the UI and cannot end up in a commit message.
 
-PRs take the same label through the same `tea issues edit` command — PR and issue indexes
-share one space.
+PRs take the same label and the same claim line through the same commands — PR and issue
+indexes share one space.
 
 ## Tracking time
 
-**Work done on an issue or PR is logged against it.** Forgejo gives every index a stopwatch and
-a tracked-time ledger, enabled per repo via the internal tracker
-(`internal_tracker.enable_time_tracker` on `GET /repos/{owner}/{repo}`). Start the stopwatch
-when you start working an index, stop it when you stop — a git log says what changed, not what
-it cost, and unlogged time is unrecoverable after the fact.
+**Work done on an issue or PR is logged against it, and the figure comes from a ledger you
+keep yourself.** Note the clock when you start on an index and when you stop, keep the rows in
+memory, add the minutes up, and write the total once with `tea times add`. A git log says what
+changed, not what it cost, and unlogged time is unrecoverable after the fact.
 
-`tea` covers the ledger but has **no stopwatch verb**, so start/stop go through `tea api`. It
-expands `{owner}`/`{repo}` from the repo in `$PWD`; quote the endpoint so the shell leaves the
-braces alone.
+**Forgejo's stopwatch is not used here.** There is one stopwatch per user for the whole
+instance, so with a dozen worktree sessions running at once, starting a timer anywhere
+silently stopped and logged whichever timer was already running — dumping one session's
+elapsed time, in full, onto an index it had walked away from. `tea api /user/stopwatches`
+reports only your own timers, so nothing could see the collision coming and nothing could
+detect it afterwards. A ledger you keep per session has no shared state to collide over.
+
+### The ledger
+
+`time-ledger.md`, in the memory directory named in your system prompt. That directory is keyed
+to the project rather than the checkout, so every worktree session of the project appends to
+one file — which is what lets a surviving session finish a dead one's row. Give it ordinary
+memory frontmatter (`type: project`) and one pointer line in `MEMORY.md`; unlike every other
+memory file it is state rather than a fact, so it is appended to, never rewritten.
+
+```markdown
+| index | host | session | started | ended | minutes | logged |
+|---|---|---|---|---|---|---|
+| 862 | MatthewcBookNeo | c1953e1f | 2026-08-18T09:14Z | 2026-08-18T10:41Z | 87 | 862-87m |
+| 862 | MatthewcBookNeo | c1953e1f | 2026-08-18T11:02Z |  |  |  |
+```
+
+- **`session` is the first block of `$CLAUDE_CODE_SESSION_ID`** — enough to match a claim line
+  against a row, short enough to keep the table readable.
+- **Open a row before the first read or edit of the index**, with `started` and nothing else.
+  `date -u +%FT%TZ` is the timestamp; UTC throughout, so rows from different machines sort.
+- **Close it when you stop working *that index*, and that includes going into a wait.** Time
+  spent watching CI, or sitting on a question to the user, is not working time — close the row,
+  open a fresh one when work resumes. Many short rows summed at release is the accurate answer;
+  one row spanning a two-hour CI wait is not.
+- **`logged` is empty until the minutes reach Forgejo**, then it carries the `tea times add`
+  you ran (`862-87m`). It is the only guard against double-logging, and `tea times add` is
+  additive — running it twice on the same rows quietly doubles the index's total.
+- **An open row at the end of a session is a defect**, the same way a still-running stopwatch
+  was. Closing the ledger is part of finishing, like a clean `git status`.
+
+### Logging it
+
+On release, sum every unlogged row for the index and write the total once:
 
 | Task | Command |
 |---|---|
-| Start a timer | `tea api -X POST '/repos/{owner}/{repo}/issues/<idx>/stopwatch/start'` |
-| Stop it (**logs** the elapsed time) | `tea api -X POST '/repos/{owner}/{repo}/issues/<idx>/stopwatch/stop'` |
-| Cancel it (**discards** it) | `tea api -X DELETE '/repos/{owner}/{repo}/issues/<idx>/stopwatch/delete'` |
-| What is running right now | `tea api /user/stopwatches` — `[]` when nothing is |
-| Log time by hand | `tea times add <idx> 1h25m` |
-| Read one index's ledger | `tea times list '#<idx>' --total` |
+| The clock, in UTC | `date -u +%FT%TZ` |
+| Log the total (h/m/s; a bare `90m` or `45s` is fine) | `tea times add <idx> 1h25m` |
+| Confirm it landed | `tea times list '#<idx>' --total` |
 | Read your own, everywhere | `tea times list --mine --total` |
 
-Five things the endpoints will not warn you about:
-
-- **One stopwatch per user, instance-wide.** Starting a second one anywhere — another index,
-  another repo — silently **stops and logs** the first. The elapsed time lands on the index you
-  walked away from, in full, whether or not you were still working on it. You cannot run two in
-  parallel, and the timer you started is not necessarily the one running: `tea api
-  /user/stopwatches` is the only source of truth.
-- **`stop` records, `delete` discards.** Finishing is a `stop`; abandoning (a skipped PR, an
-  issue that turned out to be blocked) is a `delete`. The wrong one either invents time you
-  didn't spend or silently bins time you did.
-- **Starting a timer on the index that already has yours running returns `409`.** That is not a
-  failure to react to — it means the timer you wanted is already running.
-- **PRs share the issue index space.** A PR's timer is `/issues/<pr-index>/stopwatch/start`;
-  there is no `/pulls/` form.
-- **Start and stop both write to the index's timeline**, so timing is visible activity. Time
-  the *work*, not the reading — a triage sweep that opens forty issues must not start forty
-  timers and spray forty pairs of timeline entries to prove it.
-
-Don't leave one running. `tea api /user/stopwatches` printing `[]` is part of finishing, the
-same as a clean `git status`.
-
-**If the stopwatch can't be used, log the time by hand — the ledger is the deliverable, the
-stopwatch is only the convenient way to fill it.** A timer is unavailable more often than you'd
-think: the work was already underway when you picked it up, a previous session died holding it,
-you were timing a different index and couldn't stop it, the endpoint refused
-(`allow_only_contributors_to_track_time`), or you simply forgot. None of those are reasons to
-leave an index reading zero.
-
-```bash
-tea times add <idx> 1h25m          # h/m/s; also accepts a bare 90m or 45s
-tea times list '#<idx>' --total    # confirm it landed
-```
-
-Estimate honestly and say in your report that the figure was added by hand rather than
-measured — a rounded number you flagged is worth far more than a gap, and far more than a
-precise-looking one nobody can trust. If you're mid-task and the timer is blocked, log the time
-as you go rather than reconstructing the whole session from memory at the end.
+- **PRs share the issue index space** — `tea times add <pr-index>` is the same command.
+- **Round to the minute and don't dress it up.** These are ledger figures, not measurements
+  off a timer; a rounded number is fine, a suspiciously precise one is worse than useless.
+- **A wrong figure is fixed by deleting the entry and re-adding it** — `tea times` cannot
+  subtract.
+- **A row you inherit is logged as the dead session's, not as yours.** When you take a claim
+  from a session that died mid-work, its transcript mtime *is* the time it stopped: close the
+  open row at that timestamp, log those minutes to the index, and only then open your own row.
+  The work happened; the session that did it just isn't around to write it down.
 
 ### What gets timed, and what doesn't
 
-**A timer belongs to an index, so work that isn't about one index doesn't get one.** The test
-is not "was this effort real" — it is "is there a single index this time is *owed* to". Every
-start and stop writes to that index's timeline, so timing a sweep sprays the record it exists
-to keep.
+**A row belongs to an index, so work that isn't about one index doesn't get one.** The test is
+not "was this effort real" — it is "is there a single index this time is *owed* to".
 
 | Kind of work | Timed |
 |---|---|
@@ -624,8 +697,8 @@ to keep.
 | Work that names no index at all — `/vcs-check`, `/ci-local`, `/audit-docs` | **No.** They gate or audit the repo, not an index. `/audit-docs` reports findings; the issues someone files from them are timed when someone *works* them |
 
 A skill that works one index at a time is covered by this section and states only *when* it
-starts and stops — the endpoints, the verbs and the traps stay here, so a correction lands
-once. A skill that is exempt names the row above that exempts it.
+opens and closes a row — the ledger, the commands and the traps stay here, so a correction
+lands once. A skill that is exempt names the row above that exempts it.
 
 ## Quick reference
 
@@ -648,11 +721,12 @@ once. A skill that is exempt names the row above that exempts it.
 | Show a PR's CI state                   | `tea pulls <index> --fields state,ci`      |
 | Show a PR's CI + merge state           | `tea pulls <index> --fields state,ci,mergeable` |
 | Reproduce CI locally                   | `/ci-local` (`act`)                        |
-| Start a timer (issue **or** PR index)  | `tea api -X POST '/repos/{owner}/{repo}/issues/<idx>/stopwatch/start'` |
-| Stop a timer, logging the time         | `tea api -X POST '/repos/{owner}/{repo}/issues/<idx>/stopwatch/stop'` |
-| Cancel a timer, discarding it          | `tea api -X DELETE '/repos/{owner}/{repo}/issues/<idx>/stopwatch/delete'` |
-| Is a timer running?                    | `tea api /user/stopwatches`                |
-| Log time without a timer               | `tea times add <idx> 1h25m`                |
-| Claim an index (issue **or** PR)       | `tea issues edit <idx> -L "⏳in-progress"` |
-| Release it                             | `tea issues edit <idx> --remove-labels "⏳in-progress"` |
-| Is a claim stale?                      | `tea api '/repos/{owner}/{repo}/issues/<idx>/timeline'` — see [Claiming work in flight](#claiming-work-in-flight) |
+| Open a ledger row (note the clock)     | `date -u +%FT%TZ` — see [Tracking time](#tracking-time) |
+| Log an index's summed minutes          | `tea times add <idx> 1h25m`                |
+| Confirm the time landed                | `tea times list '#<idx>' --total`          |
+| Claim an index (issue **or** PR)       | `tea issues edit <idx> -L "⏳in-progress"` + a claim comment |
+| The claim line                         | `⏳ claim host=$(hostname -s) session=$CLAUDE_CODE_SESSION_ID pid=$CLAUDE_PID since=$(date -u +%FT%TZ)` |
+| Read claims (full bodies + ids)        | `tea api '/repos/{owner}/{repo}/issues/<idx>/comments'` |
+| Release it                             | `tea comments delete <id>` then `tea issues edit <idx> --remove-labels "⏳in-progress"` |
+| Is the claiming session still alive?   | `find ~/.claude/projects -maxdepth 2 -name '<session>.jsonl'` + `ps -p <pid>` — see [Claiming work in flight](#is-the-claiming-session-still-alive) |
+| Is a foreign host's claim stale?       | `tea api '/repos/{owner}/{repo}/issues/<idx>/timeline'` — see [Claiming work in flight](#claiming-work-in-flight) |
