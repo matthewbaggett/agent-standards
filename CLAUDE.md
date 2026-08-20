@@ -17,6 +17,19 @@ summarising what you just did. Prose over bullet-lists of self-evident steps; a 
 sentence over a paragraph. Depth is fine when the task genuinely needs it, but default to
 brevity and let the user ask for more.
 
+## Asking a decision — offer buttons, with a recap
+
+When a choice is genuinely the user's to make — which of two approaches, confirming a
+side-effectful or irreversible action, picking between options — put it as a button question
+(the `AskUserQuestion` control, or whatever the harness offers) rather than burying a yes/no
+in prose. Lead each with a one-line **recap of what's being decided**, so the button labels
+aren't the only context, and keep the labels short ("Yes, proceed" / "No, skip").
+
+This does not lower the bar for *whether* to ask: where there's an obvious default, take it,
+say so, and move on — don't manufacture a prompt. It changes how the legitimate decisions are
+surfaced, not how many there are. The confirmations the safety rules already require before an
+irreversible action are exactly the ones to render this way.
+
 ## Documentation style — compact and information-dense
 
 The same preference applies to the docs themselves (`CLAUDE.md`, `docs/**`): information
