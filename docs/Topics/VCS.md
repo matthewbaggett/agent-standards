@@ -9,9 +9,13 @@ push to it, comment on it, or open issues/PRs against it.
 
 ## Ground rules (hard constraints)
 
-- **Never commit without explicit permission.** Do not run `git commit` (or `git push`)
-  until the author of the change has explicitly asked for it. Staging and writing a commit
-  message on request is fine; committing on your own initiative is not.
+- **Commit/push permission follows the active [working agreement
+  mode](#working-agreement-mode).** In the default **ask-permission mode**, do not run
+  `git commit` or `git push` until the author of the change has explicitly asked for it —
+  staging and drafting a commit message on request is fine, committing on your own
+  initiative is not. In **PR mode**, intermediate commits, pushes, opening the draft PR, and
+  updating it are automatic within the scope of the task; nothing else in this document is
+  relaxed.
 - **No AI attribution in commit messages.** Do not add `Co-Authored-By: Claude`,
   "Generated with Claude Code", or any similar trailer or line. Commit messages describe the
   change, nothing else.
@@ -22,6 +26,43 @@ push to it, comment on it, or open issues/PRs against it.
   instead, not a reason to make an exception.
 - **Don't commit secrets.** `.env` carries dev defaults; real secrets belong in `.env.local`
   or the deploy host's `prod.env`, never in a tracked file.
+
+## Working agreement mode
+
+Every repo runs in one of two modes, and the mode decides how much of the commit → push →
+PR path happens without stopping to ask first. **Ask-permission mode is the default.** A
+repo opts into PR mode by saying so in its own `CLAUDE.md` — that's a repo-specific choice,
+not something this shared file decides, so it lives in the consuming repo's prose (or a
+table, per this file's own [documentation-style
+convention](CLAUDE.md#documentation-style--compact-and-information-dense)), not here. No
+declaration means ask-permission mode.
+
+| | Ask-permission mode (default) | PR mode |
+|---|---|---|
+| Intermediate commits | Ask before every `git commit` | Automatic |
+| Pushing the branch | Ask before every `git push` | Automatic, once there's something to share |
+| Opening the PR | Ask | Automatic — opened as **draft** (see [Work in progress](#work-in-progress--mark-wip-until-all-green-and-mergeable)) |
+| Watching CI, fixing red checks | As directed | Autonomous — watch to green, fix failures, push fixes |
+| Updating the PR | Ask before any push | Automatic — **update, never force-push**, over what's there |
+| Marking the PR ready (dropping `WIP:`) | Ask | Automatic, once all-green *and* mergeable hold together |
+| Merging | Ask, or offer automerge on small/low-risk PRs | Same as ask-permission mode — the mode does not automate merging |
+
+**PR mode relaxes exactly one thing: per-action confirmation on commit, push, opening the
+draft, updating it, and marking it ready.** Everything else in this document still applies in
+full — branch naming, commit message style, the quality gate, screenshot/video evidence,
+claiming work in flight, the `--no-verify`/force-push prohibitions, and the automerge-offer
+rule. The task itself ("work this as a PR") is the standing permission for those five steps;
+it is not a blanket permission for anything else.
+
+**Force-push is off the table in both modes, always.** "Update the PR" means new commits on
+top of what's already pushed — never `git push --force` to rewrite history a reviewer or CI
+has already seen. PR mode automates *that* it pushes, not *how*.
+
+**Merging is never automated by the mode.** Reaching all-green-and-mergeable in PR mode
+authorizes marking the PR ready, not merging it — merge still follows the existing rule:
+offer automerge via a button on small, low-risk PRs, and always get a human merge on anything
+substantial (a multi-file feature, a migration, anything touching auth/security/billing),
+mode or no mode.
 
 ## Before you commit
 
@@ -55,8 +96,9 @@ here is expanded further down; this is the part worth having in front of you.
 - [ ] **The message describes the change** — imperative, capitalized, ≤72 characters, no
       AI-attribution trailers, and a body for the *why* when it is not obvious.
       Multi-line bodies go in a file and are passed with `-F`.
-- [ ] **You have explicit permission to commit.** Staging and drafting a message on
-      request is fine; committing on your own initiative is not.
+- [ ] **You have permission to commit** — asked for directly (ask-permission mode, the
+      default), or standing for the task because it's being worked in PR mode. See
+      [Working agreement mode](#working-agreement-mode).
 
 There is no phpstan or php-cs-fixer in this project. The quality gate is the test suite at
 100% coverage plus the lints CI runs — all must pass:
@@ -443,6 +485,11 @@ Expectations:
 **A branch is WIP until local checks, CI, and mergeability are all green.** Until then it is
 not ready for review, and the PR must advertise that it is unfinished.
 
+**In [PR mode](#working-agreement-mode), opening the draft, watching it to green, and
+stripping `WIP:` once it's all-green and mergeable are all automatic** — the steps below still
+happen, they just don't wait for a per-step ask. Ask-permission mode runs the same steps on
+request.
+
 - **Open unfinished work as a draft.** `tea pulls create --draft` prepends `WIP:` to the
   title, and Forgejo treats a `WIP:`-prefixed PR as a draft that cannot be merged.
   **Needs tea ≥ 0.14.2** — older builds fail with `flag provided but not defined: -draft`
@@ -717,8 +764,9 @@ lands once. A skill that is exempt names the row above that exempts it.
 | Title a session                        | `#<issue>`/`PR#<idx>` + branch — see [Session titles](#session-titles-mirror-the-branch) |
 | Stage a file                           | `git add path/to/file`                     |
 | Review staged diff                     | `git diff --staged`                        |
-| Commit (**with permission only**)      | `git commit`                               |
-| Push branch (**with permission only**) | `git push -u origin fix/thing`             |
+| Which mode is active?                  | Check the repo's `CLAUDE.md` — see [Working agreement mode](#working-agreement-mode) |
+| Commit (permission per [mode](#working-agreement-mode)) | `git commit` |
+| Push branch (permission per [mode](#working-agreement-mode)) | `git push -u origin fix/thing` |
 | Open PR                                | `tea pulls create --base main`             |
 | Open draft PR (not yet all-green)      | `tea pulls create --base main --draft` (tea ≥ 0.14.2; else `--title 'WIP: <title>'`) |
 | Open a pure-docs PR (no draft)         | `tea pulls create --base main` — see [Pure-docs PRs](#pure-docs-prs-skip-the-draft) |

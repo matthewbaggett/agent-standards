@@ -8,6 +8,11 @@
 > **Forgejo (`git.grey.ooo`) is canonical; GitHub is a read-only mirror.** Always use `tea`
 > for issues/PRs/CI status — never `gh`, not even read-only. See
 > [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints).
+>
+> **Commit/push permission depends on the repo's [working agreement
+> mode](docs/Topics/VCS.md#working-agreement-mode)** — ask-permission mode (the default) asks
+> before every commit and push; PR mode automates them for the task's own PR. Check the
+> consuming repo's `CLAUDE.md` for which one applies.
 
 ## Answering style — clear, concise, short
 
