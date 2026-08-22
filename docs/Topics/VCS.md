@@ -45,6 +45,7 @@ declaration means ask-permission mode.
 | Watching CI, fixing red checks | As directed | Autonomous — watch to green, fix failures, push fixes |
 | Updating the PR | Ask before any push | Automatic — **update, never force-push**, over what's there |
 | Marking the PR ready (dropping `WIP:`) | Ask | Automatic, once all-green *and* mergeable hold together |
+| Returning a ready PR to draft for rework | Ask | Automatic, the moment rework (not a quick fix) is identified — see [Sending a PR back to draft](#sending-a-ready-pr-back-to-draft--rework-isnt-a-quick-fix) |
 | Merging | Ask, or offer automerge on small/low-risk PRs | Same as ask-permission mode — the mode does not automate merging |
 
 **PR mode relaxes exactly one thing: per-action confirmation on commit, push, opening the
@@ -517,6 +518,27 @@ request.
     branch-protection rule blocking it — `tea pulls <index> --fields state,mergeable` or the PR
     page. Check it alongside CI, not as an afterthought once CI is already green.
 
+### Sending a ready PR back to draft — rework isn't a quick fix
+
+**Marking a PR ready is not one-way.** When review, CI, or a second look turns up something
+that needs genuine rework rather than a small patch, put the `WIP:` prefix back on rather than
+leaving the PR sitting "ready" while it's actually not.
+
+- **Rework, not a quick fix:** a reviewer requests a design or approach change, a bug surfaces
+  that needs more than a one-line patch, a coverage gap needs new test scaffolding, or your own
+  re-check finds something the original pass missed. Contrast a red check that's an obvious,
+  small fix (a typo, a flaky test, a lint) — fix that and keep going, no need to re-draft over
+  it.
+- **How:** `tea pulls edit <index> --title 'WIP: <title>'` — the same mechanism as opening
+  draft in the first place, since a Forgejo draft here *is* the `WIP:` prefix, not a distinct
+  API field (see [tea --draft caveats](#work-in-progress--mark-wip-until-all-green-and-mergeable)).
+  There is no separate "un-ready" call.
+- **Why it matters:** a PR sitting "ready" while it actually needs another pass invites a
+  reviewer to re-review work that isn't finished, and "all-green and mergeable" doesn't
+  distinguish "waiting on CI" from "waiting on a rewrite" — the `WIP:` prefix does.
+- **Strip it again once the rework is done and all-green/mergeable hold** — same criteria and
+  same command as the first time the PR left draft.
+
 ### Pure-docs PRs skip the draft
 
 **A pull request whose diff is documentation and nothing else opens ready, not draft.**
@@ -774,6 +796,7 @@ lands once. A skill that is exempt names the row above that exempts it.
 | Did a merge move a submodule pin?      | `git diff --name-only <base> HEAD -- <submodule path>` |
 | Is that pin move forward or backwards? | `git -C <submodule> merge-base --is-ancestor <old> <new>` — exit 0 = forward |
 | Mark draft ready (drop `WIP:`)         | `tea pulls edit <index> --ready` (tea ≥ 0.14.2; else `--title '<title>'`) |
+| Send a ready PR back to draft for rework | `tea pulls edit <index> --title 'WIP: <title>'` — see [Sending a PR back to draft](#sending-a-ready-pr-back-to-draft--rework-isnt-a-quick-fix) |
 | Show a PR's CI state                   | `tea pulls <index> --fields state,ci`      |
 | Show a PR's CI + merge state           | `tea pulls <index> --fields state,ci,mergeable` |
 | Reproduce CI locally                   | `/ci-local` (`act`)                        |
