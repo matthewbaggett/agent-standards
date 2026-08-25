@@ -408,6 +408,21 @@ tea api "/repos/{owner}/{repo}/commits/<sha>/statuses" \
 (group by context and take the newest — a context accumulates one row per state transition, so
 naive dedup on status+context leaves stale `pending` rows sitting next to the real outcome.)
 
+**Re-running one red job doesn't need a new commit, or even the whole run.** Neither the API
+nor `tea` can trigger a re-run at all on this Forgejo (`POST .../actions/runs/{id}/rerun` and
+`.../rerun-failed-jobs` both 404; `tea actions runs` has no rerun verb) — but the run's own page
+does, at two granularities. `Re-run all jobs` (top right) restarts the whole pipeline; less
+obviously, **every job in the left-hand list carries its own small circular-arrow icon**,
+revealed on hover just before its duration — click it to re-run *only that job*, and every job
+downstream of it (e.g. `Ship` behind `E2E`) re-evaluates once it finishes, without re-running
+everything that already passed. Both land on a fresh `.../jobs/{n}/attempt/{k}` URL, which is
+how you confirm it actually fired. This needs a page that is actually authenticated —
+Claude-in-Chrome, not the in-app Browser pane, which has no session on a private Forgejo and
+silently renders "Page not found" instead of the run. Diagnose before re-running rather than
+reflexively retrying: read the failing step's log first (expand it in the DOM; there is no log
+endpoint to fetch it from — `/actions/jobs/{id}/logs` and friends all 404 too) so a genuine
+regression doesn't get waved off as a flake.
+
 **Watching CI shouldn't keep the session reading as "busy" for the whole wait.** A backgrounded
 shell loop and a persistent `Monitor` both hold a real process open for as long as they run —
 from the outside that's indistinguishable from active work, even though you're just polling.
