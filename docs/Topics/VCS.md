@@ -423,20 +423,12 @@ reflexively retrying: read the failing step's log first (expand it in the DOM; t
 endpoint to fetch it from — `/actions/jobs/{id}/logs` and friends all 404 too) so a genuine
 regression doesn't get waved off as a flake.
 
-**Watching CI shouldn't keep the session reading as "busy" for the whole wait.** A backgrounded
-shell loop and a persistent `Monitor` both hold a real process open for as long as they run —
-from the outside that's indistinguishable from active work, even though you're just polling.
-Where that matters (a user watching for the session to go idle between checks), don't poll
-from inside one turn at all: drive the wait through `/loop` in dynamic mode (no fixed interval)
-with **no Monitor armed** — check once in the foreground, then end the turn via
-`ScheduleWakeup`, which re-invokes you later with nothing running in the meantime. Adapt the
-delay each iteration to what was just observed instead of reusing a fixed number: narrow it
-while state is actively moving (a job just finished, another started), widen it when a check
-comes back unchanged from the one before. Fold that "recompute and widen/narrow" instruction
-into the `/loop` prompt text handed back to `ScheduleWakeup` itself — that prompt is what
-re-enters the loop on the next firing, so leaving the instruction out reverts every iteration
-to a fixed guess. `ScheduleWakeup` and `Monitor` are wired into `/loop`'s own resume mechanism;
-calling `ScheduleWakeup` directly outside a `/loop` turn errors for lack of a prompt to resume.
+**Watch CI with `Monitor`, not `ScheduleWakeup`.** Stream the wait in the same turn rather than
+ending it and re-entering later via `/loop` — the session reading as "busy" while it waits is
+the accepted cost of keeping the wait in one place, with one continuous log of what was
+checked and when, rather than split across wakeups. Poll at a cadence that matches what you're
+actually waiting for (a build that takes ~8 minutes doesn't need 60s checks), and stop the
+monitor as soon as the run resolves.
 
 Expectations:
 
@@ -495,6 +487,14 @@ Expectations:
   single task, so review stays small and revertable. Split unrelated changes into separate
   branches/PRs. Before you stage, check `git status` and leave anything that doesn't belong
   to the task at hand out of the commit (stash it, or move it to its own branch).
+- **A multi-phase feature is still one task, and stays one PR.** Breaking a feature's own
+  implementation phases (e.g. schema, then service, then UI) into separate PRs multiplies
+  review overhead and leaves the feature broken on `main` between merges, for no benefit most
+  of the time — intermediate *commits* are the right place to mark phase boundaries, not
+  intermediate PRs. Split into more than one PR only when a concrete reason forces it: a phase
+  needs independent review sign-off or timing, a phase must ship and deploy before the next is
+  safe to start, or the combined diff has grown too large to review as one unit. "It's tidier
+  this way" is not a reason.
 
 ## Work in progress — mark WIP until all-green and mergeable
 
