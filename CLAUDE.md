@@ -35,6 +35,25 @@ say so, and move on — don't manufacture a prompt. It changes how the legitimat
 surfaced, not how many there are. The confirmations the safety rules already require before an
 irreversible action are exactly the ones to render this way.
 
+## Editing files — use the file tools, not a script
+
+**Edit and create files with the harness's own file tools** (`Read`, `Write`, `Edit`), not by
+shelling out to a script that rewrites them — no `python - <<'PY'` doing string replacement,
+no `sed -i`, no `cat > file <<'EOF'` to overwrite something that already exists.
+
+The file tools exist for this and are better at it in ways that compound:
+
+| | |
+|---|---|
+| **The diff is visible** | An `Edit` shows exactly what changed. A script's edit shows only that a script ran, so a reviewer — and the user watching — cannot see what it did to the file |
+| **It fails loudly** | `Edit` refuses when the old text isn't found or isn't unique. A `sed -i` pattern that matches nothing exits 0 and silently changes nothing; one that matches twice changes both |
+| **It cannot half-finish** | A heredoc that hits a quoting problem can leave a file truncated. Apostrophes, backticks, `$(...)` and `${}` in the content all bite, and the content here is usually prose or code full of them |
+| **Read-before-write is enforced** | `Edit` requires the file to have been read first, which is the check that stops a confident edit to something whose current contents were assumed |
+
+**What is still shell work:** files on another host or inside a container (the file tools only
+reach the local filesystem), and genuinely generated artefacts a script owns end to end. Say so
+when that's why. Everything in the repo you're working in is a file-tool job.
+
 ## Documentation style — compact and information-dense
 
 The same preference applies to the docs themselves (`CLAUDE.md`, `docs/**`): information
