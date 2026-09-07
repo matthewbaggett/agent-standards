@@ -2,7 +2,7 @@
 name: triage-loop
 description: Triage the tracker the way /issue-triage does, then fan out instead of starting one group — measure how many worktree stacks this machine can actually carry, pick that many groups that don't touch each other's files, and offer one work chip each; re-run to top the fleet back up as work lands
 argument-hint: "[n]  optional: cap the number of chips, overriding the measured capacity"
-allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(date *), Read, Grep, Glob, Write, AskUserQuestion, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task
+allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(date *), Read, Grep, Glob, Write, Skill, AskUserQuestion, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message
 ---
 
 `/issue-triage` reads the tracker, orders it, starts the top group and hands everything else
@@ -44,6 +44,10 @@ it still offers 1. Empty means take the measurement.
 
 ## Phase 1 — Index the tracker
 
+**Note this session's own id first** (`mcp__ccd_session_mgmt__get_session`, `session_id: "self"`)
+— every chip's prompt in Phase 4 carries it as the callback address, and there is no later point
+where it is cheaper to fetch.
+
 **Run `/issue-triage`'s Phases 1–5 unchanged, and do not restate them here.** Gather (issues,
 comments, open PRs with mergeability), verify each claim against the code, order into waves,
 group what should be worked together, apply milestones and labels, write back what you learned.
@@ -63,9 +67,21 @@ Three outputs of that pass are this skill's inputs, and it cannot run without th
 pass. It is the same board — build, work, progress — and the Work table matters more here than
 anywhere else, because a fan-out's whole risk is two sessions on one index.
 
-**Stop here and say so if nothing is groupable.** A tracker whose every open issue is `blocked`,
-`needs-scoping` or claimed has no fan-out in it, and offering chips over it would spend real
-worktrees on re-reading. That is a result; report it.
+**Before reporting a dead end, clear the questions that are causing it.** `/issue-triage` Phase 5
+already asked the four `needs-scoping` questions that most change the approach and left the rest
+under `## What is *not* established` — a fan-out has more reason to clear that backlog than a
+single-lane pass does, because every answer can unblock a whole extra chip rather than just move
+the one group already being started. If `needs-scoping` or an open question is the reason fewer
+groups are available than the machine could carry, run `/ask-me-questions needs-scoping`
+(`.claude/skills/ask-me-questions/SKILL.md`) before giving up on this pass. If invoking it mid-phase
+isn't practical, approximate it inline — the same popup questions through `AskUserQuestion`,
+written back into the issue the way that skill does, `needs-scoping` removed once answered — then
+re-run this phase's grouping over what just got answered.
+
+**Stop here and say so if nothing is groupable even after that.** A tracker whose every open
+issue is `blocked`, or still `needs-scoping` with nobody able to answer right now, has no fan-out
+in it, and offering chips over it would spend real worktrees on re-reading. That is a result;
+report it.
 
 ## Phase 2 — Measure what the machine can carry
 
@@ -185,6 +201,10 @@ Three rules the greedy walk does not encode:
   (`fix/mailer-transport-missing`, never `fix/issues-12-14-19`). Two sessions picking their own
   names independently is how you get near-duplicates, and the loop needs a name to recognise its
   own work by on the next iteration.
+- **Name each chip's session title too**, per VCS.md's *Session titles mirror the branch* —
+  `#<lead-index> <branch>` until a PR exists, `PR#<index> <branch>` after. A dozen worktree chips
+  in one sidebar are indistinguishable without this, and it is cheap only if the chip titles
+  itself on start rather than the user renaming a dozen sessions by hand afterward.
 
 ## Phase 4 — Offer the chips
 
@@ -217,6 +237,16 @@ Each prompt carries, and a chip missing any of these will re-derive it at the us
   sets explicitly. This is the only defence against two clicked chips colliding, and neither
   session can see the other's prompt.
 - **Claim on start, release on every exit path.** Verbatim, per the callout above.
+- **Title itself on start, and again once the PR opens.**
+  `mcp__ccd_session_mgmt__set_session_title` with `session_id: "self"` — `#<idx> <branch>` first,
+  `PR#<idx> <branch>` once `tea pulls create` returns an index. This is the naming Phase 3
+  assigned, applied to the session the same way the branch name is applied to the checkout.
+- **The callback session id** (captured in Phase 1) **and when to message it.** On finishing —
+  draft PR opened, blocked, or handed back — `mcp__ccd_session_mgmt__send_message` that id with
+  the outcome and the index(es) it closes, so the session that spawned this chip can re-measure
+  and top up without waiting out a full `/loop` interval. Unavailable in unattended sessions
+  (scheduled-task runs, remote-dispatched) — those fall back to the timer, which is why Phase 5
+  still recounts from the tracker rather than trusting messages alone.
 - **Finish as a draft PR**, `Closes #<idx>` per line, and time logged to each member
   (`/issue-triage` Phase 6, step 6 has the apportionment rule).
 - **That sibling chips are running in parallel**, so a conflict with `main` is expected and
@@ -236,11 +266,38 @@ work, and `/issue-triage`'s Phase 2 rule means every verification stamped by the
 is trusted rather than repeated. A loop that re-verifies the whole tracker every twenty minutes
 is a misconfigured loop, not a thorough one.
 
+**A chip's completion message is a trigger, not just an FYI — and so is the harness's own
+"background task has ended" notification.** Two different signals arrive as a chip finishes,
+and both mean the same thing: *keep the work train going*.
+
+| Signal | What it means | What to do |
+|---|---|---|
+| The chip's own `send_message` callback (Phase 4) | The session said what happened — landed, blocked, or handed back | Read the outcome, then run the steps below |
+| The harness's "background task has ended" notification | The worktree session closed, whether or not it managed to message first | Treat exactly like a completion message — it is one, even with no text attached |
+
+**Do not just acknowledge either signal and stop — run the steps below before ending your turn**,
+in the same response that received the signal. A one-line "noted, will recount on the next tick"
+is the failure mode this rule exists to close off: the whole point of messaging back is to
+*avoid* waiting on the `/loop` interval, and a session sitting idle for the rest of the interval
+with capacity free and backlog waiting is exactly the outcome the fan-out is supposed to prevent.
+The `/loop` interval is still the fallback — for chips that couldn't message (crashed, unattended)
+and as a backstop against a message that never arrives — which is why the recount below still
+reads the tracker rather than trusting messages alone, but it is a fallback, not the primary
+mechanism: a live signal always pre-empts waiting for it.
+
+**A landed chip is capacity freed, not work still owed** — don't recreate a chip for an index a
+completion signal just closed. What the recount is actually checking is whether *something else*
+in the backlog can now use the freed slot: a group deferred earlier for lack of capacity, a group
+that was blocked on the just-landed work, or the same territory reopened if the chip was handed
+back rather than landed.
+
 Per iteration:
 
 1. **Board first** — build, work, progress, `Δ` against the previous iteration.
 2. **Recount.** What landed? What is still open? Which chips were clicked, and which are still
-   sitting there unclicked?
+   sitting there unclicked? Cross-check against any completion messages received since the last
+   pass, but don't stop at them — a chip that never got to message (crashed, unattended, declined
+   to) still shows up here as a tracker change.
 3. **Reclaim.** Check whatever this project uses to list reapable stacks; if landed stacks are
    idle, say so and offer to reap them.
 4. **Re-measure** (Phase 2). Capacity moves as stacks come up and go away.
@@ -269,6 +326,10 @@ before anything could have landed produces an identical board and no chips.
 | Leaked networks (a ceiling below RAM, Compose-specific) | `docker network ls` — zero-container entries left over from removed stacks |
 | Unstick a PR a chip's work conflicted with | `/resolve-pr-conflicts <index>` |
 | Run this on a timer | `/loop 30m /triage-loop` |
+| Get this session's own id (for chip callbacks) | `mcp__ccd_session_mgmt__get_session` (`session_id: "self"`) |
+| A chip: title itself | `mcp__ccd_session_mgmt__set_session_title` (`session_id: "self"`) |
+| A chip: message the callback session on finishing | `mcp__ccd_session_mgmt__send_message` |
+| Clear a scoping backlog that's blocking groupability | `/ask-me-questions needs-scoping` |
 
 ## Output
 
