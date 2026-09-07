@@ -54,14 +54,19 @@ The file tools exist for this and are better at it in ways that compound:
 reach the local filesystem), and genuinely generated artefacts a script owns end to end. Say so
 when that's why. Everything in the repo you're working in is a file-tool job.
 
-## Documentation style — compact and information-dense
+## Documentation style — Simplified Technical English, and dense
 
-The same preference applies to the docs themselves (`CLAUDE.md`, `docs/**`): information
-density beats prose volume. Reach for tables and lists wherever facts are enumerable
-(endpoints, env vars, commands, mappings). Cut filler and history that doesn't change what
-the reader does next; keep the *why* only where it prevents a repeat mistake. State exact
-paths, class names, and config values on purpose — keep claims concrete and verifiable, and
-update them when the code moves (see `/audit-docs`).
+Write `CLAUDE.md` and `docs/**` in ASD-STE100 Simplified Technical English. Use short
+sentences. Put one instruction, or one fact, in each sentence. Use active voice. Use plain,
+consistent words. See [ASD-STE100.md](docs/Topics/ASD-STE100.md) for the full rules, a
+word-substitution table, and worked before/after examples.
+
+Still reach for tables and lists wherever facts are enumerable (endpoints, env vars, commands,
+mappings) — information density beats prose volume, and Simplified Technical English agrees: a
+list is easier to scan than a paragraph. Cut filler and history that doesn't change what the
+reader does next; keep the *why* only where it prevents a repeat mistake. State exact paths,
+class names, and config values on purpose — keep claims concrete and verifiable, and update
+them when the code moves (see `/audit-docs`).
 
 ## Seeing changes through — don't stop at "looks done"
 

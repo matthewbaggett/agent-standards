@@ -4,6 +4,10 @@ How this project's docs are organised, so both humans and agents know where a gi
 should live and where to look for it. Optional to adopt — import it only if the project
 actually structures its docs this way; it assumes a `docs/Topics/` directory exists.
 
+This file covers *where* a fact lives. For *how the prose itself should read*, see
+[ASD-STE100.md](ASD-STE100.md) — that one applies everywhere, not just to projects using this
+structure.
+
 ## Root `CLAUDE.md` is an index, not the source
 
 **Before working on any topic, read the relevant file in `docs/Topics/`.** The root
