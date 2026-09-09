@@ -33,6 +33,7 @@ not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conven
 | `commands/vcs-check.md` | `/vcs-check` — checks branch naming, then runs whatever quality gate the *consuming project's own* `CLAUDE.md` documents. Generic by design — see [Requirements on the consuming project](#requirements-on-the-consuming-project). |
 | `commands/ci-local.md` | `/ci-local` — reproduces the project's CI/CD pipeline locally via `act` (Forgejo Actions semantics, not GitHub's). Generic by design, same requirement. |
 | `hooks/stop-recap.sh` | `Stop` hook — enforces the "Answering style" section by blocking the first attempt to end a turn with an instruction to give a clean, concise recap. Fully generic; needs only `jq`. |
+| `hooks/check-wiring.sh` | `SessionStart` hook — checks that this submodule is populated and that the project's symlinks into it resolve, because an empty submodule breaks both silently. **Copy it into the project, do not symlink it** — see [Session-start wiring check](#session-start-wiring-check-recommended). Fully generic; no dependencies. |
 | `skills/*/SKILL.md` | Four Forgejo-tracker skills extracted from `someones.computer` — see [Skills](#skills) below for what each does and what it needs. |
 | `languages/php/CLAUDE.md` | PHP-specific gotchas — currently just the shared `matthewbaggett/php*` base image's prod-tuned opcache footgun, confirmed independently in all three source repos. |
 | `frameworks/symfony/CLAUDE.md` | Symfony/API Platform-specific gotchas — currently just the `routes.yaml` prefix vs. `uriTemplate` behaviour. |
@@ -73,6 +74,16 @@ Add as a submodule, conventionally at `.claude/agent-standards`:
 ```bash
 git submodule add https://git.grey.ooo/Grey.ooo/agent-standards.git .claude/agent-standards
 ```
+
+> **Every clone and every worktree must initialise the submodule.** Run
+> `git submodule update --init --recursive`. If you do not, `.claude/agent-standards/` is
+> empty. The `@` imports then resolve to nothing, and each symlink in the sections below
+> dangles. Claude Code shows no error for this. The session runs without the working
+> agreement, and nobody sees why.
+>
+> Submodules are per-worktree. An `--init` in the main checkout does not populate a worktree
+> that you make later with `git worktree add`. The opposite is also true. Add the
+> [session-start wiring check](#session-start-wiring-check-recommended) to catch it.
 
 **Root `CLAUDE.md`:** replace the project's own "Answering style" / "Documentation style"
 prose with an import line, and keep project-specific tables (stack, paths, quality-gate
@@ -126,6 +137,46 @@ ln -s ../agent-standards/hooks/stop-recap.sh stop-recap.sh
   }
 }
 ```
+
+### Session-start wiring check (recommended)
+
+`hooks/check-wiring.sh` tests two things: the submodule has content, and every symlink in
+`.claude/commands`, `.claude/hooks` and `.claude/skills` resolves. It prints nothing when the
+wiring is good. It prints a warning and the fix when the wiring is broken. It always exits 0.
+
+**Copy this one. Do not symlink it.** Every other file here is symlinked, but this script
+reports on the submodule being absent. A script inside the submodule does not exist in that
+state, so it can never run. Each project keeps its own copy:
+
+```bash
+cp .claude/agent-standards/hooks/check-wiring.sh .claude/check-wiring.sh
+chmod +x .claude/check-wiring.sh
+```
+
+Register it as a `SessionStart` hook. A `SessionStart` hook writes its stdout into the session
+as context, so the warning reaches Claude at the point it matters:
+
+```jsonc
+// .claude/settings.json
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command",
+        "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/check-wiring.sh", "timeout": 15 }] }
+    ]
+  }
+}
+```
+
+Also tell the project's own root `CLAUDE.md` to run it. The hook needs
+`.claude/settings.json`, and that file is easy to forget or to block. `CLAUDE.md` always
+loads, so a line there is the backstop:
+
+> **First action in any session: run `.claude/check-wiring.sh`.** Silence means the wiring is
+> good. Output means the shared working agreement is not loaded. Fix it before you start work.
+
+The script is a copy, so it can go stale. When you change
+`agent-standards/hooks/check-wiring.sh`, copy it to each consuming project again.
 
 **Skills (optional, pick per project):** symlink the *directory*, not just `SKILL.md` — Claude
 Code discovers a skill by its containing folder. Only symlink the ones whose "Needs" column
