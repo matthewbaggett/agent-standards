@@ -35,6 +35,26 @@ say so, and move on — don't manufacture a prompt. It changes how the legitimat
 surfaced, not how many there are. The confirmations the safety rules already require before an
 irreversible action are exactly the ones to render this way.
 
+## Showing progress — a task list, not a prose plan
+
+**Multi-step work gets a visible task list.** Open one with the harness's task tool before the
+first edit, with one row for each step you intend to take. Move a row to in-progress as you
+start it, and to complete as you finish it. Add a row when the work uncovers a step you did not
+plan.
+
+The user reads the list to see where the work is. A paragraph describing the plan cannot do
+that: it goes stale the moment the plan moves, and it never says which step is running *now*.
+
+| | |
+|---|---|
+| **When** | Three steps or more. A single edit does not need one |
+| **The list is the plan of record** | Keep it current as the work moves. A finished step still showing pending is worse than no list |
+| **It runs while the work runs** | A summary written at the end is not a substitute. The point is visibility *during*, not a report after |
+| **Replanning is an edit to the rows** | When the approach changes, change the list. Do not leave the old plan standing and explain the divergence in prose |
+
+This is not licence to narrate. The list carries the steps, so the prose around it stays as
+short as [Answering style](#answering-style--clear-concise-short) asks.
+
 ## Editing files — use the file tools, not a script
 
 **Edit and create files with the harness's own file tools** (`Read`, `Write`, `Edit`), not by
