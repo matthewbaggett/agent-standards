@@ -53,7 +53,9 @@ that: it goes stale the moment the plan moves, and it never says which step is r
 | **Replanning is an edit to the rows** | When the approach changes, change the list. Do not leave the old plan standing and explain the divergence in prose |
 
 This is not licence to narrate. The list carries the steps, so the prose around it stays as
-short as [Answering style](#answering-style--clear-concise-short) asks.
+short as [Answering style](#answering-style--clear-concise-short) asks. Draw the list as a
+picture when the reader must take in every row at once. See [Showing
+state](#showing-state--a-picture-not-only-words).
 
 ## Editing files — use the file tools, not a script
 
@@ -133,3 +135,39 @@ only when asked:
   prose to trace correctly, draw it instead: a Mermaid diagram in a doc/PR body, or an
   Artifact for something interactive. This applies to explaining existing code just as much
   as to proposing new structure.
+
+These three rules cover proof of one change. The state of a whole system is a different job.
+See [Showing state](#showing-state--a-picture-not-only-words).
+
+## Showing state — a picture, not only words
+
+**A system with many parts gets a rendered picture.** A reader learns the state of many parts
+faster from a picture than from a paragraph. Render the picture with the harness's visual tool,
+or with whatever the harness offers. Keep the reply short.
+
+This rule is about state. The [rule above](#show-dont-just-tell--screenshots-playthroughs-diagrams)
+is about proof. Proof is evidence of one change. State is the condition of a whole system. The
+two rules do not replace each other.
+
+Draw a picture when the content has a shape:
+
+- A list of tasks, with the state of each task and what blocks it.
+- A status sweep across many hosts, stacks, or services.
+- A graph of what depends on what.
+- A value before a change, beside the same value after it.
+
+| | |
+|---|---|
+| **The picture holds the shape. The reply holds the words** | A picture full of paragraphs is a document, not a picture |
+| **Open with the counts that matter** | How many items are done. How many items are blocked |
+| **Let the reader act from the picture** | Make each item start the next step |
+| **Name the date and time of the state** | A picture is a snapshot. It is not a live view |
+| **Draw the picture again when the state changes** | Do not leave an old picture on screen |
+| **Do not draw a picture for one fact** | One fact is a sentence |
+
+The last two rules come from a real fault. A tracking document said that six build steps were
+not started. The platform had run for days. Nobody saw the drift.
+
+The task list is the state of record. Keep it current first. See [Showing
+progress](#showing-progress--a-task-list-not-a-prose-plan). The picture is how a person reads
+that state.
