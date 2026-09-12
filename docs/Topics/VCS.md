@@ -380,14 +380,68 @@ conflict with `main`, a newly-required review, or a branch-protection rule, so c
 assuming the other is how a PR reports "done" while it's actually stuck. Watch both together
 for as long as either is unresolved, re-checking mergeable state after CI resolves rather than
 only before, and treat a regression in either — a new conflict, a requested review, a check
-going red again — as still in progress, not a blip to wave off.
+going red again — as still in progress, not a blip to wave off. A conflict found this way is
+not a finding to report: it is work to do, immediately — see
+[Fix your own conflicts](#fix-your-own-conflicts--proactively-not-when-someone-points-at-them).
 
-**A merge conflict makes the run moot — don't wait it out.** If `tea pulls <index>
---fields state,ci` (or the PR page) shows a merge conflict against `main` while a build is
-still running, that build cannot merge no matter how it finishes. Rebase/resolve first, then
-re-push — the conflict blocks the merge regardless of CI's outcome, so there is no reason to
-sit through it. If the running checks are expensive (e.g. billed CI minutes, a slow `act`
-run), cancel them once the conflict is confirmed rather than letting them finish for nothing.
+### Fix your own conflicts — proactively, not when someone points at them
+
+**A conflict on a PR you opened is yours, and it is fixed the moment you see it.** Not raised,
+not noted for later, not waited out: `main` moves under open branches constantly, and a branch
+that sits conflicted is one more thing for a human to notice and chase.
+
+**A merge conflict makes the run moot — don't wait it out.** A build that cannot merge no
+matter how it finishes is not worth sitting through. Resolve first, push, let CI re-run on the
+new head. If the running checks are expensive (billed CI minutes, a slow `act` run), cancel
+them once the conflict is confirmed rather than letting them finish for nothing.
+
+The loop, whenever you are watching a PR at all:
+
+1. **Read conflicts on every poll, beside CI** — not once at the start. A branch that was clean
+   when you armed the watcher conflicts the moment anything lands on `main`.
+2. **On a conflict: `git fetch origin main`, `git merge origin/main`, resolve, push.** Merge,
+   never rebase, and never `--force`: the branch has been pushed and CI has seen it. In PR mode
+   this is automatic — it is the task's own PR. In ask-permission mode, resolve locally and ask
+   once to push, rather than leaving it conflicted while you wait.
+3. **Re-check after the push.** The API needs a moment to recompute, and a resolution that
+   silently reverted something (see *Submodule pins go backwards silently*) is worse than the
+   conflict was.
+
+#### `mergeable: false` is not the same as "conflicted"
+
+**A draft PR reports `mergeable: false` because it is a draft.** So does a conflicted one, and
+so does one waiting on a required review — one field, three causes, and the usual mistake is to
+explain the first `false` away with whichever cause is already on your mind. Ask the API which
+it is instead of reasoning about it:
+
+```bash
+tea api '/repos/{owner}/{repo}/pulls/<index>' | jq '{draft, mergeable, conflicted_files}'
+```
+
+| Reads | Means |
+|---|---|
+| `draft: true`, `conflicted_files: null` | The `WIP:` flag, nothing more. Not conflicted. |
+| `conflicted_files: [...]` | A real conflict, in exactly those files. Act now. |
+| `draft: false`, `mergeable: false`, `conflicted_files: null` | Neither — a required review or a protection rule. Say which, don't merge-and-hope. |
+
+**Watch the PR's live head, not a sha you captured when you armed the watcher.** A poll loop
+holding `sha=$(git rev-parse HEAD)` keeps reading statuses for a commit you replaced when you
+pushed the resolution — it reports `pending` forever, on a run that will never move again.
+Re-read `.head.sha` from the PR every iteration.
+
+#### The pin conflict a bot will hand you
+
+**When a dependency bot is bumping submodule pins, both sides moving the same gitlink is the
+conflict you get, not a file conflict.** Your branch bumps a pin; the bot's PR bumps the same
+pin; whichever lands first conflicts the other.
+
+- **The descendant wins, and it is proven rather than assumed** — see *Submodule pins go
+  backwards silently* for the `merge-base --is-ancestor` check and the three verdicts.
+- **Check it forward against both sides**: the pin `main` now carries, *and* the pin your branch
+  forked from. A resolution that is forward from one and backwards from the other is the silent
+  revert that section exists to prevent.
+- Git often resolves this for you by fast-forwarding the submodule. It saying so in the merge
+  output is not the check — run the check.
 
 **`tea pulls <index> --fields ci` is not fully authoritative — it can drop a job's row
 entirely** (a PR read all-green while `CI / E2E (Playwright)` had already failed and simply
@@ -814,6 +868,8 @@ lands once. A skill that is exempt names the row above that exempts it.
 | Send a ready PR back to draft for rework | `tea pulls edit <index> --title 'WIP: <title>'` — see [Sending a PR back to draft](#sending-a-ready-pr-back-to-draft--rework-isnt-a-quick-fix) |
 | Show a PR's CI state                   | `tea pulls <index> --fields state,ci`      |
 | Show a PR's CI + merge state           | `tea pulls <index> --fields state,ci,mergeable` |
+| Why is it unmergeable — draft, conflict, or review? | `tea api '/repos/{owner}/{repo}/pulls/<index>' \| jq '{draft, mergeable, conflicted_files}'` |
+| Fix your own conflict                  | `git fetch origin main && git merge origin/main`, resolve, push — see [Fix your own conflicts](#fix-your-own-conflicts--proactively-not-when-someone-points-at-them) |
 | Reproduce CI locally                   | `/ci-local` (`act`)                        |
 | Open a ledger row (note the clock)     | `date -u +%FT%TZ` — see [Tracking time](#tracking-time) |
 | Log an index's summed minutes          | `tea times add <idx> 1h25m`                |
