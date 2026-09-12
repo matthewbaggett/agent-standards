@@ -98,9 +98,23 @@ literal everywhere in this file.
 
 ## Phase 1 — Assess everyone waiting
 
-**Note this session's own id first** (`mcp__ccd_session_mgmt__get_session`, `session_id: "self"`)
-— every admission card in Phase 4 carries it as the handover address, and there is no later
-point where it is cheaper to fetch.
+**Note this session's own working directory first** — every admission card in Phase 4 carries it
+as the handover address, because **a session cannot learn its own id.** `get_session` and
+`set_session_title` both refuse `session_id: "self"`, and `list_sessions` excludes the caller,
+so no call returns it. (`archive_session` *does* take `"self"` — it is the exception, not the
+rule.)
+
+**`$CLAUDE_CODE_SESSION_ID` is not the answer, and it looks like it is.** That is the
+*transcript* id — the `<uuid>.jsonl` filename under `~/.claude/projects/`, and the id a VCS.md
+claim line carries. The session-management tools use a different id, in a different namespace,
+and **no prefix converts between them**: one observed bed had transcript id `249fa7e8…` and
+session id `local_65b26b93…` at the same moment. A card carrying the transcript id sends every
+worker's handover to an address that does not resolve, and the nurse waits out the `/loop`
+interval for reports that were already sent.
+
+**So address the nurse by its worktree, which is unambiguous and self-describing.** Take `pwd`
+now, and have each card tell its worker to run `list_sessions` and pick the entry whose `cwd`
+matches. Both fields are in every listing, so the worker needs nothing else.
 
 **Run `/issue-triage`'s Phases 1–5 unchanged, and do not restate them here.** Gather (issues,
 comments, open PRs with mergeability), verify each claim against the code, order into waves,
@@ -317,16 +331,25 @@ clicked, so they start no treatment on their own and need no permission.
 
 The notes tell an attended session three more things:
 
-- **Title itself on start, and again once the PR opens.**
-  `mcp__ccd_session_mgmt__set_session_title` with `session_id: "self"` — `#<idx> <branch>` first,
-  `PR#<idx> <branch>` once `tea pulls create` returns an index. This is the naming Phase 3
-  assigned, applied to the session the same way the branch name is applied to the checkout.
-- **The handover address** (this session's id, captured in Phase 1) **and when to use it.** On
-  finishing — draft PR opened, blocked, or handed back — `mcp__ccd_session_mgmt__send_message`
-  that id with the outcome and the index(es) it closes, so the triage nurse can re-count the beds
-  and top the ward up without waiting out a full `/loop` interval. Unavailable in unattended
-  sessions (scheduled-task runs, remote-dispatched) — those fall back to the timer, which is why
-  Phase 5 still recounts from the tracker rather than trusting handovers alone.
+- **That it cannot title itself, so it should not try.** `set_session_title` refuses
+  `session_id: "self"`. **The nurse titles the beds, from outside** — `#<idx> <branch>` at
+  admission and `PR#<idx> <branch>` once a PR exists, which is the naming Phase 3 assigned.
+  Re-title on every ward round as PRs open: a worker that opens one has no way to reflect that
+  in its own title, so the round is the only place it can happen. Say this in the notes, or
+  every worker spends a call discovering the refusal.
+- **The handover address, as a worktree path rather than an id** (Phase 1 says why), **and when
+  to use it.** On finishing — draft PR opened, blocked, or handed back — the worker runs
+  `list_sessions`, picks the entry whose `cwd` is the nurse's worktree, and
+  `mcp__ccd_session_mgmt__send_message`s it the outcome and the index(es) it closes. That is
+  what lets the nurse re-count the beds without waiting out a full `/loop` interval. Unavailable
+  in unattended sessions (scheduled-task runs, remote-dispatched) — those fall back to the
+  timer, which is why Phase 5 still recounts from the tracker rather than trusting handovers
+  alone.
+
+  **A worker that cannot resolve the address still hands over — it does not give up.** Falling
+  back to the most recently active session running this skill has worked in practice. Tell it to
+  say in the handover that it fell back, so a broken address gets noticed instead of silently
+  swallowing every report.
 - **Say when it is finished with itself.** A treating session declares itself **ready to
   archive** — in the handover, and as the last line of its own visible output — and it may only
   do so when every one of these holds at once:
@@ -508,9 +531,9 @@ anything could have landed produces an identical board and no admissions.
 | Leaked networks (closes the ward, Compose-specific) | `docker network ls` — zero-container entries left over from removed stacks |
 | Unstick a PR a patient's treatment conflicted with | `/resolve-pr-conflicts <index>` |
 | Run the ward round on a timer | `/loop 30m /triage-loop` |
-| Get the handover address (this session's id) | `mcp__ccd_session_mgmt__get_session` (`session_id: "self"`) |
-| A treating session: title itself | `mcp__ccd_session_mgmt__set_session_title` (`session_id: "self"`) |
-| A treating session: hand over on finishing | `mcp__ccd_session_mgmt__send_message` |
+| Get the handover address | `pwd` — a session cannot learn its own id; `get_session` and `set_session_title` both refuse `"self"`, and `$CLAUDE_CODE_SESSION_ID` is the *transcript* id, a different namespace |
+| Title a bed — **the nurse does this, not the bed** | `mcp__ccd_session_mgmt__set_session_title` by id. It refuses `"self"`, so a worker cannot title itself |
+| A treating session: hand over on finishing | `mcp__ccd_session_mgmt__list_sessions`, match the nurse's `cwd`, then `mcp__ccd_session_mgmt__send_message` |
 | Open a bed unattended (auto) | `Agent` with `isolation: "worktree"`, `run_in_background: true` |
 | A background worker: heartbeat | `SendMessage` to `"main"` — `summary` is the five words |
 | Open a bed's obs row, then keep it | `TaskCreate`, then `TaskGet` + `TaskUpdate` per heartbeat |
