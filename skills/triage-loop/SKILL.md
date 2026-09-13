@@ -648,6 +648,16 @@ Per round:
 3. **Discharge.** Check whatever this project uses to list reapable stacks; if bed-blockers are
    sitting idle, say so and offer to reap them. A session that declared itself ready to archive
    is the clearest bed-blocker there is — it has told you so itself.
+3a. **Re-check every open PR for a conflict that wasn't there last round — not just the ones
+    already flagged.** `main` moving is this skill's whole point, and it moves a PR from clean to
+    conflicted just as often as the reverse: a WIP PR that `git merge-tree` cleared an hour ago
+    can conflict now because an unrelated PR (this ward's own, or someone else's) landed on the
+    same file since. Re-run the check (Phase 1's cookbook entry) against **every** open PR each
+    round, not only the ones a prior pass already named — a PR nobody is actively treating looks
+    identical whether it has always been clean or just went red, and only the check tells you
+    which. Before admitting a bed for one, confirm nothing on this machine already owns it: `git
+    worktree list` for its branch, and the claim label/comment on its index (VCS.md, *Claiming
+    work in flight*) — a conflict with an active claim is someone else's, not a new admission.
 4. **Re-count the beds** (Phase 2). The ward moves as stacks come up and go away, and a bed in
    **CI-wait** (*Bed lifecycle*) counts as free even though its worktree is still up — pull the
    next waiting-room patient into it rather than leaving it idle until the worker fully returns.
