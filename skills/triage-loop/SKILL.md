@@ -216,6 +216,18 @@ itself.
 **3 — Patients in isolation.** Phase 3 below. This is normally the smallest of the three, and it
 is the one more hardware cannot raise.
 
+**Disk for the checkouts themselves is a ceiling before any container starts.** Each `git
+worktree add` copies the whole tree — hundreds of megabytes on a repo with any real history —
+and this is separate from the container-runtime figures above: it bites during admission, not
+during a run. Observed directly: a host at 214MB free failed a `git worktree add` outright with
+`No space left on device`, mid-checkout, while every RAM/CPU/port ceiling above still had
+headroom. Check `df -h` on the filesystem the worktrees live on before trusting the other three
+ceilings, and reap merged/discharged worktrees (`git worktree remove`, plus `docker system
+prune`/`docker image prune -a` if the runtime's own images and build cache are also crowding the
+same disk) before admitting — a bed nobody is computing in but whose checkout is still on disk
+is exactly the bed-blocker the ceiling above already asks you to look for, just measured in
+bytes instead of RAM.
+
 ### Say the arithmetic out loud
 
 Report the count as a table, not a number — a bare "capacity: 3" is unfalsifiable, and the user
@@ -275,6 +287,29 @@ Three rules the greedy walk does not encode:
   outcome (`fix/mailer-transport-missing`, never `fix/issues-12-14-19`). Two sessions picking
   their own names independently is how you get near-duplicates, and the ward round needs a name
   to recognise its own work by on the next iteration.
+- **Check for the patient's own abandoned work before admitting a fresh one.** `git branch -a`
+  and `git worktree list` for a branch already named after this issue — a prior session (this
+  one, before a compaction boundary, or another) may have already written a correct fix and
+  simply never pushed it, if it was stopped mid-turn or lost its own context. Observed directly:
+  a background worker was about to redo a fix that already existed, complete and correct, sitting
+  committed but unpushed in a worktree from earlier the same session. Finishing that work (merge
+  `main` in, push, open the PR) costs a few minutes; re-admitting a fresh worker to rediscover it
+  costs a full admission cycle for nothing new. If a matching branch exists and is genuinely
+  abandoned (no worktree session currently alive on it — same liveness check VCS.md's *Claiming
+  work in flight* uses), read its diff before deciding: finish it if it's right, admit a fresh
+  patient only if it is not.
+
+  **Before finishing it, check the branch's own fix isn't *already* merged under a different PR
+  number** — the branch being abandoned locally doesn't mean the work is unfinished, only that
+  *this checkout* of it never got pushed. The same session that later "recovered" the case above
+  had, minutes earlier, already recovered a *different* abandoned branch of the same name for the
+  same issue, merged it, and had it accepted as a real PR — without ever noticing an identically-
+  named PR (`fix/build-image-silent-success`) had merged once already, days earlier, under a
+  *different* PR number, containing the exact same commit. One `git log --all --oneline --grep
+  "#<issue-number>"` (the same check the neutered-close finding above already asks for) would have
+  caught it before any push. Run that check on the *issue*, not just a worktree scan for the
+  *branch name*, before finishing recovered work — the two searches catch different failure
+  modes, and this session needed both to avoid one duplicate and missed the other.
 - **Name what the user will see the bed as, too.** Attended: the session's title, per VCS.md's
   *Session titles mirror the branch* — `#<lead-index> <branch>` until a PR exists,
   `PR#<index> <branch>` after, and the session titles *itself* on start rather than the user
@@ -310,7 +345,23 @@ at the user's expense:
 - **The territory it owns, and the territory it must not touch** — name the other beds' file sets
   explicitly. This is the only defence against two admitted patients cross-contaminating, and no
   worker can see another's notes.
+- **What to do if the fix itself demands leaving the territory.** Observed directly: a spec
+  metadata change correctly limited to eight entity files still made a downstream generated
+  file move, which tripped a repo-wide CI check demanding a same-diff bump of four separate SDK
+  submodules — real work, well outside the assigned territory, and not something the issue
+  asked for. Tell the worker to **stop and report the specific conflict rather than force it
+  through or silently leave the PR red** — this is a scoping decision for the triage nurse or
+  the user, not a call a background worker should make alone.
 - **Claim on start, release on every exit path.** Verbatim, per the callout above.
+- **Run every local lint the diff earns, not only the test suite and the type checker.** A
+  worker that verifies with targeted tests plus `phpstan`/type-checking alone can still open a
+  PR CI immediately reddens on a check neither of those runs — observed directly: a diff adding
+  named-argument calls passed targeted tests and PHPStan clean, then failed CI's Rector gate
+  (`SortCallLikeNamedArgsRector`) minutes later, because nothing in the worker's own verification
+  pass had run it. Tell the worker which of the project's own fast local lints (per its
+  `CLAUDE.md`'s quality-gate table) plausibly read the files it's touching, and to run those
+  before opening the PR — the same "reduce by input, never by hope" rule VCS.md's *Before you
+  commit* already states for a human contributor applies just as much to a background worker.
 - **Finish as a draft PR**, `Closes #<idx>` per line, and time logged to each presenting complaint
   (`/issue-triage` Phase 6, step 6 has the apportionment rule).
 - **That other beds are occupied in parallel**, so a conflict with `main` is expected and

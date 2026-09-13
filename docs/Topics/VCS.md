@@ -387,6 +387,35 @@ field. Two traps that follow from this:
   about to). Check `tea api '/repos/{owner}/{repo}/pulls/<index>'` → `.state`/`.merged` before
   troubleshooting a merge failure as if it were a permissions or API problem.
 
+### A merged PR does not always close the issue it names
+
+**`Closes #N` in a merge commit can silently fail to fire.** Confirmed across
+several issues in one repo (`Someones.Computer` #1472, #1468, #1469, #1471,
+#1474, #1555): each had a PR merged into `main` — `git merge-base
+--is-ancestor <sha> HEAD` true, the fix genuinely present — while the issue
+itself stayed `open`. The timeline API's own `ref_action` for the closing
+event read `"neutered"` rather than `"closed"` on more than one of them,
+which is Forgejo's own word for "this reference should have closed the issue
+and didn't."
+
+**Before spawning a worker on an issue, check whether it is already fixed —
+don't trust `open` alone.** A quick `git log --all --oneline --grep="#<N>"
+-i` against the issue number finds a candidate commit fast; confirm it with
+`git merge-base --is-ancestor <sha> HEAD` before treating it as settled. This
+is cheap compared to a worker re-discovering the same thing after a full
+admission cycle — three separate issues in one ward round this way each cost
+under two minutes to close for the record, versus the 90k–220k tokens a
+background worker spends reaching the same conclusion.
+
+When you find one, close it yourself with a comment naming the commit and
+this quirk, rather than leaving it for the next sweep to rediscover:
+
+```bash
+git merge-base --is-ancestor <sha> HEAD && echo forward
+tea comments add <idx> "Already resolved — commit <sha> (\"<subject>\") is on main. Closing."
+tea issues close <idx>
+```
+
 **Opening the PR is not the finish line — watch it to green *and* mergeable.** A local pass
 doesn't guarantee CI passes: it runs against the freshly merged result and can hit integration
 problems with what's landed on `main` since, environment differences, or checks `act`/local
