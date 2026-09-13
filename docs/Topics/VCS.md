@@ -485,16 +485,28 @@ naive dedup on status+context leaves stale `pending` rows sitting next to the re
 nor `tea` can trigger a re-run at all on this Forgejo (`POST .../actions/runs/{id}/rerun` and
 `.../rerun-failed-jobs` both 404; `tea actions runs` has no rerun verb) — but the run's own page
 does, at two granularities. `Re-run all jobs` (top right) restarts the whole pipeline; less
-obviously, **every job in the left-hand list carries its own small circular-arrow icon**,
-revealed on hover just before its duration — click it to re-run *only that job*, and every job
-downstream of it (e.g. `Ship` behind `E2E`) re-evaluates once it finishes, without re-running
-everything that already passed. Both land on a fresh `.../jobs/{n}/attempt/{k}` URL, which is
-how you confirm it actually fired. This needs a page that is actually authenticated —
-Claude-in-Chrome, not the in-app Browser pane, which has no session on a private Forgejo and
-silently renders "Page not found" instead of the run. Diagnose before re-running rather than
-reflexively retrying: read the failing step's log first (expand it in the DOM; there is no log
-endpoint to fetch it from — `/actions/jobs/{id}/logs` and friends all 404 too) so a genuine
-regression doesn't get waved off as a flake.
+obviously, **every job in the left-hand list carries its own small circular-arrow icon** — click
+it to re-run *only that job*, and every job downstream of it (e.g. `Ship` behind `E2E`)
+re-evaluates once it finishes, without re-running everything that already passed. Both land on a
+fresh `.../jobs/{n}/attempt/{k}` URL, which is how you confirm it actually fired. This needs a
+page that is actually authenticated — Claude-in-Chrome, not the in-app Browser pane, which has no
+session on a private Forgejo and silently renders "Page not found" instead of the run. Diagnose
+before re-running rather than reflexively retrying: read the failing step's log first (expand it
+in the DOM; there is no log endpoint to fetch it from — `/actions/jobs/{id}/logs` and friends all
+404 too) so a genuine regression doesn't get waved off as a flake. A `net/http: TLS handshake
+timeout` fetching an anonymous Docker Hub token, or anything else that is plainly the runner's
+network rather than the diff, is exactly what re-running one job is for.
+
+**The per-job button is genuinely a click, not a scriptable call.** Network-inspected it: the
+icon fires `POST /{owner}/{repo}/actions/runs/{run}/jobs/{job}/rerun` — a *web* route (no
+`/api/v1/` prefix), distinct from the API path above that 404s. Confirmed it's session-gated, not
+token-gated: `tea api -X POST '/{owner}/{repo}/actions/runs/<run>/jobs/<job>/rerun'` 404s (`tea`
+always prefixes `/api/v1/`), and feeding `tea api` the same URL as `https://…` to bypass that
+prefix gets a bare `Not found.` from Forgejo's own web router instead of a 401 — consistent with a
+route guarded by session cookie + CSRF token, not a bug a token could route around. There is no
+scripted shortcut here; the browser click is the mechanism, not an implementation detail of one.
+The icon itself also isn't hover-gated in this Forgejo version — it sits visibly right where the
+job's duration is, not revealed only on hover.
 
 **Watch CI with `Monitor`, not `ScheduleWakeup`.** Stream the wait in the same turn rather than
 ending it and re-entering later via `/loop` — the session reading as "busy" while it waits is
