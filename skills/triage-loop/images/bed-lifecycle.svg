@@ -1,0 +1,81 @@
+<svg viewBox="0 0 1100 480" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <style>
+    .box-title { font-size: 20px; font-weight: 700; }
+    .box-sub { font-size: 12px; }
+    .edge { fill: none; stroke: #475569; stroke-width: 2; marker-end: url(#arrow); }
+    .edge-label { font-size: 13px; fill: #334155; }
+    .edge-label-bg { fill: #ffffff; }
+    .diagram-title { font-size: 22px; font-weight: 700; fill: #0f172a; }
+    .diagram-sub { font-size: 13px; fill: #64748b; }
+  </style>
+
+  <rect x="0" y="0" width="1100" height="480" fill="#ffffff"/>
+
+  <text x="550" y="34" text-anchor="middle" class="diagram-title">Ward bed lifecycle</text>
+  <text x="550" y="54" text-anchor="middle" class="diagram-sub">/triage-loop — one bed, from admission to discharge</text>
+
+  <!-- start pseudostate -->
+  <circle cx="35" cy="255" r="8" fill="#0f172a"/>
+
+  <!-- Treating -->
+  <rect x="85" y="215" width="200" height="80" rx="14" fill="#eff6ff" stroke="#3b82f6" stroke-width="2"/>
+  <text x="185" y="248" text-anchor="middle" class="box-title" fill="#1e3a8a">Treating</text>
+  <text x="185" y="266" text-anchor="middle" class="box-sub" fill="#1e3a8a">editing, resolving a conflict,</text>
+  <text x="185" y="280" text-anchor="middle" class="box-sub" fill="#1e3a8a">running the gate — counts as a bed</text>
+
+  <!-- CI-wait -->
+  <rect x="440" y="215" width="200" height="80" rx="14" fill="#fffbeb" stroke="#f59e0b" stroke-width="2"/>
+  <text x="540" y="248" text-anchor="middle" class="box-title" fill="#92400e">CI-wait</text>
+  <text x="540" y="266" text-anchor="middle" class="box-sub" fill="#92400e">pushed — nurse's Monitor watches,</text>
+  <text x="540" y="280" text-anchor="middle" class="box-sub" fill="#92400e">bed is free to admit over</text>
+
+  <!-- Discharged -->
+  <rect x="795" y="215" width="200" height="80" rx="14" fill="#f0fdf4" stroke="#22c55e" stroke-width="2"/>
+  <text x="895" y="248" text-anchor="middle" class="box-title" fill="#14532d">Discharged</text>
+  <text x="895" y="266" text-anchor="middle" class="box-sub" fill="#14532d">landed as a PR, or handed back —</text>
+  <text x="895" y="280" text-anchor="middle" class="box-sub" fill="#14532d">stack reaped, claim released</text>
+
+  <!-- end pseudostate -->
+  <circle cx="1060" cy="255" r="10" fill="none" stroke="#0f172a" stroke-width="2"/>
+  <circle cx="1060" cy="255" r="5" fill="#0f172a"/>
+
+  <!-- main flow, straight arrows (drawn first so labels can sit on top) -->
+  <path class="edge" d="M43,255 L83,255"/>
+  <path class="edge" d="M285,255 L438,255"/>
+  <path class="edge" d="M640,255 L793,255"/>
+  <path class="edge" d="M995,255 L1048,255"/>
+
+  <!-- main flow labels, centred in the gap between boxes, knocked out over the line -->
+  <rect class="edge-label-bg" x="47" y="247" width="30" height="16"/>
+  <text x="62" y="259" text-anchor="middle" class="edge-label">admit</text>
+
+  <rect class="edge-label-bg" x="300" y="247" width="125" height="16"/>
+  <text x="362" y="259" text-anchor="middle" class="edge-label">pushed → CI running</text>
+
+  <rect class="edge-label-bg" x="655" y="247" width="120" height="16"/>
+  <text x="716" y="259" text-anchor="middle" class="edge-label">green + mergeable</text>
+
+  <rect class="edge-label-bg" x="1000" y="238" width="20" height="16"/>
+
+  <!-- released/logged label sits below its short arrow, clear of the end node -->
+  <text x="1022" y="300" text-anchor="middle" class="edge-label" font-size="11.5">released,</text>
+  <text x="1022" y="313" text-anchor="middle" class="edge-label" font-size="11.5">logged</text>
+
+  <!-- back edge: CI-wait -> Treating (fresh conflict / red check) -->
+  <path class="edge" d="M500,297 C500,375 260,375 260,297"/>
+  <rect class="edge-label-bg" x="270" y="368" width="220" height="16"/>
+  <text x="380" y="380" text-anchor="middle" class="edge-label">fresh conflict, or a check needs fixing</text>
+
+  <!-- long edge: Treating -> Discharged (hand-back) -->
+  <path class="edge" d="M270,213 C270,110 830,110 830,213"/>
+  <rect class="edge-label-bg" x="410" y="100" width="280" height="16"/>
+  <text x="550" y="112" text-anchor="middle" class="edge-label">hand-back — needs the author or a decision</text>
+
+  <text x="20" y="450" class="diagram-sub" font-size="12">A bed in CI-wait keeps its worktree and its obs-chart row — only its claim on the bed count moves.</text>
+</svg>
