@@ -143,6 +143,30 @@ opinion behind is not.
 the option you recommended, say in the report that you did, and write the assumption into the
 issue body so the next reader can overturn it cheaply.
 
+**The batch-at-phase-boundary rule above is sized for nobody watching — a scheduled
+`/triage-loop` firing with no human in the room, where a real answer costs a `/loop` interval and
+a wrong default just gets corrected next round.** That is not the only way this runs. When a
+human is actively present in the chat — this is a live session, not a cron/remote-dispatched
+run with nobody attending — asking costs nothing but the time to read a short question, and a
+real answer beats a recommended default every time one is available. In an attended session:
+
+- **Don't wait for a phase boundary to ask.** Surface a question the moment it's found, rather
+  than banking it and hoping the batch arrives before the pass ends. A pass that finds one
+  needs-scoping question worth asking should ask it immediately, not carry it forward on the
+  chance three more turn up to fill a batch of four.
+- **Still batch when several land at once** — the four-per-call cap and the recommendation-first
+  format don't change, only the *timing* does. Don't hold a ready question hostage waiting for
+  siblings that may never come.
+- **Prefer asking over defaulting whenever the user is right there.** The "take the recommended
+  default" fallback above exists for when nobody can answer. If someone can, spending a question
+  is cheaper than carrying an assumption the pass then has to flag and hope gets corrected later.
+- **This does not relax what's worth asking.** The `Ask | Don't ask` table above still applies in
+  full — presence is a reason to ask *sooner*, not a reason to ask *more of the wrong things*.
+
+A background worker admitted by `/triage-loop auto` has no user in front of it regardless of
+whether the nurse's own session is attended — *Auto — the background workers*' "ask nobody" rule
+is unchanged; this section is about the nurse's own questions, not a worker's.
+
 ## Link everything you name
 
 **Every issue, PR, milestone, commit, run and file you mention is a clickable link** — in the
