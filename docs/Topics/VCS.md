@@ -484,6 +484,21 @@ checked and when, rather than split across wakeups. Poll at a cadence that match
 actually waiting for (a build that takes ~8 minutes doesn't need 60s checks), and stop the
 monitor as soon as the run resolves.
 
+**A background agent has no `Monitor` and is not woken by CI finishing — ending its turn "to
+wait" is a real cost, not a no-op.** A subagent spawned in the background (`Agent` with
+`run_in_background: true`) only runs again if something sends it a message; nothing pages it
+when a run resolves. One observed this session ended a turn with *"I'll pause here and wait for
+the next monitor notification"* — there is no such notification coming, so the harness's own
+"agent stopped with no live children" signal re-fired the very next check as another empty
+turn, and that repeated three times before it was caught and stopped by hand, each cycle
+re-loading the agent's full context (~150k tokens) to say nothing. A background agent that
+needs to watch a PR to green must **poll inside its own turn** — a shell loop calling
+`tea pulls <index> --fields state,ci` (or `sleep`-and-retry) until the run resolves — and then
+actually stop, rather than ending the turn on an assumption that it will be resumed later. If
+polling in-turn is genuinely too slow for the task, that is a reason to run the wait in the
+*parent* session (which does have `Monitor`) instead of the background agent, not a reason to
+leave the agent idling.
+
 Expectations:
 
 - **Title:** same style as a commit subject — short, imperative, capitalized.
