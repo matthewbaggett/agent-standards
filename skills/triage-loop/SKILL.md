@@ -462,14 +462,22 @@ subagent has none of them. It gets `SendMessage` instead:
 - **Ask nobody.** A background worker has no user in front of it. A decision it cannot make alone
   is a hand-back with the question stated, not a stall — the nurse puts it to the user on the
   next round.
-- **Never end a turn to "wait for a notification."** A background worker has no `Monitor`. Nothing
-  wakes it when a CI run finishes — it only runs again if something sends it a message. A worker
-  that ends its turn saying "I'll wait and report back" has not paused; it has stopped, and the
-  harness's own "agent stopped with no live children" signal is the only thing that fires next,
-  producing an empty turn with nothing new to say. **Poll inside the same turn** — a loop over
-  `tea pulls <index> --fields state,ci,mergeable` (or `sleep`-and-retry) until the run resolves —
-  and only then return the final report. This is the same rule VCS.md states for any background
-  agent watching a PR; it applies to every worker this skill admits, attended or auto.
+- **Never end a turn with nothing watching.** A worker that ends its turn saying "I'll wait and
+  report back" with no live watcher has not paused; it has stopped. Observed directly across one
+  ward round: three separate background workers did exactly this despite being told not to, and
+  a fourth found the working alternative on its own — it armed its own `Monitor` on the commit
+  status before ending its turn, so the harness re-invokes it when a check resolves. That is the
+  bar: **either poll inside the same turn, or arm a watcher that will re-wake you** — a `Monitor`
+  if the worker's own tool set has one, otherwise a loop over
+  `tea pulls <index> --fields state,ci,mergeable` before returning. A turn that ends on neither is
+  a stall, not a wait, and nothing will resume it until the nurse notices and intervenes.
+- **When a worker keeps stalling anyway, the nurse takes over the watch — this is not a
+  workaround, it's the design.** The nurse has `Monitor` and the worker may not; once a worker's
+  fix or merge is pushed and clean, treat that as the natural end of *its* turn (see *Bed
+  lifecycle* below) and arm a nurse-side `Monitor` on the PR's commit statuses rather than
+  resuming the worker again just to ask it to keep waiting. Only resume the worker for something
+  that needs *it*: a fresh conflict, a genuinely red check, or the final claim-release and
+  time-log once everything is green.
 
 ### Bed lifecycle — treating, CI-wait, discharged
 
@@ -477,18 +485,28 @@ A bed is not binary. Between "just admitted" and "discharged" it passes through 
 it is holding a worktree but spending no compute, and that state is what the bed count in Phase 2
 must see past — the ceiling is what the ward can *run*, not how many worktrees are checked out.
 
-| State | What the worker is doing | Counts toward the bed cap? |
-|---|---|---|
-| **Treating** | Editing, resolving a conflict, running the gate — genuinely using CPU/memory | Yes |
-| **CI-wait** | Pushed, now only polling a check it cannot speed up | **No** — free the bed for the next admission |
-| **Discharged** | Returned: landed as a PR, or handed back | No — reap the stack, per *Discharge* |
+```mermaid
+stateDiagram-v2
+    [*] --> Treating: Agent spawned / card clicked
+    Treating --> CIWait: pushed a commit, checks triggered
+    CIWait --> Treating: fresh conflict, or a check needs a real fix
+    CIWait --> Discharged: all-green and mergeable
+    Treating --> Discharged: hand-back (needs author / needs a decision)
+    Discharged --> [*]: claim released, time logged, stack reaped
+```
+
+| State | What's happening | Who's watching | Counts toward the bed cap? |
+|---|---|---|---|
+| **Treating** | Editing, resolving a conflict, running the gate — genuinely using CPU/memory | The worker | Yes |
+| **CI-wait** | Pushed, only a check left to resolve, nothing left for the worker to speed up | The nurse's `Monitor` (or the worker's own, if it armed one) | **No** — free the bed for the next admission |
+| **Discharged** | Returned: landed as a PR, or handed back | Nobody — it's over | No — reap the stack, per *Discharge* |
 
 **A CI-wait bed keeps its worktree and its obs-chart row; only its claim on the bed count moves.**
-Do not tear down its worktree just because it is free to admit over — the worker still owns it
-and may need to push a follow-up commit (a fresh conflict from `main` moving, a red check to
-fix). Re-count occupied beds each round (Phase 5, step 4) as *treating* beds only, and admit the
-next waiting-room patient into the freed slot rather than leaving it idle until the CI-wait bed
-fully discharges.
+Do not tear down its worktree just because it is free to admit over — the branch still owns it
+and may need a follow-up commit (a fresh conflict from `main` moving, a red check to fix). Re-count
+occupied beds each round (Phase 5, step 4) as *treating* beds only, and admit the next
+waiting-room patient into the freed slot rather than leaving it idle until the CI-wait bed fully
+discharges.
 
 **`main` moving under a bed mid-round is expected, not a fault.** Several beds land work
 concurrently in this skill's whole point; a conflict-resolution bed that finished its merge can
@@ -496,6 +514,45 @@ find a fresh conflict the moment another bed's PR (or an unrelated merge) lands 
 Treat this the same as VCS.md's *Fix your own conflicts*: it is the same patient, still admitted,
 not a new admission — re-verify with `git merge-tree` before trusting a worker's "done," and send
 the worker back to finish rather than resolving it as the nurse. The nurse still treats nobody.
+
+### Checklists — one per role, per lifecycle state
+
+Not new rules — the same ones above, as the sequence to actually run through so a ward round
+doesn't drift mid-pass. Nurse checks these on every ward round (Phase 5); a worker's admission
+notes should carry the worker half verbatim.
+
+**The nurse, per bed, per round:**
+
+- [ ] Is this bed still **Treating**, or has it pushed and gone quiet? (`tea pulls <index>
+      --fields state,ci,mergeable`, or read its last heartbeat)
+- [ ] If it pushed and is quiet: confirm `conflicted_files: null` before trusting "mergeable" —
+      draft alone also reads `mergeable: false` (VCS.md, *`mergeable: false` is not the same as
+      "conflicted"*)
+- [ ] Move it to **CI-wait** on the obs chart, arm a `Monitor` on its commit statuses, and free
+      its slot in this round's bed count
+- [ ] Admit the next waiting-room patient into the freed slot, checked against **all** currently
+      Treating beds' territory (not just the one that just freed up)
+- [ ] On every `Monitor` event: did `main` move under this bed since it last pushed? (a fresh
+      `git merge-tree` conflict, not just a red check) — if so, it's still Treating, send the
+      worker back, don't resolve it yourself
+- [ ] On all-green and mergeable: mark **Discharged**, reap the stack, confirm claim released and
+      time logged — if the worker didn't do this before going quiet, do it directly (it's
+      housekeeping, not treatment)
+- [ ] On hand-back: mark **Discharged**, leave the tracker's claim/comment as the worker left it,
+      carry the reason into the next round's plan table
+
+**A worker, per patient:**
+
+- [ ] Claim before the first edit (label + comment); claim it, don't wait for the nurse to
+- [ ] Resolve/fix on the merits, gate it, push — this is the only phase that's genuinely yours
+- [ ] The moment you've pushed and a check is running: that's your natural stopping point, not a
+      stall — arm your own `Monitor` if you have one, otherwise poll a bounded number of times,
+      but don't spin forever assuming you'll finish this same turn
+- [ ] If you must end the turn before checks resolve, say so plainly in your return value
+      ("pushed, CI running, not yet green") rather than "I'll wait and report back" — the former
+      is a true handover the nurse can act on; the latter reads as done and isn't
+- [ ] Release the claim and log the time only once you know the actual outcome — green+mergeable,
+      or a hand-back reason — never on an assumption of what CI will say
 
 ### The obs chart — keeping it, in auto mode
 
