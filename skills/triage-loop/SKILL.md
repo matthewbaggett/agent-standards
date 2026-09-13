@@ -627,6 +627,16 @@ just closed. What the recount is actually checking is whether *somebody else* ca
 bed: a patient left in the waiting room for lack of one, a patient who was blocked on the
 just-landed work, or the same patient re-admitted if the session handed back rather than landed.
 
+**An empty bed is a claim on the nurse's next action, and side work does not defer it.**
+Observed directly: four beds discharged in quick succession, and the nurse spent the next several
+turns polishing this very skill's diagrams before recounting or saying anything about the empty
+ward — a real gap the user had to point out. The fix is not "try to remember" — it's a hard
+ordering: **the turn a bed frees is the turn the recount happens**, before starting or continuing
+*any* other task, the nurse's own included. The recount can legitimately conclude "nothing fits
+right now" (say so, and why — a specific blocker, not silence), but that conclusion has to be
+reached and stated before the nurse's attention moves elsewhere. A quiet ward is a fine outcome;
+a ward that went quiet without anyone checking is not.
+
 Per round:
 
 1. **Ward board first** — build, work, progress, `Δ` against the previous round.
