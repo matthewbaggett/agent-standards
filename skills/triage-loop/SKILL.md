@@ -97,7 +97,11 @@ literal everywhere in this file.
 
 ---
 
+![The ward round cycle](images/ward-round-cycle.svg)
+
 ## Phase 1 — Assess everyone waiting
+
+![Phase 1 — Assess, in detail](images/assess-phase-detail.svg)
 
 **Note this session's own working directory first** — every admission card in Phase 4 carries it
 as the handover address, because **a session cannot learn its own id.** `get_session` and
@@ -250,6 +254,8 @@ Both are the user's call, so put them in `AskUserQuestion` with a recommendation
 silently admitting one patient.
 
 ## Phase 3 — Admit only patients who cannot cross-contaminate
+
+![Admission decision](images/admission-decision.svg)
 
 **Two patients whose treatment touches the same file are one merge conflict with extra steps.**
 They will be worked in parallel, land days apart, and the second one arrives at exactly the
@@ -494,6 +500,8 @@ stateDiagram-v2
     Treating --> Discharged: hand-back (needs author / needs a decision)
     Discharged --> [*]: claim released, time logged, stack reaped
 ```
+
+![Ward bed lifecycle](images/bed-lifecycle.svg)
 
 | State | What's happening | Who's watching | Counts toward the bed cap? |
 |---|---|---|---|

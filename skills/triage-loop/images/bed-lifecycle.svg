@@ -1,52 +1,52 @@
 <svg viewBox="0 0 1100 480" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#475569"/>
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
     </marker>
   </defs>
 
   <style>
     .box-title { font-size: 20px; font-weight: 700; }
     .box-sub { font-size: 12px; }
-    .edge { fill: none; stroke: #475569; stroke-width: 2; marker-end: url(#arrow); }
-    .edge-label { font-size: 13px; fill: #334155; }
-    .edge-label-bg { fill: #ffffff; }
-    .diagram-title { font-size: 22px; font-weight: 700; fill: #0f172a; }
-    .diagram-sub { font-size: 13px; fill: #64748b; }
+    .edge { fill: none; stroke: #94a3b8; stroke-width: 2; marker-end: url(#arrow); }
+    .edge-label { font-size: 13px; fill: #cbd5e1; }
+    .edge-label-bg { fill: #0f172a; }
+    .diagram-title { font-size: 22px; font-weight: 700; fill: #f1f5f9; }
+    .diagram-sub { font-size: 13px; fill: #94a3b8; }
   </style>
 
-  <rect x="0" y="0" width="1100" height="480" fill="#ffffff"/>
+  <rect x="0" y="0" width="1100" height="480" fill="#0f172a"/>
 
   <text x="550" y="34" text-anchor="middle" class="diagram-title">Ward bed lifecycle</text>
   <text x="550" y="54" text-anchor="middle" class="diagram-sub">/triage-loop — one bed, from admission to discharge</text>
 
   <!-- start pseudostate -->
-  <circle cx="35" cy="255" r="8" fill="#0f172a"/>
+  <circle cx="35" cy="255" r="8" fill="#f1f5f9"/>
 
   <!-- Treating -->
-  <rect x="85" y="215" width="200" height="80" rx="14" fill="#eff6ff" stroke="#3b82f6" stroke-width="2"/>
-  <text x="185" y="248" text-anchor="middle" class="box-title" fill="#1e3a8a">Treating</text>
-  <text x="185" y="266" text-anchor="middle" class="box-sub" fill="#1e3a8a">editing, resolving a conflict,</text>
-  <text x="185" y="280" text-anchor="middle" class="box-sub" fill="#1e3a8a">running the gate — counts as a bed</text>
+  <rect x="85" y="215" width="200" height="80" rx="14" fill="#1e293b" stroke="#60a5fa" stroke-width="2"/>
+  <text x="185" y="248" text-anchor="middle" class="box-title" fill="#bfdbfe">Treating</text>
+  <text x="185" y="266" text-anchor="middle" class="box-sub" fill="#93c5fd">editing, resolving a conflict,</text>
+  <text x="185" y="280" text-anchor="middle" class="box-sub" fill="#93c5fd">running the gate — counts as a bed</text>
 
   <!-- CI-wait -->
-  <rect x="440" y="215" width="200" height="80" rx="14" fill="#fffbeb" stroke="#f59e0b" stroke-width="2"/>
-  <text x="540" y="248" text-anchor="middle" class="box-title" fill="#92400e">CI-wait</text>
-  <text x="540" y="266" text-anchor="middle" class="box-sub" fill="#92400e">pushed — nurse's Monitor watches,</text>
-  <text x="540" y="280" text-anchor="middle" class="box-sub" fill="#92400e">bed is free to admit over</text>
+  <rect x="440" y="215" width="200" height="80" rx="14" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
+  <text x="540" y="248" text-anchor="middle" class="box-title" fill="#fde68a">CI-wait</text>
+  <text x="540" y="266" text-anchor="middle" class="box-sub" fill="#fcd34d">pushed — nurse's Monitor watches,</text>
+  <text x="540" y="280" text-anchor="middle" class="box-sub" fill="#fcd34d">bed is free to admit over</text>
 
   <!-- Discharged -->
-  <rect x="795" y="215" width="200" height="80" rx="14" fill="#f0fdf4" stroke="#22c55e" stroke-width="2"/>
-  <text x="895" y="248" text-anchor="middle" class="box-title" fill="#14532d">Discharged</text>
-  <text x="895" y="266" text-anchor="middle" class="box-sub" fill="#14532d">landed as a PR, or handed back —</text>
-  <text x="895" y="280" text-anchor="middle" class="box-sub" fill="#14532d">stack reaped, claim released</text>
+  <rect x="795" y="215" width="200" height="80" rx="14" fill="#0f2e1e" stroke="#4ade80" stroke-width="2"/>
+  <text x="895" y="248" text-anchor="middle" class="box-title" fill="#bbf7d0">Discharged</text>
+  <text x="895" y="266" text-anchor="middle" class="box-sub" fill="#86efac">landed as a PR, or handed back —</text>
+  <text x="895" y="280" text-anchor="middle" class="box-sub" fill="#86efac">stack reaped, claim released</text>
 
   <!-- end pseudostate -->
-  <circle cx="1060" cy="255" r="10" fill="none" stroke="#0f172a" stroke-width="2"/>
-  <circle cx="1060" cy="255" r="5" fill="#0f172a"/>
+  <circle cx="1060" cy="255" r="10" fill="none" stroke="#f1f5f9" stroke-width="2"/>
+  <circle cx="1060" cy="255" r="5" fill="#f1f5f9"/>
 
   <!-- main flow, straight arrows (drawn first so labels can sit on top) -->
-  <path class="edge" d="M43,255 L83,255"/>
+  <path class="edge" d="M45,255 L83,255"/>
   <path class="edge" d="M285,255 L438,255"/>
   <path class="edge" d="M640,255 L793,255"/>
   <path class="edge" d="M995,255 L1048,255"/>
@@ -60,8 +60,6 @@
 
   <rect class="edge-label-bg" x="655" y="247" width="120" height="16"/>
   <text x="716" y="259" text-anchor="middle" class="edge-label">green + mergeable</text>
-
-  <rect class="edge-label-bg" x="1000" y="238" width="20" height="16"/>
 
   <!-- released/logged label sits below its short arrow, clear of the end node -->
   <text x="1022" y="300" text-anchor="middle" class="edge-label" font-size="11.5">released,</text>

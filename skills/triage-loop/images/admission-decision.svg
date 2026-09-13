@@ -1,0 +1,84 @@
+<svg viewBox="0 0 780 640" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+  <style>
+    .box-title { font-size: 14.5px; font-weight: 600; }
+    .decision-title { font-size: 14px; font-weight: 600; }
+    .edge { fill: none; stroke: #94a3b8; stroke-width: 2; marker-end: url(#arrow3); }
+    .edge-label { font-size: 12px; font-weight: 700; fill: #cbd5e1; }
+    .edge-label-bg { fill: #0f172a; }
+    .diagram-title { font-size: 22px; font-weight: 700; fill: #f1f5f9; }
+    .diagram-sub { font-size: 13px; fill: #94a3b8; }
+  </style>
+
+  <rect x="0" y="0" width="780" height="640" fill="#0f172a"/>
+  <text x="390" y="34" text-anchor="middle" class="diagram-title">Admission decision</text>
+  <text x="390" y="54" text-anchor="middle" class="diagram-sub">/triage-loop Phase 3–4 — per candidate patient, in wave order</text>
+
+  <!-- start -->
+  <rect x="70" y="80" width="300" height="44" rx="22" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+  <text x="220" y="107" text-anchor="middle" class="box-title" fill="#e2e8f0">Candidate patient (wave order)</text>
+
+  <!-- decision A -->
+  <rect x="70" y="164" width="300" height="70" rx="10" fill="#1e293b" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5,4"/>
+  <text x="220" y="193" text-anchor="middle" class="decision-title" fill="#e2e8f0">blocked, needs-scoping, or</text>
+  <text x="220" y="211" text-anchor="middle" class="decision-title" fill="#e2e8f0">already claimed elsewhere?</text>
+
+  <!-- decision B -->
+  <rect x="70" y="284" width="300" height="70" rx="10" fill="#1e293b" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5,4"/>
+  <text x="220" y="313" text-anchor="middle" class="decision-title" fill="#e2e8f0">territory overlaps a bed</text>
+  <text x="220" y="331" text-anchor="middle" class="decision-title" fill="#e2e8f0">already Treating?</text>
+
+  <!-- decision C -->
+  <rect x="70" y="404" width="300" height="70" rx="10" fill="#1e293b" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5,4"/>
+  <text x="220" y="433" text-anchor="middle" class="decision-title" fill="#e2e8f0">a bed free? (Treating-only</text>
+  <text x="220" y="451" text-anchor="middle" class="decision-title" fill="#e2e8f0">count, Phase 2)</text>
+
+  <!-- Admit terminal -->
+  <rect x="70" y="524" width="300" height="60" rx="12" fill="#0f2e1e" stroke="#4ade80" stroke-width="2"/>
+  <text x="220" y="550" text-anchor="middle" class="box-title" fill="#bbf7d0">Admit</text>
+  <text x="220" y="568" text-anchor="middle" class="box-sub" fill="#86efac" font-size="12">claim + branch + hand to a worker → Treating</text>
+
+  <!-- Not fit terminal -->
+  <rect x="500" y="169" width="230" height="60" rx="12" fill="#2e1414" stroke="#f87171" stroke-width="2"/>
+  <text x="615" y="195" text-anchor="middle" class="box-title" fill="#fecaca">Not fit for admission</text>
+  <text x="615" y="213" text-anchor="middle" class="box-sub" fill="#fca5a5" font-size="12">stays on the tracker as-is</text>
+
+  <!-- Waiting room terminal -->
+  <rect x="500" y="289" width="230" height="60" rx="12" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
+  <text x="615" y="315" text-anchor="middle" class="box-title" fill="#fde68a">Waiting room</text>
+  <text x="615" y="333" text-anchor="middle" class="box-sub" fill="#fcd34d" font-size="12">next in line, re-checked each round</text>
+
+  <!-- main flow arrows -->
+  <path class="edge" d="M220,124 L220,162"/>
+  <path class="edge" d="M220,234 L220,282"/>
+  <path class="edge" d="M220,354 L220,402"/>
+  <path class="edge" d="M220,474 L220,522"/>
+
+  <rect class="edge-label-bg" x="200" y="242" width="30" height="16"/>
+  <text x="215" y="254" text-anchor="middle" class="edge-label">no</text>
+  <rect class="edge-label-bg" x="200" y="362" width="30" height="16"/>
+  <text x="215" y="374" text-anchor="middle" class="edge-label">no</text>
+  <rect class="edge-label-bg" x="200" y="482" width="30" height="16"/>
+  <text x="215" y="494" text-anchor="middle" class="edge-label">yes</text>
+
+  <!-- A -> Not fit (yes) -->
+  <path class="edge" d="M370,199 L498,199"/>
+  <rect class="edge-label-bg" x="405" y="184" width="30" height="16"/>
+  <text x="420" y="196" text-anchor="middle" class="edge-label">yes</text>
+
+  <!-- B -> Waiting room (yes) -->
+  <path class="edge" d="M370,319 L498,319"/>
+  <rect class="edge-label-bg" x="405" y="304" width="30" height="16"/>
+  <text x="420" y="316" text-anchor="middle" class="edge-label">yes</text>
+
+  <!-- C -> Waiting room (no), routed up and right -->
+  <path class="edge" d="M370,439 L440,439 L440,319 L498,319"/>
+  <rect class="edge-label-bg" x="380" y="431" width="30" height="16"/>
+  <text x="395" y="443" text-anchor="middle" class="edge-label">no</text>
+
+  <text x="20" y="612" class="diagram-sub" font-size="12">"Bed free" counts Treating beds only — a CI-wait bed is free to admit over (see the bed-lifecycle diagram).</text>
+</svg>

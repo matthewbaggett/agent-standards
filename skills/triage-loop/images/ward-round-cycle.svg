@@ -1,0 +1,77 @@
+<svg viewBox="0 0 1000 640" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+  <style>
+    .box-title { font-size: 19px; font-weight: 700; }
+    .box-sub { font-size: 12px; }
+    .phase-num { font-size: 12px; font-weight: 700; letter-spacing: 0.5px; }
+    .edge { fill: none; stroke: #94a3b8; stroke-width: 2; marker-end: url(#arrow2); }
+    .edge-label { font-size: 12.5px; fill: #cbd5e1; }
+    .edge-label-bg { fill: #0f172a; }
+    .diagram-title { font-size: 22px; font-weight: 700; fill: #f1f5f9; }
+    .diagram-sub { font-size: 13px; fill: #94a3b8; }
+  </style>
+
+  <rect x="0" y="0" width="1000" height="640" fill="#0f172a"/>
+  <text x="500" y="34" text-anchor="middle" class="diagram-title">The ward round cycle</text>
+  <text x="500" y="54" text-anchor="middle" class="diagram-sub">/triage-loop — one iteration of Phase 5, repeated until the ward empties</text>
+
+  <!-- 1. Assess -->
+  <rect x="70" y="110" width="220" height="90" rx="14" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
+  <text x="180" y="136" text-anchor="middle" class="phase-num" fill="#a5b4fc">PHASE 1</text>
+  <text x="180" y="160" text-anchor="middle" class="box-title" fill="#c7d2fe">Assess</text>
+  <text x="180" y="178" text-anchor="middle" class="box-sub" fill="#a5b4fc">gather + verify the tracker</text>
+  <text x="180" y="192" text-anchor="middle" class="box-sub" fill="#a5b4fc">(/issue-triage Phases 1–5)</text>
+
+  <!-- 2. Count beds -->
+  <rect x="710" y="110" width="220" height="90" rx="14" fill="#241b3a" stroke="#a78bfa" stroke-width="2"/>
+  <text x="820" y="136" text-anchor="middle" class="phase-num" fill="#c4b5fd">PHASE 2</text>
+  <text x="820" y="160" text-anchor="middle" class="box-title" fill="#ddd6fe">Count beds</text>
+  <text x="820" y="178" text-anchor="middle" class="box-sub" fill="#c4b5fd">ward ∩ patients-in-isolation,</text>
+  <text x="820" y="192" text-anchor="middle" class="box-sub" fill="#c4b5fd">capped by the arg</text>
+
+  <!-- 3. Admit -->
+  <rect x="710" y="440" width="220" height="90" rx="14" fill="#0e2c33" stroke="#22d3ee" stroke-width="2"/>
+  <text x="820" y="466" text-anchor="middle" class="phase-num" fill="#67e8f9">PHASE 3–4</text>
+  <text x="820" y="490" text-anchor="middle" class="box-title" fill="#a5f3fc">Admit</text>
+  <text x="820" y="508" text-anchor="middle" class="box-sub" fill="#67e8f9">cross-contamination check,</text>
+  <text x="820" y="522" text-anchor="middle" class="box-sub" fill="#67e8f9">hand to a worker</text>
+
+  <!-- 4. Ward round -->
+  <rect x="70" y="440" width="220" height="90" rx="14" fill="#331327" stroke="#f472b6" stroke-width="2"/>
+  <text x="180" y="466" text-anchor="middle" class="phase-num" fill="#f9a8d4">PHASE 5</text>
+  <text x="180" y="490" text-anchor="middle" class="box-title" fill="#fbcfe8">Ward round</text>
+  <text x="180" y="508" text-anchor="middle" class="box-sub" fill="#f9a8d4">discharge, recount, top up</text>
+  <text x="180" y="522" text-anchor="middle" class="box-sub" fill="#f9a8d4">on every handover or heartbeat</text>
+
+  <!-- outer cycle arrows -->
+  <path class="edge" d="M290,155 L708,155"/>
+  <rect class="edge-label-bg" x="440" y="147" width="120" height="16"/>
+  <text x="500" y="159" text-anchor="middle" class="edge-label">bed cap measured</text>
+
+  <path class="edge" d="M820,200 L820,438"/>
+  <rect class="edge-label-bg" x="770" y="311" width="100" height="16"/>
+  <text x="820" y="323" text-anchor="middle" class="edge-label">patients ordered</text>
+
+  <path class="edge" d="M710,485 L292,485"/>
+  <rect class="edge-label-bg" x="440" y="477" width="120" height="16"/>
+  <text x="500" y="489" text-anchor="middle" class="edge-label">workers admitted</text>
+
+  <!-- top-up loop: ward round -> admit directly, same round -->
+  <path class="edge" d="M290,470 C 380,430 630,430 708,465"/>
+  <rect class="edge-label-bg" x="360" y="415" width="230" height="16"/>
+  <text x="475" y="427" text-anchor="middle" class="edge-label">bed freed this round — top up now</text>
+
+  <!-- next-round loop: ward round -> assess -->
+  <path class="edge" d="M180,440 L180,202"/>
+  <rect class="edge-label-bg" x="120" y="311" width="150" height="16"/>
+  <text x="195" y="323" text-anchor="middle" class="edge-label">next ward round —</text>
+  <rect class="edge-label-bg" x="120" y="329" width="150" height="16"/>
+  <text x="195" y="341" text-anchor="middle" class="edge-label">tracker moved, re-verify</text>
+
+  <text x="20" y="590" class="diagram-sub" font-size="12">A handover, a heartbeat, or the harness's own "background task ended" signal all trigger the same re-count —</text>
+  <text x="20" y="608" class="diagram-sub" font-size="12">discharge frees a bed immediately; the loop does not wait out the full interval to notice.</text>
+</svg>
