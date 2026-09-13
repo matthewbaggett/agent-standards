@@ -368,6 +368,25 @@ the author to go look it up before they can answer. Never enable it unasked, and
 it on something substantial (a multi-file feature, a migration, anything touching
 auth/security/billing) — those get a human merge regardless of how green CI is.
 
+**`tea` has no automerge command, and there is no shortcut around checking state first.**
+`tea pulls merge` (`tea pulls --help` lists no `--auto`/`--when-checks-succeed` flag, checked
+against tea 0.14.2) only performs an immediate merge — it cannot arm Forgejo's "merge once
+checks succeed" toggle at all. Arming that toggle is a web-UI action (the PR page's merge-button
+dropdown), not something to script through `tea` or `tea api` on a guess at an undocumented
+field. Two traps that follow from this:
+
+- **If the PR is already all-green and mergeable *right now*, don't arm automerge — merge
+  directly.** Automerge is evaluated on the *next* status event (a check finishing), not
+  retroactively against the PR's current state — arming it on a PR with nothing left to run can
+  sit forever with nothing to trigger it. When you're already looking at an all-green,
+  mergeable PR, `tea pulls merge <index>` (or the web UI) is both simpler and actually does
+  something.
+- **`tea pulls merge` on a PR that is already merged or closed fails with a generic `failed to
+  merge PR, is it still open?`** — that is not a bug report to chase, it is `tea` saying exactly
+  what happened: the PR isn't open any more (a human may have merged it in the UI while you were
+  about to). Check `tea api '/repos/{owner}/{repo}/pulls/<index>'` → `.state`/`.merged` before
+  troubleshooting a merge failure as if it were a permissions or API problem.
+
 **Opening the PR is not the finish line — watch it to green *and* mergeable.** A local pass
 doesn't guarantee CI passes: it runs against the freshly merged result and can hit integration
 problems with what's landed on `main` since, environment differences, or checks `act`/local
