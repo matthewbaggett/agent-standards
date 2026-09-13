@@ -372,7 +372,10 @@ at the user's expense:
 - **Finish as a draft PR**, `Closes #<idx>` per line, and time logged to each presenting complaint
   (`/issue-triage` Phase 6, step 6 has the apportionment rule).
 - **That other beds are occupied in parallel**, so a conflict with `main` is expected and
-  `/resolve-pr-conflicts` is the answer to it, not a rebase.
+  `/resolve-pr-conflicts` is the answer to it, not a rebase. **Watching the pushed PR to
+  green-and-mergeable is `/babysit-ci`** — telling a flake from a regression, re-running one job,
+  and re-checking for a fresh conflict are all that skill's job, not ad-hoc prose repeated per
+  worker.
 - **How to report**, which is the one part the two modes write differently — the attended list or
   the auto list below.
 
@@ -639,7 +642,9 @@ a ward that went quiet without anyone checking is not.
 
 Per round:
 
-1. **Ward board first** — build, work, progress, `Δ` against the previous round.
+1. **Ward board first** — build, work, progress, `Δ` against the previous round, plus **the bed
+   and waiting-room tables `/ward-status` prints** — that skill is the mechanism for this step,
+   not a table re-derived by hand each round.
 2. **Recount.** What landed? What is still open? Which cards were clicked, and which are still
    waiting at the nurses' station? In auto mode, `TaskList` instead: which beds are still
    `in_progress`, and what does each one's last heartbeat say? Cross-check against any handovers
@@ -696,6 +701,8 @@ anything could have landed produces an identical board and no admissions.
 |---|---|
 | Everything about assessing the tracker | `/issue-triage` Phases 1–5 — not restated here |
 | The ward board (build / work / progress) | `/issue-triage`, *The board* |
+| The bed/waiting-room tables, read-only | `/ward-status` |
+| Watch one PR to green-and-mergeable, flake vs. regression, re-run a job | `/babysit-ci` |
 | Host memory (**not necessarily the binding figure**) | `sysctl -n hw.memsize` |
 | Container-runtime memory and CPUs | `docker info --format '{{.NCPU}} cpus, {{.MemTotal}} bytes'` |
 | Containers per bed, live | `docker ps --format '{{.Label "com.docker.compose.project"}}' \| sort \| uniq -c` |
