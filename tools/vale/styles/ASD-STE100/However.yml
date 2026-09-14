@@ -1,0 +1,17 @@
+# "However long it takes" / "however stale it gets" is the "no matter how" sense, not the
+# contrastive one ASD-STE100.md's word table means to replace with "but". A comma commonly sits
+# *before* both senses (ordinary punctuation introducing either kind of clause), so it isn't a
+# useful signal — but the contrastive sense is always comma-set-off *after*, sentence-initial
+# ("However, ...") or parenthetical ("..., however, ..."), while the idiom runs straight into its
+# adjective ("however long", "however many") with no comma at all. Matching the comma into the
+# flagged span, rather than trying to exclude the idiom with a lookahead, sidesteps Go's RE2
+# engine having no lookaround support at all.
+extends: existence
+message: "ASD-STE100 avoids 'however' (contrastive) — use 'but' instead"
+level: error
+ignorecase: true
+# See NoSemicolons.yml — a token ending in a comma needs this too, or "however," at the end of a
+# clause (followed by a space, non-word on both sides of the trailing \b) never matches.
+nonword: true
+tokens:
+  - however\s*,

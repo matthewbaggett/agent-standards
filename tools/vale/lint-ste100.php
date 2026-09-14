@@ -1,0 +1,369 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+/**
+ * Canonical copy: agent-standards/tools/vale/lint-ste100.php. Symlink this file, and .vale.ini
+ * (agent-standards/tools/vale/vale.ini), into a consuming project as `bin/lint-ste100.php` and
+ * `.vale.ini` respectively — see agent-standards/README.md's "Requirements on the consuming
+ * project". The canonical style rules live alongside it, at tools/vale/styles/, and never need
+ * copying into the consuming project at all: the shared `vale.ini` points `StylesPath` straight
+ * into this submodule.
+ *
+ * Enforces the mechanical half of ASD-STE100 (docs/Topics/ASD-STE100.md, in this same
+ * submodule): the "words to avoid" substitution table, and "no semicolons" — over
+ * docs/**\/*.md, CLAUDE.md and README.md, the scope CLAUDE.md's Documentation style section
+ * names. It also surfaces two vendored community Vale packages, Microsoft and Readability, as
+ * advisory-only extra coverage — see the "Blocking vs advisory" section below for why they
+ * never fail the build.
+ *
+ * The word matching itself is Vale (github.com/errata-ai/vale), not a hand-rolled regex,
+ * configured by the shared .vale.ini, with the actual rules in tools/vale/styles/ASD-STE100/.
+ * Vale is Markdown-aware on its own: fenced code, inline code spans, link destinations, and —
+ * importantly — table *cells* are parsed as what they are, not skipped wholesale the way a
+ * naive "any line with a `|` is data" heuristic would. A hand-rolled first pass at this script
+ * (in its originating project) did exactly that and silently missed hundreds of genuine
+ * semicolons sitting in a schema-reference doc's own table cells, which were prose, just
+ * formatted densely — a mistake worth knowing about before reaching for the same shortcut
+ * again. This script's own job is only the diff-scoping below; the checking is Vale's.
+ *
+ * Sentence length, noun-cluster length, passive voice, and the rest of ASD-STE100's rule table
+ * are real writing judgement, not something a style rule enforces without drowning the signal
+ * in false positives — a project whose own docs lean on long, information-dense sentences on
+ * purpose (em-dash-linked asides, this file's own docblock included) will find a sentence-length
+ * rule flags constantly. What is left — the word-substitution table and the semicolon rule — is
+ * unambiguous, has one clear fix, and is what tools/vale/styles/ASD-STE100/ checks. Two entries
+ * from the table are left out of it on purpose:
+ *   - "since" (to mean "because") isn't checked: telling its causal sense from its ordinary
+ *     temporal one ("since Tuesday") needs reading the sentence, not matching it.
+ *   - "terminate" isn't checked: it collides with "terminate" as a Technical Verb (ASD-STE100.md's
+ *     own carve-out) more often than with the general dictionary sense the table means to
+ *     replace with "stop"/"end" — TLS termination, container/process termination — in enough of
+ *     the projects this style was measured against that it would be mostly noise.
+ *
+ * "New and edited prose follows these rules now. A full rewrite of existing docs isn't required
+ * today" (ASD-STE100.md's Scope section) is why this is diff-scoped by default: it checks only
+ * the lines a change *adds*, not a touched file's pre-existing prose. `--all` is the whole-tree
+ * audit, for a manual sweep (`/audit-docs`) — not run by CI or by a git hook.
+ *
+ * Blocking vs advisory: only a `Check` beginning `ASD-STE100.` affects the exit code. Everything
+ * from `Microsoft.*`/`Readability.*` prints but never fails the build — the same "a hit is a
+ * lead a human confirms, not an instruction" stance a project might already take for its own
+ * advisory-only checks. Both packages are tuned to their own house style, not any one consuming
+ * project's — measured against one real project's docs, `Microsoft.Dashes` alone flagged over
+ * 2,000 of that project's own deliberate spaced em-dashes, which is proof enough that treating
+ * either package as a gate would enforce a style the project never chose.
+ *
+ * Usage:
+ *   bin/lint-ste100.php [--base <ref>] [--all]
+ *
+ *   --base <ref>   Diff against this git ref; check only lines added since it.
+ *                  Default: origin/main (falls back to main).
+ *   --all          Whole-tree: check every line of every in-scope file, regardless of history.
+ *
+ * Exit 0 = no ASD-STE100 violation (Microsoft/Readability notes, if any, are advisory only);
+ * 1 = at least one ASD-STE100 violation; 2 = could not perform the check.
+ */
+
+/**
+ * @param list<string> $command
+ */
+function ste100Run(array $command): string
+{
+    $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+    if (false === $process) {
+        return '';
+    }
+
+    $stdout = stream_get_contents($pipes[1]) ?: '';
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    proc_close($process);
+
+    return $stdout;
+}
+
+function ste100RunStatus(array $command): int
+{
+    $process = proc_open($command, [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+    if (false === $process) {
+        return -1;
+    }
+
+    stream_get_contents($pipes[1]);
+    stream_get_contents($pipes[2]);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+
+    return proc_close($process);
+}
+
+function resolveBase(?string $explicit): ?string
+{
+    $candidates = [
+        $explicit,
+        getenv('BASE_SHA') ?: null,
+        ($ref = getenv('BASE_REF')) ? "origin/{$ref}" : null,
+        'origin/main',
+        'main',
+    ];
+
+    foreach ($candidates as $candidate) {
+        if (null === $candidate || '' === $candidate) {
+            continue;
+        }
+        if (0 === ste100RunStatus(['git', 'rev-parse', '--verify', '--quiet', $candidate . '^{commit}'])) {
+            return $candidate;
+        }
+    }
+
+    return null;
+}
+
+/** Whether $path is in ASD-STE100's scope for this repo: CLAUDE.md, README.md, docs/**\/*.md. */
+function inScope(string $path): bool
+{
+    if ('CLAUDE.md' === $path || 'README.md' === $path) {
+        return true;
+    }
+
+    return str_starts_with($path, 'docs/') && str_ends_with($path, '.md');
+}
+
+/** @return list<string> every in-scope path that exists in the working tree, for --all. */
+function everyInScopeFile(string $root): array
+{
+    $files = [];
+    foreach (['CLAUDE.md', 'README.md'] as $candidate) {
+        if (is_file($root . '/' . $candidate)) {
+            $files[] = $candidate;
+        }
+    }
+
+    $docsRoot = $root . '/docs';
+    if (is_dir($docsRoot)) {
+        $walker = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($docsRoot, FilesystemIterator::SKIP_DOTS));
+        /** @var SplFileInfo $file */
+        foreach ($walker as $file) {
+            if ($file->isFile() && str_ends_with($file->getFilename(), '.md')) {
+                $files[] = 'docs' . substr($file->getPathname(), \strlen($docsRoot));
+            }
+        }
+    }
+
+    sort($files);
+
+    return $files;
+}
+
+/**
+ * Line numbers (1-indexed, in the new file) added by $base...HEAD for $path. `-U0` reports only
+ * changed lines, none of context, so every `+` line advances the running new-file line counter
+ * that each `@@ -a,b +c,d @@` hunk header seeds, and every `-` line is skipped without advancing
+ * it — it names a line that no longer exists in the new file.
+ *
+ * @return list<int>
+ */
+function addedLineNumbers(string $base, string $path): array
+{
+    $diff = ste100Run(['git', 'diff', '-U0', "{$base}...HEAD", '--', $path]);
+    $added = [];
+    $lineNo = null;
+
+    foreach (explode("\n", $diff) as $line) {
+        if (1 === preg_match('/^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/', $line, $m)) {
+            $lineNo = (int) $m[1];
+
+            continue;
+        }
+        if (null === $lineNo || str_starts_with($line, '+++') || str_starts_with($line, '---')) {
+            continue;
+        }
+        if (str_starts_with($line, '+')) {
+            $added[] = $lineNo;
+            ++$lineNo;
+        } elseif (str_starts_with($line, '-')) {
+            // A removed line names no position in the new file.
+        }
+    }
+
+    return $added;
+}
+
+/**
+ * Runs Vale over $files (relative to $root, which is also where .vale.ini lives) and returns its
+ * findings, keyed by the same relative path. Vale's own exit code is non-zero whenever it finds
+ * anything — that is its normal "I ran and found issues" result, not a failure to run it, so only
+ * a stdout that isn't the JSON array Vale always emits (even for a clean run: `{}`) means it
+ * didn't run at all.
+ *
+ * @param list<string> $files
+ *
+ * @return array<string, list<array{Line: int, Check: string, Message: string, Match: string}>>
+ */
+function runVale(string $root, array $files): array
+{
+    if ([] === $files) {
+        return [];
+    }
+
+    $process = proc_open(
+        array_merge(['vale', '--config', '.vale.ini', '--output=JSON'], $files),
+        [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+        $pipes,
+        $root,
+    );
+    if (false === $process) {
+        fwrite(STDERR, "lint-ste100: could not run vale — is it installed? (mise install vale)\n");
+
+        exit(2);
+    }
+
+    $stdout = stream_get_contents($pipes[1]) ?: '';
+    $stderr = stream_get_contents($pipes[2]) ?: '';
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    proc_close($process);
+
+    $decoded = json_decode($stdout, true);
+    if (!\is_array($decoded)) {
+        fwrite(STDERR, "lint-ste100: vale did not return valid JSON — is it installed and is .vale.ini valid?\n");
+        fwrite(STDERR, $stderr);
+
+        exit(2);
+    }
+
+    /** @var array<string, list<array{Line: int, Check: string, Message: string, Match: string}>> $decoded */
+    return $decoded;
+}
+
+// --- run ---------------------------------------------------------------------
+
+// Not `dirname(__DIR__)`: this script is symlinked into a consuming repo's `bin/` (its
+// canonical copy lives in the agent-standards submodule, at tools/vale/), and PHP resolves
+// __FILE__/__DIR__ through a symlink to the *real* path — dirname(__DIR__) would land one
+// level above tools/vale/ inside the submodule, not at the consuming repo's root. `git
+// rev-parse --show-toplevel` reads the actual working tree instead, which is symlink-proof
+// and cwd-proof alike.
+$root = trim(ste100Run(['git', 'rev-parse', '--show-toplevel']));
+if ('' === $root) {
+    fwrite(STDERR, "lint-ste100: not inside a git working tree — nothing to check\n");
+
+    exit(2);
+}
+chdir($root);
+
+$mode = 'diff';
+$explicitBase = null;
+
+$args = $_SERVER['argv'];
+array_shift($args);
+while ([] !== $args) {
+    $arg = array_shift($args);
+    if ('--all' === $arg) {
+        $mode = 'all';
+    } elseif ('--base' === $arg) {
+        $explicitBase = array_shift($args);
+    } elseif (str_starts_with($arg, '--base=')) {
+        $explicitBase = substr($arg, \strlen('--base='));
+    } else {
+        fwrite(STDERR, "lint-ste100: unknown argument '{$arg}'\n");
+
+        exit(2);
+    }
+}
+
+/** @var array<string, list<array{Line: int, Check: string, Message: string, Match: string}>> */
+$byFile = [];
+$filesChecked = 0;
+
+if ('all' === $mode) {
+    echo "lint-ste100: whole-tree audit (docs/**/*.md, CLAUDE.md, README.md)\n";
+
+    $files = everyInScopeFile($root);
+    $filesChecked = \count($files);
+    $byFile = array_filter(runVale($root, $files), static fn (array $items): bool => [] !== $items);
+} else {
+    $base = resolveBase($explicitBase);
+    if (null === $base) {
+        fwrite(STDERR, "lint-ste100: could not resolve a base ref to diff against (tried --base, "
+            . "BASE_SHA, BASE_REF, origin/main, main).\n");
+        fwrite(STDERR, "             Pass --base <ref>, or --all to audit every in-scope file regardless.\n");
+
+        exit(2);
+    }
+
+    echo "lint-ste100: diff-scoped against {$base} (checking only prose this change adds)\n";
+
+    $changed = explode("\n", trim(ste100Run(['git', 'diff', '--name-only', '--diff-filter=AM', "{$base}...HEAD"])));
+    $changed = array_values(array_filter($changed, static fn (string $p): bool => '' !== $p && inScope($p)));
+
+    /** @var array<string, array<int, true>> $addedByPath */
+    $addedByPath = [];
+    foreach ($changed as $path) {
+        $added = addedLineNumbers($base, $path);
+        if ([] !== $added) {
+            $addedByPath[$path] = array_fill_keys($added, true);
+        }
+    }
+    $filesChecked = \count($addedByPath);
+
+    if ([] !== $addedByPath) {
+        foreach (runVale($root, array_keys($addedByPath)) as $path => $items) {
+            $wanted = $addedByPath[$path];
+            $filtered = array_values(array_filter($items, static fn (array $it): bool => isset($wanted[$it['Line']])));
+            if ([] !== $filtered) {
+                $byFile[$path] = $filtered;
+            }
+        }
+    }
+}
+
+if ([] === $byFile) {
+    printf("lint-ste100: %d file(s) checked, no ASD-STE100 word or semicolon violations.\n", $filesChecked);
+
+    exit(0);
+}
+
+$isBlocking = static fn (array $it): bool => str_starts_with($it['Check'], 'ASD-STE100.');
+
+$blockingCount = 0;
+$advisoryCount = 0;
+fwrite(STDOUT, "\n");
+foreach ($byFile as $path => $items) {
+    $lines = explode("\n", (string) file_get_contents($root . '/' . $path));
+    foreach ($items as $it) {
+        $isBlocking($it) ? ++$blockingCount : ++$advisoryCount;
+        $snippet = trim($lines[$it['Line'] - 1] ?? '');
+        $tag = $isBlocking($it) ? '' : ' [advisory — does not fail the build]';
+        fwrite(STDOUT, sprintf("%s:%d: %s%s\n  %s\n\n", $path, $it['Line'], $it['Message'], $tag, $snippet));
+    }
+}
+
+if ($advisoryCount > 0) {
+    fwrite(STDOUT, <<<TEXT
+        {$advisoryCount} advisory note(s) from the vendored Microsoft/Readability styles, above —
+        never fail the build (see this script's own docblock for why); read and use your judgement.
+
+        TEXT);
+}
+
+if (0 === $blockingCount) {
+    printf(
+        "lint-ste100: %d file(s) checked, no ASD-STE100 word or semicolon violations (%d advisory note(s) above).\n",
+        $filesChecked,
+        $advisoryCount,
+    );
+
+    exit(0);
+}
+
+fwrite(STDOUT, <<<TEXT
+    {$blockingCount} ASD-STE100 violation(s) across {$filesChecked} file(s) checked.
+    See .claude/agent-standards/docs/Topics/ASD-STE100.md — "Words to avoid, and a plain
+    replacement", and "No semicolons" in the core writing rules.
+
+    TEXT);
+
+exit(1);
