@@ -203,12 +203,14 @@ a different project's stack:
 | Container-runtime memory ceiling | Whatever `docker info` (or equivalent) reports as allotted, not the host's |
 | Dev port pool | However this project's tooling assigns ports per worktree — check it's wide enough that it's never the binding constraint |
 
-**2 — Beds occupied.** Capacity already spent, and some of it is spent on nothing. Use whatever
-this project's worktree/stack tooling exposes to list what's running and what's reapable — a
-`Makefile` target, a script, or plain `git worktree list` plus `docker ps` if there's nothing
-more specific. Read the reapable list **before** subtracting: a bed-blocker is a bed nobody has
-collected. Never discharge without saying so first — if the sweep destroys volumes or other
-state, that is exactly the kind of action to flag before taking. `stopped` stacks hold disk and
+**2 — Beds occupied.** Capacity already spent, and some of it is spent on nothing. **Run
+`/ward-cleanup` first, every pass.** It sweeps every leftover `.claude/worktrees` checkout,
+auto-reaps what is genuinely safe (merged branches, or worktrees whose only "dirty" state is
+submodule-pointer drift), frees the bed on unmerged-but-clean work while keeping its branch, and
+flags anything with real uncommitted content instead of silently discarding it — never discharge
+without saying so first, per that skill's own output. What it leaves behind, plus whatever this
+project's own stack tooling shows running (a `Makefile` target, a script, or plain `docker ps` if
+there's nothing more specific), is the true "beds occupied" count. `stopped` stacks hold disk and
 a port but no memory; count them against the port pool, not the RAM budget.
 
 One failure mode is worth checking for because it closes the ward rather than shrinking it, if
@@ -702,6 +704,7 @@ anything could have landed produces an identical board and no admissions.
 | Everything about assessing the tracker | `/issue-triage` Phases 1–5 — not restated here |
 | The ward board (build / work / progress) | `/issue-triage`, *The board* |
 | The bed/waiting-room tables, read-only | `/ward-status` |
+| Sweep and reap stale `.claude/worktrees` checkouts before counting beds | `/ward-cleanup` |
 | Watch one PR to green-and-mergeable, flake vs. regression, re-run a job | `/babysit-ci` |
 | Host memory (**not necessarily the binding figure**) | `sysctl -n hw.memsize` |
 | Container-runtime memory and CPUs | `docker info --format '{{.NCPU}} cpus, {{.MemTotal}} bytes'` |
