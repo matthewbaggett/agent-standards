@@ -26,6 +26,12 @@
 # stdout from a SessionStart hook is injected into the session as context, so anything printed
 # here is what Claude sees. Silent on success. Always exits 0 -- a wiring check must never be
 # the reason a session fails to start.
+#
+# An uninitialised submodule is self-healing: `git submodule update --init --recursive` is
+# read-only with respect to everything except .claude/agent-standards/ itself, safe to run
+# unconditionally, and idempotent, so this attempts it once before reporting anything. Only a
+# failed recovery (offline, no local object cache, dangling symlink pointing past what the
+# pinned commit contains) surfaces as a warning.
 set -uo pipefail
 
 root="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
@@ -33,10 +39,14 @@ cd "$root" 2>/dev/null || exit 0
 
 [ -f .gitmodules ] && grep -q 'agent-standards' .gitmodules 2>/dev/null || exit 0
 
+if [ ! -f .claude/agent-standards/CLAUDE.md ]; then
+    git submodule update --init --recursive -- .claude/agent-standards >/dev/null 2>&1
+fi
+
 problems=""
 
 if [ ! -f .claude/agent-standards/CLAUDE.md ]; then
-    problems="the submodule is not checked out (.claude/agent-standards/ is empty)"
+    problems="the submodule is not checked out (.claude/agent-standards/ is empty) -- automatic recovery via 'git submodule update --init --recursive' failed"
 else
     broken=""
     for link in .claude/commands/* .claude/hooks/* .claude/skills/*; do
@@ -50,20 +60,16 @@ fi
 [ -z "$problems" ] && exit 0
 
 cat <<EOF
-WARNING -- the agent-standards wiring in this repo is broken: $problems
+WARNING -- the agent-standards wiring in this repo is broken and could not self-heal: $problems
 
 The shared working agreement (answering style, VCS rules, slash commands, skills) is NOT
-loaded in this session, and nothing else will tell you that. Fix it before doing any work:
+loaded in this session, and nothing else will tell you that. Automatic recovery via
+'git submodule update --init --recursive' was already attempted and did not fix it -- likely
+no network/no local object cache for a missing submodule, or, if the submodule is populated
+and a symlink still dangles, the link points at something the pinned commit does not contain
+(bump the pin, or repoint a typo'd link at a path that exists under .claude/agent-standards/).
 
-    git submodule update --init --recursive
-
-Then confirm .claude/agent-standards/CLAUDE.md exists and re-read this repo's CLAUDE.md.
-Remember submodules are per-worktree -- initialising the main checkout does not fix a
-worktree, and vice versa.
-
-If the submodule is populated and a symlink still dangles, that command will not help: the
-link points at something the pinned commit does not contain. Either the pin is behind the
-file being linked (bump it), or the link is a typo (repoint it at a path that exists under
-.claude/agent-standards/).
+Diagnose and fix by hand, then confirm .claude/agent-standards/CLAUDE.md exists and re-read
+this repo's CLAUDE.md.
 EOF
 exit 0
