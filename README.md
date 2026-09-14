@@ -11,7 +11,7 @@ Three layers, each independently importable — a project only pulls in what app
 
 | Layer | Path | Applies to |
 |---|---|---|
-| Universal | `CLAUDE.md`, `docs/Topics/*.md`, `commands/*.md`, `skills/*/SKILL.md` | Every project, any language |
+| Universal | `CLAUDE.md`, `docs/Topics/*.md`, `commands/*.md`, `skills/*/SKILL.md`, `tools/vale/` | Every project, any language |
 | Language | `languages/<lang>/CLAUDE.md` (+ topic docs) | Every project in that language |
 | Framework | `frameworks/<name>/CLAUDE.md` (+ topic docs) | Every project on that framework |
 
@@ -32,6 +32,7 @@ not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conven
 | `commands/audit-docs.md` | `/audit-docs` — checks docs against the codebase for drift. Fully generic. |
 | `commands/vcs-check.md` | `/vcs-check` — checks branch naming, then runs whatever quality gate the *consuming project's own* `CLAUDE.md` documents. Generic by design — see [Requirements on the consuming project](#requirements-on-the-consuming-project). |
 | `commands/ci-local.md` | `/ci-local` — reproduces the project's CI/CD pipeline locally via `act` (Forgejo Actions semantics, not GitHub's). Generic by design, same requirement. |
+| `tools/vale/` | Enforces `docs/Topics/ASD-STE100.md` with [Vale](https://vale.sh): `lint-ste100.php` (symlink into the project's `bin/`) and `vale.ini` (symlink into the project root as `.vale.ini`) — see [Vale-based ASD-STE100 linting](#vale-based-asd-ste100-linting-optional). `styles/ASD-STE100/` is the project's own words-to-avoid/no-semicolons rules; `styles/{Microsoft,Readability}/` are vendored, unmodified, MIT-licensed community packages, wired in as advisory-only extra coverage — read `lint-ste100.php`'s own docblock for why neither is a gate. Nothing under `styles/` needs copying or symlinking; `vale.ini` points straight into this submodule. |
 | `hooks/stop-recap.sh` | `Stop` hook — enforces the "Answering style" section by blocking the first attempt to end a turn with an instruction to give a clean, concise recap. Fully generic; needs only `jq`. |
 | `hooks/check-wiring.sh` | `SessionStart` hook — checks that this submodule is populated and that the project's symlinks into it resolve, because an empty submodule breaks both silently. **Copy it into the project, do not symlink it** — see [Session-start wiring check](#session-start-wiring-check-recommended). Fully generic; no dependencies. |
 | `skills/*/SKILL.md` | Four Forgejo-tracker skills extracted from `someones.computer` — see [Skills](#skills) below for what each does and what it needs. |
@@ -137,6 +138,26 @@ ln -s ../agent-standards/hooks/stop-recap.sh stop-recap.sh
   }
 }
 ```
+
+### Vale-based ASD-STE100 linting (optional)
+
+Symlink both the wrapper script and its config — the actual rules never need copying, since
+the shared `vale.ini` points `StylesPath` straight into this submodule:
+
+```bash
+mkdir -p bin
+ln -s ../.claude/agent-standards/tools/vale/lint-ste100.php bin/lint-ste100.php
+ln -s .claude/agent-standards/tools/vale/vale.ini .vale.ini
+```
+
+Needs [Vale](https://vale.sh) on `PATH` (a single static binary — pin it the same way the
+project already pins any other one, e.g. via `mise`) and PHP. Run it with
+`php bin/lint-ste100.php [--base <ref>|--all]` — diff-scoped by default, so wire it into the
+project's own pre-commit/pre-push/CI steps the same way its other lints are, passing
+`--base "${BASE_SHA:-origin/main}"` (or equivalent) so it diffs against the right ref there.
+Read `lint-ste100.php`'s own docblock before wiring it in: it explains the diff-scoping, the
+blocking-vs-advisory split between the project's own style and the two vendored ones, and why
+two entries from ASD-STE100.md's own word table aren't checked.
 
 ### Session-start wiring check (recommended)
 

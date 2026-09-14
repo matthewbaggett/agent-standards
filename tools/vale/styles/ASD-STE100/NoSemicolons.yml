@@ -1,0 +1,9 @@
+extends: existence
+message: "ASD-STE100 has no semicolons — write two sentences instead"
+level: error
+# Vale wraps a `tokens` entry in \b...\b unless told not to — which never matches a semicolon
+# followed by a space ("text; more"), since \b needs a word/non-word transition on both sides and
+# a space after punctuation is non-word on both sides. `nonword: true` turns that off.
+nonword: true
+tokens:
+  - ;
