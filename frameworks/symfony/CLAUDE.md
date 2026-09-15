@@ -5,6 +5,11 @@
   a project-specific architectural choice belongs in that project's own docs/Topics/, not here.
 -->
 
+Starting a new Symfony app on this tooling? See
+[Bootstrap-Checklist.md](docs/Bootstrap-Checklist.md) — the running list of infra/tooling
+decisions (base image, `sc` deploy, `.claude/launch.json` local dev, `mise` pins, the quality
+gate shape) that keep a new project coherent with the others instead of reconciled later.
+
 ## API Platform: `routes.yaml` prefixes don't apply to it
 
 A `prefix:` set on a `routes.yaml` import only affects routes loaded through that mechanism —
