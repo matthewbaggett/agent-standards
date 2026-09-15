@@ -604,6 +604,31 @@ Expectations:
 - **CI must pass.** `.github/workflows/ci.yml` builds the production image, validates
   `composer.json`, lints YAML and Twig, and runs `composer test:coverage` (100% gate) before
   it will push an image or deploy. A red PR won't merge.
+- **`main` carries a branch protection rule that enforces this, not just the workflow's own
+  gating.** Every repo on this working agreement gets a required-status-check rule on `main`
+  naming its CI job(s), so Forgejo itself refuses the merge button on a red or still-running
+  PR — this is "merge on green" as a hard constraint, not a convention reviewers have to
+  remember. `tea` has no branch-protection command; set it with the API, once per repo:
+
+  ```bash
+  tea api -X POST '/repos/{owner}/{repo}/branch_protections' -d '{
+    "branch_name": "main",
+    "enable_status_check": true,
+    "status_check_contexts": ["<job-name-from-ci.yml>", "..."]
+  }'
+  ```
+
+  `status_check_contexts` names the job key(s) in `.github/workflows/ci.yml` (`jobs.<key>`),
+  not the workflow name — a single-job `lint:` workflow is `["lint"]`. Check what's already
+  there before creating a second rule for the same branch:
+
+  ```bash
+  tea api '/repos/{owner}/{repo}/branch_protections'
+  ```
+
+  This is independent of [per-PR automerge](#pull-requests) below: the branch protection rule
+  stops an unfinished PR from being mergeable at all; automerge is an opt-in convenience that
+  merges a PR the moment it becomes mergeable, once armed.
 - **Merge style:** the convention here is squash — PRs are squash-merged and Forgejo appends
   the PR number to the resulting commit subject (e.g. `Add Traefik ingress planner ... (#20)`).
   Because history is squashed, the *PR title* becomes the permanent commit subject — make it
