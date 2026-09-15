@@ -9,12 +9,33 @@ turns out to generalize.
 
 ## Base image and runtime
 
-- **Build on the shared PHP base image family.** It serves `/app/public` via nginx +
-  php-fpm, supervised by runit, and already carries the extension set our apps need
-  (`pdo_pgsql`, `intl`, `gd`, `ldap`, `sodium`, `pcov`). See
-  [the PHP CLAUDE.md](../../languages/php/CLAUDE.md) for its opcache behaviour
-  (`validate_timestamps=0` — prod-tuned by default, dev needs its own override).
-- **Migrations run at container start**, once, synchronously, before nginx/php-fpm come up
+- **Build on the shared PHP base image family.** Two runtime flavours, pick per project:
+
+  | Flavour | Serves the app via | Reach for it when |
+  |---|---|---|
+  | `*-php` | nginx + php-fpm, supervised by runit | The default — no push/real-time requirement |
+  | `*-frankenphp` | FrankenPHP (Caddy + PHP in one process), supervised by runit | The app needs Mercure (SSE push, live updates) |
+
+  Both carry the extension set our apps need (`pdo_pgsql`, `intl`, `gd`, `ldap`, `sodium`,
+  `pcov`). See [the PHP CLAUDE.md](../../languages/php/CLAUDE.md) for their shared opcache
+  behaviour (`validate_timestamps=0` — prod-tuned by default, dev needs its own override).
+- **Prefer the FrankenPHP flavour over a bolted-on Mercure hub the moment an app needs
+  server push.** Set `ENV FRANKENPHP_MERCURE=On` in the runtime stage and the base image
+  serves the hub itself at `/.well-known/mercure` — same origin as the app, which is not
+  cosmetic: Symfony's Mercure integration refuses to mint the subscriber cookie for a hub on
+  a different second-level domain, and a cross-origin `EventSource` wouldn't carry that
+  cookie anyway. `symfony/mercure-bundle`'s recipe writes `MERCURE_PUBLISHER_JWT_KEY` /
+  `MERCURE_SUBSCRIBER_JWT_KEY` into `compose.yaml` — point both at the same
+  `MERCURE_JWT_SECRET` so publisher and subscriber tokens verify against the same hub. A
+  separate hub container reverse-proxied in only adds a second process, a second thing to
+  keep in step with the app's deploy, and a mount that can go missing on a deploy host that
+  only ships compose files — the embedded hub has neither.
+  - Set `ENV PHP_ENABLE_XDEBUG=Off` explicitly in the runtime stage regardless of flavour:
+    the base image reads this at boot and, when off, deletes Xdebug's ini before starting
+    the server, which is what lets the tracing JIT survive (the base disables the JIT only
+    while Xdebug is loaded — the two are mutually exclusive). Pinning it decouples this from
+    a debug-display flag that might otherwise flip Xdebug back on in a non-prod container.
+- **Migrations run at container start**, once, synchronously, before the app server comes up
   — a script under `/etc/sv-fixer.d/` (the base image's own convention), copied in from the
   project's own equivalent directory. Keeps a fresh deploy schema-consistent without a
   separate release step.
