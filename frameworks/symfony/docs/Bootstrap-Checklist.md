@@ -115,6 +115,67 @@ sources of collision, two mechanisms, neither needs a hand-rolled port registry:
 - Local dev needs its own `tailwind:build` step (see above) and, if the app has any
   encrypted-secret-at-rest pattern, its own throwaway key — generate one, don't commit one.
 
+## The same rule applies to CI: tests and dev environments must not collide either
+
+A CI job's own database service is just as capable of colliding on a host port as two
+worktrees are — a `services: postgres: ports: ["5432:5432"]` publishes a *fixed* host port
+on the runner, and any other job (a different PR's CI run, landing on the same shared
+runner at the same time) that does the same thing loses: whichever container starts second
+fails outright (`Bind for 0.0.0.0:5432 failed: port is already allocated`), instantly, before
+a single line of the job's own code runs. It reads like an infrastructure flake and invites a
+reflexive re-run; it is actually a workflow bug, and re-running doesn't fix it — the next
+concurrent job hits it just as hard.
+
+The fix generalizes the dev-side one: **don't publish a host port for the database at all.**
+Run the job's own steps inside a `container:` (the same base image the app ships on, so
+nothing has to be separately installed — no `setup-php`, no extension list to keep in sync)
+rather than directly on the bare runner. That puts the job on the same private, per-run
+Docker network as its `services:`, reachable by service name (`postgres:5432`) with no host
+port for either side — there is no shared resource left to collide over, on this runner or
+any other job's:
+
+```yaml
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    container:
+      image: matthewbaggett/php:8.5    # or the frankenphp flavour — same idea either way
+    services:
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_DB: app_test, POSTGRES_USER: app, POSTGRES_PASSWORD: app }
+        # no ports: — nothing to publish to a host nothing else needs to reach
+    env:
+      DATABASE_URL: postgresql://app:app@postgres:5432/app?serverVersion=18&charset=utf8
+```
+
+Two things worth checking once the job actually reaches this far (both bit a project the
+first time this was set up, hidden until the port collision above stopped masking them):
+
+- **The dbname in `DATABASE_URL` must not already carry a `when@test` suffix the app's own
+  Doctrine config is going to add again** (`dbname_suffix: '_test%env(default::TEST_TOKEN)%'`
+  turns a configured `app` into `app_test`, not `app_test` into `app_test_test`) — get the
+  base name wrong and every DB-touching step fails with "database does not exist", which
+  reads like a connectivity problem but isn't one.
+- **A parallel test runner (ParaTest, `--processes=N`) needs one database per worker**, not
+  one shared database — each worker sets its own `TEST_TOKEN`, which the suffix above turns
+  into `app_test1`, `app_test2`, … Nothing creates those on its own; a single unsuffixed
+  migration step only reaches the `TEST_TOKEN`-unset name. Loop it once per worker ahead of
+  the actual test step:
+
+  ```yaml
+  - run: |
+      for token in 1 2 3 4; do
+        TEST_TOKEN="$token" php bin/console doctrine:database:create --if-not-exists --env=test
+        TEST_TOKEN="$token" php bin/console doctrine:migrations:migrate --no-interaction --env=test
+      done
+  ```
+
+- **Verify all of this with `act` before trusting a green run.** `actionlint` only parses the
+  YAML — it can't tell you the network topology inside a `container:` job actually resolves,
+  or that a dbname is wrong. A local `act` run executes the real thing and would have caught
+  both bugs above immediately, instead of on the runner, later, on someone else's PR.
+
 ## Toolchain: `mise`, and what it deliberately does not pin
 
 - `mise.toml` pins the small stuff with a prebuilt binary available — a Forgejo CLI (via the
