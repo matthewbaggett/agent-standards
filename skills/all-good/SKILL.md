@@ -46,7 +46,7 @@ Confirm with `git config -f .gitmodules --get-regexp path` before dismissing it,
 **Secret/config pattern list — a starting point, not exhaustive. Use judgement on anything else
 that looks credential-shaped:**
 
-```
+```text
 .env.local .env.*.local *.pem *.key id_rsa* id_ed25519* *.pfx *.p12
 *credentials* *secret* .npmrc .pypirc .netrc kubeconfig terraform.tfstate* *.tfvars
 ```
