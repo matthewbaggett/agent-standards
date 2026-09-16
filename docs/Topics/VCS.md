@@ -519,12 +519,37 @@ it to re-run *only that job*, and every job downstream of it (e.g. `Ship` behind
 re-evaluates once it finishes, without re-running everything that already passed. Both land on a
 fresh `.../jobs/{n}/attempt/{k}` URL, which is how you confirm it actually fired. This needs a
 page that is actually authenticated — Claude-in-Chrome, not the in-app Browser pane, which has no
-session on a private Forgejo and silently renders "Page not found" instead of the run. Diagnose
-before re-running rather than reflexively retrying: read the failing step's log first (expand it
-in the DOM; there is no log endpoint to fetch it from — `/actions/jobs/{id}/logs` and friends all
-404 too) so a genuine regression doesn't get waved off as a flake. A `net/http: TLS handshake
-timeout` fetching an anonymous Docker Hub token, or anything else that is plainly the runner's
-network rather than the diff, is exactly what re-running one job is for.
+session on a private Forgejo and silently renders "Page not found" instead of the run. That
+authenticated-browser requirement is for *clicking the re-run button* only — it does not apply to
+*reading* the log. Diagnose before re-running rather than reflexively retrying: read the failing
+step's log first, with `tea` (see the cookbook entry below), so a genuine regression doesn't get
+waved off as a flake. A `net/http: TLS handshake timeout` fetching an anonymous Docker Hub token,
+or anything else that is plainly the runner's network rather than the diff, is exactly what
+re-running one job is for.
+
+**Reading a job's log needs no browser — `tea actions runs logs` does it, on `tea` ≥ 0.15.1.**
+The raw REST endpoints still 404 on a token (`/actions/jobs/{id}/logs` and friends), which is
+what led earlier revisions of this file to call log access browser-only. That claim is stale.
+Confirmed working end-to-end on 2026-09-16:
+
+```bash
+# 1. Get the run's numeric id — the API's own "id" field, not the PR's "#79"-style prettyref
+#    the web URL and `tea pulls` show (that is a different, smaller counter).
+tea api "repos/{owner}/{repo}/actions/runs" \
+  | jq '.workflow_runs[] | select(.prettyref=="#<pr-number>") | {id, status, html_url}'
+
+# 2. List that run's jobs to get each job's numeric id. `tea actions runs view <run-id>` itself
+#    errors on a multi-job run (a client-side JSON unmarshal bug) — go to the API instead.
+tea api "repos/{owner}/{repo}/actions/runs/<run-id>/jobs" | jq '.[] | {id, name, status}'
+
+# 3. Read the failing job's full log.
+tea actions runs logs --job <job-id> <run-id>
+```
+
+`--job` takes that per-job numeric `id`, not the job's name (`--job e2e` errors: "invalid job
+ID: e2e") and not the `task_id` field next to it in the same JSON object (a different id space
+that 404s). Check `tea --version` before assuming this path is blocked — a `blocked` label or a
+hand-back that only cites "needs a browser session for the log" is wrong on `tea` ≥ 0.15.1.
 
 **The per-job button is genuinely a click, not a scriptable call.** Network-inspected it: the
 icon fires `POST /{owner}/{repo}/actions/runs/{run}/jobs/{job}/rerun` — a *web* route (no
