@@ -432,11 +432,15 @@ The notes tell an attended session three more things:
   | Mergeable — no conflict, no outstanding required review | `tea pulls <index> --fields state,mergeable` |
   | Nothing left to discuss — no question waiting on the user, no known follow-up unfiled | Its own turn |
   | The claim released and the minutes logged | `tea times list '#<idx>' --total`, and the label gone |
+  | Nothing left uncommitted in its own worktree that isn't already in the PR | `/all-good` reports "All good" |
 
-  **Anything short of all four is not "ready to archive" — it is a statement of what is
+  **Anything short of all five is not "ready to archive" — it is a statement of what is
   outstanding.** The phrase means the bed is empty, not that the code got written: a green PR
   with an unanswered question on it keeps its session, because that session is where the answer
-  has to land.
+  has to land. `/all-good` is the cheapest of the five to run and the one most likely to catch
+  something a fast-moving worker forgot — a debug file it meant to remove, a config edit that
+  never made it into the commit, a `.env.local` it created for a local test and would otherwise
+  walk away from.
 
 Superseding a card from an earlier round means `spawn_task` first, then `dismiss_task` the old
 id — never the reverse, or a click lands on nothing in between. Withdraw a card whose patient

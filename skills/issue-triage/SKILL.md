@@ -793,7 +793,10 @@ What this pass narrows:
    code is the grouping working; carrying an unreviewable PR to the end to honour a Phase 3
    decision is not.
 5. **Land it as a PR before you hand back** — a branch nobody can see is not delivered work,
-   and this worktree is not a place to leave it. Gate, commit, push, open:
+   and this worktree is not a place to leave it. Run [`/all-good`](../all-good/SKILL.md) before
+   staging: it catches what a plain `git status` doesn't — a gitignored `.env.local` picked up
+   while reproducing an issue, a stash from an earlier false start — so nothing is still sitting
+   in the worktree once this group's PR is open. Gate, commit, push, open:
 
    ```bash
    git status                      # stage only what belongs to this group's issues

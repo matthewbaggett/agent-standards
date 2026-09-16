@@ -409,6 +409,13 @@ checked out needs to `git pull` before they touch it again — say so.
 
 ## Phase 8 — Clean up
 
+**Run `/all-good` in the scratch worktree before removing it.** `git worktree remove` is
+permanent, and a resolved conflict is exactly the kind of work where something real can be
+sitting uncommitted alongside it — a stray debug file, a `.env.local` picked up while
+reproducing the conflict, an edit that got made but never folded into the resolution commit.
+"All good" clears it for removal. Anything else gets salvaged into the push above or copied out
+first.
+
 Remove only worktrees **this skill created**; never one that already existed.
 
 ```bash
