@@ -293,8 +293,8 @@ tea times list --mine --total
 ```
 
 `main`'s build state is the one the tracker won't give you. The Actions API answers, but not in
-the shape GitHub's docs describe — **`tea` the verb has no runs command, yet `tea api` reaches
-the endpoint fine**, and only the *log* endpoints 404 on a token:
+the shape GitHub's docs describe. `tea actions runs` (≥ 0.15.1) lists and reads runs; older
+`tea` has no runs verb at all, and `tea api` reaches the same list endpoint fine either way:
 
 ```bash
 tea api "repos/{owner}/{repo}/actions/runs" | python3 -c '
@@ -619,11 +619,12 @@ Don't mint a `group-<n>` label. A label set that grows one entry per grouping de
 unreadable within a month, and the grouping is a fact about *this* triage's plan, which the
 next pass is entitled to redraw.
 
-**Label `blocked`, don't guess:** the runs *list* is reachable (`tea api`, see *The board*), so
-you can always tell **that** a run failed — but the **log** endpoints 404 on an API token, so
-you cannot tell *why* without a browser session. An issue whose next step is "read the failing
-run's log" is therefore `blocked`; one that only needs the pass/fail verdict is not. Say which
-in a comment, so the next reader doesn't burn a cycle rediscovering the boundary.
+**Reading a failing run's log needs no browser, on `tea` ≥ 0.15.1** — `tea actions runs logs
+--job <job-id> <run-id>` reads it directly (see VCS.md's *Pull requests* section for the
+id-discovery steps). Check `tea --version` before labelling an issue `blocked` for this reason;
+reserve `blocked` for a genuine external decision, or for a `tea` version that predates this
+command. Say which reason applies in a comment, so the next reader doesn't burn a cycle
+rediscovering the boundary.
 
 ## Phase 5 — Write back what you learned
 
@@ -902,7 +903,8 @@ click lands on nothing in between.
 | Is the diff pure docs? | `git diff --name-only main...HEAD \| ./scripts/docs-only-change.sh` (where the repo ships one) → `true` means open it **ready**, no `--draft` (VCS.md, *Pure-docs PRs skip the draft*) |
 | Promote it once green | `tea pulls edit <index> --title '<title without WIP:>'` |
 | PR CI state | `tea pulls <index> --fields state,ci` |
-| Actions runs | `tea api "repos/{owner}/{repo}/actions/runs"` — the list works, `?limit=` is ignored, `status` is the verdict, match on `prettyref`. Only the **log** endpoints 404 on a token → that is what makes an issue `blocked` |
+| Actions runs | `tea api "repos/{owner}/{repo}/actions/runs"` — the list works, `?limit=` is ignored, `status` is the verdict, match on `prettyref` |
+| A run's log | `tea actions runs logs --job <job-id> <run-id>` (`tea` ≥ 0.15.1) — get `<run-id>` and `<job-id>` from `tea api .../actions/runs` and `.../actions/runs/<run-id>/jobs` first, see VCS.md's *Pull requests* section |
 | Start timing a group | Open a `time-ledger.md` row under the lead index, `started` = `date -u +%FT%TZ` |
 | Log the elapsed time | `tea times add <idx> 47m`, then `tea times list '#<idx>' --total` — one entry per group member (Phase 6) |
 | Claims, the claim line, the liveness check | VCS.md, *Claiming work in flight* — not repeated here |

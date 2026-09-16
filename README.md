@@ -35,7 +35,8 @@ not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conven
 | `tools/vale/` | Enforces `docs/Topics/ASD-STE100.md` with [Vale](https://vale.sh): `lint-ste100.php` (symlink into the project's `bin/`) and `vale.ini` (symlink into the project root as `.vale.ini`) — see [Vale-based ASD-STE100 linting](#vale-based-asd-ste100-linting-optional). `styles/ASD-STE100/` is the project's own words-to-avoid/no-semicolons rules; `styles/{Microsoft,Readability}/` are vendored, unmodified, MIT-licensed community packages, wired in as advisory-only extra coverage — read `lint-ste100.php`'s own docblock for why neither is a gate. Nothing under `styles/` needs copying or symlinking; `vale.ini` points straight into this submodule. |
 | `hooks/stop-recap.sh` | `Stop` hook — enforces the "Answering style" section by blocking the first attempt to end a turn with an instruction to give a clean, concise recap. Fully generic; needs only `jq`. |
 | `hooks/check-wiring.sh` | `SessionStart` hook — checks that this submodule is populated and that the project's symlinks into it resolve, because an empty submodule breaks both silently. **Copy it into the project, do not symlink it** — see [Session-start wiring check](#session-start-wiring-check-recommended). Fully generic; no dependencies. |
-| `skills/*/SKILL.md` | Four Forgejo-tracker skills extracted from `someones.computer` — see [Skills](#skills) below for what each does and what it needs. |
+| `hooks/check-workroot-branch.sh` | `SessionStart` hook — warns when the main checkout (not a worktree) has drifted off its default branch, because every `git worktree add` in the project forks from whatever that checkout currently has checked out. Symlink it — see [Session-start workroot-branch check](#session-start-workroot-branch-check-recommended). Fully generic; no dependencies. |
+| `skills/*/SKILL.md` | Six skills, four Forgejo-tracker skills extracted from `someones.computer` plus `self-check` and `weekly-qc` — see [Skills](#skills) below for what each does and what it needs. |
 | `languages/php/CLAUDE.md` | PHP-specific gotchas — currently just the shared `matthewbaggett/php*` base image's prod-tuned opcache footgun, confirmed independently in all three source repos. |
 | `frameworks/symfony/CLAUDE.md` | Symfony/API Platform-specific gotchas — currently just the `routes.yaml` prefix vs. `uriTemplate` behaviour. |
 
@@ -53,6 +54,8 @@ just produces a skill that stalls or asks for things the project doesn't have. C
 | `issue-triage` | Verifies the whole tracker against the code, orders it into waves, groups related issues, unsticks conflicted PRs, starts the top group as a PR | An actively-used Forgejo tracker (milestones, labels) worth verifying against — a project with a handful of untriaged issues gets less out of this than one running a real backlog. Runs `resolve-pr-conflicts` internally, so needs the same quality-gate hookup. |
 | `triage-loop` | Runs `issue-triage`'s read/verify/order/group, then works the backlog as a **ward**: counts the beds (worktree stacks) the machine can hold open, and admits that many *isolated* patients (issue groups that touch no common file). Attended by default — one work chip per patient, each clicked session handing back when it finishes. `auto` instead admits to background workers that heartbeat a five-word status onto the task list | Everything `issue-triage` needs, plus a workflow that can actually run several worktrees in parallel (a stack-per-worktree setup, or equivalent) — on a machine with one bed, this collapses to `issue-triage` with extra measurement overhead. `auto` additionally means nobody approves the commits each worker makes, so a project that wants a human gate uses the default |
 | `all-good` | Checks the *current* checkout for anything uncommitted — edits, untracked files, gitignored-but-present secrets, stray stashes — and reports each as salvage-into-a-PR, safe-to-discard, or back-this-up-before-it's-lost. Exits with a plain "All good" or a short table. Read-only, no side effects | Nothing beyond the universal baseline |
+| `self-check` | Checks that a consuming project's own wiring works — the submodule, every symlink, the `CLAUDE.md` imports and quality-gate table, the Vale-based lint if adopted. Complements `hooks/check-wiring.sh`'s automatic per-session check with the parts that need judgement | Nothing beyond the universal baseline |
+| `weekly-qc` | Runs a QC pass on a fixed schedule that a per-push check misses — full suite on `main`, `/audit-docs`, a live-build check, a dependency scan, a flaky-test scan — and files each regression as a new Forgejo issue. Fixes nothing itself | A schedule (a Forgejo Actions cron trigger, or equivalent), plus the project's own quality-gate command |
 
 Each skill states its own project-specific seams inline (frontmatter `allowed-tools` that need
 extending with the project's build/test commands, illustrative script and Makefile-target names
@@ -199,6 +202,35 @@ loads, so a line there is the backstop:
 
 The script is a copy, so it can go stale. When you change
 `agent-standards/hooks/check-wiring.sh`, copy it to each consuming project again.
+
+### Session-start workroot-branch check (recommended)
+
+`hooks/check-workroot-branch.sh` warns when the main checkout — the one every `git worktree
+add` in the project branches off of — has been left on something other than its default
+branch. It only fires once the project actually has a linked worktree open (a lone checkout
+mid-feature-work on its own branch is not the "workroot" role this guards), and it only
+*warns*: it never switches branches for you, since there may be a reason it's parked there.
+
+Unlike `check-wiring.sh`, this one has no bootstrapping problem, so symlink it like any other
+hook:
+
+```bash
+mkdir -p .claude/hooks
+cd .claude/hooks
+ln -s ../agent-standards/hooks/check-workroot-branch.sh check-workroot-branch.sh
+```
+
+```jsonc
+// .claude/settings.json
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command",
+        "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/check-workroot-branch.sh", "timeout": 10 }] }
+    ]
+  }
+}
+```
 
 **Skills (optional, pick per project):** symlink the *directory*, not just `SKILL.md` — Claude
 Code discovers a skill by its containing folder. Only symlink the ones whose "Needs" column
