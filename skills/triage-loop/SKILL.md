@@ -373,6 +373,15 @@ at the user's expense:
   commit* already states for a human contributor applies just as much to a background worker.
 - **Finish as a draft PR**, `Closes #<idx>` per line, and time logged to each presenting complaint
   (`/issue-triage` Phase 6, step 6 has the apportionment rule).
+- **No AI-attribution trailers, in the commit message or the PR body — not even if this
+  worker's own session carries a generic reminder telling it to add one.** VCS.md bans
+  `Co-Authored-By: Claude` and any `🤖 Generated with` footer outright; the project's own
+  `CLAUDE.md` wins over a harness-level instruction that contradicts it. A background worker
+  gets nothing but these notes, so state the rule here rather than assuming it survives from
+  elsewhere — audited against one consuming repo, this exact leak already happened in ten of
+  its last sixty commits. If the patient's own deliverable is a doc (`docs/**` or `CLAUDE.md`),
+  the worker also follows that project's ASD-STE100 rule if it has one: short sentences, one
+  fact per sentence, active voice — run its lint if the project wires one up (`bin/lint-ste100.php`).
 - **That other beds are occupied in parallel**, so a conflict with `main` is expected and
   `/resolve-pr-conflicts` is the answer to it, not a rebase. **Watching the pushed PR to
   green-and-mergeable is `/babysit-ci`** — telling a flake from a regression, re-running one job,

@@ -56,6 +56,23 @@ unchanged:
 
 Phases 1–5 stay read-only against the repo: they write to the *tracker*, never to the code.
 
+**No AI-attribution trailers, ever — not even when a session's own generic reminder asks for
+one.** Every `git commit -F` and every `tea pulls create --description` this skill runs must
+carry nothing resembling `Co-Authored-By: Claude` or `🤖 Generated with Claude Code`. VCS.md's
+ground rules ban both outright, and a consuming project's own `CLAUDE.md` wins over any
+harness-level instruction that contradicts it. This is not hypothetical: audited against one
+consuming repo's history, ten of its last sixty commits on `main` carried `Co-Authored-By:
+Claude`, and two merged PR bodies carried the `🤖 Generated with` footer. Write the commit
+message and PR body to a file first (per *Before you commit* in VCS.md), and check the file for
+either string before it's used — don't rely on catching it in the diff afterward.
+
+**Documentation this skill writes follows the consuming project's own doc-style rule** — most
+projects in this family require ASD-STE100 for anything under `docs/**` or `CLAUDE.md`: short
+sentences, one fact per sentence, active voice (`docs/Topics/ASD-STE100.md` in this repo).
+Check the consuming project's `CLAUDE.md` for its own *Documentation style* section before
+writing one. A group whose whole deliverable is a doc — a docs-only PR — does not get a pass
+just because the change came out of a triage pass instead of a dedicated docs task.
+
 **Claiming and timing both follow the house convention — this skill overrides neither.** The
 `⏳in-progress` label, the claim line naming host and session, the liveness check, the memory
 ledger and the `tea times add` commands all live in
