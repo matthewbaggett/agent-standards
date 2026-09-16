@@ -55,7 +55,7 @@ Telling them apart is mechanical: a path in `git status --porcelain` that is als
    | Yes | Clean, or submodule-only | **Full reap** — `git worktree remove --force`, then `git branch -D`. The branch's content is already in `main`; nothing is lost. |
    | No | Clean, or submodule-only | **Free the bed, keep the branch** — `git worktree remove --force` only. The commits stay on the ref; a future pass (this skill, `/triage-loop` Phase 3's own abandoned-work check, or a human) can still find and finish them. |
    | Detached HEAD | Clean | **Free the bed** — nothing to preserve, `git worktree remove --force`. |
-   | Either | **Real (non-submodule) file content** | **Do not touch.** Report it — see below. |
+   | Either | **Real (non-submodule) file content** | **Do not touch.** Run [`/all-good`](../all-good/SKILL.md) in it for the salvage/discard/protect call on each dirty path, then report — see below. |
 
 5. **For every "do not touch" worktree, add a staleness read before reporting it** — this is what
    turns "here's a diff" into "here's whether it's worth reviving":
@@ -93,9 +93,10 @@ Three lists, nothing else:
    this list is not interesting per-item.
 2. **Freed** — worktree removed, branch kept (unmerged but clean/submodule-only). Name each
    branch — a future pass needs to know these still exist and still carry real commits.
-3. **Flagged** — left entirely alone. For each: which files are genuinely dirty, whether the
-   diff is still fresh or the target has drifted since, and one line recommending revive / discard
-   / needs-a-look. This is the list worth a human's actual attention; keep the other two terse.
+3. **Flagged** — left entirely alone. For each: which files are genuinely dirty (`/all-good`'s
+   salvage/protect/discard call on them), whether the diff is still fresh or the target has
+   drifted since, and one line recommending revive / discard / needs-a-look. This is the list
+   worth a human's actual attention. Keep the other two terse.
 
 ## What this is not
 
