@@ -9,7 +9,20 @@ that needs this loop and isn't part of a ward round.
 the author's intent, resolving on the merits, the marker sweep, the commit shape. This skill
 owns the *loop around* a PR once it's pushed: watching CI, telling a flake from a regression,
 re-running a job, and noticing when `main` has moved again. Call `/resolve-pr-conflicts` for the
-merge itself; this skill is what runs before and after that call.
+merge itself. This skill is what runs before and after that call.
+
+## Pre-flight checklist
+
+Work through this before the first read of the PR's state. If a box does not hold, stop and
+resolve it — this loop exists precisely to stop a red check being waved off before it's read.
+
+- [ ] **This is the loop around a pushed PR, not the merge mechanics** — a fresh conflict is
+      handed to `/resolve-pr-conflicts`, not resolved inline here.
+- [ ] **The PR index is known**, and its live state (`state,ci,mergeable`) can be read.
+- [ ] **No re-run happens before the failing job's actual log has been read** — a red check is a
+      claim about the diff until proven otherwise.
+- [ ] **Something will be watching before this turn ends** — a `Monitor` armed, or a poll loop
+      in the same turn. Never end a turn on "I'll wait and report back" with nothing armed.
 
 ## The loop
 
@@ -32,7 +45,7 @@ flowchart TD
 ```
 
 **Never skip straight to "re-run it."** A red check is a claim about the diff until proven
-otherwise; re-running without reading the log first is how a genuine regression gets waved off as
+otherwise. Re-running without reading the log first is how a genuine regression gets waved off as
 a flake. Read the failing step's own log (below), and only reach for a re-run once you can name
 *why* this looks infra-caused rather than diff-caused.
 
@@ -64,7 +77,7 @@ passing the web-URL number 404s. Find it by matching `commit_sha` and `index_in_
 ## Re-running one job
 
 **Confirmed on this Forgejo: no API or `tea` verb re-runs a job.** `POST
-.../actions/runs/{id}/rerun` and `.../rerun-failed-jobs` both 404; `tea actions runs` has no
+.../actions/runs/{id}/rerun` and `.../rerun-failed-jobs` both 404. `tea actions runs` has no
 rerun verb. The only mechanism is the run's own web page — every job in the left-hand list
 carries a small circular-arrow icon that re-runs *only that job* (and anything downstream of it,
 once it finishes), without re-running what already passed. This needs a page that is actually
@@ -105,8 +118,8 @@ done
 conflict now because another PR (in the same ward round, or someone else's) landed on the same
 file first. Re-run `git merge-tree` before trusting "I already resolved this" — if it's
 conflicted again, go back to the top of the loop (`/resolve-pr-conflicts`), don't report it as
-done. `/triage-loop`'s Phase 5 step 3a is this same check, run across every open PR each round;
-this skill is what to do once the check finds one.
+done. `/triage-loop`'s Phase 5 step 3a is this same check, run across every open PR each round.
+This skill is what to do once the check finds one.
 
 ## Cookbook
 

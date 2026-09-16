@@ -13,10 +13,10 @@ declare(strict_types=1);
  *
  * Enforces the mechanical half of ASD-STE100 (docs/Topics/ASD-STE100.md, in this same
  * submodule): the "words to avoid" substitution table, and "no semicolons" — over
- * docs/**\/*.md, CLAUDE.md and README.md, the scope CLAUDE.md's Documentation style section
- * names. It also surfaces two vendored community Vale packages, Microsoft and Readability, as
- * advisory-only extra coverage — see the "Blocking vs advisory" section below for why they
- * never fail the build.
+ * docs/**\/*.md, CLAUDE.md, README.md, skills/*\/SKILL.md and commands/*.md, the scope
+ * ASD-STE100.md's own "Scope" section names. It also surfaces two vendored community Vale
+ * packages, Microsoft and Readability, as advisory-only extra coverage — see the "Blocking vs
+ * advisory" section below for why they never fail the build.
  *
  * The word matching itself is Vale (github.com/errata-ai/vale), not a hand-rolled regex,
  * configured by the shared .vale.ini, with the actual rules in tools/vale/styles/ASD-STE100/.
@@ -47,6 +47,14 @@ declare(strict_types=1);
  * the lines a change *adds*, not a touched file's pre-existing prose. `--all` is the whole-tree
  * audit, for a manual sweep (`/audit-docs`) — not run by CI or by a git hook.
  *
+ * `--file <path>` is a third mode, for a skill that drafts tracker prose (an issue body, a PR
+ * body, a comment) into a scratch file before handing it to `tea`. That file is never part of
+ * this repo's tracked tree, so it can't be reached by `--base`'s git diff or by `--all`'s
+ * directory walk — `--file` checks exactly the one path given, in full, against the same
+ * ASD-STE100 rules, and reports the same blocking/advisory split. A skill's own phase for
+ * writing a body to a file gains one more step this way: write it, lint it with `--file`, fix
+ * what's blocking, then pass it to `tea`.
+ *
  * Blocking vs advisory: only a `Check` beginning `ASD-STE100.` affects the exit code. Everything
  * from `Microsoft.*`/`Readability.*` prints but never fails the build — the same "a hit is a
  * lead a human confirms, not an instruction" stance a project might already take for its own
@@ -56,11 +64,13 @@ declare(strict_types=1);
  * either package as a gate would enforce a style the project never chose.
  *
  * Usage:
- *   bin/lint-ste100.php [--base <ref>] [--all]
+ *   bin/lint-ste100.php [--base <ref>] [--all] [--file <path>]
  *
  *   --base <ref>   Diff against this git ref; check only lines added since it.
  *                  Default: origin/main (falls back to main).
  *   --all          Whole-tree: check every line of every in-scope file, regardless of history.
+ *   --file <path>  Check this one file in full, in or out of the repo's own scope — for a
+ *                  scratch file a skill drafted (an issue/PR/comment body) before submitting it.
  *
  * Exit 0 = no ASD-STE100 violation (Microsoft/Readability notes, if any, are advisory only);
  * 1 = at least one ASD-STE100 violation; 2 = could not perform the check.
@@ -121,14 +131,23 @@ function resolveBase(?string $explicit): ?string
     return null;
 }
 
-/** Whether $path is in ASD-STE100's scope for this repo: CLAUDE.md, README.md, docs/**\/*.md. */
+/**
+ * Whether $path is in ASD-STE100's scope for this repo: CLAUDE.md, README.md, docs/**\/*.md,
+ * skills/*\/SKILL.md, commands/*.md — exactly what ASD-STE100.md's own "Scope" section names.
+ */
 function inScope(string $path): bool
 {
     if ('CLAUDE.md' === $path || 'README.md' === $path) {
         return true;
     }
+    if (str_starts_with($path, 'docs/') && str_ends_with($path, '.md')) {
+        return true;
+    }
+    if (1 === preg_match('#^skills/[^/]+/SKILL\.md$#', $path)) {
+        return true;
+    }
 
-    return str_starts_with($path, 'docs/') && str_ends_with($path, '.md');
+    return str_starts_with($path, 'commands/') && str_ends_with($path, '.md');
 }
 
 /** @return list<string> every in-scope path that exists in the working tree, for --all. */
@@ -149,6 +168,20 @@ function everyInScopeFile(string $root): array
             if ($file->isFile() && str_ends_with($file->getFilename(), '.md')) {
                 $files[] = 'docs' . substr($file->getPathname(), \strlen($docsRoot));
             }
+        }
+    }
+
+    $skillsRoot = $root . '/skills';
+    if (is_dir($skillsRoot)) {
+        foreach (glob($skillsRoot . '/*/SKILL.md') ?: [] as $path) {
+            $files[] = 'skills' . substr($path, \strlen($skillsRoot));
+        }
+    }
+
+    $commandsRoot = $root . '/commands';
+    if (is_dir($commandsRoot)) {
+        foreach (glob($commandsRoot . '/*.md') ?: [] as $path) {
+            $files[] = 'commands' . substr($path, \strlen($commandsRoot));
         }
     }
 
@@ -256,6 +289,7 @@ chdir($root);
 
 $mode = 'diff';
 $explicitBase = null;
+$explicitFile = null;
 
 $args = $_SERVER['argv'];
 array_shift($args);
@@ -263,6 +297,12 @@ while ([] !== $args) {
     $arg = array_shift($args);
     if ('--all' === $arg) {
         $mode = 'all';
+    } elseif ('--file' === $arg) {
+        $mode = 'file';
+        $explicitFile = array_shift($args);
+    } elseif (str_starts_with($arg, '--file=')) {
+        $mode = 'file';
+        $explicitFile = substr($arg, \strlen('--file='));
     } elseif ('--base' === $arg) {
         $explicitBase = array_shift($args);
     } elseif (str_starts_with($arg, '--base=')) {
@@ -279,11 +319,29 @@ $byFile = [];
 $filesChecked = 0;
 
 if ('all' === $mode) {
-    echo "lint-ste100: whole-tree audit (docs/**/*.md, CLAUDE.md, README.md)\n";
+    echo "lint-ste100: whole-tree audit (docs/**/*.md, CLAUDE.md, README.md, skills/*/SKILL.md, commands/*.md)\n";
 
     $files = everyInScopeFile($root);
     $filesChecked = \count($files);
     $byFile = array_filter(runVale($root, $files), static fn (array $items): bool => [] !== $items);
+} elseif ('file' === $mode) {
+    if (null === $explicitFile || '' === $explicitFile) {
+        fwrite(STDERR, "lint-ste100: --file needs a path\n");
+
+        exit(2);
+    }
+
+    $resolved = str_starts_with($explicitFile, '/') ? $explicitFile : $root . '/' . $explicitFile;
+    if (!is_file($resolved)) {
+        fwrite(STDERR, "lint-ste100: --file {$explicitFile} does not exist\n");
+
+        exit(2);
+    }
+
+    echo "lint-ste100: checking {$explicitFile} in full (--file mode)\n";
+
+    $filesChecked = 1;
+    $byFile = array_filter(runVale($root, [$resolved]), static fn (array $items): bool => [] !== $items);
 } else {
     $base = resolveBase($explicitBase);
     if (null === $base) {
@@ -332,7 +390,8 @@ $blockingCount = 0;
 $advisoryCount = 0;
 fwrite(STDOUT, "\n");
 foreach ($byFile as $path => $items) {
-    $lines = explode("\n", (string) file_get_contents($root . '/' . $path));
+    $readPath = str_starts_with($path, '/') ? $path : $root . '/' . $path;
+    $lines = explode("\n", (string) file_get_contents($readPath));
     foreach ($items as $it) {
         $isBlocking($it) ? ++$blockingCount : ++$advisoryCount;
         $snippet = trim($lines[$it['Line'] - 1] ?? '');

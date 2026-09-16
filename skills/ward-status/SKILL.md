@@ -57,7 +57,7 @@ opens — that is the one piece of judgement this skill adds on top of a raw rea
 
 - **Not a re-triage.** If the tracker has moved since the last Phase 1–5 pass, this skill still
   reports what the *last* pass and the obs chart say — it does not re-verify anything. If nothing
-  in the obs chart or tracker has moved, say so; that is itself useful information ("no change
+  in the obs chart or tracker has moved, say so. That is itself useful information ("no change
   since the last ward round").
 - **Not a conflict scan.** `/triage-loop`'s own Phase 5, step 3a is what re-runs `git merge-tree`
   across every open PR looking for a conflict that wasn't there before. This skill only reports

@@ -49,6 +49,40 @@ whole tracker plus the code.
 
 ---
 
+## Pre-flight checklist
+
+Work through this before Phase 1. If a box does not hold, stop and resolve it — starting the
+harvest on an unresolved box is how this skill spends a popup on something the repo already
+answers, or writes to code it has no permission to touch.
+
+- [ ] **Forgejo via `tea`, never `gh`.**
+- [ ] **Scope is decided** — `$1` names an issue/PR/label/milestone, or the pass covers the
+      whole tracker plus the code.
+- [ ] **No commit permission is taken** — this pass writes to the tracker only: no `git commit`,
+      no `git push`, no branches. A decision that implies a code change becomes an issue.
+- [ ] **An issue already carrying `⏳in-progress` is skipped, body untouched** — someone is
+      editing it right now.
+- [ ] **Every question goes through `AskUserQuestion`, never as open-ended prose in chat.**
+- [ ] **The claim/ledger rule is in hand** — a sweep of the whole tracker takes neither. `$1`
+      narrowed to one index takes both, before the first edit.
+- [ ] **Primed to write every issue body and comment in ASD-STE100 style** — short sentences,
+      one fact each, plain words — and to lint each one with `bin/lint-ste100.php --file <path>`
+      before it reaches `tea` (Phase 5).
+
+## The pipeline
+
+```mermaid
+flowchart TD
+    A["Phase 1 — Harvest the unknowns\n(issue bodies, needs-scoping, blocked,\nPRs, TODOs, code, contradictions)"] --> B["Phase 2 — Cut to what only\nthe user can answer"]
+    B --> C["Phase 3 — Draft questions,\nask in batches of up to 4"]
+    C --> D{"More batches queued?"}
+    D -->|yes| E["Re-read the remaining questions —\nan answer can kill or reshape them"]
+    E --> C
+    D -->|no| F["Phase 4 — Chase each answer's\nconsequences"]
+    F --> G["Phase 5 — Write the answers\nback to the tracker"]
+    G --> H["Phase 6 — Offer the next pass\nas a chip, if unknowns remain"]
+```
+
 ## Phase 1 — Harvest the unknowns
 
 Sweep every source. The first is the richest: `/issue-triage` writes its open questions into
@@ -57,9 +91,9 @@ the issue body under a fixed heading, deliberately, for this skill to pick up.
 | Source | How to find it |
 |---|---|
 | **`## What is *not* established`** sections in issue bodies | `tea issues <idx>` across the tracker — the direct handoff from `/issue-triage`, already stated as decisions |
-| `needs-scoping` issues | `tea issues list --state open --labels needs-scoping` — title-only; the unknown is the whole body |
+| `needs-scoping` issues | `tea issues list --state open --labels needs-scoping` — title-only. The unknown is the whole body |
 | `blocked` issues | The label says "waiting on something external". Read the comment: sometimes the block is a **decision**, and this pass unblocks it |
-| Open PRs | `tea pulls list --state open --fields index,title,labels`; `## What's left` sections, and review comments whose question was never answered |
+| Open PRs | `tea pulls list --state open --fields index,title,labels`, plus `## What's left` sections and review comments whose question was never answered |
 | A TODO/backlog doc, where the repo keeps one | Unchecked items whose text carries an open design choice ("still open for BYO endpoints: per-swarm credentials, timeouts, circuit-breaking") |
 | Code | `rg -n 'TODO\|FIXME\|@todo\|for now\|anticipated\|assume' <src dirs>` — docblocks hedging a design are unknowns someone wrote down and walked away from |
 | Dead-end abstractions | An enum case nothing writes, a nullable column nothing sets, an interface with one implementation and a comment about the second. The shape says a decision was deferred |
@@ -103,8 +137,8 @@ worked out to the point of options**, where the user's job is to pick, not to de
 - **Carry the evidence in the question text.** The `file:line`, the issue index, the one fact
   that makes the choice live. Never make the user go and look something up to answer you.
 - **State the consequence, not the mechanism.** "Refuse the next deploy" and "let the balance
-  go negative and chase it" are decisions; "set `CreditTransactionType::Debit`" is plumbing.
-- **Ask about the world, not the code.** The user picks outcomes; you pick the implementation.
+  go negative and chase it" are decisions. "Set `CreditTransactionType::Debit`" is plumbing.
+- **Ask about the world, not the code.** The user picks outcomes. You pick the implementation.
 
 ### The bar for an option
 
@@ -112,7 +146,7 @@ worked out to the point of options**, where the user's job is to pick, not to de
   in its `description`. Not `Yes` / `No` / `Not sure`.
 - **Recommend, and earn it.** Put your recommendation first with `(Recommended)` in the label,
   and make it follow from evidence in the repo — an existing pattern, a doc, the cheaper
-  reversal. A recommendation with no reason behind it is noise; a question with no
+  reversal. A recommendation with no reason behind it is noise. A question with no
   recommendation makes the user do your analysis.
 - **Mutually exclusive**, unless you set `multiSelect: true` — which is right for "which of
   these are in scope" and wrong for "which one of these".
@@ -124,9 +158,9 @@ worked out to the point of options**, where the user's job is to pick, not to de
 |---|---|
 | Per call | **1–4 questions**, each with **2–4 options**. Batch what belongs to one decision area so the user answers a topic in one sitting |
 | `header` | **≤ 12 chars**, a noun — `Zero balance`, `Retention`, `Debit period` |
-| `multiSelect` | For "pick all that apply" only; phrase the question to match |
+| `multiSelect` | Use it for "pick all that apply" only, and phrase the question to match |
 | `preview` | Use it when the choice is easier seen than described — the two competing issue-body rewrites, the two `Done when` lists, two shapes of a config block |
-| Pass cap | **~3 calls, ~12 questions.** Ask the highest-blast-radius first; the rest become the Phase 6 chip. A pass that empties the backlog of unknowns in one sitting has stopped being a conversation |
+| Pass cap | **~3 calls, ~12 questions.** Ask the highest-blast-radius questions first. The rest become the Phase 6 chip. A pass that empties the backlog of unknowns in one sitting has stopped being a conversation |
 
 ### Between batches
 
@@ -194,6 +228,17 @@ tea issues edit <idx> --description "$(cat "$SCRATCH/body-<idx>.md")"
 tea comments add <idx> "$(cat "$SCRATCH/comment-<idx>.md")"
 ```
 
+**Write each file in ASD-STE100 style, then lint it, before either `tea` call runs.** Short
+sentences. One fact per sentence. Plain, active verbs.
+
+```bash
+php bin/lint-ste100.php --file "$SCRATCH/body-<idx>.md"    # or the project's own path to it
+```
+
+Fix every blocking finding — a word from the avoid-list, or a semicolon. An advisory note is a
+judgement call, not a blocker. No linter wired up on this project? Read the file once against
+`docs/Topics/ASD-STE100.md`'s word table and "no semicolons" rule instead.
+
 Re-read each issue afterwards. `tea issues edit` prints the body, not the label set, so its
 output is not confirmation that a label came off.
 
@@ -221,7 +266,7 @@ session holds with `⏳in-progress`. Say that instead — it's the more useful s
 | Its comments | `tea comments list <idx> --output json` — entries have no `user` key |
 | Rewrite a body | `tea issues edit <idx> --description "$(cat "$SCRATCH/body-<idx>.md")"` |
 | Record a decision as a comment | `tea comments add <idx> "$(cat <file>)"` |
-| Drop a label | `tea issues edit <idx> --remove-labels "needs-scoping"` — `-L` only *adds*; no combined form |
+| Drop a label | `tea issues edit <idx> --remove-labels "needs-scoping"` — `-L` only *adds*. No combined form exists |
 | File what an answer opened up | `tea issues create --title "…" --description "$(cat <file>)"` |
 | Open PRs and their bodies | `tea pulls list --state open --fields index,title,labels`, then `tea pulls <idx>` |
 | Today's date for provenance | `date -u +%F` |
@@ -232,7 +277,7 @@ session holds with `⏳in-progress`. Say that instead — it's the more useful s
 Lead with the decisions, not the process.
 
 1. **Decided** — one line per answer: the question, what was chosen, and the issue it landed
-   on. This is the report; everything else is supporting detail.
+   on. This is the report. Everything else is supporting detail.
 2. **Unblocked** — issues that lost `needs-scoping` or `blocked`, and are now startable.
 3. **Filed** — new issues the answers opened up (index, title, wave).
 4. **Answered without asking** — unknowns Phase 2 killed because the code or the tracker

@@ -26,7 +26,7 @@ worse rather than better. So a triage pass **unsticks the conflicted PRs before 
 anything new** (Phase 6). The mechanics are not repeated here: they live in
 `.claude/skills/resolve-pr-conflicts/SKILL.md`, and this skill runs that one per index.
 
-**Forgejo (`git.grey.ooo`) is canonical. Use `tea`, never `gh`** — not even read-only; the
+**Forgejo (`git.grey.ooo`) is canonical. Use `tea`, never `gh`** — not even read-only. The
 GitHub mirror shows stale or absent issue/CI state (see
 `.claude/agent-standards/docs/Topics/VCS.md`).
 
@@ -37,7 +37,7 @@ reads. Extend `allowed-tools` above with whatever running that gate needs (`Bash
 `Bash(npm *)`, `Bash(make *)`, ...) before this skill can land a group on this repo.
 
 **Invoking this skill *is* the permission to land the work it starts.** VCS.md requires an
-explicit ask before any commit; `/issue-triage` is that ask, and it is spent on exactly two
+explicit ask before any commit. `/issue-triage` is that ask, and it is spent on exactly two
 things — the branch Phase 6 creates for the issue group it started, and a merge of
 `origin/main` into each conflicted PR branch it unsticks. Work this skill does should end as a
 PR someone can review, not as a diff stranded in a worktree. Every other part of the rule stands
@@ -109,9 +109,9 @@ When timing applies at all:
 An issue already carrying `⏳in-progress` belongs to another session: **skip it in Phase 6 and
 pick the next one**, saying so in the report. Take it only if VCS.md's liveness check proves
 the claiming session dead, or — for a claim from a host that isn't yours — its 24h stale-claim
-test passes; say which of the two you applied. In a group, a claimed member drops *out of the group* — work
+test passes. Say which of the two you applied. In a group, a claimed member drops *out of the group* — work
 the rest — unless it is the group's prerequisite, in which case the whole group waits. **The same
-rule covers a PR** — one carrying the label is another session's resolution in progress; leave it.
+rule covers a PR** — one carrying the label is another session's resolution in progress. Leave it.
 
 Read `CLAUDE.md` and `.claude/agent-standards/CLAUDE.md` before writing any issue text — the
 house style (compact, information-dense, tables over prose, conclusion first) applies to
@@ -124,7 +124,7 @@ unsticking that one PR — Phase 6's first half and nothing else.
 ## Ask rather than guess — use the dialog
 
 **When a call belongs to the user, put it in the `AskUserQuestion` pop-up.** Not in the final
-report, where the pass has already ended and the answer arrives too late to use; not silently
+report, where the pass has already ended and the answer arrives too late to use. Not silently
 resolved by picking whichever reading of a title-only issue seemed likeliest. Triage is full of
 judgement the repo cannot settle — what an underspecified issue is actually asking for, which
 of two orderings matches what the user is doing this week, whether two issues are one job —
@@ -132,22 +132,22 @@ and those are the dialog's cases. Guessing them produces a well-formatted tracke
 wrong work.
 
 **Bank questions and fire them in batches at the phase boundary.** The dialog takes up to four
-at once and a sweep can raise a dozen; forty issues must not produce forty pop-ups. Read on,
+at once, and a sweep can raise a dozen. Forty issues must not produce forty pop-ups. Read on,
 note what you'd ask, and ask at the end of the phase that raised it:
 
 | Phase | What it typically raises |
 |---|---|
 | 2 — Verify | A premise the code neither confirms nor refutes: was this intended, is it still wanted |
-| 3 — Order | Competing orderings; every arguable **group** (see below) |
+| 3 — Order | Competing orderings. Every arguable **group** (see below) |
 | 5 — Write back | Scoping — the questions that turn a title-only issue into a sized one |
-| 6 — Unstick / start | A conflict where both sides were intentional and picking one is a product call; implementation forks that diverge in cost, blast radius or reversibility |
+| 6 — Unstick / start | A conflict where both sides were intentional and picking one is a product call. Implementation forks that diverge in cost, blast radius or reversibility |
 
 If a phase raises more than four, ask the ones that change what you do next and carry the rest
 into the issue body under `## What is *not* established` — that is what the section is for.
 
 | Ask | Don't ask |
 |---|---|
-| Intent, priority, preference — "which of these matters this week" | Anything a grep, a `git log` or a file read answers. **Verify first**; the dialog is for what the code cannot know |
+| Intent, priority, preference — "which of these matters this week" | Anything a grep, a `git log` or a file read answers. **Verify first.** The dialog is for what the code cannot know |
 | Whether `#12` and `#19` are one PR, when the case is arguable | Permission to run the read-only phases, or to follow a rule this skill already states |
 | Which reading of a title-only issue is the real one | Confirmation of a decision the skill makes for you — waves, labels, draft-first, one-chip-at-the-end |
 | Which of two implementations to start | A yes/no you would act on identically either way |
@@ -182,13 +182,13 @@ real answer beats a recommended default every time one is available. In an atten
 
 A background worker admitted by `/triage-loop auto` has no user in front of it regardless of
 whether the nurse's own session is attended — *Auto — the background workers*' "ask nobody" rule
-is unchanged; this section is about the nurse's own questions, not a worker's.
+is unchanged. This section is about the nurse's own questions, not a worker's.
 
 ## Link everything you name
 
 **Every issue, PR, milestone, commit, run and file you mention is a clickable link** — in the
 board, in the report, in the plan table, in the chip, in issue bodies and PR bodies alike. A
-bare `#190` is a string the reader has to go and look up; the whole point of the tracker is that
+bare `#190` is a string the reader has to go and look up. The whole point of the tracker is that
 it is one click away. This costs nothing to write and is not optional, and it applies hardest to
 the board, which is nothing *but* references.
 
@@ -196,7 +196,7 @@ the board, which is nothing *but* references.
 |---|---|
 | Issue | `[#190](https://git.grey.ooo/<owner>/<repo>/issues/190)` |
 | PR | `[#297](https://git.grey.ooo/<owner>/<repo>/pulls/297)` |
-| Milestone | `[Wave 1](https://git.grey.ooo/<owner>/<repo>/milestone/3)` — the id, not the title; or link the filtered issue list for it |
+| Milestone | `[Wave 1](https://git.grey.ooo/<owner>/<repo>/milestone/3)` — the id, not the title. Or link the filtered issue list for it |
 | Commit | `[f807cdf](https://git.grey.ooo/<owner>/<repo>/commit/f807cdf)` |
 | Branch | `[fix/mailer-transport](https://git.grey.ooo/<owner>/<repo>/src/branch/fix/mailer-transport)` |
 | CI run | Take `html_url` straight off the API. Never assemble one: the run's `id` (`15368`) is **not** the `#N` in its URL (`846`, the `index_in_repo`), so a link built from `id` 404s |
@@ -212,8 +212,8 @@ Two things to get right, both of which produce a link that 404s or lands on the 
   tea api '/repos/{owner}/{repo}/issues/172' | python3 -c 'import sys,json; print(json.load(sys.stdin)["html_url"])'
   ```
 
-- **Issues and PRs share one index space but not one path.** `#297` is a PR at `/pulls/297`;
-  the same number under `/issues/` is a different page. `tea api` takes `/issues/<idx>` for
+- **Issues and PRs share one index space but not one path.** `#297` is a PR at `/pulls/297`.
+  The same number under `/issues/` is a different page. `tea api` takes `/issues/<idx>` for
   both (that is the API's shape) — the *web* URL you link to does not.
 
 Inside an *issue or PR body on Forgejo*, `#190` already autolinks — the full URL is for the
@@ -236,13 +236,13 @@ rather than noise.
 | Point | Why there |
 |---|---|
 | End of Phase 1 | The **baseline**. Everything later is movement against it. |
-| End of Phase 5 | The tracker has changed; milestone progress is now real. |
+| End of Phase 5 | The tracker has changed. Milestone progress is now real. |
 | Phase 6, after each PR you unstick | Build state moved, and it moved because of you. |
 | Phase 6, after the group's PR opens | First run on new code. |
 | Every CI poll while watching a run | Reprint instead of emitting a bare "still running" line. |
 | End of the pass | The final board opens the report. |
 
-Nothing else earns one. A board between two `tea issues edit` calls is noise; the cadence is
+Nothing else earns one. A board between two `tea issues edit` calls is noise. The cadence is
 *state changed*, not *time passed*.
 
 ### What
@@ -293,7 +293,7 @@ tea times list --mine --total
 ```
 
 `main`'s build state is the one the tracker won't give you. The Actions API answers, but not in
-the shape GitHub's docs describe. `tea actions runs` (≥ 0.15.1) lists and reads runs; older
+the shape GitHub's docs describe. `tea actions runs` (≥ 0.15.1) lists and reads runs. Older
 `tea` has no runs verb at all, and `tea api` reaches the same list endpoint fine either way:
 
 ```bash
@@ -307,20 +307,20 @@ Three things about that endpoint, each of which silently produces a wrong cell:
 
 | | |
 |---|---|
-| **`?limit=` is ignored** | It can return hundreds of runs when asked for a handful. Filter and slice client-side; never assume the first page is short. |
+| **`?limit=` is ignored** | It can return hundreds of runs when asked for a handful. Filter and slice client-side. Never assume the first page is short. |
 | **There is no `conclusion`, `run_number` or `head_branch`** | `status` *is* the verdict — `success`, `failure`, `cancelled`, `skipped`, `running`. Reaching for GitHub's key names gets `None` back, which renders as a confidently blank cell. |
 | **`prettyref` is how you find the run you want** | `main` for a push to `main`, `#328` for a PR's run, a bare sha for a tag/merge build. Match on it rather than taking `[0]`. |
 
 - **Every cell that names something is a link** (*Link everything you name*) — indexes, commits,
   branches, runs, milestones. The `…` in the examples above is elision for width **in this
-  file**; a board that ships one is broken, not terse.
-- **`Δ` is against the previous board, not against the start.** Blank where nothing moved; a
+  file**. A board that ships one is broken, not terse.
+- **`Δ` is against the previous board, not against the start.** Blank where nothing moved. A
   phrase, not a symbol, where the movement needs a reason (`was ✔ — main moved under it` beats
   `✔→✖`).
 - **State you could not read is `unknown`, never blank and never a guess.** The runs API is the
-  weakest link here; if it does not answer, `main`'s CI cell says `unknown` and the board still
+  weakest link here. If it does not answer, `main`'s CI cell says `unknown` and the board still
   prints. A blank cell reads as "fine".
-- **The board describes; it does not decide.** No recommendations, no next steps, no narration
+- **The board describes. It does not decide.** No recommendations, no next steps, no narration
   of what you are about to do — those belong to the plan table (Phase 6) and the report. Facts
   and their `Δ` only.
 
@@ -329,7 +329,7 @@ Three things about that endpoint, each of which silently produces a wrong cell:
 **Anything visual gets a screenshot, and the screenshot goes at the top.** Not appended after
 the prose, not linked at the bottom, not promised for later: a reviewer should see the change
 before they read a word about it. Interaction-heavy work — a multi-step flow, drag-and-drop, an
-animation, a state machine — gets a short recording or GIF instead; a strip of stills the reader
+animation, a state machine — gets a short recording or GIF instead. A strip of stills the reader
 has to sequence themselves is not a substitute.
 
 - **In the PR body**: images first, then what changed and why. Before/after for existing UI,
@@ -345,6 +345,58 @@ has to sequence themselves is not a substitute.
   surface") beats silence, which reads as an omission.
 
 ---
+
+## Pre-flight checklist
+
+Work through this before Phase 1. If a box does not hold, stop and resolve it — starting the
+pass on an unresolved box is how this skill lands a diff it had no permission for, or misses a
+live claim and duplicates someone's work.
+
+- [ ] **Forgejo via `tea`, never `gh`** — not even read-only.
+- [ ] **Scope is decided** — `$1` names a milestone, label, or index (a PR index narrows to
+      unsticking that one PR), or the pass covers the whole tracker, open and closed, plus every
+      open PR.
+- [ ] **The project's quality gate is known**, and `allowed-tools` carries whatever running it
+      needs — Phase 6 cannot land a group without it.
+- [ ] **The commit permission is understood, and nothing wider** — it covers exactly the branch
+      Phase 6 creates for the group it starts, and a merge of `origin/main` into each conflicted
+      PR branch it unsticks. Nothing else gets committed, rebased, or force-pushed.
+- [ ] **No AI-attribution trailers, ever** — not in a commit message, not in a PR body, even if
+      a harness-level reminder asks for one.
+- [ ] **Doc-shaped output follows the project's own doc-style rule** (ASD-STE100, where the
+      project's `CLAUDE.md` requires it).
+- [ ] **The claiming and timing convention is in hand**, per the timing table above — a sweep
+      takes neither. A narrowed pass, a started group, and an unstuck PR all take both.
+- [ ] **Ready to put a judgement call to `AskUserQuestion` rather than guessing** — see *Ask
+      rather than guess*, above.
+- [ ] **Primed to write every issue, comment, and PR body in ASD-STE100 style** — short
+      sentences, one fact each, plain words — and to lint each one with `bin/lint-ste100.php
+      --file <path>` before it reaches `tea` (Phase 5, Phase 6).
+
+## The pipeline
+
+Phases 1–5 are read-only against the repo. Phase 6 is where the tracker's plan becomes a branch,
+a merge, and a pushed PR. The unstick loop and the "start the top group" steps both live inside
+Phase 6, in that order — every conflicted PR gets resolved before the new branch is cut.
+
+```mermaid
+flowchart TD
+    P1["Phase 1 — Gather\n(issues, PRs, mergeability)"] --> P2["Phase 2 — Verify each\nclaim against the code"]
+    P2 --> P3["Phase 3 — Order into waves,\nthen group"]
+    P3 --> P4["Phase 4 — Apply the ordering\n(milestones, labels)"]
+    P4 --> P5["Phase 5 — Write back\n(comments, new issues, scoping)"]
+    P5 --> P6A["Phase 6 — Post the plan table"]
+    P6A --> P6B{"Any confirmed\nconflicted PR left?"}
+    P6B -->|yes| P6C["Unstick it via\n/resolve-pr-conflicts, worst-first"]
+    P6C --> P6B
+    P6B -->|no more conflicts\nor budget spent| P6D["Pick the top group —\nnot blocked, needs-scoping,\nor already claimed"]
+    P6D --> P6E["Claim every member,\nopen the ledger row"]
+    P6E --> P6F["Branch off main"]
+    P6F --> P6G["Implement,\ncommit per issue"]
+    P6G --> P6H["Gate it, push,\nopen the PR — draft\nunless pure docs"]
+    P6H --> P6I["Log the time,\nrelease every claim"]
+    P6I --> P7["Phase 7 — Offer the\nnext pass as a chip"]
+```
 
 ## Phase 1 — Gather
 
@@ -384,7 +436,7 @@ git merge-tree --write-tree --name-only origin/<base> origin/<head> >/dev/null 2
 
 Read `base` per PR rather than assuming `main` — stacked PRs exist. Record, per confirmed
 conflict: the index, the conflicting paths (drop the `>/dev/null` to see them), and which issues
-its body says it closes. Phase 3 orders on that; Phase 6 acts on it.
+its body says it closes. Phase 3 orders on that. Phase 6 acts on it.
 
 This scan is the *only* PR work in Phases 1–5, and it stays read-only like the rest of them.
 
@@ -394,11 +446,11 @@ against it, so it is worth getting right before anything changes.
 ## Phase 2 — Verify each claim against the code
 
 This is the phase that makes the pass worth running. Issue bodies are snapshots of what
-someone believed at filing time; the repo has moved since.
+someone believed at filing time. The repo has moved since.
 
 **Verify a premise a previous pass already verified only if `main` has moved under it.** A
 verification is *current* when a comment states the commit it was made against and nothing has
-touched the paths it cites since; a current verification is trusted and re-checking it is
+touched the paths it cites since. A current verification is trusted, and re-checking it is
 waste, not diligence. This is the skill's rule, not a judgement call left to the operator —
 an issue that survives several passes must accumulate progress, not one near-identical comment
 per pass.
@@ -429,7 +481,7 @@ For everything that reaches this point, check the parts that are falsifiable:
 against the tracker by the `Closes #<idx>` lines in each PR body. Such an issue is neither
 verified again nor started again — its state is "answered, awaiting merge", and the only thing
 this pass can do for it is unstick the PR (Phase 6). Say so in the plan table rather than
-silently dropping it; an issue that looks ready and is quietly skipped reads as an oversight.
+silently dropping it. An issue that looks ready and is quietly skipped reads as an oversight.
 
 Record, per issue: **still valid / stale premise / already fixed / underspecified**, and the
 evidence. Note also which files each issue touches — Phase 3 groups on that. Anything that
@@ -443,11 +495,11 @@ questions in two: the ones the repo answers, which you answer yourself, and the 
 *which of two contradictory statements in the body is the current one*. The second kind goes
 into one `AskUserQuestion` call once Phase 2 is done, not into a comment reading "unclear".
 
-**Do not fix anything yet.** Verification is read-only; Phase 6 is where work starts.
+**Do not fix anything yet.** Verification is read-only. Phase 6 is where work starts.
 
 ## Phase 3 — Order into execution waves, then group
 
-Ordering says what comes first; grouping says what gets worked *together*. Both come out of the
+Ordering says what comes first. Grouping says what gets worked *together*. Both come out of the
 same read of Phase 2's notes, so do them in one pass.
 
 ### Order into waves
@@ -473,7 +525,7 @@ By *dependency and signal quality*, not by severity alone.
    appears to come *after* the parking lot. `X` never collides, so the numbered waves stay a
    contiguous run and new ones append without a renumber.
 
-The wave shape is generic; the *names* below are illustrative, not a fixed taxonomy — a repo's
+The wave shape is generic. The *names* below are illustrative, not a fixed taxonomy — a repo's
 actual backlog domains should replace "dependencies and infra" and "feature work" with whatever
 it's actually building. What's load-bearing is the ordering principle, not the label text.
 Detect milestones already in use with `tea milestones list` and **extend, never duplicate** (a
@@ -509,7 +561,7 @@ tea milestones create -t "Wave X: Deferred and gated" -d "Blocked on something e
 
 ### Group what should be worked together
 
-A wave is a batch of *ordering*; a group is a batch of *work*. **Issues that touch the same
+A wave is a batch of *ordering*. A group is a batch of *work*. **Issues that touch the same
 code get one branch, one commit series and one PR** — worked apart they conflict with each
 other, get reviewed twice against the same context, and the second one ends up rebased onto the
 first anyway. VCS.md's *one compact PR per distinct task* is not being overridden here: a group
@@ -527,7 +579,7 @@ Group when at least one of these holds:
 
 Don't group on:
 
-- **Shared wave, milestone, label or area alone.** "Both are Wave 1" is not a reason; Wave 1 is
+- **Shared wave, milestone, label or area alone.** "Both are Wave 1" is not a reason. Wave 1 is
   where unrelated urgent things go.
 - **"Both are small."** Two small unrelated changes are two small PRs, and they review faster
   that way.
@@ -543,8 +595,8 @@ Phase 3 `AskUserQuestion` call, one question per candidate group, options along 
 *one PR* / *keep separate*, recommendation first. Clear-cut cases (the same root cause filed
 twice) don't need asking.
 
-**A group that overlaps a conflicted PR's files loses.** Phase 1 recorded the conflicting paths;
-if the group you were about to start edits any of them, it is the next-best candidate, not the
+**A group that overlaps a conflicted PR's files loses.** Phase 1 recorded the conflicting paths.
+If the group you were about to start edits any of them, it is the next-best candidate, not the
 top one — starting it would add a third version of those lines to a merge that already has two.
 Either unstick that PR first and then start the group against the moved `main`, or take the
 next group. Say which you did and why.
@@ -556,7 +608,7 @@ Prefer the prerequisite, or the one a reader would recognise the work by.
 
 Label taxonomy — three orthogonal axes are a reasonable default, so an issue normally carries
 one type, one area, and optionally a status. Adapt the area column to what this repo is
-actually made of; the type and status columns are project-agnostic:
+actually made of. The type and status columns are project-agnostic:
 
 | Axis | Labels |
 |---|---|
@@ -564,7 +616,7 @@ actually made of; the type and status columns are project-agnostic:
 | Area | Whatever domains this repo's code is organised into — check `tea labels list` for what's already in use before minting new ones |
 | Status | `needs-scoping` (title-only/underspecified), `blocked` (waiting on something external), `⏳in-progress` (claimed by a live session — never apply it in bulk here, only to the issues of the group you start in Phase 6) |
 
-`tea labels list` first; create only what's genuinely missing. Reusing a near-match beats
+`tea labels list` first. Create only what's genuinely missing. Reusing a near-match beats
 minting a synonym — but a cluster of four or more issues that no existing area describes has
 earned its own label, and leaving it under a vaguer one is how a whole programme of work
 becomes findable only by reading titles.
@@ -576,7 +628,7 @@ tea issues edit 12 -L "bug,observability"                            # -L *adds*
 tea issues edit 12 --remove-labels blocked                           # the only way to take one off
 ```
 
-**`-L` takes a comma list, and is not repeatable.** `-L "bug,observability"` applies both;
+**`-L` takes a comma list, and is not repeatable.** `-L "bug,observability"` applies both.
 `-L bug -L observability` applies only `observability`, silently dropping the rest and exiting
 0 either way. Across many issues the labels API is easier to get right, and is additive the
 same way:
@@ -621,8 +673,8 @@ next pass is entitled to redraw.
 
 **Reading a failing run's log needs no browser, on `tea` ≥ 0.15.1** — `tea actions runs logs
 --job <job-id> <run-id>` reads it directly (see VCS.md's *Pull requests* section for the
-id-discovery steps). Check `tea --version` before labelling an issue `blocked` for this reason;
-reserve `blocked` for a genuine external decision, or for a `tea` version that predates this
+id-discovery steps). Check `tea --version` before labelling an issue `blocked` for this reason.
+Reserve `blocked` for a genuine external decision, or for a `tea` version that predates this
 command. Say which reason applies in a comment, so the next reader doesn't burn a cycle
 rediscovering the boundary.
 
@@ -636,7 +688,7 @@ Two outputs, both mandatory when the phase found anything:
   stale premise, corrected `file:line` references, sizing that contradicts the body. One
   comment per issue, not a running commentary — and **only where this pass learned something a
   comment already there does not say**. Restating a current verification is the failure Phase 2
-  exists to prevent; a pass that adds no comment to an issue it trusted is working correctly.
+  exists to prevent. A pass that adds no comment to an issue it trusted is working correctly.
   A **grouping is something learned**: an issue whose premise was already verified still gets a
   one-line comment if this pass put it in a group, because that is new and nothing else records
   it.
@@ -662,6 +714,22 @@ heredocs and quoted `--description` strings break on apostrophes, backticks and 
 this is a hard rule in the working agreement, and issue prose is exactly the text that
 contains all three. Write the files to the session scratchpad, not into the repo.
 
+**Write every issue body and comment in ASD-STE100 style, then lint it before it reaches
+`tea`.** Short sentences. One fact per sentence. Plain, active verbs. This is the same style
+`CLAUDE.md`'s own "Documentation style" section already asks for in `docs/**`, and a tracker
+entry an agent must act on later deserves the same clarity a doc does. Check the file before
+the `tea` call, if this project has the linter wired up (agent-standards README, *Vale-based
+ASD-STE100 linting*):
+
+```bash
+php bin/lint-ste100.php --file "$SCRATCH/comment-17.md"    # or the project's own path to it
+```
+
+Fix every blocking finding it reports — a word from the avoid-list, or a semicolon. An
+advisory note (from the vendored Microsoft/Readability styles) is a judgement call, not a
+blocker. No linter wired up on this project? Read the file once against
+`docs/Topics/ASD-STE100.md`'s word table and "no semicolons" rule before it ships.
+
 Issue-body shape when the analysis is partly inferred — the split is the point, so a reader
 knows which half to trust:
 
@@ -679,8 +747,8 @@ knows which half to trust:
 - [ ] <the check that proves it: a test name, a command, a URL>
 ```
 
-Keep `Done when` items observable. "Investigate the mailer" is not a completion criterion;
-"a queued message is delivered to the test mailbox and the E2E test asserts it" is.
+Keep `Done when` items observable. "Investigate the mailer" is not a completion criterion.
+"A queued message is delivered to the test mailbox and the E2E test asserts it" is.
 
 **Scoping is the dialog's clearest case.** A title-only issue has an answer that exists nowhere
 but in the head of whoever filed it, and no amount of reading the code recovers it — a
@@ -730,11 +798,11 @@ does, so they are the first thing the reader sees:
 
 Then **one or two sentences on why that group and not another** — the reason is the deliverable,
 not the table. Name the dependency or the shared file that makes them one job, and the reason
-the next-highest candidate lost; if a conflicted PR's files pushed a group down the order
+the next-highest candidate lost. If a conflicted PR's files pushed a group down the order
 (Phase 3), say that here. A reader who disagrees should be able to say so *now*, which is
 the whole point of showing it before the work rather than in the closing report.
 
-Keep it to the issues that are actually open and in scope; a table of forty rows communicates
+Keep it to the issues that are actually open and in scope. A table of forty rows communicates
 nothing. Every index is a clickable link with the URL written out in full — the `…` above is
 elision for width in this file, not a form to copy (*Link everything you name*).
 
@@ -754,13 +822,13 @@ What this pass narrows:
 
 | | |
 |---|---|
-| Scope | **Textual conflicts only** — the PRs `git merge-tree` exited 1 on. `resolve-pr-conflicts` also chases *stale red CI* (clean merge, red run, failure already fixed on `main`); that half needs Actions logs and a before/after test run per PR, and it is not triage. Leave it, and say in the report that a `/resolve-pr-conflicts` sweep would pick it up. |
-| Budget | If there are more conflicted PRs than the pass can carry, resolve in Phase 3's order and stop when the next one would crowd out starting a group. Unstuck PRs and a started group is the deliverable; a pass that resolved eight merges and started nothing has quietly become a different skill. Whatever is left goes in the Phase 7 chip, named. |
-| Both sides intentional | `/resolve-pr-conflicts` hands these back because it has no dialog. **This skill does** — a conflict whose resolution is a product decision is exactly what `AskUserQuestion` is for. Resolve everything mechanical across *all* the in-scope PRs first and bank the judgement calls; then fire one dialog, recommendation first; then commit and push. Leaving several merges open at once while you do is the normal state (they are separate worktrees), not a mistake. Only if the dialog is declined does it become a hand-back: leave the merge unmade rather than guessing at semantics. |
+| Scope | **Textual conflicts only** — the PRs `git merge-tree` exited 1 on. `resolve-pr-conflicts` also chases *stale red CI* (clean merge, red run, failure already fixed on `main`). That half needs Actions logs and a before/after test run per PR, and it is not triage. Leave it, and say in the report that a `/resolve-pr-conflicts` sweep would pick it up. |
+| Budget | If there are more conflicted PRs than the pass can carry, resolve in Phase 3's order and stop when the next one would crowd out starting a group. Unstuck PRs and a started group is the deliverable. A pass that resolved eight merges and started nothing has quietly become a different skill. Whatever is left goes in the Phase 7 chip, named. |
+| Both sides intentional | `/resolve-pr-conflicts` hands these back because it has no dialog. **This skill does** — a conflict whose resolution is a product decision is exactly what `AskUserQuestion` is for. Resolve everything mechanical across *all* the in-scope PRs first and bank the judgement calls. Then fire one dialog, recommendation first. Then commit and push. Leaving several merges open at once while you do is the normal state (they are separate worktrees), not a mistake. Only if the dialog is declined does it become a hand-back: leave the merge unmade rather than guessing at semantics. |
 | Hand back | A dirty worktree, a diverged branch, a `⏳in-progress` label, or a resolution nobody answered: leave it unmerged, say what the question is, and move on to the next PR. |
 | Claim and time | Per PR index, as the table at the top of this file says — claim and open a ledger row before the first `git merge`, log and release when you push or hand back. PRs and issues share one index space, so these are the same commands. |
 | Board | **One after each PR, pushed or handed back**, not one at the end of them all. Its Build row is the whole result — `✖ conflict, 3 files` becoming `✔` with a run against your merge commit is what "unstuck" means, and a reader watching a sweep of four wants to see it happen three times. |
-| Not yours | Merging the PR, or arming auto-merge on it. You unblocked the review; you are not the review. |
+| Not yours | Merging the PR, or arming auto-merge on it. You unblocked the review. You are not the review. |
 
 ### Then start it
 
@@ -791,7 +859,7 @@ What this pass narrows:
    they looked — the shared file turns out to be touched in unrelated ways, or one member opens
    into something far larger — split it there: finish and land what is coherent, drop the claim
    and the milestone pull-forward on the rest, and say so in the report. Discovering that in the
-   code is the grouping working; carrying an unreviewable PR to the end to honour a Phase 3
+   code is the grouping working. Carrying an unreviewable PR to the end to honour a Phase 3
    decision is not.
 5. **Land it as a PR before you hand back** — a branch nobody can see is not delivered work,
    and this worktree is not a place to leave it. Run [`/all-good`](../all-good/SKILL.md) before
@@ -814,9 +882,9 @@ What this pass narrows:
    | | |
    |---|---|
    | Draft | `--draft` prepends `WIP:`. A branch is WIP until local *and* CI are green on the same commit (VCS.md, *Work in progress*) — so it opens as a draft and stops being one when you promote it, not when you feel done. |
-   | **Unless the diff is pure docs** | Then it opens **ready, no `--draft`** — VCS.md, *Pure-docs PRs skip the draft*. The whole gate is a markdown lint, you ran it before pushing, and CI's docs-only path runs that same lint and nothing else, so nothing is still unknown for a `WIP:` to advertise. Classify the diff with the repo's own script where it has one, don't eyeball the file list — and **never pair it with `[skip ci]`**, which leaves the PR with no run, no green, and no way out of draft even if you wanted one. A scoping decision mid-implementation can turn a code PR into a docs-only one; re-run the classifier rather than trusting the shape you started with. |
-   | Title | The outcome the change delivers, in one imperative line — it becomes the squash-merge subject. Not a list of the issues it closes; the body has those. |
-   | Body | **Screenshots or a recording first** if anything visual changed — top of the body, above the prose (*Show the work*). Then what changed and why, how it was verified, and **a `Closes #<idx>` line for every issue in the group** (one per line — Forgejo closes only what it can parse). A grouped PR opens with one sentence on *why these landed together*, so a reviewer doesn't read the extra scope as scope creep. |
+   | **Unless the diff is pure docs** | Then it opens **ready, no `--draft`** — VCS.md, *Pure-docs PRs skip the draft*. The whole gate is a markdown lint, you ran it before pushing, and CI's docs-only path runs that same lint and nothing else, so nothing is still unknown for a `WIP:` to advertise. Classify the diff with the repo's own script where it has one, don't eyeball the file list — and **never pair it with `[skip ci]`**, which leaves the PR with no run, no green, and no way out of draft even if you wanted one. A scoping decision mid-implementation can turn a code PR into a docs-only one. Re-run the classifier rather than trusting the shape you started with. |
+   | Title | The outcome the change delivers, in one imperative line — it becomes the squash-merge subject. Not a list of the issues it closes. The body has those. |
+   | Body | **Screenshots or a recording first** if anything visual changed — top of the body, above the prose (*Show the work*). Then what changed and why, how it was verified, and **a `Closes #<idx>` line for every issue in the group** (one per line — Forgejo closes only what it can parse). A grouped PR opens with one sentence on *why these landed together*, so a reviewer doesn't read the extra scope as scope creep. Written in ASD-STE100 style and linted before the `tea pulls create` call, same as a comment (Phase 5). |
    | Then | Watch the run (`tea pulls <index> --fields state,ci`) and fix what's red — **each poll reprints the board** rather than emitting a bare "still running", so the wait is legible instead of silent. **A draft cannot go all-green if the CI config gates expensive checks on `draft != true`** — get the cheap checks green first, then drop the `WIP:` prefix (`tea pulls edit <index> --title '…'`) and watch whichever checks only start once you have. A leftover `WIP:` also becomes the squash-merge subject. |
    | Not yours | **Merging.** Don't merge it, don't arm auto-merge, don't ask CI to do either. Review is someone else's job and the PR is where they do it. |
 
@@ -827,17 +895,17 @@ What this pass narrows:
    telling the truth about something the lint cannot see. The only pass that opens nothing is
    one where no group was started at all — because everything was `blocked`, or because
    unsticking the conflicted PRs took the whole pass. Say which in the report rather than
-   silently skipping it; the unstuck merges are that pass's deliverable.
+   silently skipping it. The unstuck merges are that pass's deliverable.
 6. **Log the summed minutes and release every claim when you stop working** — handing back,
    running out of scope, or hitting a blocker all count. Close the open ledger row at the
    current clock, add up every unlogged row for the group, and write the total. Discovering the
-   work is blocked *is* work, so it gets logged; the only pass that logs nothing is one where
+   work is blocked *is* work, so it gets logged. The only pass that logs nothing is one where
    you opened a row and then did nothing behind it.
 
    | Group of | Ledger |
    |---|---|
    | One issue | The whole summed time to that index — `tea times add <idx> 47m`, then stamp `logged` on the rows. |
-   | Several | **Apportion the one measured total across the members** by the share of the work each accounts for, floor `1m` so no member reads zero, and make the split add up to the total. Say in the report that the figures are apportioned from a single measured total rather than measured individually — a group is worked as one thing, so per-member rows would be fiction either way; an apportioned figure you flagged is honest, an unflagged one is not. |
+   | Several | **Apportion the one measured total across the members** by the share of the work each accounts for, floor `1m` so no member reads zero, and make the split add up to the total. Say in the report that the figures are apportioned from a single measured total rather than measured individually — a group is worked as one thing, so per-member rows would be fiction either way. An apportioned figure you flagged is honest, an unflagged one is not. |
 
    The `⏳in-progress` label **and its claim line** come off **every** member on every one of
    those paths — a released lead with a still-claimed sibling is the exact dead claim the
@@ -869,7 +937,7 @@ Don't spawn a chip when:
 - nothing is open and every open PR merges clean, or
 - every remaining open issue is `blocked` or held by another session's `⏳in-progress`, and
   every remaining conflict needs the author — a re-triage would only re-read them. Say that in
-  the report instead; that is the useful signal.
+  the report instead. That is the useful signal.
 
 The chip is an **offer**: it appears for the user and does nothing until they click it, so it
 starts no second triage on its own and needs no permission. Superseding an earlier chip from
@@ -913,7 +981,7 @@ click lands on nothing in between.
 | Board — progress | `tea milestones list --state all --fields title,items_open,items_closed`, `tea times list --mine --total` |
 | Owner/repo for links | `git remote -v` → `origin` — case-sensitive, and not necessarily the directory name |
 | Canonical web URL for an index | `tea api '/repos/{owner}/{repo}/issues/<idx>'` → `.html_url` — resolves `/issues/` vs `/pulls/` for you |
-| Attach a screenshot to a PR | `curl` multipart to `/repos/{owner}/{repo}/issues/<idx>/assets`; `tea` has no attachment command |
+| Attach a screenshot to a PR | `curl` multipart to `/repos/{owner}/{repo}/issues/<idx>/assets`. `tea` has no attachment command |
 
 ## Output
 
@@ -928,7 +996,7 @@ Then, in order:
 2. **Filed** — new issues created (index, title, wave).
 3. **Commented** — issues that gained information, one line each on what was added. Say also
    how many issues carried a **current** verification you trusted instead of re-checking
-   (Phase 2); a pass that re-verified nothing because nothing had moved is a good pass, and the
+   (Phase 2). A pass that re-verified nothing because nothing had moved is a good pass, and the
    count is the only evidence of it.
 4. **Grouped** — every group drawn, its members and lead, the test from Phase 3 that put them
    together, and which groupings the dialog decided rather than you. Note any group you pulled
@@ -950,12 +1018,12 @@ Then, in order:
 9. **Already claimed** — issues and PRs you passed over because another session holds them, and
    any claim you judged stale and took anyway.
 10. **Next pass** — how many issues are still open, how many conflicts are still unresolved, and
-    that the chip is there to pick them up; or, if no chip was spawned, which of the two reasons
+    that the chip is there to pick them up. If no chip was spawned, say which of the two reasons
     in Phase 7 applies.
 
 Every index, PR, commit and path in that report is a link (*Link everything you name*).
 
-**The board is reprinted; the plan table is not.** They fail in opposite directions, which is
+**The board is reprinted. The plan table is not.** They fail in opposite directions, which is
 why the rule differs:
 
 - **The board repeats on purpose** — it is the pass's state, and a reader who lands on the last
@@ -965,9 +1033,9 @@ why the rule differs:
   instead, a conflict that turned out to need the author, an issue that turned out blocked. If
   nothing diverged from the plan, say that in a line.
 
-**The numbered sections carry reasoning the board cannot.** The board says a PR went `✖ → ✔`;
+**The numbered sections carry reasoning the board cannot.** The board says a PR went `✖ → ✔`.
 *Unstuck* says which side of each conflict won and why. Don't restate a cell in prose — if a
 section has nothing to add beyond what the board already shows, it is one line pointing at it.
 
-No summary of the steps you just performed. The tracker is the artefact; the report is the
+No summary of the steps you just performed. The tracker is the artefact. The report is the
 diff against what a reader already knew.

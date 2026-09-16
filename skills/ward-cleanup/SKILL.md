@@ -19,6 +19,20 @@ a human seeing it first.** `git worktree remove` on a dirty worktree needs `--fo
 (a submodule pointer that drifted because nobody re-synced it) from *real* dirt (someone's
 unfinished edit) before it reaches for `--force` — and it only ever auto-removes the first kind.
 
+## Pre-flight checklist
+
+Work through this before removing anything. If a box does not hold, stop — a sweep that skips
+one of these is how real work gets discarded.
+
+- [ ] **Never touch the main checkout, or the worktree this session is itself running from.**
+- [ ] **Cross-checked every remaining worktree's path against live sessions** — a path matching
+      a live session's `cwd` is being treated right now and is left alone regardless of git state.
+- [ ] **Never `--force` remove a worktree carrying real (non-submodule) dirty content** — a
+      gitlink-only diff (a submodule pointer drift) is the only "dirty" state this skill discards.
+- [ ] **Removals go one at a time, not batched into one script** — see *Execute removals one at
+      a time* below.
+- [ ] **This skill's own limits are read** — see *What this is not*, below.
+
 ## What "dirty" usually means here, and why it's mostly noise
 
 A worktree with `git status --porcelain` output is not necessarily a worktree with real work in
@@ -28,13 +42,29 @@ place:
 
 | Dirty because... | Looks like | Safe to discard? |
 |---|---|---|
-| A submodule's checked-out commit drifted from what the superproject records | `M agent`, `M scclient`, `M .claude/agent-standards` — a gitlink, no content diff | **Yes.** The submodule's own commits live in its own repo regardless; this is just the parent's pointer, and removing the worktree loses nothing that isn't already sitting on some ref somewhere |
-| A tracked file has an uncommitted edit, or an untracked file was added | `M docs/backups.md`, `M src/Repository/UserRepository.php`, `?? notes.txt` | **No.** This is real content. Flag it; never `--force` over it |
+| A submodule's checked-out commit drifted from what the superproject records | `M agent`, `M scclient`, `M .claude/agent-standards` — a gitlink, no content diff | **Yes.** The submodule's own commits live in its own repo regardless. This is just the parent's pointer, and removing the worktree loses nothing that isn't already sitting on some ref somewhere |
+| A tracked file has an uncommitted edit, or an untracked file was added | `M docs/backups.md`, `M src/Repository/UserRepository.php`, `?? notes.txt` | **No.** This is real content. Flag it. Never `--force` over it |
 
 Telling them apart is mechanical: a path in `git status --porcelain` that is also a row in
 `git submodule status` is a gitlink, not a file. Everything else is real.
 
 ## The sweep
+
+```mermaid
+flowchart TD
+    A["1. Enumerate worktrees\n(git worktree list --porcelain)"] --> B["2. Skip anything with a live session on it"]
+    B --> C["3. Gather per worktree:\nstatus, submodule status, merged?, ahead of remote?"]
+    C --> D{"4. Classify"}
+    D -->|"Merged, clean or submodule-only"| E["Full reap:\nremove worktree + delete branch"]
+    D -->|"Not merged, clean or submodule-only"| F["Free the bed:\nremove worktree, keep branch"]
+    D -->|"Detached HEAD, clean"| G["Free the bed:\nremove worktree"]
+    D -->|"Real (non-submodule)\nfile content"| H["Do not touch — flag it"]
+    H --> I["5. Staleness read:\ndiff vs fresh main, search issue\nhistory, note if the patch still applies"]
+    E --> J["Output: Reaped / Freed / Flagged"]
+    F --> J
+    G --> J
+    I --> J
+```
 
 1. **Enumerate.** `git worktree list --porcelain`, skip the main checkout and the worktree this
    session is itself running from (never touch your own bed).
@@ -52,8 +82,8 @@ Telling them apart is mechanical: a path in `git status --porcelain` that is als
 
    | Merged? | Dirty content | Action |
    |---|---|---|
-   | Yes | Clean, or submodule-only | **Full reap** — `git worktree remove --force`, then `git branch -D`. The branch's content is already in `main`; nothing is lost. |
-   | No | Clean, or submodule-only | **Free the bed, keep the branch** — `git worktree remove --force` only. The commits stay on the ref; a future pass (this skill, `/triage-loop` Phase 3's own abandoned-work check, or a human) can still find and finish them. |
+   | Yes | Clean, or submodule-only | **Full reap** — `git worktree remove --force`, then `git branch -D`. The branch's content is already in `main`. Nothing is lost. |
+   | No | Clean, or submodule-only | **Free the bed, keep the branch** — `git worktree remove --force` only. The commits stay on the ref. A future pass (this skill, `/triage-loop` Phase 3's own abandoned-work check, or a human) can still find and finish them. |
    | Detached HEAD | Clean | **Free the bed** — nothing to preserve, `git worktree remove --force`. |
    | Either | **Real (non-submodule) file content** | **Do not touch.** Run [`/all-good`](../all-good/SKILL.md) in it for the salvage/discard/protect call on each dirty path, then report — see below. |
 
@@ -78,7 +108,7 @@ chains dozens of them is not treated the same way.** This was observed directly:
 individual `git worktree remove --force` calls went through without incident, while the same
 calls batched into one script — even just eight of them — were refused twice in a row by the
 permission layer as bulk irreversible destruction, under two different stated reasons. Don't
-fight this by trying to disguise the batch; it isn't a bug to route around, it's the harness
+fight this by trying to disguise the batch. It isn't a bug to route around, it's the harness
 correctly treating "quietly delete dozens of things in one opaque step" as worth a second look
 even when each individual step is fine. Issue removals as separate tool calls (optionally a
 handful of independent ones per call, each on its own line so every action stays individually
@@ -89,8 +119,8 @@ retrying the same shape.
 
 Three lists, nothing else:
 
-1. **Reaped** — worktree + branch, merged and safely gone. Just the count and the branch names;
-   this list is not interesting per-item.
+1. **Reaped** — worktree + branch, merged and safely gone. Just the count and the branch names.
+   This list is not interesting per-item.
 2. **Freed** — worktree removed, branch kept (unmerged but clean/submodule-only). Name each
    branch — a future pass needs to know these still exist and still carry real commits.
 3. **Flagged** — left entirely alone. For each: which files are genuinely dirty (`/all-good`'s
@@ -107,7 +137,7 @@ Three lists, nothing else:
   and whether it looks stale — reviving something (committing it, opening a PR) or discarding it
   is a call for the human or the calling skill to make, per VCS.md's ordinary destructive-action
   rules.
-- **Not a disk-pressure monitor.** `/triage-loop` Phase 2 already measures disk; this skill is
+- **Not a disk-pressure monitor.** `/triage-loop` Phase 2 already measures disk. This skill is
   what you run once that measurement says there's a backlog of stale checkouts worth clearing.
 
 ## Cookbook

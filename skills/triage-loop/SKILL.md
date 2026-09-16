@@ -1,7 +1,7 @@
 ---
 name: triage-loop
-description: Triage the tracker the way /issue-triage does, then run the backlog as a ward — measure how many beds (worktree stacks) this machine can carry, admit that many patients (issue groups) whose treatment cannot touch the same files, and hand each to its own worker; attended by default (one work chip per patient), or auto (background workers heartbeating onto the task list), and a re-run tops the ward back up
-argument-hint: "[n] [auto]  optional: cap the beds; `auto` admits to background workers instead of work chips"
+description: Triage the tracker the way /issue-triage does, then run the backlog as a ward — measure how many beds (worktree stacks) this machine can carry, admit that many patients (issue groups) whose treatment cannot touch the same files, and hand each to its own worker. Attended by default (one work chip per patient), or auto (background workers heartbeating onto the task list). A re-run tops the ward back up
+argument-hint: "[n] [auto]  optional: cap the beds. `auto` admits to background workers instead of work chips"
 allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(date *), Read, Grep, Glob, Write, Skill, Agent, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session
 ---
 
@@ -51,7 +51,7 @@ not for repo source. A decision that implies a code change becomes an issue, not
 **Neither claim nor ledger row.** A ward assessment is a sweep across many indexes and treats
 none of them — VCS.md, *What gets timed*. Forty issues must not produce forty ledger entries,
 and a claim staked by a session that is not doing the work is the dead claim the convention
-exists to prevent. **Each worker claims and times its own indexes**, in either mode; the triage
+exists to prevent. **Each worker claims and times its own indexes**, in either mode. The triage
 nurse tells it to, in the admission notes.
 
 **Forgejo (`git.grey.ooo`) is canonical. Use `tea`, never `gh`** — see
@@ -61,7 +61,7 @@ nurse tells it to, in the admission notes.
 
 | Argument | Effect |
 |---|---|
-| `n` — a number | A hard cap on the beds admitted. It only ever lowers the measured figure: `/triage-loop 2` on a ward measuring 4 beds admits 2; on a ward measuring 1 it still admits 1. Empty means take the measurement. |
+| `n` — a number | A hard cap on the beds admitted. It only ever lowers the measured figure: `/triage-loop 2` on a ward measuring 4 beds admits 2. On a ward measuring 1 it still admits 1. Empty means take the measurement. |
 | `auto` | Admit to background workers instead of work chips. Anything else, including an empty argument, is attended. |
 
 ## The ward, in plain terms
@@ -85,17 +85,41 @@ literal everywhere in this file.
 | **Obs chart** | The harness task list. One task per bed, `activeForm` carrying that bed's latest heartbeat. |
 | **Heartbeat** | A background worker's five-word synopsis of what it is doing right now |
 | **Handover** | The worker's report back to this triage nurse when it finishes |
-| **Ready to archive** | A treating session's own statement that it has nothing left to do or to say. The bed is empty; only the session's window is still open. |
+| **Ready to archive** | A treating session's own statement that it has nothing left to do or to say. The bed is empty. Only the session's window is still open. |
 | **Ward board** | The board (`/issue-triage`, *The board*) — build, work, progress |
 | **Waiting room** | Patients assessed but not admitted: no free bed, or cross-contamination |
 | **Cross-contamination** | Two patients whose treatment touches the same files |
 | **Discharge** | The patient's PR landed, or the patient was handed back. Reap its stack and turn the bed over. |
 | **Bed-blocker** | A discharged patient's stack still up and idle, holding a bed nobody is using |
-| **CI-wait** | A bed whose worker has pushed and is only polling a check — no edits, no compute. Counts free for the next admission; see *Bed lifecycle*. |
+| **CI-wait** | A bed whose worker has pushed and is only polling a check — no edits, no compute. Counts free for the next admission. See *Bed lifecycle*. |
 | **Ward round** | One iteration of Phase 5 |
 | **Not fit for admission** | `blocked`, still `needs-scoping`, or claimed by another session |
 
 ---
+
+## Pre-flight checklist
+
+Work through this before Phase 1. If a box does not hold, stop and resolve it — starting a ward
+round on an unresolved box is how a bed gets admitted over another session's live claim, or two
+patients end up cross-contaminating the same files.
+
+- [ ] **Forgejo via `tea`, never `gh`.**
+- [ ] **Mode is decided, explicitly** — `auto` only if the user typed it. A bare `/triage-loop`
+      is always attended. Never inferred from context.
+- [ ] **This session noted its own worktree (`pwd`) before admitting anyone** — every admission
+      card needs it as the handover address, and a session cannot learn its own id any other way.
+- [ ] **No commit permission is taken by the nurse** — `git commit`, `git push`, `git switch -c`,
+      and opening a PR all belong to the worker treating the patient, never to the triage nurse.
+- [ ] **No claim or ledger row is opened by the nurse** — each worker claims and times its own
+      indexes. A ward assessment sweeps many indexes and treats none of them.
+- [ ] **Bed count will be measured, not assumed** — `/ward-cleanup` runs first, every pass,
+      before Phase 2's arithmetic is trusted.
+- [ ] **Only patients whose treatment cannot touch the same files are admitted together** — the
+      cross-contamination test is the one thing this skill adds on top of `/issue-triage`.
+- [ ] **Every set of admission notes carries the ASD-STE100 rule for the worker** — write the PR
+      body and any comment in short, plain, active sentences, and lint the draft with
+      `bin/lint-ste100.php --file <path>` before it reaches `tea` (Phase 4). A worker gets
+      nothing but its own notes, so this has to be stated there, not assumed.
 
 ![The ward round cycle](images/ward-round-cycle.svg)
 
@@ -153,13 +177,13 @@ answered.
 
 **Stop here and say so if nobody is admissible even after that.** A tracker whose every open
 issue is `blocked`, or still `needs-scoping` with nobody able to answer right now, has no ward
-round in it, and admitting over it would spend real worktrees on re-reading. That is a result;
-report it.
+round in it, and admitting over it would spend real worktrees on re-reading. That is a result.
+Report it.
 
 ## Phase 2 — Count the beds
 
 **Bed count is measured, never assumed**, and it is the smallest of three ceilings. Two of them
-are about the ward and one is about the patients; in practice the patients bind first.
+are about the ward and one is about the patients. In practice, the patients bind first.
 
 **The measurement does not change between modes, and the reason is the dev stack.** An auto
 bed is an `Agent` isolation worktree rather than a clicked session, but the moment that worker
@@ -211,7 +235,7 @@ flags anything with real uncommitted content instead of silently discarding it �
 without saying so first, per that skill's own output. What it leaves behind, plus whatever this
 project's own stack tooling shows running (a `Makefile` target, a script, or plain `docker ps` if
 there's nothing more specific), is the true "beds occupied" count. `stopped` stacks hold disk and
-a port but no memory; count them against the port pool, not the RAM budget.
+a port but no memory. Count them against the port pool, not the RAM budget.
 
 One failure mode is worth checking for because it closes the ward rather than shrinking it, if
 this project's stacks are Docker-Compose-based: **compose can leak per-stack networks on a bad
@@ -250,7 +274,7 @@ is the one who knows whether they are about to run a build on this laptop:
 ```
 
 **When the ceilings disagree by a lot, ask.** Ward 4 / isolation 1 means the backlog cannot use
-this machine and the honest move may be to widen the grouping; ward 1 / isolation 6 means the
+this machine and the honest move may be to widen the grouping. Ward 1 / isolation 6 means the
 patients are there and the ward is the problem, and discharging or closing something is the fix.
 Both are the user's call, so put them in `AskUserQuestion` with a recommendation rather than
 silently admitting one patient.
@@ -289,7 +313,7 @@ Three rules the greedy walk does not encode:
   they are one patient (`/issue-triage` Phase 3's second test) or B waits for the next round. A
   patient who cannot be verified until another bed's work lands is a patient who will be handed
   back.
-- **Fewer, cleaner admissions beat a full ward.** An empty bed costs nothing; a patient whose
+- **Fewer, cleaner admissions beat a full ward.** An empty bed costs nothing. A patient whose
   territory was a stretch costs a conflict, a wasted session and a hand-back. If only two
   patients are genuinely in isolation on a ward measuring four beds, admit two and say why.
 - **Name each patient's branch now**, in `<type>/<short-description>` form off the group's
@@ -302,7 +326,7 @@ Three rules the greedy walk does not encode:
   simply never pushed it, if it was stopped mid-turn or lost its own context. Observed directly:
   a background worker was about to redo a fix that already existed, complete and correct, sitting
   committed but unpushed in a worktree from earlier the same session. Finishing that work (merge
-  `main` in, push, open the PR) costs a few minutes; re-admitting a fresh worker to rediscover it
+  `main` in, push, open the PR) costs a few minutes. Re-admitting a fresh worker to rediscover it
   costs a full admission cycle for nothing new. If a matching branch exists and is genuinely
   abandoned (no worktree session currently alive on it — same liveness check VCS.md's *Claiming
   work in flight* uses), read its diff before deciding: finish it if it's right, admit a fresh
@@ -375,13 +399,23 @@ at the user's expense:
   (`/issue-triage` Phase 6, step 6 has the apportionment rule).
 - **No AI-attribution trailers, in the commit message or the PR body — not even if this
   worker's own session carries a generic reminder telling it to add one.** VCS.md bans
-  `Co-Authored-By: Claude` and any `🤖 Generated with` footer outright; the project's own
+  `Co-Authored-By: Claude` and any `🤖 Generated with` footer outright. The project's own
   `CLAUDE.md` wins over a harness-level instruction that contradicts it. A background worker
   gets nothing but these notes, so state the rule here rather than assuming it survives from
   elsewhere — audited against one consuming repo, this exact leak already happened in ten of
-  its last sixty commits. If the patient's own deliverable is a doc (`docs/**` or `CLAUDE.md`),
-  the worker also follows that project's ASD-STE100 rule if it has one: short sentences, one
-  fact per sentence, active voice — run its lint if the project wires one up (`bin/lint-ste100.php`).
+  its last sixty commits.
+- **Write the PR body, and any issue comment, in ASD-STE100 style.** Short sentences. One fact
+  per sentence. Plain, active words. This is not only for a docs-only patient — every PR body
+  and comment a worker writes is tracker prose the next reader (human or agent) has to act on.
+  Lint the drafted file before it reaches `tea`, if the project has the linter wired up:
+
+  ```bash
+  php bin/lint-ste100.php --file "$SCRATCH/pr-body.md"    # or the project's own path to it
+  ```
+
+  Fix every blocking finding — a word from the avoid-list, or a semicolon. No linter on this
+  project? Read the draft once against `docs/Topics/ASD-STE100.md`'s word table and "no
+  semicolons" rule instead.
 - **That other beds are occupied in parallel**, so a conflict with `main` is expected and
   `/resolve-pr-conflicts` is the answer to it, not a rebase. **Watching the pushed PR to
   green-and-mergeable is `/babysit-ci`** — telling a flake from a regression, re-running one job,
@@ -478,7 +512,7 @@ subagent has none of them. It gets `SendMessage` instead:
 - **Heartbeat before any long wait**, so a bed that is watching CI for nine minutes does not read
   as a bed that died.
 - **The `message` body carries what the summary cannot** — one or two lines: the index, the PR,
-  the failing job, the question. The summary is the status line; the body is the detail behind it.
+  the failing job, the question. The summary is the status line. The body is the detail behind it.
 - **Hand over in the final result.** A background worker's return value *is* its handover — the
   outcome, the PR index, the indexes it closes, and anything it could not finish. There is no
   separate message to send, and no session to archive: a worker that finishes is gone, and its
@@ -487,7 +521,7 @@ subagent has none of them. It gets `SendMessage` instead:
   is a hand-back with the question stated, not a stall — the nurse puts it to the user on the
   next round.
 - **Never end a turn with nothing watching.** A worker that ends its turn saying "I'll wait and
-  report back" with no live watcher has not paused; it has stopped. Observed directly across one
+  report back" with no live watcher has not paused. It has stopped. Observed directly across one
   ward round: three separate background workers did exactly this despite being told not to, and
   a fourth found the working alternative on its own — it armed its own `Monitor` on the commit
   status before ending its turn, so the harness re-invokes it when a check resolves. That is the
@@ -496,7 +530,7 @@ subagent has none of them. It gets `SendMessage` instead:
   `tea pulls <index> --fields state,ci,mergeable` before returning. A turn that ends on neither is
   a stall, not a wait, and nothing will resume it until the nurse notices and intervenes.
 - **When a worker keeps stalling anyway, the nurse takes over the watch — this is not a
-  workaround, it's the design.** The nurse has `Monitor` and the worker may not; once a worker's
+  workaround, it's the design.** The nurse has `Monitor` and the worker may not. Once a worker's
   fix or merge is pushed and clean, treat that as the natural end of *its* turn (see *Bed
   lifecycle* below) and arm a nurse-side `Monitor` on the PR's commit statuses rather than
   resuming the worker again just to ask it to keep waiting. Only resume the worker for something
@@ -527,7 +561,7 @@ stateDiagram-v2
 | **CI-wait** | Pushed, only a check left to resolve, nothing left for the worker to speed up | The nurse's `Monitor` (or the worker's own, if it armed one) | **No** — free the bed for the next admission |
 | **Discharged** | Returned: landed as a PR, or handed back | Nobody — it's over | No — reap the stack, per *Discharge* |
 
-**A CI-wait bed keeps its worktree and its obs-chart row; only its claim on the bed count moves.**
+**A CI-wait bed keeps its worktree and its obs-chart row. Only its claim on the bed count moves.**
 Do not tear down its worktree just because it is free to admit over — the branch still owns it
 and may need a follow-up commit (a fresh conflict from `main` moving, a red check to fix). Re-count
 occupied beds each round (Phase 5, step 4) as *treating* beds only, and admit the next
@@ -535,7 +569,7 @@ waiting-room patient into the freed slot rather than leaving it idle until the C
 discharges.
 
 **`main` moving under a bed mid-round is expected, not a fault.** Several beds land work
-concurrently in this skill's whole point; a conflict-resolution bed that finished its merge can
+concurrently. That is this skill's whole point. A conflict-resolution bed that finished its merge can
 find a fresh conflict the moment another bed's PR (or an unrelated merge) lands on `main` first.
 Treat this the same as VCS.md's *Fix your own conflicts*: it is the same patient, still admitted,
 not a new admission — re-verify with `git merge-tree` before trusting a worker's "done," and send
@@ -544,7 +578,7 @@ the worker back to finish rather than resolving it as the nurse. The nurse still
 ### Checklists — one per role, per lifecycle state
 
 Not new rules — the same ones above, as the sequence to actually run through so a ward round
-doesn't drift mid-pass. Nurse checks these on every ward round (Phase 5); a worker's admission
+doesn't drift mid-pass. Nurse checks these on every ward round (Phase 5). A worker's admission
 notes should carry the worker half verbatim.
 
 **The nurse, per bed, per round:**
@@ -569,21 +603,21 @@ notes should carry the worker half verbatim.
 
 **A worker, per patient:**
 
-- [ ] Claim before the first edit (label + comment); claim it, don't wait for the nurse to
+- [ ] Claim before the first edit (label + comment). Claim it. Don't wait for the nurse to
 - [ ] Resolve/fix on the merits, gate it, push — this is the only phase that's genuinely yours
 - [ ] The moment you've pushed and a check is running: that's your natural stopping point, not a
       stall — arm your own `Monitor` if you have one, otherwise poll a bounded number of times,
       but don't spin forever assuming you'll finish this same turn
 - [ ] If you must end the turn before checks resolve, say so plainly in your return value
       ("pushed, CI running, not yet green") rather than "I'll wait and report back" — the former
-      is a true handover the nurse can act on; the latter reads as done and isn't
+      is a true handover the nurse can act on. The latter reads as done and isn't
 - [ ] Release the claim and log the time only once you know the actual outcome — green+mergeable,
       or a hand-back reason — never on an assumption of what CI will say
 
 ### The obs chart — keeping it, in auto mode
 
 **One task per bed, and the task list is the only place a user can see the whole ward at a
-glance.** The ward board is the tracker's state; the obs chart is the workers' state, and in auto
+glance.** The ward board is the tracker's state. The obs chart is the workers' state, and in auto
 mode the second is the one that moves minute to minute.
 
 **A heartbeat arrives, so record it — immediately, in the same turn.** `TaskGet` the bed's task
@@ -592,7 +626,7 @@ first (its state may have moved since you wrote it), then `TaskUpdate` it:
 | Field | Set to |
 |---|---|
 | `activeForm` | The heartbeat's `summary`, verbatim. It is already five words in the right tense — do not rewrite it, or the chart stops matching what the worker said. |
-| `status` | `in_progress` while it works; `completed` only when the worker returns and its PR is actually open |
+| `status` | `in_progress` while it works. `completed` only when the worker returns and its PR is actually open |
 | `metadata` | What the body carried and the summary could not: `{pr: <index>, closes: [...], branch: "…"}` |
 
 Three rules that keep the chart honest:
@@ -604,7 +638,7 @@ Three rules that keep the chart honest:
   crashed, was declined, or handed back leaves its task `in_progress` with the heartbeat replaced
   by what went wrong — that is the row the next round picks up.
 - **Do not narrate the chart in prose as well.** It renders itself. The ward board covers the
-  tracker; the chart covers the beds; saying both again in a paragraph is the third copy nobody
+  tracker. The chart covers the beds. Saying both again in a paragraph is the third copy nobody
   reads.
 
 ## Phase 5 — The ward round
@@ -652,8 +686,8 @@ ward — a real gap the user had to point out. The fix is not "try to remember" 
 ordering: **the turn a bed frees is the turn the recount happens**, before starting or continuing
 *any* other task, the nurse's own included. The recount can legitimately conclude "nothing fits
 right now" (say so, and why — a specific blocker, not silence), but that conclusion has to be
-reached and stated before the nurse's attention moves elsewhere. A quiet ward is a fine outcome;
-a ward that went quiet without anyone checking is not.
+reached and stated before the nurse's attention moves elsewhere. A quiet ward is a fine outcome.
+A ward that went quiet without anyone checking is not.
 
 Per round:
 
@@ -665,7 +699,7 @@ Per round:
    `in_progress`, and what does each one's last heartbeat say? Cross-check against any handovers
    received since the last round, but don't stop at them — a worker that never got to hand over
    (crashed, unattended, declined to) still shows up here as a tracker change.
-3. **Discharge.** Check whatever this project uses to list reapable stacks; if bed-blockers are
+3. **Discharge.** Check whatever this project uses to list reapable stacks. If bed-blockers are
    sitting idle, say so and offer to reap them. A session that declared itself ready to archive
    is the clearest bed-blocker there is — it has told you so itself.
 3a. **Re-check every open PR for a conflict that wasn't there last round — not just the ones
@@ -707,7 +741,7 @@ the thing to close, not a session.
 | **Say so once and move on** | Repeating the offer on every round is noise. If the user wants this to happen by itself, point them at the **Auto-archive on PR close** preference in Settings instead of re-offering. |
 
 Pair with `/loop` for the timer rather than building one here — `/loop 30m /triage-loop`. Pick
-the interval off how fast this repo's CI actually turns a PR around; a round that fires before
+the interval off how fast this repo's CI actually turns a PR around. A round that fires before
 anything could have landed produces an identical board and no admissions.
 
 ## Cookbook
@@ -727,7 +761,7 @@ anything could have landed produces an identical board and no admissions.
 | Leaked networks (closes the ward, Compose-specific) | `docker network ls` — zero-container entries left over from removed stacks |
 | Unstick a PR a patient's treatment conflicted with | `/resolve-pr-conflicts <index>` |
 | Run the ward round on a timer | `/loop 30m /triage-loop` |
-| Get the handover address | `pwd` — a session cannot learn its own id; `get_session` and `set_session_title` both refuse `"self"`, and `$CLAUDE_CODE_SESSION_ID` is the *transcript* id, a different namespace |
+| Get the handover address | `pwd` — a session cannot learn its own id. `get_session` and `set_session_title` both refuse `"self"`, and `$CLAUDE_CODE_SESSION_ID` is the *transcript* id, a different namespace |
 | Title a bed — **the nurse does this, not the bed** | `mcp__ccd_session_mgmt__set_session_title` by id. It refuses `"self"`, so a worker cannot title itself |
 | A treating session: hand over on finishing | `mcp__ccd_session_mgmt__list_sessions`, match the nurse's `cwd`, then `mcp__ccd_session_mgmt__send_message` |
 | Open a bed unattended (auto) | `Agent` with `isolation: "worktree"`, `run_in_background: true` |
@@ -735,7 +769,7 @@ anything could have landed produces an identical board and no admissions.
 | Open a bed's obs row, then keep it | `TaskCreate`, then `TaskGet` + `TaskUpdate` per heartbeat |
 | Read the whole ward's obs at once | `TaskList` |
 | Find a bed's session by title, branch or PR | `mcp__ccd_session_mgmt__list_sessions` |
-| Discharge a session that said it is ready | `mcp__ccd_session_mgmt__archive_session` — after the user agrees; `"self"` from the treating session |
+| Discharge a session that said it is ready | `mcp__ccd_session_mgmt__archive_session` — after the user agrees. `"self"` from the treating session |
 | Make a `needs-scoping` backlog fit for admission | `/ask-me-questions needs-scoping` |
 
 ## Output

@@ -39,7 +39,7 @@ a flaky test that happened to pass on its last push, say.
 
 ## Phase 2: audit the docs
 
-Run `/audit-docs`, with no argument, so it checks every doc. It reports drift; it doesn't fix
+Run `/audit-docs`, with no argument, so it checks every doc. It reports drift. It doesn't fix
 it. Carry its drifted-fact list into Phase 6 unchanged.
 
 ## Phase 3: check the live build matches `main`

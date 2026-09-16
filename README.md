@@ -62,6 +62,42 @@ extending with the project's build/test commands, illustrative script and Makefi
 to swap for whatever the project actually ships) rather than assuming a stack. Read the skill
 before symlinking it, not just this table.
 
+Three more skills exist purely as **internal helpers** the ones above call — `babysit-ci`
+(watches one PR to green-and-mergeable), `ward-cleanup` (reaps stale `.claude/worktrees`
+checkouts before `triage-loop` counts beds), and `ward-status` (prints `triage-loop`'s own board,
+read-only). Each is also fine to invoke standalone. They're just not something a project adopts
+on its own the way the skills in the table above are.
+
+#### How the skills call each other
+
+```mermaid
+flowchart LR
+    Loop["/loop 30m\n(generic scheduler skill)"] -.->|reruns on a timer| TL
+
+    TL["triage-loop"] -->|"Phases 1–5, unchanged"| IT["issue-triage"]
+    TL -->|"before every bed count"| WC[["ward-cleanup"]]
+    TL -->|"prints the ward board"| WS[["ward-status"]]
+    TL -->|"watch an admitted bed\nto green-and-mergeable"| BC[["babysit-ci"]]
+    TL -->|"unstick a patient's\nconflicted PR"| RP["resolve-pr-conflicts"]
+    TL -->|"clear the needs-scoping\nbacklog before giving up"| AQ["ask-me-questions"]
+    TL -->|"a worker's ready-to-archive check"| AG["all-good"]
+
+    IT -->|"Phase 6: unstick every\nconflicted PR, worst-first"| RP
+    BC -->|"a fresh conflict appears\nwhile watching"| RP
+    IT -->|"Phase 6: before staging,\nin the worktree it lands a group in"| AG
+    RP -->|"Phase 8: before removing\nthe scratch worktree"| AG
+    WC -->|"on a flagged (dirty) worktree,\nthe salvage/discard call"| AG
+
+    IT -.->|"writes '## What is\n*not* established'"| AQ
+```
+
+Solid arrows are an actual invocation (one skill's own steps say "run `/other-skill`"). Dashed
+arrows are a weaker relationship — `/loop` re-firing `triage-loop` on a timer, and `issue-triage`
+leaving open questions in an issue body that `ask-me-questions` later picks up, not a call.
+Double-bordered boxes are the three internal helpers above; the rest are the five in the table.
+`ask-me-questions` and `all-good` are always leaves — nothing they do invokes another skill in
+this set.
+
 ### Requirements on the consuming project
 
 `vcs-check` and `ci-local` don't hardcode tool invocations — projects differ (host `composer`

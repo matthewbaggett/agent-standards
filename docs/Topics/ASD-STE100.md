@@ -103,7 +103,12 @@ work is done."
 ## Scope
 
 **Applies to:** prose in `CLAUDE.md`, `docs/**`, `README.md`, and the markdown in
-`skills/*/SKILL.md` and `commands/*.md`, in every project that imports this standard.
+`skills/*/SKILL.md` and `commands/*.md`, in every project that imports this standard. It also
+applies to tracker prose a skill drafts on the project's behalf — an issue body, a PR body, a
+comment — even though that text never lands as a file in the repo. Write it to a scratch file
+first (the working agreement already requires this, for the unrelated reason that inline
+strings break on apostrophes and backticks) and check it with `bin/lint-ste100.php --file
+<path>` before handing it to `tea` — see that script's own `--file` usage note.
 
 **Doesn't apply to:** code, config values, file paths, command output, commit messages and PR
 titles (their own rules live in [VCS.md](VCS.md)), and a direct quote from an external source.

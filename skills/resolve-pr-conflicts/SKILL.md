@@ -10,7 +10,7 @@ each PR's own branch:
 
 1. **Textual conflicts** — git cannot merge the branch, so nothing else about the PR matters.
 2. **Stale red CI** — the branch merges *clean* but its run is red, and the failure is one
-   `main` has already fixed. The branch is not broken; it is behind. Same merge, same push.
+   `main` has already fixed. The branch is not broken. It is behind. Same merge, same push.
 
 The second is the one that gets missed. `mergeable ✔` alongside a red run reads like "the
 author's test is broken" and gets handed back to them, when the real state is that `main` was
@@ -31,12 +31,10 @@ consuming project*, for the "Quality gate" table `/vcs-check` reads. Extend `all
 above with whatever running that gate needs (`Bash(composer *)`, `Bash(npm *)`, `Bash(make *)`,
 ...) before this skill can finish a resolution on this repo.
 
-**Commit permission:** invoking this skill authorises exactly one thing — a merge of
-`origin/main` into the PR branch, plus its push, on each PR branch you touch. That covers both
-cases above: the merge is the whole deliverable either way. It does not authorise committing
-anything else you happen to notice, amending the author's commits, rebasing, or force-pushing.
-If getting the branch green needs a hand-written change on top of the merge, stop and say so —
-that is the author's call, not yours.
+**Commit permission covers exactly the one merge** — see the pre-flight checklist below. That
+covers both cases above. The merge is the whole deliverable either way. If getting the branch
+green needs a hand-written change on top of the merge, stop and say so. That is the author's
+call, not yours.
 
 **Claiming and timing both follow the house convention — this skill overrides neither.** The
 `⏳in-progress` label, the claim line naming host and session, the liveness check, the memory
@@ -56,12 +54,12 @@ adds is that several rows are open at once:
 - **Several open rows at once is the normal state of a sweep**, not a mistake. Rows are keyed
   by index and nothing is shared between them, so a PR you are still resolving is unaffected by
   the next one you start — which is exactly what one instance-wide stopwatch could not do.
-- **The row survives the session; a start time in your head does not.** `time-ledger.md` lives
+- **The row survives the session. A start time in your head does not.** `time-ledger.md` lives
   in the project's memory directory, so a sweep that dies halfway leaves its open rows behind
   for the next session to close and log rather than losing the time.
 - **The ledger entry stays mandatory.** It is the deliverable. A PR you resolved that reads
   zero is the failure this exists to prevent, not a saving.
-- **A row summed from the clock is reported as such; anything else is flagged as an estimate.**
+- **A row summed from the clock is reported as such. Anything else is flagged as an estimate.**
   If the row is missing — session resumed, row never opened — estimate honestly and say *that*
   instead of reporting a figure you cannot support.
 
@@ -77,12 +75,56 @@ When timing applies, and how it pairs with the claim:
 
 **A PR already carrying `⏳in-progress` is not yours to touch** — skip it and report it, the
 same as a dirty worktree. Take it only if VCS.md's liveness check proves the claiming session dead,
-or — for a claim from a host that isn't yours — its 24h stale-claim test passes; say which of
+or — for a claim from a host that isn't yours — its 24h stale-claim test passes. Say which of
 the two you applied. Release on every exit path.
 
 **Argument `$1` (optional):** a single PR index. Empty means every open PR.
 
 ---
+
+## Pre-flight checklist
+
+Work through this before touching any PR. If a box does not hold, stop and resolve it first —
+starting Phase 1 on an unresolved box is how this skill merges the wrong branch or misses a
+live claim.
+
+- [ ] **Forgejo via `tea`, never `gh`** — every read and write below goes through `tea` or `tea api`.
+- [ ] **Scope is decided** — `$1` names one PR index, or the sweep covers every open PR.
+- [ ] **The project's quality gate is known** — Phase 6 needs it, and `allowed-tools` already
+      carries whatever running it takes (`Bash(composer *)`, `Bash(npm *)`, `Bash(make *)`, ...).
+- [ ] **The commit permission is understood, and nothing wider** — exactly one thing is
+      authorised: a merge of `origin/main` into the PR branch, plus its push, on each PR
+      touched. Not a rebase, not a hand-written change on top, not the author's own commits.
+- [ ] **The claiming and timing convention is in hand** — label + claim line before the first
+      `git merge`, a ledger row opened before committing to a PR, logged and released on every
+      exit path (VCS.md, *Claiming work in flight* / *Tracking time*).
+- [ ] **A PR already carrying `⏳in-progress` is not touched** — skip it and report it, unless
+      the liveness check proves the claiming session dead, or the 24h stale-claim test passes.
+- [ ] **Primed to write the Phase 7 PR comment in ASD-STE100 style** — short sentences, one fact
+      each, plain words — and to lint it with `bin/lint-ste100.php --file <path>` before it
+      reaches `tea`. (The commit message follows VCS.md's own rules instead, not this one.)
+
+## The pipeline
+
+Two different reasons put a PR in scope (Phase 1), but from Phase 2 on every PR runs the same
+eight-phase pipeline. A PR that merges clean carrying no stale-red CI never entered the pipeline
+at all — it dropped out at the first decision.
+
+```mermaid
+flowchart TD
+    A["Phase 1 — Find the PRs a merge would fix"] --> D1{"Why is it in scope?"}
+    D1 -->|"Real conflict\n(merge-tree exit 1)"| B
+    D1 -->|"Merges clean, but CI is red\nfor a failure main already fixed"| B
+    D1 -->|"Merges clean and green,\nor red for its own reason"| Z["Out of scope — leave it"]
+    B["Phase 2 — Read the author's body and comments"] --> C["Phase 3 — Get a working tree for the branch"]
+    C --> E["Phase 4 — Merge origin/main in"]
+    E --> D2{"Textual conflicts?"}
+    D2 -->|yes| F["Phase 5 — Resolve each conflict on its merits"]
+    D2 -->|"no — stale-red case,\nmerge just succeeds"| G
+    F --> G["Phase 6 — Prove it: run the quality gate,\ncompare before/after on a red run"]
+    G --> H["Phase 7 — Commit and push back to the PR branch"]
+    H --> I["Phase 8 — Clean up: remove scratch worktree,\nconfirm no claim or ledger row left open"]
+```
 
 ## Phase 1 — Find the PRs a merge would fix
 
@@ -272,7 +314,7 @@ expected outcome, not a sign you picked the wrong PR. Skip to Phase 6 and prove 
 (Nothing conflicted? Straight to Phase 6.)
 
 Read both sides properly before touching a file. `git log --oneline origin/main..HEAD` and
-`git log --oneline HEAD..origin/main` tell you what each side was *trying to do*; the diff
+`git log --oneline HEAD..origin/main` tell you what each side was *trying to do*. The diff
 alone doesn't.
 
 ```bash
@@ -331,7 +373,7 @@ merging main, once after. That is the whole diagnosis, and it costs one extra ru
 |---|---|---|
 | red | green | **Stale red.** Main fixed it. Push the merge and say which commit did. |
 | red | red, same failure | The branch's own bug. Reset, push nothing, hand it back. |
-| green | green | The red was flaky or infra. Say so; push the merge only if it was also conflicted. |
+| green | green | The red was flaky or infra. Say so. Push the merge only if it was also conflicted. |
 
 Do the before-merge run *first*, while the tree is still at the branch head — reproducing the
 exact failure CI reported is what tells you that you are diagnosing the right thing at all,
@@ -388,7 +430,7 @@ Quality gate green: 1432 tests, 100.00% coverage.
 No AI-attribution trailers — hard rule.
 
 Then **watch it to green**, the same as any other push. The PR was conflicted, so the previous
-run is meaningless; the run on your merge commit is the one that counts:
+run is meaningless. The run on your merge commit is the one that counts:
 
 ```bash
 tea pulls <index> --fields state,ci
@@ -398,9 +440,11 @@ Re-run until the checks resolve. A red run caused by your resolution is yours to
 still conflict resolution. A red run that reproduces a failure the branch already had is the
 author's, and gets reported, not fixed.
 
-Finally, comment on the PR so the author knows their branch moved under them:
+Finally, comment on the PR so the author knows their branch moved under them. Write it in
+ASD-STE100 style, short sentences, one fact each, and lint it before it ships:
 
 ```bash
+php bin/lint-ste100.php --file "$SCRATCH/comment-<index>.md"    # or the project's own path to it
 tea comments add <index> "$(cat "$SCRATCH/comment-<index>.md")"
 ```
 
@@ -416,7 +460,7 @@ reproducing the conflict, an edit that got made but never folded into the resolu
 "All good" clears it for removal. Anything else gets salvaged into the push above or copied out
 first.
 
-Remove only worktrees **this skill created**; never one that already existed.
+Remove only worktrees **this skill created**. Never remove one that already existed.
 
 ```bash
 git worktree remove <scratch>/<head>
