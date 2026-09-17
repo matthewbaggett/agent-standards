@@ -39,7 +39,7 @@ not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conven
 | `hooks/stop-recap.sh` | `Stop` hook — enforces the "Answering style" section by blocking the first attempt to end a turn with an instruction to give a clean, concise recap. Fully generic; needs only `jq`. |
 | `hooks/check-wiring.sh` | `SessionStart` hook — checks that this submodule is populated and that the project's symlinks into it resolve, because an empty submodule breaks both silently. **Copy it into the project, do not symlink it** — see [Session-start wiring check](#session-start-wiring-check-recommended). Fully generic; no dependencies. |
 | `hooks/check-workroot-branch.sh` | `SessionStart` hook — warns when the main checkout (not a worktree) has drifted off its default branch, because every `git worktree add` in the project forks from whatever that checkout currently has checked out. Symlink it — see [Session-start workroot-branch check](#session-start-workroot-branch-check-recommended). Fully generic; no dependencies. |
-| `skills/*/SKILL.md` | Seven skills, five Forgejo-tracker skills extracted from `someones.computer` plus `self-check` and `weekly-qc` — see [Skills](#skills) below for what each does and what it needs. |
+| `skills/*/SKILL.md` | Seven skills, five Forgejo-tracker skills extracted from `someones.computer` plus `self-check` and `weekly-qc` — see [Skills](#skills) below for what each does and what it needs. `port-to-sw-agents` is the one exception: it stays here, see [Maintaining this repo](#maintaining-this-repo). |
 | `languages/php/CLAUDE.md` | PHP-specific gotchas — currently just the shared `matthewbaggett/php*` base image's prod-tuned opcache footgun, confirmed independently in all three source repos. |
 | `frameworks/symfony/CLAUDE.md` | Symfony/API Platform-specific gotchas — currently just the `routes.yaml` prefix vs. `uriTemplate` behaviour. |
 
@@ -101,6 +101,13 @@ leaving open questions in an issue body that `ask-me-questions` later picks up, 
 Double-bordered boxes are the three internal helpers above; the rest are the five in the table.
 `ask-me-questions` and `all-good` are always leaves — nothing they do invokes another skill in
 this set.
+
+### Maintaining this repo
+
+`skills/port-to-sw-agents` is not for a consuming project — it doesn't symlink out. It's this
+repo's own tool for keeping [sw-agents](https://github.com/manuevo-tech/sw-agents), the
+Shapeways sibling of this repo, in sync: diff both repos, port what's missing on each side into
+the other's own tooling and voice, open a PR. Run it here, not from a consuming project.
 
 ### This repo's own CI (dogfooding)
 
