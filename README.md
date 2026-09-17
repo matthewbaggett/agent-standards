@@ -34,6 +34,8 @@ not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conven
 | `commands/ci-local.md` | `/ci-local` — reproduces the project's CI/CD pipeline locally via `act` (Forgejo Actions semantics, not GitHub's). Generic by design, same requirement. |
 | `commands/file-an-issue.md` | `/file-an-issue` — thin pointer to the `file-an-issue` skill, needed only because this project's client resolves typed `/name` invocations against `commands/`, not `skills/`. |
 | `tools/vale/` | Enforces `docs/Topics/ASD-STE100.md` with [Vale](https://vale.sh): `lint-ste100.php` (symlink into the project's `bin/`) and `vale.ini` (symlink into the project root as `.vale.ini`) — see [Vale-based ASD-STE100 linting](#vale-based-asd-ste100-linting-optional). `styles/ASD-STE100/` is the project's own words-to-avoid/no-semicolons rules; `styles/{Microsoft,Readability}/` are vendored, unmodified, MIT-licensed community packages, wired in as advisory-only extra coverage — read `lint-ste100.php`'s own docblock for why neither is a gate. Nothing under `styles/` needs copying or symlinking; `vale.ini` points straight into this submodule. |
+| `scripts/*.sh` | Small, single-purpose checks this repo's own CI runs against itself — see [This repo's own CI](#this-repos-own-ci-dogfooding) below. Each script is generic enough to copy into a consuming project's own pipeline, not agent-standards-specific. |
+| `.github/workflows/ci.yml`, `.github/actionlint.yaml` | This repo's own `act`-reproducible CI, described below. A reference pipeline to copy and adapt, not something a consuming project imports directly the way it imports `CLAUDE.md` or `commands/`. |
 | `hooks/stop-recap.sh` | `Stop` hook — enforces the "Answering style" section by blocking the first attempt to end a turn with an instruction to give a clean, concise recap. Fully generic; needs only `jq`. |
 | `hooks/check-wiring.sh` | `SessionStart` hook — checks that this submodule is populated and that the project's symlinks into it resolve, because an empty submodule breaks both silently. **Copy it into the project, do not symlink it** — see [Session-start wiring check](#session-start-wiring-check-recommended). Fully generic; no dependencies. |
 | `hooks/check-workroot-branch.sh` | `SessionStart` hook — warns when the main checkout (not a worktree) has drifted off its default branch, because every `git worktree add` in the project forks from whatever that checkout currently has checked out. Symlink it — see [Session-start workroot-branch check](#session-start-workroot-branch-check-recommended). Fully generic; no dependencies. |
@@ -99,6 +101,37 @@ leaving open questions in an issue body that `ask-me-questions` later picks up, 
 Double-bordered boxes are the three internal helpers above; the rest are the five in the table.
 `ask-me-questions` and `all-good` are always leaves — nothing they do invokes another skill in
 this set.
+
+### This repo's own CI (dogfooding)
+
+`.github/workflows/ci.yml` checks this repo against the same standards it asks consuming
+projects to adopt. It has no app code to test, so every job checks docs, skills, hooks, and
+the pipeline itself:
+
+| Job | Checks | Backing script/tool |
+|---|---|---|
+| ASD-STE100 (Vale) | New or changed prose follows `docs/Topics/ASD-STE100.md`, diff-scoped | `bin/lint-ste100.php --base origin/main` |
+| Markdown structure | Broken tables, missing fenced-code languages, bad link fragments | `markdownlint-cli2` (config: `.markdownlint-cli2.jsonc`) |
+| ShellCheck | `hooks/*.sh` and `scripts/*.sh` are clean shell | `ludeeus/action-shellcheck` |
+| actionlint | The workflow file itself parses, per VCS.md's "lint the workflows" rule | `actionlint` (suppressions, if any: `.github/actionlint.yaml`) |
+| Skill/command frontmatter | Every `SKILL.md`/`commands/*.md` frontmatter block that exists is well-formed | `scripts/check-frontmatter.sh` |
+| Doc link targets resolve | Relative links in `CLAUDE.md`, `README.md`, `docs/**` point at real files | `scripts/check-doc-paths.sh` |
+| No AI-attribution trailers | No commit in the range carries `Co-Authored-By: Claude` or similar | `scripts/check-commit-attribution.sh` |
+| Submodule pins move forward | Any touched gitlink is a descendant of its old commit | `scripts/check-submodule-pin-direction.sh` — a no-op here (agent-standards has no submodules), kept as the reference implementation |
+| Secret scan | No credential-shaped string in the scanned history | `gitleaks` |
+
+`scripts/docs-only-change.sh` classifies a diff as docs-only or not, per VCS.md's own rule.
+This repo's CI does not gate on it today, since none of the jobs above are expensive enough
+to need skipping — a consuming project with a real build/test suite wires its own expensive
+jobs behind this classifier's output, the way `ci.yml`'s own `changes` job pattern
+[VCS.md](docs/Topics/VCS.md#skipping-ci-on-docs-only-changes) describes.
+
+Treat this pipeline as the reference implementation, not an import. A consuming project
+copies the jobs that fit its stack and drops the rest. `vale-ste100` and `actionlint` apply
+to any project that adopted those pieces. `markdownlint`, the frontmatter check, and the
+doc-paths check apply to any project with `skills/`, `commands/`, or `docs/Topics/`.
+`submodule-pin-direction` only earns its keep once a project actually consumes
+`agent-standards` (or any other submodule) and can go backwards.
 
 ### Requirements on the consuming project
 

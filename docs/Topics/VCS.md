@@ -189,7 +189,7 @@ git diff --staged     # staged
 Match the existing history (`git log --oneline`): a short, imperative, capitalized subject
 line describing the change. If there is a related PR or issue, mention it.
 
-```
+```text
 Add Traefik ingress planner (HTTP detection + hostname/label projection)
 Require an organization before creating an application
 Run local docker stack on port 7500
@@ -217,7 +217,7 @@ interchangeable — one of them makes a PR unmergeable:
 
 **`[skip ci]` on a PR head is a trap, and it is the expensive kind.** A skipped run is not a
 green run: the checks sit *pending* rather than passing, so the PR can never satisfy
-[Work in progress](#work-in-progress--mark-wip-until-all-green), can never leave draft, and
+[Work in progress](#work-in-progress--mark-wip-until-all-green-and-mergeable), can never leave draft, and
 if branch protection requires the checks it cannot merge at all. What you save is close to
 nothing wherever `ci.yml` attenuates a docs-only run itself — classify the diff once, gate the
 expensive jobs on the verdict, and what remains is the Markdown lint and seconds of runner
@@ -391,7 +391,7 @@ field. Two traps that follow from this:
 
 **`Closes #N` in a merge commit can silently fail to fire.** Confirmed across
 several issues in one repo (`Someones.Computer` #1472, #1468, #1469, #1471,
-#1474, #1555): each had a PR merged into `main` — `git merge-base
+\#1474, #1555): each had a PR merged into `main` — `git merge-base
 --is-ancestor <sha> HEAD` true, the fix genuinely present — while the issue
 itself stayed `open`. The timeline API's own `ref_action` for the closing
 event read `"neutered"` rather than `"closed"` on more than one of them,
