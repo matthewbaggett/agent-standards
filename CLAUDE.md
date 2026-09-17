@@ -13,6 +13,12 @@
 > mode](docs/Topics/VCS.md#working-agreement-mode)** — ask-permission mode (the default) asks
 > before every commit and push; PR mode automates them for the task's own PR. Check the
 > consuming repo's `CLAUDE.md` for which one applies.
+>
+> **This one sentence is about `agent-standards` itself, not about any project that imports
+> this file: when you are working inside the `agent-standards` repository's own checkout (not
+> reading this file through a consuming project's `@`-import), it runs in PR mode for its own
+> commits, pushes, and PR.** An importing project's mode is whatever *its own* `CLAUDE.md`
+> declares — this file carries no mode with it into that context.
 
 ## Answering style — clear, concise, short
 
