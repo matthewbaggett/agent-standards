@@ -744,6 +744,38 @@ Pair with `/loop` for the timer rather than building one here — `/loop 30m /tr
 the interval off how fast this repo's CI actually turns a PR around. A round that fires before
 anything could have landed produces an identical board and no admissions.
 
+### The timer never stops itself — it backs off instead
+
+**A quiet ward is normal. It is not a reason to cancel the loop.** Several no-op rounds in a row
+usually mean the ward is waiting on a human to merge a green PR. It does not mean the loop has
+run out of purpose. Observed directly: a session cancelled its own `/loop 30m /triage-loop` cron
+after five identical no-op rounds. The user corrected this at once. Cancelling the loop hands the
+"notice when something changes" job back to the user — the one job the loop exists to do instead.
+
+**On a no-op round, lengthen the interval. Do not cancel the loop.** A no-op round is one where
+nothing was admitted and nothing was discharged since the last check. Back off on a clean
+doubling sequence, and stop doubling once you reach the 4-hour ceiling:
+
+| Step | Interval | Cron expression |
+|---|---|---|
+| 1 (base) | 30 minutes | `*/30 * * * *` |
+| 2 | 1 hour | `0 * * * *` |
+| 3 | 2 hours | `0 */2 * * *` |
+| 4 (ceiling) | 4 hours | `0 */4 * * *` |
+
+Stay at the 4-hour ceiling for every further no-op round. If the timer is a plain `/loop`
+invocation rather than a cron job this skill can re-arm with a new interval, leave it running at
+its existing cadence instead of stopping it. A timer that checks more often than strictly
+necessary is still doing its job. A stopped one is not.
+
+**Reset to the base interval the moment real work appears.** On the next round that finds an
+admission, a discharge, a landed merge, or a new issue, drop straight back to the 30-minute base
+cadence — a ward that just came back to life is exactly when a short interval matters most.
+
+**Only two reasons ever justify stopping the loop.** The user explicitly asks for it to stop. Or
+the tracker is permanently empty in a way no future event can change — the repo itself is
+archived, for example. "It has been quiet for a while" is never one of the two reasons.
+
 ## Cookbook
 
 | Task | Command |
