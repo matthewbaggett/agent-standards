@@ -1,0 +1,1 @@
+../tools/vale/lint-prose.sh

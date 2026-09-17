@@ -2,7 +2,7 @@
 name: file-an-issue
 description: Take a freetext issue report, refine and confirm it with the user, lint every string it will persist against ASD-STE100, file it in Forgejo, then wake a triage-loop worker already running in this project or start one in a fresh work chip
 argument-hint: "<freetext>  the issue, in your own words — refined and confirmed before anything is filed"
-allowed-tools: AskUserQuestion, Bash(*), Bash(tea *), Bash(git *), Bash(date *), Read, Write, Grep, Glob, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task
+allowed-tools: AskUserQuestion, Bash(tea *), Bash(git *), Bash(./bin/lint-prose.sh *), Bash(date *), Read, Write, Grep, Glob, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task
 ---
 
 `$ARGUMENTS` is a freetext report — a paragraph, a stack trace, a one-line complaint. Filed
