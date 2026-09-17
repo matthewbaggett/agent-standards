@@ -74,7 +74,7 @@ together.
 
 Hash any identifier before it becomes a key. The limiter's store is not the place to
 accumulate every email address anybody has ever typed into a sign-in form, including the ones
-with no account behind them. Lowercase and trim first, or `Alice@x.com ` and `alice@x.com`
+with no account behind them. Lowercase and trim first, or `Alice@x.com` and `alice@x.com`
 are two budgets against one person.
 
 ### Use the framework's login throttling for sign-in itself

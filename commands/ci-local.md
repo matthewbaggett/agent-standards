@@ -17,6 +17,7 @@ wiring, job ordering, and matrix legs only get exercised when the workflow actua
 Reach for `/ci-local` instead of a push-and-watch loop.
 
 Before running, check:
+
 - The job/matrix names in `.github/workflows/*.yml` (`act -l` lists them without running
   anything) — and read each job's `if:`/`needs:` to see what actually gates it. Do not infer
   a job is excluded just because the event you happen to be running doesn't trigger it; that's

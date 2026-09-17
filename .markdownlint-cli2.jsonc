@@ -1,0 +1,17 @@
+// Structural Markdown lint, not prose style — ASD-STE100 (tools/vale/) already owns wording.
+// Rules off on purpose:
+//   MD013 (line-length)      — dense tables and em-dash-linked sentences run long by design.
+//   MD041 (first-line-h1)    — commands/*.md and skills/*/SKILL.md open with frontmatter,
+//                              then prose, not a heading.
+//   MD060 (table-column-style) — this repo's tables use the compact `|---|---|` style, not
+//                              markdownlint's space-padded default.
+{
+  "config": {
+    "default": true,
+    "MD013": false,
+    "MD041": false,
+    "MD060": false
+  },
+  "globs": ["**/*.md"],
+  "ignores": ["**/node_modules/**"]
+}

@@ -1,0 +1,17 @@
+# actionlint config — see docs/Topics/VCS.md#before-you-commit ("Lint the workflows, not
+# just the code") for why this file exists at all: actionlint is written for GitHub, and a
+# few of its checks are true on GitHub's hosted runners but wrong on Forgejo Actions here.
+#
+# No suppressions needed yet — actionlint runs clean against .github/workflows/ci.yml as
+# written. If a future check fires on a Forgejo-vs-GitHub assumption that doesn't hold here
+# (the usual one is an "action version too old" warning against a version pinned on purpose
+# because this Forgejo doesn't implement a newer API), add it under paths.<glob>.ignore with
+# a comment naming which assumption breaks — "inconvenient" is not a reason (VCS.md's own
+# words). Example shape, left commented out since nothing needs it right now:
+#
+# paths:
+#   .github/workflows/ci.yml:
+#     ignore:
+#       # actions/checkout@v4 flagged as outdated — this Forgejo's Actions runner doesn't
+#       # yet support the v5 Node20->Node24 runtime bump; pinned to v4 on purpose.
+#       - 'action "actions/checkout" is old'
