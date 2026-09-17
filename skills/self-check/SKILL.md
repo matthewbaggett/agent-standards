@@ -54,10 +54,17 @@ repo's own version since it was last copied, so diff the project's copy against
 
 ## Step 5: check the Vale-based ASD-STE100 lint, if adopted
 
-Check that the project's `bin/lint-ste100.php` and `.vale.ini` both resolve. Run
-`php bin/lint-ste100.php --all`. State the hit count — every hit is real, since the
+Check that the project's `bin/lint-ste100.php`, `bin/lint-prose.sh` and `.vale.ini` all
+resolve. All three are symlinks into `.claude/agent-standards/tools/vale/`. A real file at any
+of those three paths is a failure, not a pass — it means the project carries its own copy of a
+shared linter, which drifts from the canonical one. Report it as such.
+
+Run `php bin/lint-ste100.php --all`. State the hit count — every hit is real, since the
 words-to-avoid table wraps its own example words in a code span, such as `` `however` ``, so
 the check doesn't match its own example column as real prose.
+
+Run `./bin/lint-prose.sh "A short test sentence."` to prove the script works. It needs `jq` as
+well as Vale.
 
 ## Step 6: report
 
