@@ -19,14 +19,14 @@ picks it up claims and times it, in its own turn, per VCS.md's *Claiming work in
 **Forgejo (`git.grey.ooo`) is canonical. Use `tea`, never `gh`** — see
 `docs/Topics/VCS.md`.
 
-**Needs, beyond the universal git+Forgejo+`tea` baseline:** a project that wants Phase 4's
-lint to run for real needs its own untracked-prose ASD-STE100 check — a script that takes
-arbitrary text (stdin, a file, or an inline argument) and applies the same house-style rules
-`lint-ste100.php` applies to tracked files, since an issue title and body are never tracked
-files. A project without one still runs this skill. Phase 4 just has nothing to invoke, and
-says so rather than skipping silently. `bin/lint-prose.sh` in `someones.computer` and
-`FilingCabinet` is the worked example this skill's Phase 4 cites — copy its shape rather than
-inventing a second one.
+**Needs, beyond the universal git+Forgejo+`tea` baseline:** one symlink,
+`bin/lint-prose.sh` → `.claude/agent-standards/tools/vale/lint-prose.sh`. That script is the
+untracked-prose ASD-STE100 check Phase 4 runs. It takes arbitrary text (stdin, a file, or an
+inline argument) and applies the same house-style rules `lint-ste100.php` applies to tracked
+files, because an issue title and body are never tracked files. The script is canonical in
+`agent-standards`, so a project symlinks it and never writes its own. See that repo's README,
+"Vale-based ASD-STE100 linting". A project without the symlink still runs this skill. Phase 4
+just has nothing to invoke, and says so rather than skipping silently.
 
 ## Checklist
 
@@ -141,11 +141,18 @@ tracker, not a draft in this conversation.
 linter before they're posted — no exceptions, because none of them are a tracked file yet.**
 `lint-ste100.php` (this submodule's `tools/vale/`, symlinked into a consuming project's
 `bin/`) only ever reads paths already in the tree (`docs/**`, `CLAUDE.md`, `README.md`). An
-issue title and body have no file at all until `tea` creates them. A project that wants this
-phase to do anything real needs its own script for exactly that gap — same Vale config as
-`lint-ste100.php`, no git history needed, fed arbitrary text instead of a path. `FilingCabinet`
-and `someones.computer` both ship this as `bin/lint-prose.sh`. Treat it as the worked example
-if the current project has nothing yet, rather than inventing a second shape.
+issue title and body have no file at all until `tea` creates them. `lint-prose.sh` covers that
+gap — same Vale config as `lint-ste100.php`, no git history needed, fed arbitrary text instead
+of a path.
+
+**The script is canonical in this submodule, at `tools/vale/lint-prose.sh`.** A consuming
+project symlinks it into `bin/lint-prose.sh` and writes no script of its own. Don't copy it,
+and don't write a replacement — one linter and one rule set apply everywhere. If the current
+project has no `bin/lint-prose.sh`, the fix is the symlink:
+
+```bash
+ln -s ../.claude/agent-standards/tools/vale/lint-prose.sh bin/lint-prose.sh
+```
 
 ```bash
 ./bin/lint-prose.sh <<'EOF'
@@ -157,12 +164,11 @@ EOF
 EOF
 ```
 
-(Swap in whatever this project's own `CLAUDE.md` documents for the same job — the invocation
-above is `bin/lint-prose.sh`'s, not a universal interface.)
+(The invocation above is the same in every project that has the symlink, because every project
+runs the same script.)
 
-- **A blocking finding (an `ASD-STE100.*` rule, or whatever the project's script treats as
-  hard) stops the file.** Rewrite the flagged sentence and re-lint — don't file over a real
-  violation.
+- **A blocking finding (any `ASD-STE100.*` rule) stops the file.** Rewrite the flagged
+  sentence and re-lint — don't file over a real violation.
 - **A clean exit can still carry advisory notes, and every one of them needs a decision, not
   a skim.** Fix the ones that are genuinely a passive sentence, a run-on, or an undefined
   acronym. For the rest, have the specific, deliberate reason it stays (this project's own
@@ -172,12 +178,13 @@ above is `bin/lint-prose.sh`'s, not a universal interface.)
 - **The script failing to run at all (missing a dependency, no such script) isn't a pass —
   it's the check not having run.** Say so, try to get it running (install the missing
   dependency), or tell the user the text was never linted before it was filed.
-- **No such script in this project at all** is a real, statable outcome, not a silent skip:
-  say Phase 4 had nothing to run and why, so the gap is visible rather than assumed away.
+- **No `bin/lint-prose.sh` in this project at all** is a real, statable outcome, not a silent
+  skip. Say that Phase 4 had nothing to run. Name the missing symlink, so the gap is visible
+  rather than assumed away.
 
 Lint the title and body **separately** — a short title still runs through the inline-text
-form (`./bin/lint-prose.sh "the title text"`, or this project's equivalent) fine, and linting
-them together hides which one a finding belongs to.
+form (`./bin/lint-prose.sh "the title text"`) fine, and linting them together hides which one
+a finding belongs to.
 
 **Any comment this issue gets from this pass** — a note on why a near-duplicate was filed
 anyway, a provenance line for an answered question that didn't fit the body — goes through
