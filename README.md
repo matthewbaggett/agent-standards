@@ -33,7 +33,7 @@ not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conven
 | `commands/vcs-check.md` | `/vcs-check` — checks branch naming, then runs whatever quality gate the *consuming project's own* `CLAUDE.md` documents. Generic by design — see [Requirements on the consuming project](#requirements-on-the-consuming-project). |
 | `commands/ci-local.md` | `/ci-local` — reproduces the project's CI/CD pipeline locally via `act` (Forgejo Actions semantics, not GitHub's). Generic by design, same requirement. |
 | `commands/file-an-issue.md` | `/file-an-issue` — thin pointer to the `file-an-issue` skill, needed only because this project's client resolves typed `/name` invocations against `commands/`, not `skills/`. |
-| `tools/vale/` | Enforces `docs/Topics/ASD-STE100.md` with [Vale](https://vale.sh): `lint-ste100.php` and `lint-prose.sh` (both symlink into the project's `bin/`) and `vale.ini` (symlink into the project root as `.vale.ini`) — see [Vale-based ASD-STE100 linting](#vale-based-asd-ste100-linting-optional). `lint-ste100.php` checks tracked files. `lint-prose.sh` checks text that has no file yet, such as a draft issue or PR body. A project symlinks all three and keeps its own copy of none of them. `styles/ASD-STE100/` is the project's own words-to-avoid/no-semicolons rules; `styles/{Microsoft,Readability}/` are vendored, unmodified, MIT-licensed community packages, wired in as advisory-only extra coverage — read `lint-ste100.php`'s own docblock for why neither is a gate. Nothing under `styles/` needs copying or symlinking; `vale.ini` points straight into this submodule. |
+| `tools/vale/` | Enforces `docs/Topics/ASD-STE100.md` with [Vale](https://vale.sh): `lint-ste100.php` and `lint-prose.sh` (both symlink into the project's `bin/`) and `vale.ini` (symlink into the project root as `.vale.ini`) — see [Vale-based ASD-STE100 linting](#vale-based-asd-ste100-linting-optional). `lint-ste100.php` checks tracked files. `lint-prose.sh` checks text that has no file yet, such as a draft issue body, a PR body, or a comment. A project symlinks all three and keeps its own copy of none of them. `styles/ASD-STE100/` holds the project's own words-to-avoid and no-semicolons rules. `styles/{Microsoft,Readability}/` are vendored, unmodified, MIT-licensed community packages, wired in as advisory-only extra coverage — read `lint-ste100.php`'s own docblock for why neither is a gate. Nothing under `styles/` needs copying or symlinking, because `vale.ini` points straight into this submodule. |
 | `scripts/*.sh` | Small, single-purpose checks this repo's own CI runs against itself — see [This repo's own CI](#this-repos-own-ci-dogfooding) below. Each script is generic enough to copy into a consuming project's own pipeline, not agent-standards-specific. |
 | `.github/workflows/ci.yml`, `.github/actionlint.yaml` | This repo's own `act`-reproducible CI, described below. A reference pipeline to copy and adapt, not something a consuming project imports directly the way it imports `CLAUDE.md` or `commands/`. |
 | `hooks/stop-recap.sh` | `Stop` hook — enforces the "Answering style" section by blocking the first attempt to end a turn with an instruction to give a clean, concise recap. Fully generic; needs only `jq`. |
@@ -231,13 +231,14 @@ ln -s ../.claude/agent-standards/tools/vale/lint-prose.sh bin/lint-prose.sh
 ln -s .claude/agent-standards/tools/vale/vale.ini .vale.ini
 ```
 
-**Symlink all three. Do not copy any of them.** The rules and the scripts that apply them are
+**Symlink all three. Don't copy any of them.** The rules and the scripts that apply them are
 the same in every project, by design. A copied script drifts, and then two projects report
 different results on the same text.
 
 Needs [Vale](https://vale.sh) on `PATH` (a single static binary — pin it the same way the
-project already pins any other one, e.g. via `mise`), PHP, and `jq`. Run the tracked-file
-check with `php bin/lint-ste100.php [--base <ref>|--all]` — diff-scoped by default, so wire it
+project already pins any other one, for example via `mise`), PHP, and `jq`.
+
+Run the tracked-file check with `php bin/lint-ste100.php [--base <ref>|--all]` — diff-scoped by default, so wire it
 into the project's own pre-commit/pre-push/CI steps the same way its other lints are, passing
 `--base "${BASE_SHA:-origin/main}"` (or equivalent) so it diffs against the right ref there.
 Read `lint-ste100.php`'s own docblock before wiring it in: it explains the diff-scoping, the

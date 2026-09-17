@@ -146,8 +146,8 @@ gap — same Vale config as `lint-ste100.php`, no git history needed, fed arbitr
 of a path.
 
 **The script is canonical in this submodule, at `tools/vale/lint-prose.sh`.** A consuming
-project symlinks it into `bin/lint-prose.sh` and writes no script of its own. Do not copy it,
-and do not write a replacement — one linter and one rule set apply everywhere. If the current
+project symlinks it into `bin/lint-prose.sh` and writes no script of its own. Don't copy it,
+and don't write a replacement — one linter and one rule set apply everywhere. If the current
 project has no `bin/lint-prose.sh`, the fix is the symlink:
 
 ```bash
@@ -179,8 +179,8 @@ runs the same script.)
   it's the check not having run.** Say so, try to get it running (install the missing
   dependency), or tell the user the text was never linted before it was filed.
 - **No `bin/lint-prose.sh` in this project at all** is a real, statable outcome, not a silent
-  skip: say Phase 4 had nothing to run, name the missing symlink, so the gap is visible rather
-  than assumed away.
+  skip. Say that Phase 4 had nothing to run. Name the missing symlink, so the gap is visible
+  rather than assumed away.
 
 Lint the title and body **separately** — a short title still runs through the inline-text
 form (`./bin/lint-prose.sh "the title text"`) fine, and linting them together hides which one
