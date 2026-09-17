@@ -125,9 +125,9 @@ jobs behind this classifier's output, the way `ci.yml`'s own `changes` job patte
 [VCS.md](docs/Topics/VCS.md#skipping-ci-on-docs-only-changes) describes.
 
 Treat this pipeline as the reference implementation, not an import. A consuming project
-copies the jobs that fit its stack and drops the rest — `vale-ste100` and `actionlint` apply
-to any project that adopted those pieces; `markdownlint`, the frontmatter check, and the
-doc-paths check apply to any project with `skills/`, `commands/`, or `docs/Topics/`;
+copies the jobs that fit its stack and drops the rest. `vale-ste100` and `actionlint` apply
+to any project that adopted those pieces. `markdownlint`, the frontmatter check, and the
+doc-paths check apply to any project with `skills/`, `commands/`, or `docs/Topics/`.
 `submodule-pin-direction` only earns its keep once a project actually consumes
 `agent-standards` (or any other submodule) and can go backwards.
 
