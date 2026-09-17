@@ -2,7 +2,7 @@
 name: issue-triage
 description: Triage the Forgejo tracker — verify each issue against the code, order the backlog into execution waves, group issues that should be worked as one change, apply milestones/labels, file what's missing, unstick open PRs that conflict with main, start the top group and open its PR, reprinting a linked build/work/progress board as it goes, then offer a chip to pick up whatever is still open
 argument-hint: "[scope]  optional: a milestone, label, or issue index to re-triage instead of the whole tracker"
-allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(date *), Bash(curl *), Read, Grep, Glob, Edit, Write, Skill, AskUserQuestion, SendUserFile, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task
+allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(composer *), Bash(php *), Bash(make *), Bash(date *), Bash(curl *), Read, Grep, Glob, Edit, Write, Skill, AskUserQuestion, SendUserFile, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task
 ---
 
 Triage the whole tracker and then **act on it**. A triage pass that reads titles and sorts
