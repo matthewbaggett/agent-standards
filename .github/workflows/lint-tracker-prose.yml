@@ -1,0 +1,101 @@
+name: Lint tracker prose
+
+# Checks a PR body or a comment against ASD-STE100 *after* it is already posted, and flags it
+# with a reply comment if it fails — the "second process" ASD-STE100.md's own Scope section
+# already asks a skill to run before posting (bin/lint-ste100.php --file <path>, on a scratch
+# file). This workflow is a net for the text that skips that step: a human typing straight into
+# Forgejo's own PR/comment box, or a skill call that didn't go through the pre-check.
+#
+# Uses tools/vale/lint-prose.sh (not lint-ste100.php) — the script built for exactly this: text
+# that has no path in the repo and never will (README.md's row for it says so). This repo's own
+# copy (bin/lint-prose.sh) is what the checkout below finds.
+#
+# Needs a `FORGEJO_TOKEN` repository secret: a token for a bot/service account with permission
+# to comment on issues and PRs, from Forgejo's own Applications settings
+# (https://git.grey.ooo/user/settings/applications) — `tea` has no command for creating one,
+# see README's own note on the same gap for PR attachments. Without it, this workflow still
+# lints (so its own job log shows the result) but the "Flag violations" step is skipped rather
+# than failing the whole run, so a missing secret degrades to "no comment posted", not a red
+# workflow blocking anything else.
+#
+# Forgejo-vs-GitHub caveat, same shape as the one VCS.md documents for actionlint: GitHub's
+# `issue_comment`/`pull_request_target` events are well-documented for GitHub Actions; Forgejo
+# Actions implements the same trigger names, but has not been exercised here against a live
+# webhook yet — watch the first real run (`tea pulls <index> --fields ci`, or this workflow's
+# own runs) rather than assuming it fires exactly like GitHub's.
+on:
+  pull_request_target:
+    types: [opened, edited, reopened]
+  issue_comment:
+    types: [created, edited]
+
+jobs:
+  lint-tracker-prose:
+    name: Lint PR/comment prose (ASD-STE100)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+
+      - name: Install Vale
+        run: |
+          curl -sSfL https://github.com/errata-ai/vale/releases/download/v3.9.5/vale_3.9.5_Linux_64-bit.tar.gz \
+            | tar -xz -C /usr/local/bin vale
+
+      - name: Extract the PR/comment body
+        id: extract
+        env:
+          EVENT_PATH: ${{ github.event_path }}
+        run: |
+          body=$(jq -r '.pull_request.body // .comment.body // ""' "$EVENT_PATH")
+          issue_number=$(jq -r '.pull_request.number // .issue.number // empty' "$EVENT_PATH")
+          if [ -z "$issue_number" ] || [ -z "$body" ]; then
+            echo "lint-tracker-prose: no body text on this event — nothing to check"
+            echo "has_body=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          printf '%s' "$body" > /tmp/tracker-body.md
+          echo "has_body=true" >> "$GITHUB_OUTPUT"
+          echo "issue_number=$issue_number" >> "$GITHUB_OUTPUT"
+
+      - name: Lint it
+        id: lint
+        if: steps.extract.outputs.has_body == 'true'
+        run: |
+          set +e
+          ./bin/lint-prose.sh /tmp/tracker-body.md > /tmp/lint-out.txt 2>&1
+          status=$?
+          set -e
+          cat /tmp/lint-out.txt
+          echo "blocking=$([ "$status" = "1" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Flag violations on the PR/comment
+        if: steps.lint.outputs.blocking == 'true'
+        env:
+          FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
+          ISSUE_NUMBER: ${{ steps.extract.outputs.issue_number }}
+        run: |
+          if [ -z "${FORGEJO_TOKEN:-}" ]; then
+            echo "lint-tracker-prose: FORGEJO_TOKEN is not set — found violations (see the" >&2
+            echo "'Lint it' step above) but cannot post a flag comment. Add the secret to stop" >&2
+            echo "seeing this." >&2
+            exit 0
+          fi
+
+          body=$(
+            {
+              echo 'This text does not pass the [ASD-STE100](docs/Topics/ASD-STE100.md) check this repo runs on tracker prose:'
+              echo
+              echo '```'
+              cat /tmp/lint-out.txt
+              echo '```'
+            } | jq -Rs .
+          )
+          curl -sSf -X POST \
+            "${{ github.server_url }}/api/v1/repos/${{ github.repository }}/issues/${ISSUE_NUMBER}/comments" \
+            -H "Authorization: token ${FORGEJO_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "{\"body\": ${body}}"

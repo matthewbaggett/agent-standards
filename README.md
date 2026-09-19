@@ -34,7 +34,9 @@ not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conven
 | `commands/vcs-check.md` | `/vcs-check` — checks branch naming, then runs whatever quality gate the *consuming project's own* `CLAUDE.md` documents. Generic by design — see [Requirements on the consuming project](#requirements-on-the-consuming-project). |
 | `commands/ci-local.md` | `/ci-local` — reproduces the project's CI/CD pipeline locally via `act` (Forgejo Actions semantics, not GitHub's). Generic by design, same requirement. |
 | `commands/file-an-issue.md` | `/file-an-issue` — thin pointer to the `file-an-issue` skill, needed only because this project's client resolves typed `/name` invocations against `commands/`, not `skills/`. |
-| `tools/vale/` | Enforces `docs/Topics/ASD-STE100.md` with [Vale](https://vale.sh): `lint-ste100.php` and `lint-prose.sh` (both symlink into the project's `bin/`) and `vale.ini` (symlink into the project root as `.vale.ini`) — see [Vale-based ASD-STE100 linting](#vale-based-asd-ste100-linting-optional). `lint-ste100.php` checks tracked files. `lint-prose.sh` checks text that has no file yet, such as a draft issue body, a PR body, or a comment. A project symlinks all three and keeps its own copy of none of them. `styles/ASD-STE100/` holds the project's own words-to-avoid and no-semicolons rules. `styles/{Microsoft,Readability}/` are vendored, unmodified, MIT-licensed community packages, wired in as advisory-only extra coverage — read `lint-ste100.php`'s own docblock for why neither is a gate. Nothing under `styles/` needs copying or symlinking, because `vale.ini` points straight into this submodule. |
+| `tools/vale/` | Enforces `docs/Topics/ASD-STE100.md` with [Vale](https://vale.sh): `lint-ste100.php` and `lint-prose.sh` (both symlink into the project's `bin/`) and `vale.ini` (symlink into the project root as `.vale.ini`) — see [Vale-based ASD-STE100 linting](#vale-based-asd-ste100-linting-optional). `lint-ste100.php` checks tracked files (`--code` widens it to source-code comments). `lint-prose.sh` checks text that has no file yet, such as a draft issue body, a PR body, or a comment. A project symlinks all three and keeps its own copy of none of them. `styles/ASD-STE100/` holds the project's own words-to-avoid and no-semicolons rules. `styles/{Microsoft,Readability}/` are vendored, unmodified, MIT-licensed community packages, wired in as advisory-only extra coverage — read `lint-ste100.php`'s own docblock for why neither is a gate. Nothing under `styles/` needs copying or symlinking, because `vale.ini` points straight into this submodule. |
+| `.github/workflows/lint-prose.yml` | Reusable (`workflow_call`) wrapper around `bin/lint-ste100.php` — `mode: diff` (PR-scoped) or `mode: full` (whole tree, `--all --code`). A consuming project calls it instead of copying its steps — see [Vale-based ASD-STE100 linting](#vale-based-asd-ste100-linting-optional). |
+| `.github/workflows/lint-tracker-prose.yml` | Runs `bin/lint-prose.sh` against a PR body or comment *after* it's posted (`pull_request_target`, `issue_comment`), and flags a blocking result with a reply comment. A reference implementation to copy, not a reusable workflow — needs its own `on:` triggers per repo, and a `FORGEJO_TOKEN` secret to post the flag comment. |
 | `scripts/*.sh` | Small, single-purpose checks this repo's own CI runs against itself — see [This repo's own CI](#this-repos-own-ci-dogfooding) below. Each script is generic enough to copy into a consuming project's own pipeline, not agent-standards-specific. |
 | `.github/workflows/ci.yml`, `.github/actionlint.yaml` | This repo's own `act`-reproducible CI, described below. A reference pipeline to copy and adapt, not something a consuming project imports directly the way it imports `CLAUDE.md` or `commands/`. |
 | `hooks/stop-recap.sh` | `Stop` hook — enforces the "Answering style" section by blocking the first attempt to end a turn with an instruction to give a clean, concise recap. Fully generic; needs only `jq`. |
@@ -119,7 +121,8 @@ the pipeline itself:
 
 | Job | Checks | Backing script/tool |
 |---|---|---|
-| ASD-STE100 (Vale) | New or changed prose follows `docs/Topics/ASD-STE100.md`, diff-scoped | `bin/lint-ste100.php --base origin/main` |
+| ASD-STE100 (Vale) | New or changed prose follows `docs/Topics/ASD-STE100.md`, diff-scoped | `.github/workflows/lint-prose.yml` (`mode: diff`), calling `bin/lint-ste100.php --base origin/main` |
+| ASD-STE100 (Vale, whole tree + code comments) | Every in-scope doc, plus every source-code comment `.vale.ini` covers — push to `main` only, never gates a PR | `.github/workflows/lint-prose.yml` (`mode: full`), calling `bin/lint-ste100.php --all --code` |
 | Markdown structure | Broken tables, missing fenced-code languages, bad link fragments | `markdownlint-cli2` (config: `.markdownlint-cli2.jsonc`) |
 | ShellCheck | `hooks/*.sh`, `scripts/*.sh` and `tools/**/*.sh` are clean shell | `ludeeus/action-shellcheck` |
 | actionlint | The workflow file itself parses, per VCS.md's "lint the workflows" rule | `actionlint` (suppressions, if any: `.github/actionlint.yaml`) |
@@ -129,10 +132,11 @@ the pipeline itself:
 | Submodule pins move forward | Any touched gitlink is a descendant of its old commit | `scripts/check-submodule-pin-direction.sh` — a no-op here (agent-standards has no submodules), kept as the reference implementation |
 | Secret scan | No credential-shaped string in the scanned history | `gitleaks` |
 
-**`tools/vale/lint-prose.sh` gets no job of its own, on purpose.** It reads untracked text, so
-CI has no input to give it — a checkout holds no draft issue body. ShellCheck covers the file
-itself, and the ASD-STE100 job covers the rules it applies. A person or a skill runs the script
-by hand, before posting.
+**`tools/vale/lint-prose.sh` has two ways in, not one.** A person or a skill runs it by hand
+before posting a PR/issue body or a comment, same as always. `.github/workflows/lint-tracker-prose.yml`
+runs it a second time, after the fact, on the PR/comment Forgejo already has — the net for text
+that skipped the by-hand check. ShellCheck covers the script file itself. The ASD-STE100 job
+above covers the rules both callers apply.
 
 `scripts/docs-only-change.sh` classifies a diff as docs-only or not, per VCS.md's own rule.
 This repo's CI does not gate on it today, since none of the jobs above are expensive enough
@@ -262,18 +266,35 @@ different results on the same text.
 Needs [Vale](https://vale.sh) on `PATH` (a single static binary — pin it the same way the
 project already pins any other one, for example via `mise`), PHP, and `jq`.
 
-Run the tracked-file check with `php bin/lint-ste100.php [--base <ref>|--all]` — diff-scoped by default, so wire it
-into the project's own pre-commit/pre-push/CI steps the same way its other lints are, passing
-`--base "${BASE_SHA:-origin/main}"` (or equivalent) so it diffs against the right ref there.
-Read `lint-ste100.php`'s own docblock before wiring it in: it explains the diff-scoping, the
-blocking-vs-advisory split between the project's own style and the two vendored ones, and why
-two entries from ASD-STE100.md's own word table aren't checked.
+**Use the reusable workflow for CI instead of hand-copying steps.** `.github/workflows/lint-prose.yml`
+wraps `php bin/lint-ste100.php` (installing Vale and PHP itself) behind two modes — `diff`
+(PR-scoped, the default) and `full` (whole tree, `--all --code`, for a push-to-main or
+scheduled audit job, not a PR gate — see that file's own comment for why). Call it instead of
+reproducing its steps:
+
+```yaml
+jobs:
+  lint-prose:
+    uses: Grey.ooo/agent-standards/.github/workflows/lint-prose.yml@main
+    with:
+      mode: diff
+```
+
+Read `lint-ste100.php`'s own docblock before relying on it: it explains the diff-scoping, the
+`--code` opt-in for source-code comments, the blocking-vs-advisory split between the project's
+own style and the two vendored ones, and why two entries from ASD-STE100.md's own word table
+aren't checked.
 
 `bin/lint-prose.sh` covers the other half: text that no file holds yet. It takes stdin, a file
 path, or an inline string, and it applies the same rules with the same blocking-vs-advisory
-split. Nothing in CI calls it, because it has no tracked input to read. A person or a skill
-calls it by hand before posting a draft issue body, PR body, or comment — the `file-an-issue`
-skill's Phase 4 is the worked example.
+split. A person or a skill calls it by hand before posting a draft issue body, PR body, or
+comment — the `file-an-issue` skill's Phase 4 is the worked example.
+`.github/workflows/lint-tracker-prose.yml` is the second, after-the-fact check: it re-runs the
+same script against a PR body or comment Forgejo already has, on `pull_request_target` and
+`issue_comment`, and flags a blocking result with a reply comment. Copy that workflow (it is
+not a `workflow_call` — a webhook-triggered workflow needs its own `on:` block per repo) and
+add a `FORGEJO_TOKEN` repository secret. Without the secret it still lints in its own job log.
+It just can't post the flag comment — see that file's own comment for where to create one.
 
 | Job | Script | Input |
 |---|---|---|

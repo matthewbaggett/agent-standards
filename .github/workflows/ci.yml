@@ -9,22 +9,23 @@ on:
 jobs:
   vale-ste100:
     name: ASD-STE100 (Vale)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.3"
-      - name: Install Vale
-        run: |
-          curl -sSfL https://github.com/errata-ai/vale/releases/download/v3.9.5/vale_3.9.5_Linux_64-bit.tar.gz \
-            | tar -xz -C /usr/local/bin vale
-      - name: Fetch main for diff-scoping
-        run: git fetch --no-tags --prune origin +refs/heads/main:refs/remotes/origin/main
-      - name: Lint prose this change adds
-        run: php bin/lint-ste100.php --base origin/main
+    uses: ./.github/workflows/lint-prose.yml
+    with:
+      mode: diff
+      base: origin/main
+
+  # Whole-tree audit: every in-scope doc *and* every source-code comment this repo's own
+  # .vale.ini covers (bin/lint-ste100.php --all --code), not just what a PR adds. Runs only on
+  # push to main so it never gates a PR — see lint-prose.yml's own comment for why a repo
+  # adopting --code for the first time is expected to start with a backlog. It still "fails
+  # noisily": a red job on main's own Actions tab, on purpose, not silenced with
+  # continue-on-error.
+  vale-ste100-full:
+    name: ASD-STE100 (Vale, whole tree + code comments)
+    if: github.event_name == 'push'
+    uses: ./.github/workflows/lint-prose.yml
+    with:
+      mode: full
 
   markdownlint:
     name: Markdown structure
