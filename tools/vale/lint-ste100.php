@@ -21,7 +21,7 @@ declare(strict_types=1);
  * It also runs alex (github.com/get-alex/alex — retext-equality, retext-profanities) as a
  * third, advisory-only check for insensitive or inconsiderate language — race, gender,
  * ableism, orientation. Vale's own three styles cover word choice, sentence structure, and
- * readability; none of them read for bias. `--code` doesn't widen alex's scope: alex has no
+ * readability. None of them read for bias. `--code` doesn't widen alex's scope: alex has no
  * per-language comment extractor the way Vale does, so running it over a whole source file
  * would read code syntax as prose. See ALEX_ALLOWED_RULE_IDS below for the false-positive
  * cost measured against this repo's own docs, and why every alex finding stays advisory.
@@ -354,7 +354,7 @@ function alexDroppedSources(): array
 /**
  * retext-equality rule IDs dropped for the same reason, measured the same way: each is a
  * generic English word this repo's docs use constantly in its ordinary, non-charged sense.
- * `just` alone was 73 of the 125 retext-equality findings across those same 25 files; `host`
+ * `just` alone was 73 of the 125 retext-equality findings across those same 25 files. `host`
  * (Docker/CI usage), `obvious`/`simple`/`clearly`/`easy` (condescension-adjacent, but about
  * tone, not bias, and already covered by Microsoft's own condescension rules where it
  * matters) made up nearly all of the rest. What is left after dropping these — three findings
