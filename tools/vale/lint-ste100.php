@@ -30,7 +30,7 @@ declare(strict_types=1);
  * (in its originating project) did exactly that and silently missed hundreds of genuine
  * semicolons sitting in a schema-reference doc's own table cells, which were prose, just
  * formatted densely — a mistake worth knowing about before reaching for the same shortcut
- * again. This script's own job is only the diff-scoping below; the checking is Vale's.
+ * again. This script's own job is only the diff-scoping below. The checking is Vale's.
  *
  * Sentence length, noun-cluster length, passive voice, and the rest of ASD-STE100's rule table
  * are real writing judgement, not something a style rule enforces without drowning the signal
@@ -70,13 +70,14 @@ declare(strict_types=1);
  * Usage:
  *   bin/lint-ste100.php [--base <ref>] [--all] [--file <path>] [--code] [--annotate]
  *
- *   --base <ref>   Diff against this git ref; check only lines added since it.
+ *   --base <ref>   Diff against this git ref. Check only lines added since it.
  *                  Default: origin/main (falls back to main).
  *   --all          Whole-tree: check every line of every in-scope file, regardless of history.
  *   --file <path>  Check this one file in full, in or out of the repo's own scope — for a
  *                  scratch file a skill drafted (an issue/PR/comment body) before submitting it.
  *   --code         Widen scope to source-code comments too (`.vale.ini`'s code-extension
- *                  section — php/sh/js/mjs/cjs/ts/go/py/rb by default), on top of whichever of
+ *                  section — php/js/mjs/cjs/ts/go/py/rb by default, not `sh`, since Vale can't
+ *                  extract comments from it), on top of whichever of
  *                  --base/--all is in effect. Tracked files are found with `git ls-files`, so
  *                  this respects .gitignore the same way the rest of the repo does. Off by
  *                  default: ASD-STE100.md's own "Scope" section names docs/CLAUDE.md/README/
@@ -87,8 +88,8 @@ declare(strict_types=1);
  *                  (the GitHub/Forgejo Actions workflow-command format), so it surfaces as an
  *                  inline annotation on the file instead of only in the raw job log.
  *
- * Exit 0 = no ASD-STE100 violation (Microsoft/Readability notes, if any, are advisory only);
- * 1 = at least one ASD-STE100 violation; 2 = could not perform the check.
+ * Exit 0 = no ASD-STE100 violation (Microsoft/Readability notes, if any, are advisory only).
+ * Exit 1 = at least one ASD-STE100 violation. Exit 2 = could not perform the check.
  */
 
 /**
@@ -207,15 +208,16 @@ function everyInScopeFile(string $root): array
 
 /**
  * The extensions `--code` widens scope to, in sync with `.vale.ini`'s
- * `[*.{php,sh,js,mjs,cjs,ts,go,py,rb}]` section — Vale only extracts comments for a file whose
+ * `[*.{php,js,mjs,cjs,ts,go,py,rb}]` section — Vale only extracts comments for a file whose
  * extension has a matching section there, so adding one to this list without the other either
  * lints nothing (missing from `.vale.ini`) or walks files Vale silently skips (missing here).
+ * `sh` is deliberately not in this list — see `.vale.ini`'s comment on its own `sh`-less section.
  *
  * @return list<string>
  */
 function codeExtensions(): array
 {
-    return ['php', 'sh', 'js', 'mjs', 'cjs', 'ts', 'go', 'py', 'rb'];
+    return ['php', 'js', 'mjs', 'cjs', 'ts', 'go', 'py', 'rb'];
 }
 
 /** Whether $path's extension is one `--code` covers. */

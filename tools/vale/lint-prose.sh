@@ -14,7 +14,7 @@
 # Usage:
 #   ./bin/lint-prose.sh < draft-pr-body.md          # stdin
 #   ./bin/lint-prose.sh path/to/draft.md            # a file on disk
-#   ./bin/lint-prose.sh "Fixes the thing; see #42"  # inline text
+#   ./bin/lint-prose.sh "Fixes the thing, see #42"  # inline text
 #
 # Every line counts — there is no diff to scope against, since this prose has no git history.
 # Only ASD-STE100.* fails the exit code. Microsoft/Readability stay advisory, same split and
@@ -44,7 +44,7 @@ if ! command -v jq >/dev/null 2>&1; then
 fi
 
 # A plain `mktemp` gives a securely-created, extensionless temp file on both BSD (macOS) and
-# GNU mktemp; renaming it to add `.md` is what makes Vale treat it as Markdown. Templating the
+# GNU mktemp. Renaming it to add `.md` is what makes Vale treat it as Markdown. Templating the
 # suffix directly (`mktemp ....XXXXXX.md`) is NOT portable — BSD mktemp only substitutes a
 # trailing run of X's, so anything after them (`.md`) is left as literal, unsubstituted text.
 tmp="$(mktemp)"
