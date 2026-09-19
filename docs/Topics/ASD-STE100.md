@@ -10,6 +10,10 @@ Our docs carry instructions too — for a human, or for an agent that must act o
 without guessing. Short, plain, unambiguous sentences serve that reader better than elegant
 prose. `CLAUDE.md`, `docs/**`, and `README.md` follow ASD-STE100 for that reason.
 
+[Prose-Quality.md](Prose-Quality.md) layers project-specific rules on top of this file, aimed
+at the same underlying goal from a different angle: prose that reads like a quality
+human-written product, not generated text.
+
 **This file is a practical adaptation, not the full standard.** The current edition (Issue 9,
 January 2025) has 53 writing rules and a dictionary of about 900 approved words. Check
 [asd-ste100.org](https://www.asd-ste100.org/) for the authoritative rule text and the full
@@ -107,13 +111,13 @@ work is done."
 applies to tracker prose a skill drafts on the project's behalf — an issue body, a PR body, a
 comment — even though that text never lands as a file in the repo. Write it to a scratch file
 first (the working agreement already requires this, for the unrelated reason that inline
-strings break on apostrophes and backticks) and check it with `bin/lint-ste100.php --file
+strings break on apostrophes and backticks) and check it with `bin/lint-prose-quality.php --file
 <path>` before handing it to `tea` — see that script's own `--file` usage note.
 
 **Doesn't apply to:** code itself, config values, file paths, command output, commit messages
 and PR titles (their own rules live in [VCS.md](VCS.md)), and a direct quote from an external
 source. A source-code *comment* is prose a person wrote, not code, so it's in scope, but only
-where a project opts in with `bin/lint-ste100.php --code` (or `.github/workflows/lint-prose.yml`'s
+where a project opts in with `bin/lint-prose-quality.php --code` (or `.github/workflows/lint-prose.yml`'s
 `full` mode) — see that script's own docblock for why this is opt-in rather than folded into
 the default scope above.
 

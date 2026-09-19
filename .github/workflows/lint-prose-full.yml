@@ -1,7 +1,7 @@
 name: ASD-STE100 (whole tree + code comments)
 
 # Whole-tree audit: every in-scope doc *and* every source-code comment this repo's own
-# .vale.ini covers (bin/lint-ste100.php --all --code), not just what a PR adds — see
+# .vale.ini covers (bin/lint-prose-quality.php --all --code), not just what a PR adds — see
 # lint-prose.yml's own comment for why a repo adopting --code for the first time is expected
 # to start with a backlog. It still "fails noisily": a red job on main's own Actions tab, on
 # purpose, not silenced with `continue-on-error`.

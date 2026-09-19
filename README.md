@@ -27,6 +27,7 @@ not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conven
 | `CLAUDE.md` | Portable "Answering style" / "Documentation style" sections, a Forgejo-not-GitHub callout, a tooling callout, the two "show it" rules (a task list for progress, a rendered picture for state), and the "seeing changes through" habits (watch CI to green, run the app). `@`-import into a project's root `CLAUDE.md`. |
 | `docs/Topics/VCS.md` | Full git/VCS working agreement (branching, commits, PRs, CI, WIP rules). `@`-import from a project's own `docs/Topics/VCS.md` reference, or point straight at this copy. |
 | `docs/Topics/ASD-STE100.md` | ASD-STE100 Simplified Technical English rules for `CLAUDE.md`/`docs/**` prose — writing rules, a word-substitution table, worked examples. Required by the root `CLAUDE.md`'s "Documentation style" section, not optional like the two rows below. |
+| `docs/Topics/Prose-Quality.md` | Project-specific rules layered on top of ASD-STE100, aimed at prose that reads like a quality human-written product rather than generated text (the em/en dash ban is the first one). Same required scope as `ASD-STE100.md`. |
 | `docs/Topics/Documentation-Conventions.md` | The `docs/Topics/` + `Errata.md` + `Plans/` + `Issues/` documentation structure. **Optional** — only adopt if the project actually organises docs this way. |
 | `docs/Topics/Claude-in-CI.md` | Principles for running Claude headlessly and unattended inside a CI pipeline (kill switches, credential scoping, evidence verification, fail-closed trust gates, harness testing). **Optional** — only relevant if the project is building or running that kind of automation. Interactive Claude Code use needs none of it. |
 | `docs/Topics/Tooling.md` | Prefer `docker run` for one-off tooling over local installs. Never extend a project's own `docker-compose.yml` just to get a tool. `@`-import from a project's own `docs/Topics/Tooling.md` reference, or point straight at this copy. |
@@ -34,8 +35,8 @@ not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conven
 | `commands/vcs-check.md` | `/vcs-check` — checks branch naming, then runs whatever quality gate the *consuming project's own* `CLAUDE.md` documents. Generic by design — see [Requirements on the consuming project](#requirements-on-the-consuming-project). |
 | `commands/ci-local.md` | `/ci-local` — reproduces the project's CI/CD pipeline locally via `act` (Forgejo Actions semantics, not GitHub's). Generic by design, same requirement. |
 | `commands/file-an-issue.md` | `/file-an-issue` — thin pointer to the `file-an-issue` skill, needed only because this project's client resolves typed `/name` invocations against `commands/`, not `skills/`. |
-| `tools/vale/` | Enforces `docs/Topics/ASD-STE100.md` with [Vale](https://vale.sh): `lint-ste100.php` and `lint-prose.sh` (both symlink into the project's `bin/`) and `vale.ini` (symlink into the project root as `.vale.ini`) — see [Vale-based ASD-STE100 linting](#vale-based-asd-ste100-linting-optional). `lint-ste100.php` checks tracked files (`--code` widens it to source-code comments). `lint-prose.sh` checks text that has no file yet, such as a draft issue body, a PR body, or a comment. A project symlinks all three and keeps its own copy of none of them. `styles/ASD-STE100/` holds the project's own words-to-avoid and no-semicolons rules. `styles/{Microsoft,Readability}/` are vendored, unmodified, MIT-licensed community packages, wired in as advisory-only extra coverage — read `lint-ste100.php`'s own docblock for why neither is a gate. Nothing under `styles/` needs copying or symlinking, because `vale.ini` points straight into this submodule. |
-| `.github/workflows/lint-prose.yml` | Reusable (`workflow_call`) wrapper around `bin/lint-ste100.php` — `mode: diff` (PR-scoped) or `mode: full` (whole tree, `--all --code`). A consuming project calls it instead of copying its steps — see [Vale-based ASD-STE100 linting](#vale-based-asd-ste100-linting-optional). |
+| `tools/vale/` | Enforces `docs/Topics/ASD-STE100.md` with [Vale](https://vale.sh): `lint-prose-quality.php` and `lint-prose.sh` (both symlink into the project's `bin/`) and `vale.ini` (symlink into the project root as `.vale.ini`) — see [Vale-based ASD-STE100 linting](#vale-based-asd-ste100-linting-optional). `lint-prose-quality.php` checks tracked files (`--code` widens it to source-code comments). `lint-prose.sh` checks text that has no file yet, such as a draft issue body, a PR body, or a comment. A project symlinks all three and keeps its own copy of none of them. `styles/ASD-STE100/` holds the project's own words-to-avoid and no-semicolons rules. `styles/{Microsoft,Readability}/` are vendored, unmodified, MIT-licensed community packages, wired in as advisory-only extra coverage, with one exception (`Microsoft.Dashes`, banning the em/en dash) promoted to blocking — read `lint-prose-quality.php`'s own docblock and [Prose-Quality.md](docs/Topics/Prose-Quality.md) for why. Nothing under `styles/` needs copying or symlinking, because `vale.ini` points straight into this submodule. |
+| `.github/workflows/lint-prose.yml` | Reusable (`workflow_call`) wrapper around `bin/lint-prose-quality.php` — `mode: diff` (PR-scoped) or `mode: full` (whole tree, `--all --code`). A consuming project calls it instead of copying its steps — see [Vale-based ASD-STE100 linting](#vale-based-asd-ste100-linting-optional). |
 | `.github/workflows/lint-prose-full.yml` | Calls `lint-prose.yml` in `mode: full`, on push to `main` (plus `workflow_dispatch`) only — its own dedicated trigger, not a `pull_request`-gated job in `ci.yml`, so it never runs on a PR and nothing needs an `if:` to skip it. |
 | `.github/workflows/lint-tracker-prose.yml` | Runs `bin/lint-prose.sh` against a PR body or comment *after* it's posted (`pull_request_target`, `issue_comment`). Flags a blocking result with a reply comment. A reference implementation to copy, not a reusable workflow — needs its own `on:` triggers per repo, and a token secret with comment permission to post the flag comment. This repo uses the org-level `GREYOOO_WRITE_PAT`. A project without an equivalent org secret needs its own repo-level one — see the workflow's own header comment. |
 | `scripts/*.sh` | Small, single-purpose checks this repo's own CI runs against itself — see [This repo's own CI](#this-repos-own-ci-dogfooding) below. Each script is generic enough to copy into a consuming project's own pipeline, not agent-standards-specific. |
@@ -122,8 +123,8 @@ the pipeline itself:
 
 | Job | Checks | Backing script/tool |
 |---|---|---|
-| ASD-STE100 (Vale) | New or changed prose follows `docs/Topics/ASD-STE100.md`, diff-scoped | `.github/workflows/ci.yml` calls `lint-prose.yml` (`mode: diff`) → `bin/lint-ste100.php --base origin/main` |
-| ASD-STE100 (whole tree + code comments) | Every in-scope doc, plus every source-code comment `.vale.ini` covers — push to `main` only, never gates a PR | `.github/workflows/lint-prose-full.yml` calls `lint-prose.yml` (`mode: full`) → `bin/lint-ste100.php --all --code` |
+| ASD-STE100 (Vale) | New or changed prose follows `docs/Topics/ASD-STE100.md`, diff-scoped | `.github/workflows/ci.yml` calls `lint-prose.yml` (`mode: diff`) → `bin/lint-prose-quality.php --base origin/main` |
+| ASD-STE100 (whole tree + code comments) | Every in-scope doc, plus every source-code comment `.vale.ini` covers — push to `main` only, never gates a PR | `.github/workflows/lint-prose-full.yml` calls `lint-prose.yml` (`mode: full`) → `bin/lint-prose-quality.php --all --code` |
 | Markdown structure | Broken tables, missing fenced-code languages, bad link fragments | `markdownlint-cli2` (config: `.markdownlint-cli2.jsonc`) |
 | ShellCheck | `hooks/*.sh`, `scripts/*.sh` and `tools/**/*.sh` are clean shell | `ludeeus/action-shellcheck` |
 | actionlint | The workflow file itself parses, per VCS.md's "lint the workflows" rule | `actionlint` (suppressions, if any: `.github/actionlint.yaml`) |
@@ -255,7 +256,7 @@ the shared `vale.ini` points `StylesPath` straight into this submodule:
 
 ```bash
 mkdir -p bin
-ln -s ../.claude/agent-standards/tools/vale/lint-ste100.php bin/lint-ste100.php
+ln -s ../.claude/agent-standards/tools/vale/lint-prose-quality.php bin/lint-prose-quality.php
 ln -s ../.claude/agent-standards/tools/vale/lint-prose.sh bin/lint-prose.sh
 ln -s .claude/agent-standards/tools/vale/vale.ini .vale.ini
 ```
@@ -268,7 +269,7 @@ Needs [Vale](https://vale.sh) on `PATH` (a single static binary — pin it the s
 project already pins any other one, for example via `mise`), PHP, and `jq`.
 
 **Use the reusable workflow for CI instead of hand-copying steps.** `.github/workflows/lint-prose.yml`
-wraps `php bin/lint-ste100.php` (installing Vale and PHP itself) behind two modes — `diff`
+wraps `php bin/lint-prose-quality.php` (installing Vale and PHP itself) behind two modes — `diff`
 (PR-scoped, the default) and `full` (whole tree, `--all --code`, for a push-to-main or
 scheduled audit job, not a PR gate — see that file's own comment for why). Call it instead of
 reproducing its steps:
@@ -281,7 +282,7 @@ jobs:
       mode: diff
 ```
 
-Read `lint-ste100.php`'s own docblock before relying on it: it explains the diff-scoping, the
+Read `lint-prose-quality.php`'s own docblock before relying on it: it explains the diff-scoping, the
 `--code` opt-in for source-code comments, the blocking-vs-advisory split between the project's
 own style and the two vendored ones, and why two entries from ASD-STE100.md's own word table
 aren't checked.
@@ -301,8 +302,8 @@ flag comment — see that file's own comment for where to create one.
 
 | Job | Script | Input |
 |---|---|---|
-| Tracked prose, diff-scoped or whole-tree | `bin/lint-ste100.php` | `docs/**/*.md`, `CLAUDE.md`, `README.md`, `skills/*/SKILL.md`, `commands/*.md` |
-| One scratch file a skill just wrote | `bin/lint-ste100.php --file <path>` | A path on disk |
+| Tracked prose, diff-scoped or whole-tree | `bin/lint-prose-quality.php` | `docs/**/*.md`, `CLAUDE.md`, `README.md`, `skills/*/SKILL.md`, `commands/*.md` |
+| One scratch file a skill just wrote | `bin/lint-prose-quality.php --file <path>` | A path on disk |
 | Text with no file at all | `bin/lint-prose.sh` | stdin, a path, or an inline string |
 
 ### Session-start wiring check (recommended)

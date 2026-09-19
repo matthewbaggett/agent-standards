@@ -1,6 +1,6 @@
 {
   "private": true,
-  "description": "Vendored install for alex (github.com/get-alex/alex), the inclusive-language checker lint-ste100.php and lint-prose.sh call. Its own CLI has no JSON output flag — vfile-reporter-json adds one. Both packages must resolve from the same node_modules tree, so `npx -p alex -p vfile-reporter-json` does not work: npx installs each ad hoc package into its own cache directory, and alex's reporter loader cannot see across them. `npm --prefix tools/alex ci` once gives both a shared, pinned node_modules here instead.",
+  "description": "Vendored install for alex (github.com/get-alex/alex), the inclusive-language checker lint-prose-quality.php and lint-prose.sh call. Its own CLI has no JSON output flag — vfile-reporter-json adds one. Both packages must resolve from the same node_modules tree, so `npx -p alex -p vfile-reporter-json` does not work: npx installs each ad hoc package into its own cache directory, and alex's reporter loader cannot see across them. `npm --prefix tools/alex ci` once gives both a shared, pinned node_modules here instead.",
   "dependencies": {
     "alex": "11.0.1",
     "vfile-reporter-json": "4.0.0"

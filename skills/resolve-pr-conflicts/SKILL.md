@@ -152,7 +152,7 @@ live claim.
 - [ ] **A PR already carrying `⏳in-progress` is not dispatched** — drop it and report it, unless
       the liveness check proves the claiming session dead, or the 24h stale-claim test passes.
 - [ ] **Primed to write the Phase 8 PR comment in ASD-STE100 style** — short sentences, one fact
-      each, plain words — and to lint it with `bin/lint-prose.sh` or `bin/lint-ste100.php --file
+      each, plain words — and to lint it with `bin/lint-prose.sh` or `bin/lint-prose-quality.php --file
       <path>` before it reaches `tea`. (The commit message follows VCS.md's own rules instead,
       not this one.)
 

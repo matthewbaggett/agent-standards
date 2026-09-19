@@ -370,7 +370,7 @@ live claim and duplicates someone's work.
 - [ ] **Ready to put a judgement call to `AskUserQuestion` rather than guessing** — see *Ask
       rather than guess*, above.
 - [ ] **Primed to write every issue, comment, and PR body in ASD-STE100 style** — short
-      sentences, one fact each, plain words — and to lint each one with `bin/lint-ste100.php
+      sentences, one fact each, plain words — and to lint each one with `bin/lint-prose-quality.php
       --file <path>` before it reaches `tea` (Phase 5, Phase 6).
 
 ## The pipeline
@@ -722,7 +722,7 @@ the `tea` call, if this project has the linter wired up (agent-standards README,
 ASD-STE100 linting*):
 
 ```bash
-php bin/lint-ste100.php --file "$SCRATCH/comment-17.md"    # or the project's own path to it
+php bin/lint-prose-quality.php --file "$SCRATCH/comment-17.md"    # or the project's own path to it
 ```
 
 Fix every blocking finding it reports — a word from the avoid-list, or a semicolon. An

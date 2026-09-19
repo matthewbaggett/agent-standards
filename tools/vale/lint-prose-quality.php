@@ -4,8 +4,8 @@
 declare(strict_types=1);
 
 /**
- * Canonical copy: agent-standards/tools/vale/lint-ste100.php. Symlink this file, and .vale.ini
- * (agent-standards/tools/vale/vale.ini), into a consuming project as `bin/lint-ste100.php` and
+ * Canonical copy: agent-standards/tools/vale/lint-prose-quality.php. Symlink this file, and .vale.ini
+ * (agent-standards/tools/vale/vale.ini), into a consuming project as `bin/lint-prose-quality.php` and
  * `.vale.ini` respectively — see agent-standards/README.md's "Requirements on the consuming
  * project". The canonical style rules live alongside it, at tools/vale/styles/, and never need
  * copying into the consuming project at all: the shared `vale.ini` points `StylesPath` straight
@@ -15,8 +15,9 @@ declare(strict_types=1);
  * submodule): the "words to avoid" substitution table, and "no semicolons" — over
  * docs/**\/*.md, CLAUDE.md, README.md, skills/*\/SKILL.md and commands/*.md, the scope
  * ASD-STE100.md's own "Scope" section names. It also surfaces two vendored community Vale
- * packages, Microsoft and Readability, as advisory-only extra coverage — see the "Blocking vs
- * advisory" section below for why they never fail the build.
+ * packages, Microsoft and Readability, as advisory-only extra coverage, with one exception
+ * promoted to blocking (`Microsoft.Dashes`, banning the em/en dash) — see the "Blocking vs
+ * advisory" section below for why the rest stay advisory and that one doesn't.
  *
  * It also runs alex (github.com/get-alex/alex — retext-equality, retext-profanities) as a
  * third, advisory-only check for insensitive or inconsiderate language — race, gender,
@@ -68,16 +69,16 @@ declare(strict_types=1);
  * writing a body to a file gains one more step this way: write it, lint it with `--file`, fix
  * what's blocking, then pass it to `tea`.
  *
- * Blocking vs advisory: only a `Check` beginning `ASD-STE100.` affects the exit code. Everything
- * from `Microsoft.*`/`Readability.*` prints but never fails the build — the same "a hit is a
- * lead a human confirms, not an instruction" stance a project might already take for its own
- * advisory-only checks. Both packages are tuned to their own house style, not any one consuming
- * project's — measured against one real project's docs, `Microsoft.Dashes` alone flagged over
- * 2,000 of that project's own deliberate spaced em-dashes, which is proof enough that treating
- * either package as a gate would enforce a style the project never chose.
+ * Blocking vs advisory: a `Check` beginning `ASD-STE100.`, or the single exception
+ * `Microsoft.Dashes`, affects the exit code. Everything else from `Microsoft.*`/`Readability.*`
+ * prints but never fails the build — the same "a hit is a lead a human confirms, not an
+ * instruction" stance a project might already take for its own advisory-only checks. Both
+ * packages are tuned to their own house style, not any one consuming project's, which is why
+ * only one rule from either was promoted, on this project's own explicit choice to ban the
+ * em/en dash outright, not on the packages' own authority.
  *
  * Usage:
- *   bin/lint-ste100.php [--base <ref>] [--all] [--file <path>] [--code] [--annotate]
+ *   bin/lint-prose-quality.php [--base <ref>] [--all] [--file <path>] [--code] [--annotate]
  *
  *   --base <ref>   Diff against this git ref. Check only lines added since it.
  *                  Default: origin/main (falls back to main).
@@ -313,7 +314,7 @@ function runVale(string $root, array $files): array
         $root,
     );
     if (false === $process) {
-        fwrite(STDERR, "lint-ste100: could not run vale — is it installed? (mise install vale)\n");
+        fwrite(STDERR, "lint-prose-quality: could not run vale — is it installed? (mise install vale)\n");
 
         exit(2);
     }
@@ -326,7 +327,7 @@ function runVale(string $root, array $files): array
 
     $decoded = json_decode($stdout, true);
     if (!\is_array($decoded)) {
-        fwrite(STDERR, "lint-ste100: vale did not return valid JSON — is it installed and is .vale.ini valid?\n");
+        fwrite(STDERR, "lint-prose-quality: vale did not return valid JSON — is it installed and is .vale.ini valid?\n");
         fwrite(STDERR, $stderr);
 
         exit(2);
@@ -458,7 +459,7 @@ function runAlex(string $root, array $files): array
     if (!is_file($alexBin) || !is_file($reporter)) {
         fwrite(
             STDERR,
-            "lint-ste100: alex not installed (npm --prefix {$alexRoot} ci) — skipping the "
+            "lint-prose-quality: alex not installed (npm --prefix {$alexRoot} ci) — skipping the "
                 . "inclusive-language check\n",
         );
 
@@ -487,7 +488,7 @@ function runAlex(string $root, array $files): array
         $env,
     );
     if (false === $process) {
-        fwrite(STDERR, "lint-ste100: could not run alex — skipping the inclusive-language check\n");
+        fwrite(STDERR, "lint-prose-quality: could not run alex — skipping the inclusive-language check\n");
 
         return [];
     }
@@ -511,7 +512,7 @@ function runAlex(string $root, array $files): array
         $decoded = json_decode($stderr, true);
     }
     if (!\is_array($decoded)) {
-        fwrite(STDERR, "lint-ste100: alex did not return valid JSON — skipping the inclusive-language check\n");
+        fwrite(STDERR, "lint-prose-quality: alex did not return valid JSON — skipping the inclusive-language check\n");
 
         return [];
     }
@@ -589,7 +590,7 @@ function mergeByFile(array $a, array $b): array
 // and cwd-proof alike.
 $root = trim(ste100Run(['git', 'rev-parse', '--show-toplevel']));
 if ('' === $root) {
-    fwrite(STDERR, "lint-ste100: not inside a git working tree — nothing to check\n");
+    fwrite(STDERR, "lint-prose-quality: not inside a git working tree — nothing to check\n");
 
     exit(2);
 }
@@ -622,7 +623,7 @@ while ([] !== $args) {
     } elseif ('--annotate' === $arg) {
         $annotate = true;
     } else {
-        fwrite(STDERR, "lint-ste100: unknown argument '{$arg}'\n");
+        fwrite(STDERR, "lint-prose-quality: unknown argument '{$arg}'\n");
 
         exit(2);
     }
@@ -643,7 +644,7 @@ if ('all' === $mode) {
             codeExtensions(),
         )) . ')';
     }
-    echo "lint-ste100: whole-tree audit ({$scopeMsg})\n";
+    echo "lint-prose-quality: whole-tree audit ({$scopeMsg})\n";
 
     $filesChecked = \count($files);
     // alex only ever runs over $mdFiles, not the --code-widened source files — see runAlex()'s
@@ -652,19 +653,19 @@ if ('all' === $mode) {
     $byFile = array_filter($byFile, static fn (array $items): bool => [] !== $items);
 } elseif ('file' === $mode) {
     if (null === $explicitFile || '' === $explicitFile) {
-        fwrite(STDERR, "lint-ste100: --file needs a path\n");
+        fwrite(STDERR, "lint-prose-quality: --file needs a path\n");
 
         exit(2);
     }
 
     $resolved = str_starts_with($explicitFile, '/') ? $explicitFile : $root . '/' . $explicitFile;
     if (!is_file($resolved)) {
-        fwrite(STDERR, "lint-ste100: --file {$explicitFile} does not exist\n");
+        fwrite(STDERR, "lint-prose-quality: --file {$explicitFile} does not exist\n");
 
         exit(2);
     }
 
-    echo "lint-ste100: checking {$explicitFile} in full (--file mode)\n";
+    echo "lint-prose-quality: checking {$explicitFile} in full (--file mode)\n";
 
     $filesChecked = 1;
     $byFile = mergeByFile(runVale($root, [$resolved]), runAlex($root, [$resolved]));
@@ -672,7 +673,7 @@ if ('all' === $mode) {
 } else {
     $base = resolveBase($explicitBase);
     if (null === $base) {
-        fwrite(STDERR, "lint-ste100: could not resolve a base ref to diff against (tried --base, "
+        fwrite(STDERR, "lint-prose-quality: could not resolve a base ref to diff against (tried --base, "
             . "BASE_SHA, BASE_REF, origin/main, main).\n");
         fwrite(STDERR, "             Pass --base <ref>, or --all to audit every in-scope file regardless.\n");
 
@@ -680,7 +681,7 @@ if ('all' === $mode) {
     }
 
     $scopeNote = $code ? ' (docs plus source-code comments)' : '';
-    echo "lint-ste100: diff-scoped against {$base}{$scopeNote} (checking only prose this change adds)\n";
+    echo "lint-prose-quality: diff-scoped against {$base}{$scopeNote} (checking only prose this change adds)\n";
 
     $changed = explode("\n", trim(ste100Run(['git', 'diff', '--name-only', '--diff-filter=AM', "{$base}...HEAD"])));
     $changed = array_values(array_filter(
@@ -716,12 +717,13 @@ if ('all' === $mode) {
 }
 
 if ([] === $byFile) {
-    printf("lint-ste100: %d file(s) checked, no ASD-STE100 word or semicolon violations.\n", $filesChecked);
+    printf("lint-prose-quality: %d file(s) checked, no ASD-STE100 word or semicolon violations.\n", $filesChecked);
 
     exit(0);
 }
 
-$isBlocking = static fn (array $it): bool => str_starts_with($it['Check'], 'ASD-STE100.');
+$isBlocking = static fn (array $it): bool => str_starts_with($it['Check'], 'ASD-STE100.')
+    || 'Microsoft.Dashes' === $it['Check'];
 
 $blockingCount = 0;
 $advisoryCount = 0;
@@ -757,7 +759,7 @@ if ($advisoryCount > 0) {
 
 if (0 === $blockingCount) {
     printf(
-        "lint-ste100: %d file(s) checked, no ASD-STE100 word or semicolon violations (%d advisory note(s) above).\n",
+        "lint-prose-quality: %d file(s) checked, no ASD-STE100 word or semicolon violations (%d advisory note(s) above).\n",
         $filesChecked,
         $advisoryCount,
     );
