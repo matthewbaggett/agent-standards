@@ -65,8 +65,8 @@ answers, or writes to code it has no permission to touch.
 - [ ] **Every question goes through `AskUserQuestion`, never as open-ended prose in chat.**
 - [ ] **The claim/ledger rule is in hand** — a sweep of the whole tracker takes neither. `$1`
       narrowed to one index takes both, before the first edit.
-- [ ] **Primed to write every issue body and comment in ASD-STE100 style** — short sentences,
-      one fact each, plain words — and to lint each one with `bin/lint-prose-quality.php --file <path>`
+- [ ] **Primed to write every issue body and comment in ASD-STE100 style**: short sentences,
+      one fact each, plain words, and to lint each one with `bin/lint-prose-quality.php --file <path>`
       before it reaches `tea` (Phase 5).
 
 ## The pipeline

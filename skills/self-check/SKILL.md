@@ -59,7 +59,7 @@ resolve. All three are symlinks into `.claude/agent-standards/tools/vale/`. A re
 of those three paths is a failure, not a pass — it means the project carries its own copy of a
 shared linter, which drifts from the canonical one. Report it as such.
 
-Run `php bin/lint-prose-quality.php --all`. State the hit count — every hit is real, since the
+Run `php bin/lint-prose-quality.php --all`. State the hit count. Every hit is real, since the
 words-to-avoid table wraps its own example words in a code span, such as `` `however` ``, so
 the check doesn't match its own example column as real prose.
 

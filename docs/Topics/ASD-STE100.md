@@ -84,7 +84,7 @@ This is a short list of common cases, not the full dictionary. Check
 | `ensure` | `make sure` | Plainer phrase, same meaning. |
 | `obtain` | `get` | Plainer word, same meaning. |
 | `purchase` | `buy` | Plainer word, same meaning. |
-| `and/or` | "and", or "or" — pick the one you mean | Hides two different instructions in one sentence. That breaks the "one instruction per sentence" rule. |
+| `and/or` | "and", or "or": pick the one you mean | Hides two different instructions in one sentence. That breaks the "one instruction per sentence" rule. |
 | `since` (to mean "because") | `because` | "Since" already carries a time meaning ("since Tuesday"). Reusing it for cause brings back the ambiguity the dictionary exists to remove. |
 
 ## Before and after

@@ -260,8 +260,8 @@ time. You skip a run that was going to be one lint, and pay for it with a PR nob
   earlier commit.
 - **It won't leak into history — on a squash-merge repo.** There the PR title becomes the
   permanent subject (see [Merge style](#pull-requests)), so a `[skip ci]` in a branch commit
-  disappears on merge. On a repo set to `merge` style, the branch's own commits — `[skip ci]`
-  text included — persist in `main`'s history verbatim. Harmless, since the tag only affects
+  disappears on merge. On a repo set to `merge` style, the branch's own commits (`[skip ci]`
+  text included) persist in `main`'s history verbatim. Harmless, since the tag only affects
   whether CI queued on that push, not anything read from history afterwards.
 
 ## Branching
@@ -527,7 +527,7 @@ naive dedup on status+context leaves stale `pending` rows sitting next to the re
 
 **Re-running one red job doesn't need a new commit, or even the whole run.** Neither the API
 nor `tea` can trigger a re-run at all on this Forgejo (`POST .../actions/runs/{id}/rerun` and
-`.../rerun-failed-jobs` both 404, and `tea actions runs` has no rerun verb) — but the run's own page
+`.../rerun-failed-jobs` both 404, and `tea actions runs` has no rerun verb), but the run's own page
 does, at two granularities. `Re-run all jobs` (top right) restarts the whole pipeline. Less
 obviously, **every job in the left-hand list carries its own small circular-arrow icon** — click
 it to re-run *only that job*, and every job downstream of it (e.g. `Ship` behind `E2E`)
@@ -708,8 +708,8 @@ request.
 - **Take the `WIP:` off before merge.** Because the PR title becomes the squash-merge subject
   on repos using that style (see [Merge style](#pull-requests)), a leftover `WIP:` prefix
   would leak into permanent history there. Once the branch is
-  all-green and mergeable, strip it with `tea pulls edit <index> --ready` (also ≥ 0.14.2 —
-  retitle in full with `--title '<final title>'` on older builds, or use the PR page) — that is
+  all-green and mergeable, strip it with `tea pulls edit <index> --ready` (also ≥ 0.14.2,
+  retitle in full with `--title '<final title>'` on older builds, or use the PR page). That is
   what marks the draft ready.
 - **All-green means local, CI, *and* mergeable, not just one or two of them.** A local run can
   be green while CI is red, CI can be green on code you never ran locally, and both can be
@@ -956,7 +956,7 @@ On release, sum every unlogged row for the index and write the total once:
 | Task | Command |
 |---|---|
 | The clock, in UTC | `date -u +%FT%TZ` |
-| Log the total (h/m/s — a bare `90m` or `45s` is fine) | `tea times add <idx> 1h25m` |
+| Log the total (h/m/s, a bare `90m` or `45s` is fine) | `tea times add <idx> 1h25m` |
 | Confirm it landed | `tea times list '#<idx>' --total` |
 | Read your own, everywhere | `tea times list --mine --total` |
 
@@ -999,12 +999,12 @@ lands once. A skill that is exempt names the row above that exempts it.
 | Commit (permission per [mode](#working-agreement-mode)) | `git commit` |
 | Push branch (permission per [mode](#working-agreement-mode)) | `git push -u origin fix/thing` |
 | Open PR                                | `tea pulls create --base main`             |
-| Open draft PR (not yet all-green)      | `tea pulls create --base main --draft` (tea ≥ 0.14.2 — else `--title 'WIP: <title>'`) |
+| Open draft PR (not yet all-green)      | `tea pulls create --base main --draft` (tea ≥ 0.14.2, else `--title 'WIP: <title>'`) |
 | Open a pure-docs PR (no draft)         | `tea pulls create --base main` — see [Pure-docs PRs](#pure-docs-prs-skip-the-draft) |
 | Is this diff docs-only?                | `git diff --name-only main...HEAD \| ./scripts/docs-only-change.sh` (where the repo ships one) |
 | Did a merge move a submodule pin?      | `git diff --name-only <base> HEAD -- <submodule path>` |
 | Is that pin move forward or backwards? | `git -C <submodule> merge-base --is-ancestor <old> <new>` — exit 0 = forward |
-| Mark draft ready (drop `WIP:`)         | `tea pulls edit <index> --ready` (tea ≥ 0.14.2 — else `--title '<title>'`) |
+| Mark draft ready (drop `WIP:`)         | `tea pulls edit <index> --ready` (tea ≥ 0.14.2, else `--title '<title>'`) |
 | Send a ready PR back to draft for rework | `tea pulls edit <index> --title 'WIP: <title>'` — see [Sending a PR back to draft](#sending-a-ready-pr-back-to-draft--rework-isnt-a-quick-fix) |
 | Show a PR's CI state                   | `tea pulls <index> --fields state,ci`      |
 | Show a PR's CI + merge state           | `tea pulls <index> --fields state,ci,mergeable` |

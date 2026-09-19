@@ -369,8 +369,8 @@ live claim and duplicates someone's work.
       takes neither. A narrowed pass, a started group, and an unstuck PR all take both.
 - [ ] **Ready to put a judgement call to `AskUserQuestion` rather than guessing** — see *Ask
       rather than guess*, above.
-- [ ] **Primed to write every issue, comment, and PR body in ASD-STE100 style** — short
-      sentences, one fact each, plain words — and to lint each one with `bin/lint-prose-quality.php
+- [ ] **Primed to write every issue, comment, and PR body in ASD-STE100 style**: short
+      sentences, one fact each, plain words, and to lint each one with `bin/lint-prose-quality.php
       --file <path>` before it reaches `tea` (Phase 5, Phase 6).
 
 ## The pipeline

@@ -142,7 +142,7 @@ linter before they're posted — no exceptions, because none of them are a track
 `lint-prose-quality.php` (this submodule's `tools/vale/`, symlinked into a consuming project's
 `bin/`) only ever reads paths already in the tree (`docs/**`, `CLAUDE.md`, `README.md`). An
 issue title and body have no file at all until `tea` creates them. `lint-prose.sh` covers that
-gap — same Vale config as `lint-prose-quality.php`, no git history needed, fed arbitrary text instead
+gap. Same Vale config as `lint-prose-quality.php`, no git history needed, fed arbitrary text instead
 of a path.
 
 **The script is canonical in this submodule, at `tools/vale/lint-prose.sh`.** A consuming
