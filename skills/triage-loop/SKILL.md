@@ -279,6 +279,38 @@ patients are there and the ward is the problem, and discharging or closing somet
 Both are the user's call, so put them in `AskUserQuestion` with a recommendation rather than
 silently admitting one patient.
 
+### A blocked step is not a blocked round
+
+**Zero beds stops new admissions. It does not stop the round.** Observed directly: a nurse hit
+`git worktree remove` denied by a permission classifier, treated that single denial as a reason
+the whole ward round could not proceed, and stopped. It never ran Phase 1's tracker assessment.
+It never re-checked a single already-open PR. The user had to ask "why are you not fixing the
+many red PRs?" before the nurse noticed it had skipped straight past work that needed none of the
+blocked capacity at all.
+
+The fix is a standing rule, not a one-off correction. When a specific step is blocked (
+`/ward-cleanup` cannot reap, disk is full, the container runtime is saturated), say so, take the
+bed count that follows from it (down to zero if that is what it is), and keep going. A beds=0
+result changes exactly one thing: no *new* patient gets admitted to a fresh worktree this round.
+Everything else in Phases 1 and 5 still runs, because none of it spends the capacity that is
+missing:
+
+| Still runs when beds = 0 | Why it does not need a free bed |
+|---|---|
+| Phase 1's tracker assessment (`/issue-triage` Phases 1 to 5) | Reading and verifying issues, grouping, labelling: no worktree involved |
+| Phase 5 step 3a, re-checking every open PR for a fresh conflict | `git merge-tree` against a fetched `origin/main`, no worktree needed |
+| Babysitting an already-open PR to green (`/babysit-ci`) | The PR's branch and its CI run already exist. Watching and re-running a job needs no new checkout. |
+| A small, scoped fix pushed straight to an already-open PR's branch | Needs that branch's own worktree only if one already exists (a CI-wait bed, or a fetch-and-push without a full checkout), not a fresh admission |
+| Filing what Phase 1 finds, applying labels and milestones, answering `needs-scoping` | Tracker writes, not treatment |
+
+**Only genuinely new admissions, a fresh patient into a fresh worktree, wait on the bed count.**
+A ward round that hits zero beds and stops cold has confused "no new checkouts" with "nothing to
+do." Report the blocker plainly: what is blocked, and what would clear it (a permission grant,
+freed disk, a quieter host). Then keep working every part of the round that blocker does not
+touch. This is what makes the loop genuinely autonomous. A round that goes idle the moment one
+step is blocked needs a human to notice and restart it by hand, which defeats the point of
+looping at all.
+
 ## Phase 3 — Admit only patients who cannot cross-contaminate
 
 ![Admission decision](images/admission-decision.svg)
