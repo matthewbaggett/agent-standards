@@ -24,15 +24,30 @@
 #     "command":"\"$CLAUDE_PROJECT_DIR\"/.claude/check-wiring.sh","timeout":15}]}]}}
 #
 # stdout from a SessionStart hook is injected into the session as context, so anything printed
-# here is what Claude sees. Silent on success. Always exits 0 -- a wiring check must never be
-# the reason a session fails to start.
+# here is what Claude sees. Silent on success. Always exits 0 in that mode -- a wiring check
+# must never be the reason a session fails to start.
 #
 # An uninitialised submodule is self-healing: `git submodule update --init --recursive` is
 # read-only with respect to everything except .claude/agent-standards/ itself, safe to run
 # unconditionally, and idempotent, so this attempts it once before reporting anything. Only a
 # failed recovery (offline, no local object cache, dangling symlink pointing past what the
 # pinned commit contains) surfaces as a warning.
+#
+# `--ci` mode is the exception to "always exits 0": it prints to stderr and exits 1 on any
+# problem, for a consuming project's own pipeline. It also checks the two facts
+# `skills/self-check` otherwise verifies by hand -- the CLAUDE.md import line and a documented
+# quality gate -- since both are plain greps, not judgement calls, and CI should not have to
+# wait for someone to run `/self-check` or start a fresh session to catch that kind of drift.
+# A consuming project's CI checks out the submodule itself (checkout's own `submodules: true`
+# already fails the job if that step fails), so `--ci` runs the canonical copy under
+# .claude/agent-standards/hooks/ directly -- no project-local copy needed for this mode, only
+# for the SessionStart hook's own bootstrapping problem (see above).
+#
+#   .claude/agent-standards/hooks/check-wiring.sh --ci
 set -uo pipefail
+
+ci=0
+[ "${1:-}" = "--ci" ] && ci=1
 
 root="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 cd "$root" 2>/dev/null || exit 0
@@ -55,9 +70,23 @@ else
         broken="$broken ${link}"
     done
     [ -n "$broken" ] && problems="these symlinks dangle:$broken"
+
+    if [ "$ci" -eq 1 ] && [ -f CLAUDE.md ]; then
+        if ! grep -qF '@.claude/agent-standards/CLAUDE.md' CLAUDE.md; then
+            problems="${problems:+$problems; }root CLAUDE.md is missing the '@.claude/agent-standards/CLAUDE.md' import"
+        fi
+        if ! grep -qiE 'quality gate|docs/Topics/(Testing|CI)\.md' CLAUDE.md; then
+            problems="${problems:+$problems; }root CLAUDE.md has no 'Quality gate' table or docs/Topics/Testing.md|CI.md link"
+        fi
+    fi
 fi
 
 [ -z "$problems" ] && exit 0
+
+if [ "$ci" -eq 1 ]; then
+    echo "agent-standards wiring check failed: $problems" >&2
+    exit 1
+fi
 
 cat <<EOF
 WARNING -- the agent-standards wiring in this repo is broken and could not self-heal: $problems
