@@ -84,10 +84,13 @@ when that's why. Everything in the repo you're working in is a file-tool job.
 
 ## Documentation style — Simplified Technical English, and dense
 
-Write `CLAUDE.md` and `docs/**` in ASD-STE100 Simplified Technical English. Use short
-sentences. Put one instruction, or one fact, in each sentence. Use active voice. Use plain,
-consistent words. See [ASD-STE100.md](docs/Topics/ASD-STE100.md) for the full rules, a
-word-substitution table, and worked before/after examples.
+Write `CLAUDE.md` and `docs/**` in ASD-STE100 Simplified Technical English — and code comments
+and docblocks, and any PR body, issue body, or comment a skill drafts, to the same rule. Use
+short sentences. Put one instruction, or one fact, in each sentence. Use active voice. Use
+plain, consistent words. See [ASD-STE100.md](docs/Topics/ASD-STE100.md) for the full rules, a
+word-substitution table, and worked before/after examples — its Scope section names exactly
+what is covered, including the mandatory write-scratch-file-then-`bin/lint-ste100.php --file`
+step for tracker prose that never lands as a tracked file.
 
 Still reach for tables and lists wherever facts are enumerable (endpoints, env vars, commands,
 mappings) — information density beats prose volume, and Simplified Technical English agrees: a

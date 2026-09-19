@@ -103,16 +103,30 @@ work is done."
 ## Scope
 
 **Applies to:** prose in `CLAUDE.md`, `docs/**`, `README.md`, and the markdown in
-`skills/*/SKILL.md` and `commands/*.md`, in every project that imports this standard. It also
-applies to tracker prose a skill drafts on the project's behalf — an issue body, a PR body, a
-comment — even though that text never lands as a file in the repo. Write it to a scratch file
-first (the working agreement already requires this, for the unrelated reason that inline
-strings break on apostrophes and backticks) and check it with `bin/lint-ste100.php --file
-<path>` before handing it to `tea` — see that script's own `--file` usage note.
+`skills/*/SKILL.md` and `commands/*.md`, in every project that imports this standard.
 
-**Doesn't apply to:** code, config values, file paths, command output, commit messages and PR
-titles (their own rules live in [VCS.md](VCS.md)), and a direct quote from an external source.
+**Also applies to comments and docblocks in source files** — `.php`, `.go`, `.js`, `.jsx`,
+`.ts`, `.tsx` today (`lint-ste100.php`'s own `sourceExtensions()` names the exact list). Vale
+extracts only the comment text for these, so the code itself stays out of scope — a semicolon
+ending an ordinary statement is never flagged, only one written in prose inside a docblock. A
+docblock explaining *why* is exactly the kind of writing this standard exists for, and it is
+read by the same engineers `docs/**` is.
 
-**New and edited prose follows these rules now.** A full rewrite of existing docs isn't
-required today. Clean up old prose when you touch it anyway — a normal edit, or an
-`/audit-docs` pass — rather than as one large pass.
+**Also applies to tracker prose a skill drafts on the project's behalf** — an issue body, a PR
+body, a comment — even though that text never lands as a file in the repo. **This is the step
+most often skipped, because nothing forces it the way a git-tracked file forces `--base` to see
+it.** Treat it as mandatory, not optional, every time: write the body to a scratch file first
+(the working agreement already requires this, for the unrelated reason that inline strings
+break on apostrophes and backticks), check it with `bin/lint-ste100.php --file <path>`, fix
+what it reports, and only then hand it to `tea`. A PR whose *code* is clean but whose *own
+body* has never been run through this check is half the job — see
+[VCS.md's Pull requests section](VCS.md#pull-requests) for where this step sits in the actual
+create/edit sequence.
+
+**Doesn't apply to:** the code itself (statements, identifiers), config values, file paths,
+command output, commit messages and PR titles (their own rules live in
+[VCS.md](VCS.md)), and a direct quote from an external source.
+
+**New and edited prose follows these rules now.** A full rewrite of existing docs or existing
+code comments isn't required today. Clean up old prose when you touch it anyway — a normal
+edit, or an `/audit-docs` pass — rather than as one large pass.

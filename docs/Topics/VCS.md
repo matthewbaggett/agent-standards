@@ -84,6 +84,11 @@ here is expanded further down; this is the part worth having in front of you.
 - [ ] **Lint what you touched** — YAML, Twig, `composer validate`, hadolint, actionlint,
       markdownlint. Each reads a knowable set of files; skip one only when the diff
       misses all of them.
+- [ ] **New or edited prose, and new or edited code comments/docblocks, pass
+      `bin/lint-ste100.php --base <ref>`** (`make lint-ste100`) — the check is diff-scoped by
+      default, so it costs nothing to run on a change that touched neither. See
+      [ASD-STE100.md's Scope section](ASD-STE100.md#scope) for exactly what that covers —
+      it is wider than `docs/**` alone.
 - [ ] **A linter passing is not the standard being met.** The written conventions — this
       file, and the project's `CLAUDE.md` — cover what a linter has no opinion about:
       how issues and pull requests are referenced, what a docs-only change may contain,
@@ -590,6 +595,22 @@ Expectations:
 - **Body:** what changed and why, plus how it was verified (tests run, manual checks). Call
   out anything a reviewer needs to know: migrations, new env vars, config changes, follow-ups
   deliberately left out of scope.
+- **Run the body through the language linter before `tea` ever sees it — every time, no
+  exceptions.** ASD-STE100 applies to a PR body exactly as it applies to `docs/**`
+  (ASD-STE100.md's own Scope section says so), and nothing about drafting one in chat rather
+  than in a tracked file makes that optional — a PR whose *code* passed every gate and whose
+  *own body* has a semicolon in it is not a finished PR, it is a PR nobody checked. The
+  sequence, every single time a body is created or edited:
+  1. Write the body to a scratch file — required anyway, since an inline string breaks on
+     apostrophes and backticks.
+  2. Run `bin/lint-ste100.php --file <path>` against that file.
+  3. Fix every blocking finding it reports.
+  4. Only then pass the file to `tea pulls create --description "$(cat <file>)"` or
+     `tea pulls edit --description "$(cat <file>)"`.
+  This is not a step to remember by habit — treat "did I lint the body" as one of the
+  questions [Before you commit](#before-you-commit) already trains you to ask about the diff,
+  applied to the one artifact that checklist doesn't cover because it isn't a file in the
+  repo.
 - **Image or video evidence, attached durably, on every PR that changes anything visual.**
   This is a hard constraint, not a nice-to-have — do not open (or un-draft) such a PR
   without it, and do not consider the underlying task done until it's there.

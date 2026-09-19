@@ -13,8 +13,9 @@ declare(strict_types=1);
  *
  * Enforces the mechanical half of ASD-STE100 (docs/Topics/ASD-STE100.md, in this same
  * submodule): the "words to avoid" substitution table, and "no semicolons" — over
- * docs/**\/*.md, CLAUDE.md, README.md, skills/*\/SKILL.md and commands/*.md, the scope
- * ASD-STE100.md's own "Scope" section names. It also surfaces two vendored community Vale
+ * docs/**\/*.md, CLAUDE.md, README.md, skills/*\/SKILL.md, commands/*.md, and comments/
+ * docblocks in source files (see sourceExtensions() for the list), the scope ASD-STE100.md's
+ * own "Scope" section names. It also surfaces two vendored community Vale
  * packages, Microsoft and Readability, as advisory-only extra coverage — see the "Blocking vs
  * advisory" section below for why they never fail the build.
  *
@@ -132,10 +133,61 @@ function resolveBase(?string $explicit): ?string
 }
 
 /**
- * Whether $path is in ASD-STE100's scope for this repo: CLAUDE.md, README.md, docs/**\/*.md,
- * skills/*\/SKILL.md, commands/*.md — exactly what ASD-STE100.md's own "Scope" section names.
+ * Source-code extensions Vale extracts comments from on its own (verified against real
+ * PHP/Go/TS samples — see tools/vale/vale.ini's own comment): a semicolon or a flagged word
+ * inside an ordinary statement is never reported, only one written in prose inside a comment
+ * or docblock. ASD-STE100.md's "Scope" section names these as "code commentary" alongside the
+ * prose files below — the code itself stays out of scope, same as it always was.
+ *
+ * @return list<string>
  */
-function inScope(string $path): bool
+function sourceExtensions(): array
+{
+    return ['php', 'go', 'js', 'jsx', 'ts', 'tsx'];
+}
+
+/**
+ * Directories a source-file walk must not enter: vendored dependencies, build output, and
+ * every submodule this repo declares (read from .gitmodules rather than named by hand, so a
+ * consuming project's own submodule layout — Go services, a design system, whatever it has —
+ * never needs a change here to stay excluded). A submodule is another repo's own tree, with
+ * its own history and its own place to run this same check.
+ *
+ * @return list<string>
+ */
+function excludedDirectories(string $root): array
+{
+    $excluded = ['vendor', 'node_modules', '.git', 'var', 'dist', 'build', 'coverage'];
+
+    $gitmodules = $root . '/.gitmodules';
+    if (is_file($gitmodules)) {
+        preg_match_all('/^\s*path\s*=\s*(.+)$/m', (string) file_get_contents($gitmodules), $matches);
+        foreach ($matches[1] as $path) {
+            $excluded[] = basename(trim($path));
+        }
+    }
+
+    return array_values(array_unique($excluded));
+}
+
+/** Whether any path segment of $path (relative to the repo root) names an excluded directory. */
+function underExcludedDirectory(string $path, array $excluded): bool
+{
+    $segments = explode('/', $path);
+    array_pop($segments); // the filename itself is never a directory to exclude
+
+    return [] !== array_intersect($segments, $excluded);
+}
+
+/**
+ * Whether $path is in ASD-STE100's scope for this repo: CLAUDE.md, README.md, docs/**\/*.md,
+ * skills/*\/SKILL.md, commands/*.md, and comments/docblocks in source files — exactly what
+ * ASD-STE100.md's own "Scope" section names. $excluded names directories a source file must
+ * not sit under (vendored dependencies, submodules) — see excludedDirectories().
+ *
+ * @param list<string> $excluded
+ */
+function inScope(string $path, array $excluded = []): bool
 {
     if ('CLAUDE.md' === $path || 'README.md' === $path) {
         return true;
@@ -146,8 +198,13 @@ function inScope(string $path): bool
     if (1 === preg_match('#^skills/[^/]+/SKILL\.md$#', $path)) {
         return true;
     }
+    if (str_starts_with($path, 'commands/') && str_ends_with($path, '.md')) {
+        return true;
+    }
 
-    return str_starts_with($path, 'commands/') && str_ends_with($path, '.md');
+    $extension = pathinfo($path, PATHINFO_EXTENSION);
+
+    return \in_array($extension, sourceExtensions(), true) && !underExcludedDirectory($path, $excluded);
 }
 
 /** @return list<string> every in-scope path that exists in the working tree, for --all. */
@@ -182,6 +239,25 @@ function everyInScopeFile(string $root): array
     if (is_dir($commandsRoot)) {
         foreach (glob($commandsRoot . '/*.md') ?: [] as $path) {
             $files[] = 'commands' . substr($path, \strlen($commandsRoot));
+        }
+    }
+
+    $excluded = excludedDirectories($root);
+    $extensions = sourceExtensions();
+    // A callback filter, not a post-hoc check inside the loop: RecursiveDirectoryIterator
+    // has no built-in "don't descend into this directory" short of filtering it out before
+    // the recursive iterator ever opens it, and vendor/node_modules are exactly the
+    // directories large enough that opening them anyway would make --all slow for no benefit
+    // — underExcludedDirectory() at the file level is the correctness backstop, this is the
+    // performance path.
+    $filter = new RecursiveCallbackFilterIterator(
+        new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS),
+        static fn (SplFileInfo $file): bool => !$file->isDir() || !\in_array($file->getFilename(), $excluded, true),
+    );
+    /** @var SplFileInfo $file */
+    foreach (new RecursiveIteratorIterator($filter) as $file) {
+        if ($file->isFile() && \in_array($file->getExtension(), $extensions, true)) {
+            $files[] = substr($file->getPathname(), \strlen($root) + 1);
         }
     }
 
@@ -319,7 +395,7 @@ $byFile = [];
 $filesChecked = 0;
 
 if ('all' === $mode) {
-    echo "lint-ste100: whole-tree audit (docs/**/*.md, CLAUDE.md, README.md, skills/*/SKILL.md, commands/*.md)\n";
+    echo "lint-ste100: whole-tree audit (docs/**/*.md, CLAUDE.md, README.md, skills/*/SKILL.md, commands/*.md, and source-file comments)\n";
 
     $files = everyInScopeFile($root);
     $filesChecked = \count($files);
@@ -354,8 +430,9 @@ if ('all' === $mode) {
 
     echo "lint-ste100: diff-scoped against {$base} (checking only prose this change adds)\n";
 
+    $excludedForDiff = excludedDirectories($root);
     $changed = explode("\n", trim(ste100Run(['git', 'diff', '--name-only', '--diff-filter=AM', "{$base}...HEAD"])));
-    $changed = array_values(array_filter($changed, static fn (string $p): bool => '' !== $p && inScope($p)));
+    $changed = array_values(array_filter($changed, static fn (string $p): bool => '' !== $p && inScope($p, $excludedForDiff)));
 
     /** @var array<string, array<int, true>> $addedByPath */
     $addedByPath = [];
