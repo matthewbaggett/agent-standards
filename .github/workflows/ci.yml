@@ -14,19 +14,6 @@ jobs:
       mode: diff
       base: origin/main
 
-  # Whole-tree audit: every in-scope doc *and* every source-code comment this repo's own
-  # .vale.ini covers (bin/lint-ste100.php --all --code), not just what a PR adds. Runs only on
-  # push to main so it never gates a PR — see lint-prose.yml's own comment for why a repo
-  # adopting --code for the first time is expected to start with a backlog. It still "fails
-  # noisily": a red job on main's own Actions tab, on purpose, not silenced with
-  # continue-on-error.
-  vale-ste100-full:
-    name: ASD-STE100 (Vale, whole tree + code comments)
-    if: github.event_name == 'push'
-    uses: ./.github/workflows/lint-prose.yml
-    with:
-      mode: full
-
   markdownlint:
     name: Markdown structure
     runs-on: ubuntu-latest

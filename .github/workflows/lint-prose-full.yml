@@ -1,0 +1,26 @@
+name: ASD-STE100 (whole tree + code comments)
+
+# Whole-tree audit: every in-scope doc *and* every source-code comment this repo's own
+# .vale.ini covers (bin/lint-ste100.php --all --code), not just what a PR adds — see
+# lint-prose.yml's own comment for why a repo adopting --code for the first time is expected
+# to start with a backlog. It still "fails noisily": a red job on main's own Actions tab, on
+# purpose, not silenced with `continue-on-error`.
+#
+# A separate workflow file, not a second job inside ci.yml gated by
+# `if: github.event_name == 'push'` — an `if:`-gated job that calls a reusable workflow
+# (`uses: ./...`) does correctly skip here (verified: it shows "Has been skipped"), but
+# Forgejo Actions also posts a second, duplicate status context for the reusable workflow's
+# own inner job (named after that job, so a same-named diff-scoped caller and full-scoped
+# caller collide and get suffixed `-1`/`-2`) — clutter, not a gating bug. Giving `full` mode
+# its own trigger avoids that duplication entirely: this file has no `pull_request` trigger at
+# all, so there is nothing to call, and nothing to suffix.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+jobs:
+  lint-prose-full:
+    uses: ./.github/workflows/lint-prose.yml
+    with:
+      mode: full
