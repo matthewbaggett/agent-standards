@@ -1,0 +1,6 @@
+extends: existence
+message: "Sentence runs 32+ words — split it into shorter sentences."
+level: error
+scope: sentence
+tokens:
+  - '\S+(?:\s+\S+){31,}'

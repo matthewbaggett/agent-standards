@@ -9,9 +9,11 @@
 
 A `prefix:` set on a `routes.yaml` import only affects routes loaded through that mechanism —
 plain `#[Route]` attribute controllers. **API Platform has its own route loader and ignores
-it.** If a project's convention is to prefix a group of endpoints (e.g. by sub-project or
-module name), an ApiPlatform resource must embed that prefix directly in its own
-`uriTemplate`; there's no config-level shortcut. Confirmed in Interchange
-(`Shapeways\Deprecated\*Service` modules, each with its own `/api/<module>` prefix baked into
-every operation's `uriTemplate`) — worth checking for the same shape wherever a project mixes
-plain-`#[Route]` controllers and ApiPlatform resources under a shared prefix convention.
+it.** Some projects prefix a group of endpoints by sub-project or module name. For those, an
+ApiPlatform resource must embed that prefix directly in its own `uriTemplate` — there's no
+config-level shortcut.
+
+Confirmed in Interchange: `Shapeways\Deprecated\*Service` modules each bake their own
+`/api/<module>` prefix into every operation's `uriTemplate`. Check for the same shape wherever
+a project mixes plain-`#[Route]` controllers and ApiPlatform resources under a shared prefix
+convention.

@@ -23,9 +23,9 @@ in a one-off PR description.
 A short index of things that look wrong but are known, deliberate, or not worth fixing yet
 (workarounds, flaky infrastructure, vestigial features). **Read it before debugging anything
 that seems weird** — it's often faster than re-discovering a known issue. Entries here
-describe **known-broken** things on purpose: when auditing or verifying docs (`/audit-docs`),
-check that the *mechanism* being described still exists (the file, flag, or config it blames),
-not that the underlying feature works.
+describe **known-broken** things on purpose. When auditing or verifying docs (`/audit-docs`),
+check that the *mechanism* an entry describes still exists (the file, flag, or config it
+blames) — not that the underlying feature works.
 
 ## `docs/Plans/` — implementation plans and proposals
 
@@ -35,6 +35,6 @@ by `Proposal`.
 
 ## `docs/Issues/` — deep-dive problem analyses
 
-Investigations into a specific, non-obvious problem — more detail than an `Errata.md` line
+Investigations into a specific, hard-to-spot problem — more detail than an `Errata.md` line
 warrants. Header convention: `**Scope:**` and `**Last updated:**`. Link the short version from
-`Errata.md`; keep the deep dive here so `Errata.md` stays a scannable index.
+`Errata.md`; keep the detailed write-up here so `Errata.md` stays a scannable index.

@@ -6,8 +6,8 @@ project's own container stack.
 ## Prefer `docker run` over local installs
 
 When a task needs a tool that isn't already available (a linter, a converter, a one-off
-CLI utility), reach for `docker run <image> ...` rather than `brew install`, `npm install -g`,
-`pip install`, or asking the user to install it themselves.
+CLI utility), reach for `docker run <image> ...`. Skip `brew install`, `npm install -g`, and
+`pip install` — and don't ask the user to install it themselves.
 
 **Why:** installing tooling onto the host leaks into the user's machine setup, isn't
 reproducible across contributors, and often needs cleanup that never happens. A `docker run`

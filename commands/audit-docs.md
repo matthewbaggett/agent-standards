@@ -4,10 +4,10 @@ argument-hint: "[path]  optional: a single doc file to audit instead of all"
 ---
 
 Audit the project documentation for **drift** — claims that were true when written but no
-longer match the codebase. Our docs are deliberately specific (exact file paths, class and
-namespace names, env vars, config keys and values, route prefixes, PSR-4 mappings), which
-makes them verifiable — and makes stale ones actively misleading. Your job is to check the
-concrete, falsifiable claims against reality and report what no longer holds.
+longer match the codebase. Our docs are deliberately specific: exact file paths, class and
+namespace names, env vars, config keys and values, route prefixes, PSR-4 mappings. That
+specificity makes them verifiable — and makes stale ones actively misleading. Your job is to
+check the concrete, falsifiable claims against reality and report what no longer holds.
 
 ## Scope
 
@@ -35,7 +35,7 @@ Cite `doc:line` for the claim and the `file:line` source of truth you checked it
 | **Routes & prefixes** (routes.yaml, ApiPlatform `uriTemplate`) | Read `config/routes.yaml`, `config/routes/*.yaml`, and the controllers/attributes. |
 | **Commands** (`composer test:coverage`, `php bin/console ...`, `./deploy.sh`, `act ...`) | The script/console command exists (`composer.json` scripts, `bin/console`); flags match. |
 | **Docker / compose** (service `app`, port `7500`, image tags) | Read `compose.yaml`, `compose.*.yaml`, `Dockerfile`. |
-| **CI pipeline** (build → validate → lint yaml/twig → test:coverage → push → deploy) | Match `.github/workflows/ci.yml`. |
+| **CI pipeline** (`build` → `validate` → `lint yaml/twig` → `test:coverage` → `push` → `deploy`) | Match `.github/workflows/ci.yml`. |
 | **Cross-doc links** (`[...](...)`, anchors) | The target file/anchor exists. |
 | **Entity / endpoint tables** | Spot-check entity classes exist under `src/Entity/` and endpoints exist as controllers or ApiPlatform operations. |
 

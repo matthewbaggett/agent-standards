@@ -1,0 +1,36 @@
+extends: substitution
+message: "'%s' is clearer than the jargon '%s'."
+level: error
+ignorecase: true
+swap:
+  leverage: use
+  utilize: use
+  utilizing: using
+  synergy: cooperation
+  synergize: cooperate
+  circle back: follow up
+  touch base: talk
+  reach out: contact
+  low-hanging fruit: easy win
+  going forward: from now on
+  at the end of the day: ultimately
+  bandwidth: capacity
+  deep dive: detailed look
+  move the needle: make progress
+  paradigm shift: major change
+  value-add: benefit
+  best-in-class: excellent
+  drill down: examine
+  actionable: usable
+  boil the ocean: overreach
+  think outside the box: be creative
+  win-win: mutually beneficial
+  double-click: look closer
+  socialize: share
+  ideate: brainstorm
+  operationalize: put into practice
+  incentivize: encourage
+  disincentivize: discourage
+  onboard: bring in
+  leverage points: strengths
+  core competency: strength

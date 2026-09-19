@@ -54,9 +54,9 @@ only when asked:
 
 - **Screenshot any visual or UI change** — a new component, a layout tweak, a template edit,
   a Stimulus/Turbo behaviour change. Before/after for existing UI, one shot per new page/state
-  (empty, filled, error/flash) for new UI. This is a **hard requirement on PR bodies** that
-  touch anything visual — see [VCS.md](docs/Topics/VCS.md#pull-requests) — but don't wait for
-  the PR to show it; share it as soon as the change is verified.
+  (empty, filled, error/flash) for new UI. **PR bodies that touch anything visual must include
+  these** — see [VCS.md](docs/Topics/VCS.md#pull-requests) — but don't wait for the PR to show
+  it; share it as soon as the change is verified.
 - **Record a playthrough for anything interaction-heavy** — a multi-step flow, drag-and-drop,
   an animation, a state machine a single frame can't convey. A short screen recording or GIF
   beats a string of screenshots the reader has to sequence themselves.
@@ -64,4 +64,4 @@ only when asked:
   services talking to each other, a state machine. If a design would take a paragraph of
   prose to trace correctly, draw it instead: a Mermaid diagram in a doc/PR body, or an
   Artifact for something interactive. This applies to explaining existing code just as much
-  as to proposing new structure.
+  as proposing new structure.

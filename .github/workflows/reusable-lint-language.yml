@@ -1,0 +1,36 @@
+name: Reusable lint language
+
+# Callable from a consuming project's own workflow, once it has copied/symlinked
+# .vale.ini, .vale/styles/GreyOOO/, .alexrc, and scripts/lint-prose.sh into its own repo root
+# (see docs/Topics/Language-Complexity.md#wiring-into-a-consuming-project) — this workflow
+# only runs that script, it doesn't fetch it from elsewhere.
+on:
+  workflow_call:
+    inputs:
+      targets:
+        description: >-
+          Space-separated files/dirs to lint, relative to the caller's repo root. Leave empty
+          to use scripts/lint-prose.sh's own default doc set.
+        type: string
+        default: ""
+      lint-pr:
+        description: Also lint the PR title/body on pull_request events.
+        type: boolean
+        default: true
+
+jobs:
+  lint-prose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lint docs
+        run: ./scripts/lint-prose.sh ${{ inputs.targets }}
+
+      - name: Lint PR title and body
+        if: inputs.lint-pr && github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s\n\n%s\n' "$PR_TITLE" "$PR_BODY" | ./scripts/lint-prose.sh --stdin

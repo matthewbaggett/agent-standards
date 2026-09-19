@@ -1,0 +1,9 @@
+# Vale packages fetched by `vale sync` (write-good, alex, Vale base) — not our own style.
+# .vale/styles/GreyOOO/ is ours and stays tracked.
+/.vale/styles/alex/
+/.vale/styles/write-good/
+/.vale/styles/Vale/
+/.vale/styles/config/
+
+# Vale's own download cache.
+/.vale/.cache/

@@ -6,10 +6,10 @@ allowed-tools: Bash(act *), Bash(git status*)
 
 Reproduce the CI/CD pipeline locally using `act`, which is installed on the host. The pipeline
 is defined in `.github/workflows/*.yml`, but it actually **runs on Forgejo Actions at
-`git.grey.ooo`**, not GitHub — GitHub only mirrors the result, so `gh run` / the GitHub Actions
+`git.grey.ooo`**, not GitHub. GitHub only mirrors the result, so `gh run` / the GitHub Actions
 tab are not a source of truth here (see `docs/Topics/VCS.md`). `act` runs the same workflow
-file(s) locally with the same job/step definitions, so it's the closest thing to a guarantee a
-push will pass before it happens.
+file(s) locally with the same job/step definitions — the closest thing to a guarantee a push
+will pass before it happens.
 
 **Treat this as a required step before pushing, not an optional extra.** A green local
 test/lint run does not mean the pipeline itself is green — Docker builds, secret/credential
@@ -37,5 +37,5 @@ act push                        # the whole default gate
 ```
 
 Run it, then give a short pass/fail summary per job/leg. If a step fails, surface the relevant
-output. Do **not** commit, push, modify files, or run a job that deploys/publishes — this is a
+output. Do **not** commit, push, edit files, or run a job that deploys/publishes — this is a
 read-only check (and commits/pushes require explicit permission per `docs/Topics/VCS.md`).

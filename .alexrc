@@ -1,0 +1,16 @@
+{
+  "allow": [
+    "host-hostess",
+    "hostesses-hosts",
+    "just",
+    "obvious",
+    "period",
+    "fires",
+    "dive",
+    "hook",
+    "execution",
+    "failure",
+    "failures",
+    "failed"
+  ]
+}

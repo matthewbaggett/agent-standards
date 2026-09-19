@@ -1,0 +1,6 @@
+extends: readability
+message: "Flesch-Kincaid grade level is %s — aim for 12 or under."
+level: error
+metrics:
+  - Flesch-Kincaid
+grade: 12

@@ -25,7 +25,7 @@ push to it, comment on it, or open issues/PRs against it.
 
 ## Before you commit
 
-There is no phpstan or php-cs-fixer in this project. The quality gate is the test suite at
+This project has no phpstan or php-cs-fixer. The quality gate is the test suite at
 100% coverage plus the lints CI runs — all must pass:
 
 ```bash
@@ -40,12 +40,14 @@ php bin/console lint:twig templates                  # Twig templates parse
 `/vcs-check` runs the whole gate at once and reports each result.
 
 **Before pushing, reproduce the CI/CD pipeline locally with `act`.** `.github/workflows/*.yml`
-defines the pipeline, but it runs on Forgejo Actions at `git.grey.ooo`, not GitHub — `act` runs
-those same workflow files locally and is the closest thing to a guarantee before a push.
-`/ci-local` wraps it. Treat "local checks pass" and "`act` passes" as two separate gates: a
-green `composer test:coverage` run doesn't catch a broken Docker build, a bad secret reference,
-or a job ordering issue that only shows up when the workflow actually runs — `act` does. Lean
-on it instead of a push-and-watch loop.
+defines the pipeline, but it runs on Forgejo Actions at `git.grey.ooo`, not GitHub. `act` runs
+those same workflow files locally and is the closest thing to a guarantee before a push;
+`/ci-local` wraps it.
+
+Treat "local checks pass" and "`act` passes" as two separate gates. A green
+`composer test:coverage` run doesn't catch a broken Docker build, a bad secret reference, or a
+job ordering issue. Those only show up when the workflow actually runs — which is what `act`
+does. Lean on it instead of a push-and-watch loop.
 
 Then review what you're about to record:
 
@@ -68,12 +70,12 @@ Run local docker stack on port 7500
 
 - Imperative mood ("Add", "Fix", "Remove"), not past tense.
 - Keep the subject roughly ≤ 72 chars; no trailing period.
-- Add a body (blank line, then prose or bullets) when the *why* isn't obvious from the
+- Add a body (blank line, then prose or bullets) when the *why* isn't clear from the
   subject. Explain intent and consequences, not a line-by-line diff.
 - No AI-attribution trailers (see ground rules above).
 - **Write multi-line bodies to a file and pass them by reference** — `git commit -F <file>`,
   `tea pulls create --description "$(cat <file>)"`. Inline heredocs and quoted `--description`
-  strings break on apostrophes, backticks, and nested `$(...)`; a file sidesteps all of it.
+  strings break on apostrophes, backticks, and nested `$(...)`; a file sidesteps it.
 
 ### Skipping CI on docs-only commits
 
@@ -127,7 +129,7 @@ tea pulls create --base main             # add --title / --description, or it wi
 ```
 
 **Opening the PR is not the finish line — watch it to green.** A local pass doesn't guarantee
-CI passes: it runs against the freshly merged result and can hit integration problems with
+CI passes. It runs against the freshly merged result, and can hit integration problems with
 what's landed on `main` since, environment differences, or checks `act`/local commands don't
 cover. After pushing, check state rather than assuming (`tea pulls <index> --fields state,ci`)
 and stay with it until the checks resolve, fixing anything red, before calling the work done.
@@ -142,7 +144,7 @@ run), cancel them once the conflict is confirmed rather than letting them finish
 Expectations:
 
 - **Title:** same style as a commit subject — short, imperative, capitalized.
-- **Body:** what changed and why, plus how it was verified (tests run, manual checks). Call
+- **Body:** what changed and why, plus how you verified it (tests run, manual checks). Call
   out anything a reviewer needs to know: migrations, new env vars, config changes, follow-ups
   deliberately left out of scope.
 - **Screenshots on every PR that changes anything visual.** If the change touches a template,
@@ -170,8 +172,8 @@ Expectations:
 
 ## Work in progress — mark WIP until all-green
 
-**A branch is WIP until both local checks and CI are all-green.** Until then it is not ready
-for review, and the PR must advertise that it is unfinished.
+**A branch is WIP until both local checks and CI are all-green.** Until then it isn't ready
+for review, and the PR must advertise that it's unfinished.
 
 - **Open unfinished work as a draft.** `tea pulls create --draft` prepends `WIP:` to the
   title, and Forgejo treats a `WIP:`-prefixed PR as a draft that cannot be merged.
