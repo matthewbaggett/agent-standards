@@ -346,6 +346,25 @@ loads, so a line there is the backstop:
 The script is a copy, so it can go stale. When you change
 `agent-standards/hooks/check-wiring.sh`, copy it to each consuming project again.
 
+**CI mode (recommended):** the `SessionStart` hook only runs when someone starts a Claude
+Code session. Wiring drift between sessions (an import line removed, the quality-gate table
+deleted) goes uncaught until the next one starts. `--ci` closes that gap: the same checks,
+plus the two facts `skills/self-check` otherwise verifies by hand (the `CLAUDE.md` import, a
+documented quality gate). It prints to stderr and exits non-zero instead of a silent `0`. Call
+the canonical copy directly. CI's own checkout step already fails the job if the submodule
+does not come down, so there is no bootstrapping problem to work around here:
+
+```yaml
+jobs:
+  agent-standards-wiring:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - run: .claude/agent-standards/hooks/check-wiring.sh --ci
+```
+
 ### Session-start workroot-branch check (recommended)
 
 `hooks/check-workroot-branch.sh` warns when the main checkout — the one every `git worktree
