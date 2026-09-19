@@ -10,13 +10,16 @@ name: Lint tracker prose
 # that has no path in the repo and never will (README.md's row for it says so). This repo's own
 # copy (bin/lint-prose.sh) is what the checkout below finds.
 #
-# Needs a `FORGEJO_TOKEN` repository secret: a token for a bot/service account with permission
-# to comment on issues and PRs, from Forgejo's own Applications settings
-# (https://git.grey.ooo/user/settings/applications) — `tea` has no command for creating one,
-# see README's own note on the same gap for PR attachments. Without it, this workflow still
-# lints (so its own job log shows the result) but the "Flag violations" step is skipped rather
-# than failing the whole run, so a missing secret degrades to "no comment posted", not a red
-# workflow blocking anything else.
+# Posts with the `GREYOOO_WRITE_PAT` org secret (already set at the Grey.ooo org level, so
+# nothing to create per repo) — its name is the only evidence of scope available without
+# reading token values, which Forgejo never exposes back out once a secret is stored; the
+# actual write permission is confirmed the first time this workflow posts a comment for real.
+# If it turns out not to have comment permission, switch this to a repo-level secret instead
+# (`tea actions secrets create FORGEJO_TOKEN --data <token>`) — a token for a bot/service
+# account from Forgejo's own Applications settings (https://git.grey.ooo/user/settings/applications).
+# Without a working token, this workflow still lints (its own job log shows the result) but the
+# "Flag violations" step is skipped rather than failing the whole run, so a bad/missing secret
+# degrades to "no comment posted", not a red workflow blocking anything else.
 #
 # Forgejo-vs-GitHub caveat, same shape as the one VCS.md documents for actionlint: GitHub's
 # `issue_comment`/`pull_request_target` events are well-documented for GitHub Actions; Forgejo
@@ -75,13 +78,12 @@ jobs:
       - name: Flag violations on the PR/comment
         if: steps.lint.outputs.blocking == 'true'
         env:
-          FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
+          FORGEJO_TOKEN: ${{ secrets.GREYOOO_WRITE_PAT }}
           ISSUE_NUMBER: ${{ steps.extract.outputs.issue_number }}
         run: |
           if [ -z "${FORGEJO_TOKEN:-}" ]; then
-            echo "lint-tracker-prose: FORGEJO_TOKEN is not set — found violations (see the" >&2
-            echo "'Lint it' step above) but cannot post a flag comment. Add the secret to stop" >&2
-            echo "seeing this." >&2
+            echo "lint-tracker-prose: GREYOOO_WRITE_PAT is not set — found violations (see the" >&2
+            echo "'Lint it' step above) but cannot post a flag comment." >&2
             exit 0
           fi
 
@@ -94,8 +96,15 @@ jobs:
               echo '```'
             } | jq -Rs .
           )
-          curl -sSf -X POST \
+          http_code=$(curl -sS -o /tmp/comment-response.json -w '%{http_code}' -X POST \
             "${{ github.server_url }}/api/v1/repos/${{ github.repository }}/issues/${ISSUE_NUMBER}/comments" \
             -H "Authorization: token ${FORGEJO_TOKEN}" \
             -H "Content-Type: application/json" \
-            -d "{\"body\": ${body}}"
+            -d "{\"body\": ${body}}")
+          if [ "$http_code" != "201" ]; then
+            echo "lint-tracker-prose: comment POST failed (HTTP $http_code) — if this is a" >&2
+            echo "401/403, GREYOOO_WRITE_PAT does not have comment permission here; switch to" >&2
+            echo "a repo-level FORGEJO_TOKEN instead (see this file's own header comment)." >&2
+            cat /tmp/comment-response.json >&2
+            exit 1
+          fi
