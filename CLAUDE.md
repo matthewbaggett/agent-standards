@@ -5,13 +5,13 @@
   Keep anything repo-specific (stack tables, paths, commands) in the importing file, not here.
 -->
 
-> **Forgejo (`git.grey.ooo`) is canonical; GitHub is a read-only mirror.** Always use `tea`
+> **Forgejo (`git.grey.ooo`) is canonical. GitHub is a read-only mirror.** Always use `tea`
 > for issues/PRs/CI status — never `gh`, not even read-only. See
 > [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints).
 >
 > **Commit/push permission depends on the repo's [working agreement
 > mode](docs/Topics/VCS.md#working-agreement-mode)** — ask-permission mode (the default) asks
-> before every commit and push; PR mode automates them for the task's own PR. Check the
+> before every commit and push. PR mode automates them for the task's own PR. Check the
 > consuming repo's `CLAUDE.md` for which one applies.
 >
 > **This one sentence is about `agent-standards` itself, not about any project that imports
@@ -27,7 +27,7 @@
 
 Favour the shortest answer that fully addresses the question. Lead with the conclusion, drop
 preamble and filler, and stop once the point is made — no restating the question, no
-summarising what you just did. Prose over bullet-lists of self-evident steps; a direct
+summarising what you just did. Prose over bullet-lists of self-evident steps. A direct
 sentence over a paragraph. Depth is fine when the task genuinely needs it, but default to
 brevity and let the user ask for more.
 
@@ -77,7 +77,7 @@ The file tools exist for this and are better at it in ways that compound:
 | | |
 |---|---|
 | **The diff is visible** | An `Edit` shows exactly what changed. A script's edit shows only that a script ran, so a reviewer — and the user watching — cannot see what it did to the file |
-| **It fails loudly** | `Edit` refuses when the old text isn't found or isn't unique. A `sed -i` pattern that matches nothing exits 0 and silently changes nothing; one that matches twice changes both |
+| **It fails loudly** | `Edit` refuses when the old text isn't found or isn't unique. A `sed -i` pattern that matches nothing exits 0 and silently changes nothing. One that matches twice changes both |
 | **It cannot half-finish** | A heredoc that hits a quoting problem can leave a file truncated. Apostrophes, backticks, `$(...)` and `${}` in the content all bite, and the content here is usually prose or code full of them |
 | **Read-before-write is enforced** | `Edit` requires the file to have been read first, which is the check that stops a confident edit to something whose current contents were assumed |
 
@@ -95,7 +95,7 @@ word-substitution table, and worked before/after examples.
 Still reach for tables and lists wherever facts are enumerable (endpoints, env vars, commands,
 mappings) — information density beats prose volume, and Simplified Technical English agrees: a
 list is easier to scan than a paragraph. Cut filler and history that doesn't change what the
-reader does next; keep the *why* only where it prevents a repeat mistake. State exact paths,
+reader does next. Keep the *why* only where it prevents a repeat mistake. State exact paths,
 class names, and config values on purpose — keep claims concrete and verifiable, and update
 them when the code moves (see `/audit-docs`).
 
@@ -134,7 +134,7 @@ only when asked:
   touch anything visual, and the evidence has to be attached **durably** — committed into the
   repo with a commit-pinned link, or a Forgejo PR attachment, not just shown in chat — see
   [VCS.md § Pull requests](docs/Topics/VCS.md#pull-requests) for the full checklist. Don't wait
-  for the PR to show it, though; share it as soon as the change is verified.
+  for the PR to show it, though. Share it as soon as the change is verified.
 - **Record a playthrough for anything interaction-heavy** — a multi-step flow, drag-and-drop,
   an animation, a state machine a single frame can't convey. A short screen recording or GIF
   beats a string of screenshots the reader has to sequence themselves, and it's held to the

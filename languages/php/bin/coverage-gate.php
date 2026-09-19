@@ -5,7 +5,7 @@
  * Fails if a PHPUnit/ParaTest Clover XML report's line coverage drops below a threshold.
  *
  * Usage: php coverage-gate.php <clover.xml> [threshold]
- * Threshold defaults to 100 (percent), or $COVERAGE_GATE_MIN if set; the CLI arg wins over
+ * Threshold defaults to 100 (percent), or $COVERAGE_GATE_MIN if set. The CLI arg wins over
  * the env var.
  */
 

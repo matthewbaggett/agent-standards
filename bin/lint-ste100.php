@@ -1,1 +1,0 @@
-../tools/vale/lint-ste100.php

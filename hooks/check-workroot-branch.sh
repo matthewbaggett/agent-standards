@@ -13,7 +13,7 @@
 # point without anyone noticing.
 #
 # Detection: a linked worktree's `.git` is a *file* pointing at
-# `<main-checkout>/.git/worktrees/<name>`; the main checkout's `.git` is a real directory. That
+# `<main-checkout>/.git/worktrees/<name>`. The main checkout's `.git` is a real directory. That
 # is cheaper and more reliable than parsing `git worktree list` output, and it's the same
 # distinction `git` itself uses.
 #

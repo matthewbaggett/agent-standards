@@ -1,10 +1,10 @@
 name: Lint prose (ASD-STE100)
 
-# Reusable workflow wrapping bin/lint-ste100.php (tools/vale/lint-ste100.php's canonical
+# Reusable workflow wrapping bin/lint-prose-quality.php (tools/vale/lint-prose-quality.php's canonical
 # copy — see README.md's "Requirements on the consuming project"). A consuming project calls
 # it instead of hand-copying the steps below, the same way it symlinks the script itself rather
 # than pasting a copy: `uses: Grey.ooo/agent-standards/.github/workflows/lint-prose.yml@main`.
-# It needs `bin/lint-ste100.php` and `.vale.ini` symlinked in first — see README.md's
+# It needs `bin/lint-prose-quality.php` and `.vale.ini` symlinked in first — see README.md's
 # "Vale-based ASD-STE100 linting" section — this workflow does not do that wiring itself.
 #
 # Two modes, matching the script's own two everyday uses:
@@ -60,10 +60,10 @@ jobs:
         if: inputs.mode == 'diff'
         run: |
           if [ -n "${{ inputs.base }}" ]; then
-            php bin/lint-ste100.php --base "${{ inputs.base }}" --annotate
+            php bin/lint-prose-quality.php --base "${{ inputs.base }}" --annotate
           else
-            php bin/lint-ste100.php --annotate
+            php bin/lint-prose-quality.php --annotate
           fi
       - name: Lint every doc and source-code comment (whole-tree, noisy)
         if: inputs.mode == 'full'
-        run: php bin/lint-ste100.php --all --code --annotate
+        run: php bin/lint-prose-quality.php --all --code --annotate

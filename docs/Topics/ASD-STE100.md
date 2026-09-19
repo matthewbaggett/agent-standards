@@ -10,6 +10,10 @@ Our docs carry instructions too — for a human, or for an agent that must act o
 without guessing. Short, plain, unambiguous sentences serve that reader better than elegant
 prose. `CLAUDE.md`, `docs/**`, and `README.md` follow ASD-STE100 for that reason.
 
+[Prose-Quality.md](Prose-Quality.md) layers project-specific rules on top of this file, aimed
+at the same underlying goal from a different angle: prose that reads like a quality
+human-written product, not generated text.
+
 **This file is a practical adaptation, not the full standard.** The current edition (Issue 9,
 January 2025) has 53 writing rules and a dictionary of about 900 approved words. Check
 [asd-ste100.org](https://www.asd-ste100.org/) for the authoritative rule text and the full
@@ -68,20 +72,20 @@ This is a short list of common cases, not the full dictionary. Check
 
 | Avoid | Use instead | Why |
 |---|---|---|
-| however | but | Two words for the same job. Use the shorter one. |
-| utilize | use | Same meaning, plainer word. |
-| in order to | to | "In order to" adds three words that carry no extra meaning. |
-| prior to | before | Plainer word, same meaning. |
-| subsequent to | after | Plainer word, same meaning. |
-| approximately | about | Plainer word, same meaning. |
-| sufficient | enough | Plainer word, same meaning. |
-| commence | start / begin | Plainer word, same meaning. |
-| terminate | stop / end | Plainer word, same meaning. |
-| ensure | make sure | Plainer phrase, same meaning. |
-| obtain | get | Plainer word, same meaning. |
-| purchase | buy | Plainer word, same meaning. |
-| and/or | "and", or "or" — pick the one you mean | "And/or" hides two different instructions in one sentence. That breaks the "one instruction per sentence" rule. |
-| since (to mean "because") | because | "Since" already carries a time meaning ("since Tuesday"). Reusing it for cause brings back the ambiguity the dictionary exists to remove. |
+| `however` | `but` | Two words for the same job. Use the shorter one. |
+| `utilize` | `use` | Same meaning, plainer word. |
+| `in order to` | `to` | "`In order to`" adds three words that carry no extra meaning. |
+| `prior to` | `before` | Plainer word, same meaning. |
+| `subsequent to` | `after` | Plainer word, same meaning. |
+| `approximately` | `about` | Plainer word, same meaning. |
+| `sufficient` | `enough` | Plainer word, same meaning. |
+| `commence` | `start` / `begin` | Plainer word, same meaning. |
+| `terminate` | `stop` / `end` | Plainer word, same meaning. |
+| `ensure` | `make sure` | Plainer phrase, same meaning. |
+| `obtain` | `get` | Plainer word, same meaning. |
+| `purchase` | `buy` | Plainer word, same meaning. |
+| `and/or` | "and", or "or": pick the one you mean | Hides two different instructions in one sentence. That breaks the "one instruction per sentence" rule. |
+| `since` (to mean "because") | `because` | "Since" already carries a time meaning ("since Tuesday"). Reusing it for cause brings back the ambiguity the dictionary exists to remove. |
 
 ## Before and after
 
@@ -107,13 +111,13 @@ work is done."
 applies to tracker prose a skill drafts on the project's behalf — an issue body, a PR body, a
 comment — even though that text never lands as a file in the repo. Write it to a scratch file
 first (the working agreement already requires this, for the unrelated reason that inline
-strings break on apostrophes and backticks) and check it with `bin/lint-ste100.php --file
+strings break on apostrophes and backticks) and check it with `bin/lint-prose-quality.php --file
 <path>` before handing it to `tea` — see that script's own `--file` usage note.
 
 **Doesn't apply to:** code itself, config values, file paths, command output, commit messages
 and PR titles (their own rules live in [VCS.md](VCS.md)), and a direct quote from an external
 source. A source-code *comment* is prose a person wrote, not code, so it's in scope, but only
-where a project opts in with `bin/lint-ste100.php --code` (or `.github/workflows/lint-prose.yml`'s
+where a project opts in with `bin/lint-prose-quality.php --code` (or `.github/workflows/lint-prose.yml`'s
 `full` mode) — see that script's own docblock for why this is opt-in rather than folded into
 the default scope above.
 

@@ -118,7 +118,7 @@ patients end up cross-contaminating the same files.
       cross-contamination test is the one thing this skill adds on top of `/issue-triage`.
 - [ ] **Every set of admission notes carries the ASD-STE100 rule for the worker** — write the PR
       body and any comment in short, plain, active sentences, and lint the draft with
-      `bin/lint-ste100.php --file <path>` before it reaches `tea` (Phase 4). A worker gets
+      `bin/lint-prose-quality.php --file <path>` before it reaches `tea` (Phase 4). A worker gets
       nothing but its own notes, so this has to be stated there, not assumed.
 
 ![The ward round cycle](images/ward-round-cycle.svg)
@@ -410,7 +410,7 @@ at the user's expense:
   Lint the drafted file before it reaches `tea`, if the project has the linter wired up:
 
   ```bash
-  php bin/lint-ste100.php --file "$SCRATCH/pr-body.md"    # or the project's own path to it
+  php bin/lint-prose-quality.php --file "$SCRATCH/pr-body.md"    # or the project's own path to it
   ```
 
   Fix every blocking finding — a word from the avoid-list, or a semicolon. No linter on this

@@ -4,7 +4,7 @@ How we use git in this repo: what's expected when committing, branching, and ope
 request. These are the working rules — some are hard constraints, noted inline.
 
 **Forgejo at `git.grey.ooo` is canonical — code, issues, PRs, and CI all live there.** GitHub
-is a read-only mirror kept for visibility only; never treat it as a source of truth, and never
+is a read-only mirror kept for visibility only. Never treat it as a source of truth, and never
 push to it, comment on it, or open issues/PRs against it.
 
 ## Ground rules (hard constraints)
@@ -14,17 +14,17 @@ push to it, comment on it, or open issues/PRs against it.
   `git commit` or `git push` until the author of the change has explicitly asked for it —
   staging and drafting a commit message on request is fine, committing on your own
   initiative is not. In **PR mode**, intermediate commits, pushes, opening the draft PR, and
-  updating it are automatic within the scope of the task; nothing else in this document is
+  updating it are automatic within the scope of the task. Nothing else in this document is
   relaxed.
 - **No AI attribution in commit messages.** Do not add `Co-Authored-By: Claude`,
   "Generated with Claude Code", or any similar trailer or line. Commit messages describe the
   change, nothing else.
 - **Use `tea`, never `gh` — for everything, not just PRs.** Forgejo is the source of truth
   for code, issues, PRs, *and* CI run state. The `gh` CLI talks to the GitHub mirror, which
-  can silently show stale or absent data (mirrored CI doesn't run there); it must not be
+  can silently show stale or absent data (mirrored CI doesn't run there). It must not be
   used, not even read-only. If a task seems to need `gh`, that's a sign to reach for `tea`
   instead, not a reason to make an exception.
-- **Don't commit secrets.** `.env` carries dev defaults; real secrets belong in `.env.local`
+- **Don't commit secrets.** `.env` carries dev defaults. Real secrets belong in `.env.local`
   or the deploy host's `prod.env`, never in a tracked file.
 
 ## Working agreement mode
@@ -52,8 +52,8 @@ declaration means ask-permission mode.
 draft, updating it, and marking it ready.** Everything else in this document still applies in
 full — branch naming, commit message style, the quality gate, screenshot/video evidence,
 claiming work in flight, the `--no-verify`/force-push prohibitions, and the automerge-offer
-rule. The task itself ("work this as a PR") is the standing permission for those five steps;
-it is not a blanket permission for anything else.
+rule. The task itself ("work this as a PR") is the standing permission for those five steps.
+It is not a blanket permission for anything else.
 
 **Force-push is off the table in both modes, always.** "Update the PR" means new commits on
 top of what's already pushed — never `git push --force` to rewrite history a reviewer or CI
@@ -68,7 +68,7 @@ mode or no mode.
 ## Before you commit
 
 The checklist first, because the detail below is long and the order matters. Everything
-here is expanded further down; this is the part worth having in front of you.
+here is expanded further down. This is the part worth having in front of you.
 
 - [ ] **The branch name conforms** — `<type>/<short-description>`, and a tool-generated
       `claude/<slug>` gets renamed rather than excused.
@@ -82,7 +82,7 @@ here is expanded further down; this is the part worth having in front of you.
 - [ ] **Run the checks the diff earns**, reduced by input and never by hope. The coverage
       gate is the one that does not reduce.
 - [ ] **Lint what you touched** — YAML, Twig, `composer validate`, hadolint, actionlint,
-      markdownlint. Each reads a knowable set of files; skip one only when the diff
+      markdownlint. Each reads a knowable set of files. Skip one only when the diff
       misses all of them.
 - [ ] **A linter passing is not the standard being met.** The written conventions — this
       file, and the project's `CLAUDE.md` — cover what a linter has no opinion about:
@@ -176,8 +176,8 @@ Two caveats specific to us, since actionlint is written for GitHub and we run Fo
   deliberately because this Forgejo doesn't implement the newer API. Config lives in
   `paths.<glob>.ignore`, and every entry needs a comment saying which GitHub assumption it
   is that doesn't hold. "Inconvenient" is not a reason.
-- **A clean actionlint run is not a green `act` run.** It checks the workflow files as text;
-  it never executes them.
+- **A clean actionlint run is not a green `act` run.** It checks the workflow files as text.
+  It never executes them.
 
 **Before pushing, reproduce the CI/CD pipeline locally with `act`.** `.github/workflows/*.yml`
 defines the pipeline, but it runs on Forgejo Actions at `git.grey.ooo`, not GitHub — `act` runs
@@ -207,13 +207,13 @@ Run local docker stack on port 7500
 ```
 
 - Imperative mood ("Add", "Fix", "Remove"), not past tense.
-- Keep the subject roughly ≤ 72 chars; no trailing period.
+- Keep the subject roughly ≤ 72 chars. No trailing period.
 - Add a body (blank line, then prose or bullets) when the *why* isn't obvious from the
   subject. Explain intent and consequences, not a line-by-line diff.
 - No AI-attribution trailers (see ground rules above).
 - **Write multi-line bodies to a file and pass them by reference** — `git commit -F <file>`,
   `tea pulls create --description "$(cat <file>)"`. Inline heredocs and quoted `--description`
-  strings break on apostrophes, backticks, and nested `$(...)`; a file sidesteps all of it.
+  strings break on apostrophes, backticks, and nested `$(...)`. A file sidesteps all of it.
 
 ### Skipping CI on docs-only changes
 
@@ -260,8 +260,8 @@ time. You skip a run that was going to be one lint, and pay for it with a PR nob
   earlier commit.
 - **It won't leak into history — on a squash-merge repo.** There the PR title becomes the
   permanent subject (see [Merge style](#pull-requests)), so a `[skip ci]` in a branch commit
-  disappears on merge. On a repo set to `merge` style, the branch's own commits — `[skip ci]`
-  text included — persist in `main`'s history verbatim; harmless, since the tag only affects
+  disappears on merge. On a repo set to `merge` style, the branch's own commits (`[skip ci]`
+  text included) persist in `main`'s history verbatim. Harmless, since the tag only affects
   whether CI queued on that push, not anything read from history afterwards.
 
 ## Branching
@@ -271,7 +271,7 @@ Work on a branch, never commit straight to `main`.
 **The branch name is an invariant, not a creation-time choice.** Whatever branch you are on
 must be named `<type>/<short-description>` — check this before starting work, not just when
 creating a branch. Tooling (worktrees, IDE integrations) may drop you onto an auto-created
-branch with a non-conforming name like `claude/<slug>`; that name does not get a pass for
+branch with a non-conforming name like `claude/<slug>`. That name does not get a pass for
 being machine-generated. Rename it before doing anything else:
 
 ```bash
@@ -304,7 +304,7 @@ resolve those hashes.
 | | |
 |---|---|
 | **When it bites** | Merging `main` into a branch that forked before a pin moved — so, any branch that has been open a while |
-| **Why it's invisible** | Only one side moved the gitlink, so there is nothing to conflict; the diff is two hashes with no dates, subjects or ordering |
+| **Why it's invisible** | Only one side moved the gitlink, so there is nothing to conflict. The diff is two hashes with no dates, subjects or ordering |
 | **Who it hits** | Every consumer of the submodule, not just the PR's author — shared standards and shared clients revert for everyone |
 
 **Check before you commit a merge, not after it lands:**
@@ -329,8 +329,8 @@ git -C <submodule> merge-base --is-ancestor <old> <new> && echo "forward" || ech
 Two corollaries worth stating outright:
 
 - **Resolving a submodule conflict by picking a side is almost always wrong.** `--ours` silently
-  reverts whatever the other side shipped; `--theirs` silently reverts yours. Establish ancestry
-  first; the descendant is the answer whenever one exists.
+  reverts whatever the other side shipped. `--theirs` silently reverts yours. Establish ancestry
+  first. The descendant is the answer whenever one exists.
 - **Never bundle a pin move with an unrelated change.** A gitlink moving inside a commit about
   test coverage is invisible in review and unattributable afterwards. Pin bumps are their own
   commit, ideally their own PR, with the submodule commits they bring named in the body.
@@ -356,7 +356,7 @@ matched to a worktree or a `tea` command without opening it.
   (`determined-kalam-3d1822` sits on `fix/prodcheck-sweep-compose-project`).
 - **Re-title as reality moves** — branch renamed (including a `claude/<slug>` renamed to
   conform), issue picked up, PR opened, work repointed at a different ticket.
-- **A session cannot rename itself**; the rename tool refuses the session it is called from.
+- **A session cannot rename itself.** The rename tool refuses the session it is called from.
   Titles are corrected by whichever session notices, so fix stale sibling titles whenever you
   list sessions for any other reason.
 
@@ -411,7 +411,7 @@ and didn't."
 
 **Before spawning a worker on an issue, check whether it is already fixed —
 don't trust `open` alone.** A quick `git log --all --oneline --grep="#<N>"
--i` against the issue number finds a candidate commit fast; confirm it with
+-i` against the issue number finds a candidate commit fast. Confirm it with
 `git merge-base --is-ancestor <sha> HEAD` before treating it as settled. This
 is cheap compared to a worker re-discovering the same thing after a full
 admission cycle — three separate issues in one ward round this way each cost
@@ -491,8 +491,8 @@ Re-read `.head.sha` from the PR every iteration.
 #### The pin conflict a bot will hand you
 
 **When a dependency bot is bumping submodule pins, both sides moving the same gitlink is the
-conflict you get, not a file conflict.** Your branch bumps a pin; the bot's PR bumps the same
-pin; whichever lands first conflicts the other.
+conflict you get, not a file conflict.** Your branch bumps a pin. The bot's PR bumps the same
+pin. Whichever lands first conflicts the other.
 
 - **The descendant wins, and it is proven rather than assumed** — see *Submodule pins go
   backwards silently* for the `merge-base --is-ancestor` check and the three verdicts.
@@ -507,9 +507,13 @@ entirely** (a PR read all-green while `CI / E2E (Playwright)` had already failed
 wasn't in the table). It also emits OSC-8 hyperlink escapes around each job's link text, and
 that text itself contains a colon (`https://…`) — a naive `CI / Test.*?:\s*(.+)` regex matches
 the URL's colon, not the job's actual status, and silently returns garbage instead of erroring.
-Strip both ANSI and OSC-8 sequences first
-(`sed 's/\x1b\[[0-9;]*m//g; s/\x1b\]8;id=[0-9]*;[^\x07]*\x07//g; s/\x1b\]8;;\x07//g'` or
-equivalent), then take each job's status from **after the last colon** in its block, not the
+Strip both ANSI and OSC-8 sequences first, or the equivalent:
+
+```bash
+sed 's/\x1b\[[0-9;]*m//g; s/\x1b\]8;id=[0-9]*;[^\x07]*\x07//g; s/\x1b\]8;;\x07//g'
+```
+
+Then take each job's status from **after the last colon** in its block, not the
 first. Before calling a PR green off `--fields ci` alone, cross-check the commit statuses API,
 which doesn't drop rows:
 
@@ -523,8 +527,8 @@ naive dedup on status+context leaves stale `pending` rows sitting next to the re
 
 **Re-running one red job doesn't need a new commit, or even the whole run.** Neither the API
 nor `tea` can trigger a re-run at all on this Forgejo (`POST .../actions/runs/{id}/rerun` and
-`.../rerun-failed-jobs` both 404; `tea actions runs` has no rerun verb) — but the run's own page
-does, at two granularities. `Re-run all jobs` (top right) restarts the whole pipeline; less
+`.../rerun-failed-jobs` both 404, and `tea actions runs` has no rerun verb), but the run's own page
+does, at two granularities. `Re-run all jobs` (top right) restarts the whole pipeline. Less
 obviously, **every job in the left-hand list carries its own small circular-arrow icon** — click
 it to re-run *only that job*, and every job downstream of it (e.g. `Ship` behind `E2E`)
 re-evaluates once it finishes, without re-running everything that already passed. Both land on a
@@ -569,7 +573,7 @@ token-gated: `tea api -X POST '/{owner}/{repo}/actions/runs/<run>/jobs/<job>/rer
 always prefixes `/api/v1/`), and feeding `tea api` the same URL as `https://…` to bypass that
 prefix gets a bare `Not found.` from Forgejo's own web router instead of a 401 — consistent with a
 route guarded by session cookie + CSRF token, not a bug a token could route around. There is no
-scripted shortcut here; the browser click is the mechanism, not an implementation detail of one.
+scripted shortcut here. The browser click is the mechanism, not an implementation detail of one.
 The icon itself also isn't hover-gated in this Forgejo version — it sits visibly right where the
 job's duration is, not revealed only on hover.
 
@@ -582,7 +586,7 @@ monitor as soon as the run resolves.
 
 **A background agent has no `Monitor` and is not woken by CI finishing — ending its turn "to
 wait" is a real cost, not a no-op.** A subagent spawned in the background (`Agent` with
-`run_in_background: true`) only runs again if something sends it a message; nothing pages it
+`run_in_background: true`) only runs again if something sends it a message. Nothing pages it
 when a run resolves. One observed this session ended a turn with *"I'll pause here and wait for
 the next monitor notification"* — there is no such notification coming, so the harness's own
 "agent stopped with no live children" signal re-fired the very next check as another empty
@@ -627,7 +631,7 @@ Expectations:
        in the repo rather than Forgejo's attachment storage.
     2. **Upload as a PR attachment** via the Forgejo API
        (`POST /repos/{owner}/{repo}/issues/{index}/assets` — `tea` has no attachment
-       command; needs an API token) when the media isn't worth keeping in the repo
+       command. It needs an API token) when the media isn't worth keeping in the repo
        long-term. Still durable (it's part of the PR's permanent record on Forgejo), just
        not version-controlled.
   - **Before calling a visual task done, check this list:**
@@ -644,7 +648,7 @@ Expectations:
   gating.** Every repo on this working agreement gets a required-status-check rule on `main`
   naming its CI job(s), so Forgejo itself refuses the merge button on a red or still-running
   PR — this is "merge on green" as a hard constraint, not a convention reviewers have to
-  remember. `tea` has no branch-protection command; set it with the API, once per repo:
+  remember. `tea` has no branch-protection command. Set it with the API, once per repo:
 
   ```bash
   tea api -X POST '/repos/{owner}/{repo}/branch_protections' -d '{
@@ -663,7 +667,7 @@ Expectations:
   ```
 
   This is independent of [per-PR automerge](#pull-requests) below: the branch protection rule
-  stops an unfinished PR from being mergeable at all; automerge is an opt-in convenience that
+  stops an unfinished PR from being mergeable at all. Automerge is an opt-in convenience that
   merges a PR the moment it becomes mergeable, once armed.
 - **Merge style:** the convention here is squash — PRs are squash-merged and Forgejo appends
   the PR number to the resulting commit subject (e.g. `Add Traefik ingress planner ... (#20)`).
@@ -671,7 +675,7 @@ Expectations:
   good. **This is a per-repo Forgejo setting (`default_merge_style`), not a hard rule** — check
   a repo's actual setting before assuming squash. `Grey.ooo/Someones.Computer` overrides it to
   `merge` (a merge commit per PR, no squashing) because it reads better in that repo's git
-  history viewer; there, the PR title only labels the merge commit and does not replace the
+  history viewer. There, the PR title only labels the merge commit and does not replace the
   branch's own commit history.
 - **One compact PR per distinct task.** Aim for the smallest change that fully delivers a
   single task, so review stays small and revertable. Split unrelated changes into separate
@@ -699,13 +703,13 @@ request.
 - **Open unfinished work as a draft.** `tea pulls create --draft` prepends `WIP:` to the
   title, and Forgejo treats a `WIP:`-prefixed PR as a draft that cannot be merged.
   **Needs tea ≥ 0.14.2** — older builds fail with `flag provided but not defined: -draft`
-  rather than ignoring it, so no PR is created at all; there, pass `--title "WIP: <subject>"`
+  rather than ignoring it, so no PR is created at all. There, pass `--title "WIP: <subject>"`
   instead, which is byte-for-byte what the flag does.
 - **Take the `WIP:` off before merge.** Because the PR title becomes the squash-merge subject
   on repos using that style (see [Merge style](#pull-requests)), a leftover `WIP:` prefix
   would leak into permanent history there. Once the branch is
-  all-green and mergeable, strip it with `tea pulls edit <index> --ready` (also ≥ 0.14.2;
-  retitle in full with `--title '<final title>'` on older builds, or use the PR page) — that is
+  all-green and mergeable, strip it with `tea pulls edit <index> --ready` (also ≥ 0.14.2,
+  retitle in full with `--title '<final title>'` on older builds, or use the PR page). That is
   what marks the draft ready.
 - **All-green means local, CI, *and* mergeable, not just one or two of them.** A local run can
   be green while CI is red, CI can be green on code you never ran locally, and both can be
@@ -717,7 +721,7 @@ request.
     [Before you commit](#before-you-commit)).
   - **CI:** `.github/workflows/ci.yml` is green on the pushed commit. After pushing, check the
     run rather than assuming — `tea pulls <index> --fields state,ci` shows the PR's CI state
-    (there is no built-in `--watch`; re-run it or watch the PR page). `/ci-local` reproduces
+    (there is no built-in `--watch` — re-run it or watch the PR page). `/ci-local` reproduces
     the pipeline with `act` before you ever push.
   - **Mergeable:** the PR has no conflicts with `main`, no outstanding required reviews, and no
     branch-protection rule blocking it — `tea pulls <index> --fields state,mergeable` or the PR
@@ -772,13 +776,13 @@ the title says otherwise".
 
 ## Claiming work in flight
 
-**Before you start on an index, claim it; when you stop, release it.** Sessions run in
+**Before you start on an index, claim it. When you stop, release it.** Sessions run in
 parallel here — several worktrees, several agents, the same tracker — and the failure mode is
 two of them resolving the same conflict or triaging the same issue, then racing each other's
 pushes.
 
 **A claim is two things and needs both.** The label **`⏳in-progress`** is what a sweep can
-filter on; the **claim comment** naming the host and session is what makes the claim
+filter on. The **claim comment** naming the host and session is what makes the claim
 *checkable* rather than merely visible. The label says someone is on it — the comment says
 who, so the next session can ask whether that someone still exists instead of waiting out a
 clock. Create the label once per repo if it isn't there:
@@ -791,7 +795,7 @@ tea labels create --name "⏳in-progress" --color FBCA04 \
 **The name must not contain a space.** `tea issues edit` matches labels by name and silently
 drops any name containing one — it exits 0 and prints the issue body while applying nothing,
 so a claim fails open and a release leaves a dead claim behind, and numeric label ids are not
-accepted as a way round it. Emoji are fine; only the space breaks it. A repo still carrying
+accepted as a way round it. Emoji are fine. Only the space breaks it. A repo still carrying
 the spaced name renames it in place, so the indexes already labelled keep it:
 
 ```bash
@@ -826,7 +830,7 @@ tea comments add <idx> "⏳ claim host=$(hostname -s) session=${CLAUDE_CODE_SESS
   whitespace.
 - **`session` and `pid` come from the environment, not from a guess** —
   `$CLAUDE_CODE_SESSION_ID` and `$CLAUDE_PID` are exported into every session's shell. They are
-  what make the claim checkable; a claim line carrying `session=?` is a claim nobody can verify,
+  what make the claim checkable. A claim line carrying `session=?` is a claim nobody can verify,
   so it falls back to the 24h rule like a foreign host's.
 - **A subagent is not a separate claimant.** An `Agent` dispatched from a session inherits its
   `$CLAUDE_CODE_SESSION_ID` and `$CLAUDE_PID`, so every claim a fan-out writes names the one
@@ -863,7 +867,7 @@ find ~/.claude/projects -maxdepth 2 -name "<session>.jsonl" \
 ps -p <pid> -o command=             # empty, or a command that isn't claude, = gone
 ```
 
-- **The transcript is the liveness signal; the pid is the corroboration.** A live session
+- **The transcript is the liveness signal. The pid is the corroboration.** A live session
   appends to `~/.claude/projects/<slugified-cwd>/<session-id>.jsonl` on every message and tool
   result, so its mtime tracks activity to the second. A pid on its own does not: pids are
   reused after a reboot, and the desktop app runs several `claude` processes that are not the
@@ -883,7 +887,7 @@ ps -p <pid> -o command=             # empty, or a command that isn't claude, = g
   1. The `label` event that applied `⏳in-progress` is **more than 24h old**, and
   2. **nothing on the index is newer than it** — no commit, push, or comment.
 
-  Say you took it and which of the two you checked; don't silently steal it. One rule, one
+  Say you took it and which of the two you checked. Don't silently steal it. One rule, one
   wording — a skill that repeats it in its own words is the bug this section exists to prevent.
 - **Taking a claim takes its open ledger row with it.** A session that died holding an index
   left time unlogged as well as a label — close its row and log the minutes before you start
@@ -921,7 +925,7 @@ detect it afterwards. A ledger you keep per session has no shared state to colli
 `time-ledger.md`, in the memory directory named in your system prompt. That directory is keyed
 to the project rather than the checkout, so every worktree session of the project appends to
 one file — which is what lets a surviving session finish a dead one's row. Give it ordinary
-memory frontmatter (`type: project`) and one pointer line in `MEMORY.md`; unlike every other
+memory frontmatter (`type: project`) and one pointer line in `MEMORY.md`. Unlike every other
 memory file it is state rather than a fact, so it is appended to, never rewritten.
 
 ```markdown
@@ -934,10 +938,10 @@ memory file it is state rather than a fact, so it is appended to, never rewritte
 - **`session` is the first block of `$CLAUDE_CODE_SESSION_ID`** — enough to match a claim line
   against a row, short enough to keep the table readable.
 - **Open a row before the first read or edit of the index**, with `started` and nothing else.
-  `date -u +%FT%TZ` is the timestamp; UTC throughout, so rows from different machines sort.
+  `date -u +%FT%TZ` is the timestamp. UTC throughout, so rows from different machines sort.
 - **Close it when you stop working *that index*, and that includes going into a wait.** Time
   spent watching CI, or sitting on a question to the user, is not working time — close the row,
-  open a fresh one when work resumes. Many short rows summed at release is the accurate answer;
+  open a fresh one when work resumes. Many short rows summed at release is the accurate answer.
   one row spanning a two-hour CI wait is not.
 - **`logged` is empty until the minutes reach Forgejo**, then it carries the `tea times add`
   you ran (`862-87m`). It is the only guard against double-logging, and `tea times add` is
@@ -952,19 +956,19 @@ On release, sum every unlogged row for the index and write the total once:
 | Task | Command |
 |---|---|
 | The clock, in UTC | `date -u +%FT%TZ` |
-| Log the total (h/m/s; a bare `90m` or `45s` is fine) | `tea times add <idx> 1h25m` |
+| Log the total (h/m/s, a bare `90m` or `45s` is fine) | `tea times add <idx> 1h25m` |
 | Confirm it landed | `tea times list '#<idx>' --total` |
 | Read your own, everywhere | `tea times list --mine --total` |
 
 - **PRs share the issue index space** — `tea times add <pr-index>` is the same command.
 - **Round to the minute and don't dress it up.** These are ledger figures, not measurements
-  off a timer; a rounded number is fine, a suspiciously precise one is worse than useless.
+  off a timer. A rounded number is fine, a suspiciously precise one is worse than useless.
 - **A wrong figure is fixed by deleting the entry and re-adding it** — `tea times` cannot
   subtract.
 - **A row you inherit is logged as the dead session's, not as yours.** When you take a claim
   from a session that died mid-work, its transcript mtime *is* the time it stopped: close the
   open row at that timestamp, log those minutes to the index, and only then open your own row.
-  The work happened; the session that did it just isn't around to write it down.
+  The work happened. The session that did it just isn't around to write it down.
 
 ### What gets timed, and what doesn't
 
@@ -976,7 +980,7 @@ not "was this effort real" — it is "is there a single index this time is *owed
 | One issue or PR — reading it, verifying it, fixing it, deciding it's blocked | **Yes**, from before the first edit until you stop |
 | A long pass over a single index (a triage narrowed to it, a scoping rewrite) | **Yes** — all of it is owed to that index |
 | A sweep across many indexes — a mergeability scan, a tracker-wide triage, a backlog read | **No** |
-| Work that names no index at all — `/vcs-check`, `/ci-local`, `/audit-docs` | **No.** They gate or audit the repo, not an index. `/audit-docs` reports findings; the issues someone files from them are timed when someone *works* them |
+| Work that names no index at all — `/vcs-check`, `/ci-local`, `/audit-docs` | **No.** They gate or audit the repo, not an index. `/audit-docs` reports findings. The issues someone files from them are timed when someone *works* them |
 
 A skill that works one index at a time is covered by this section and states only *when* it
 opens and closes a row — the ledger, the commands and the traps stay here, so a correction
@@ -995,12 +999,12 @@ lands once. A skill that is exempt names the row above that exempts it.
 | Commit (permission per [mode](#working-agreement-mode)) | `git commit` |
 | Push branch (permission per [mode](#working-agreement-mode)) | `git push -u origin fix/thing` |
 | Open PR                                | `tea pulls create --base main`             |
-| Open draft PR (not yet all-green)      | `tea pulls create --base main --draft` (tea ≥ 0.14.2; else `--title 'WIP: <title>'`) |
+| Open draft PR (not yet all-green)      | `tea pulls create --base main --draft` (tea ≥ 0.14.2, else `--title 'WIP: <title>'`) |
 | Open a pure-docs PR (no draft)         | `tea pulls create --base main` — see [Pure-docs PRs](#pure-docs-prs-skip-the-draft) |
 | Is this diff docs-only?                | `git diff --name-only main...HEAD \| ./scripts/docs-only-change.sh` (where the repo ships one) |
 | Did a merge move a submodule pin?      | `git diff --name-only <base> HEAD -- <submodule path>` |
 | Is that pin move forward or backwards? | `git -C <submodule> merge-base --is-ancestor <old> <new>` — exit 0 = forward |
-| Mark draft ready (drop `WIP:`)         | `tea pulls edit <index> --ready` (tea ≥ 0.14.2; else `--title '<title>'`) |
+| Mark draft ready (drop `WIP:`)         | `tea pulls edit <index> --ready` (tea ≥ 0.14.2, else `--title '<title>'`) |
 | Send a ready PR back to draft for rework | `tea pulls edit <index> --title 'WIP: <title>'` — see [Sending a PR back to draft](#sending-a-ready-pr-back-to-draft--rework-isnt-a-quick-fix) |
 | Show a PR's CI state                   | `tea pulls <index> --fields state,ci`      |
 | Show a PR's CI + merge state           | `tea pulls <index> --fields state,ci,mergeable` |

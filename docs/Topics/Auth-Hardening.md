@@ -4,7 +4,7 @@ How to make sign-in and sign-up hostile to abuse, in a Symfony application. Writ
 *applied* rather than admired: every control below names what it stops, what it costs, and
 what a wrong setting looks like from the outside.
 
-The reference implementation is someones.computer, which has all of it wired; file paths in
+The reference implementation is someones.computer, which has all of it wired. File paths in
 the "as built" column point there. Nothing in the reasoning is specific to that project.
 
 **This is about abuse, not authentication.** How identity is established — password hashing,
@@ -69,7 +69,7 @@ $limiter->consume(0)->isAccepted()
 `$request->getClientIp()`, **not** `REMOTE_ADDR` — with TLS terminated upstream the raw
 address is the load balancer's, so keying on it collapses the whole internet into one bucket
 and the first abuser locks out everybody. That reads as an outage, not as a limit working.
-This only works if `trusted_proxies` is configured; the two settings are load-bearing
+This only works if `trusted_proxies` is configured. The two settings are load-bearing
 together.
 
 Hash any identifier before it becomes a key. The limiter's store is not the place to
@@ -97,7 +97,7 @@ a mobile carrier's CGNAT. Reasonable starting points:
 |---|---|---|---|
 | Sign-in | username+IP | 5 / 15 min | Resets on success, so it only bites guessing |
 | Sign-in | IP | 50 / 15 min | Stops one host walking a list *across* accounts |
-| Registration | IP | 5 / hour | One human makes one account; 5 covers typos and an office |
+| Registration | IP | 5 / hour | One human makes one account. 5 covers typos and an office |
 | Magic link | IP | 10 / hour | |
 | Magic link | **account** | 3 / hour | The one that actually protects a person |
 | Confirmation resend | account | 3 / hour | About mail volume, not the target |
@@ -123,7 +123,7 @@ An enumeration leak survives being removed from the response body if it still sh
 |---|---|
 | Status code | 422 for taken, 302 for free |
 | **Session** | Registering signs you in — which can only happen when the address was free |
-| Timing | The free branch hashes a password; the taken branch returns immediately |
+| Timing | The free branch hashes a password. The taken branch returns immediately |
 | Mail | One branch sends, the other does not |
 | Exceptions | A 500 on one path only |
 
@@ -178,7 +178,7 @@ The rule:
 | Unverified email, no local account | Register, but send the ordinary confirmation link |
 
 **Fail closed.** A refused request, a rate-limited API, an unrecognised response shape — all
-of it means unverified. That costs an honest user one confirmation email; the alternative is
+of it means unverified. That costs an honest user one confirmation email. The alternative is
 that the takeover works whenever the provider is having a bad morning.
 
 Two implementation notes:
@@ -195,18 +195,18 @@ Two implementation notes:
 
 ## 4. Log both successes and failures
 
-Everything else here *prevents*; this is the only thing that lets anyone **notice**. Rate
+Everything else here *prevents*. This is the only thing that lets anyone **notice**. Rate
 limits refuse quietly by design, so without this a sustained attack on one account and an
 ordinary Tuesday produce identical evidence: none.
 
 Subscribe to `LoginSuccessEvent` and `LoginFailureEvent`. Log the identifier, the client IP,
 the firewall, and the exception **class** (not its message — messages are user-facing strings
-that get reworded; the class is what a filter can still match in a year).
+that get reworded. The class is what a filter can still match in a year).
 
 - **Successes matter as much as failures.** "A hundred failures then one success" is a
   completely different event from "a hundred failures", and only one of them is over.
 - **A throttled attempt deserves a louder level than a wrong password.** One is a person
-  mistyping; the other is the limiter actually biting. That is the line to alert on.
+  mistyping. The other is the limiter actually biting. That is the line to alert on.
 - **Never call `Passport::getUser()` in the listener.** It resolves the badge, which for the
   most common failure of all — no such account — throws `UserNotFoundException`. Read
   `UserBadge::getUserIdentifier()` instead, which loads nothing. Otherwise the logging added
@@ -244,7 +244,7 @@ Last, and least. Be honest about what it buys:
   front of it.
 
 [ALTCHA](https://altcha.org) over a hosted CAPTCHA when self-hosting matters: no third party,
-nothing about the visitor leaves, works air-gapped. Server library `altcha-org/altcha`; the
+nothing about the visitor leaves, works air-gapped. Server library `altcha-org/altcha`. The
 browser widget is a custom element that vendors cleanly into AssetMapper.
 
 Four things the library will not do for you:
@@ -287,13 +287,13 @@ Build that exception so it cannot become the thing the paragraph above warns abo
 
 | Guardrail | Why |
 |---|---|
-| **Default on, in the committed `.env`** | Every environment that is not that one stack keeps the check by omission; turning it off takes an explicit `ALTCHA_ENABLED=0` in that stack's compose file, next to a comment saying so |
+| **Default on, in the committed `.env`** | Every environment that is not that one stack keeps the check by omission. Turning it off takes an explicit `ALTCHA_ENABLED=0` in that stack's compose file, next to a comment saying so |
 | **Read in exactly one place** — the verify method every demanding surface already comes through | One branch to audit, rather than one per caller with a chance to miss the second |
 | **The test env does not set it either** | The functional suite goes on solving challenges for real, so the control stays exercised end to end somewhere — which is what the no-kill-switch rule is actually protecting |
 | **The rate limiters stay on in that stack** | They are the layer that actually holds an attacker off, and they cost the suite nothing to satisfy. The asymmetry is the point, not a half-finished job |
 
 None of this generalises past proof of work. It is the one control here whose value against a
-real browser is *zero*, which is what makes dropping it free; anything else asked for the same
+real browser is *zero*, which is what makes dropping it free. Anything else asked for the same
 treatment is being asked to stop testing something.
 
 **Render your own hidden input and copy the solution into it**, rather than letting the widget
@@ -301,13 +301,13 @@ name its own. Otherwise the only input carrying the answer exists solely because
 ran — nothing server-rendered names the field, and a functional test has to hand-build a POST
 instead of driving the real form.
 
-Set the work factor by the slowest device you care about, not by a threat model; there is no
+Set the work factor by the slowest device you care about, not by a threat model. There is no
 security cliff. ~150,000 is a fifth of a second on a mid-range phone. Run it on page load, so
 the answer is ready before anybody finishes typing.
 
 > **As built:** `src/Service/Altcha/AltchaChallenges.php`,
 > `src/Validator/SolvedAltchaChallengeValidator.php`,
-> `assets/controllers/altcha_controller.js`, `tests/Support/SolvesAltchaChallenges.php`; the
+> `assets/controllers/altcha_controller.js`, `tests/Support/SolvesAltchaChallenges.php`. The
 > browser-automation exception and the argument for it in `config/packages/altcha.yaml`,
 > `.env` and `compose.ci.yaml`.
 
@@ -315,7 +315,7 @@ the answer is ready before anybody finishes typing.
 
 ## Adopting this in a project
 
-- [ ] `symfony/rate-limiter` installed; **every** anonymous or credential-checking endpoint
+- [ ] `symfony/rate-limiter` installed. **Every** anonymous or credential-checking endpoint
       has a limit — sign-in, registration, magic link, confirmation resend, bearer tokens,
       API keys, challenge endpoints
 - [ ] Limits live in one config file, behind one service
@@ -326,7 +326,7 @@ the answer is ready before anybody finishes typing.
       code, session, and mail
 - [ ] A test asserts the two outcomes are byte-identical
 - [ ] OAuth never links an existing account on an unverified email, and fails closed
-- [ ] Sign-in successes *and* failures are logged with IP and identifier; throttled attempts
+- [ ] Sign-in successes *and* failures are logged with IP and identifier. Throttled attempts
       are louder
 - [ ] Session cookie flags pinned explicitly
 - [ ] Proof of work on anonymous forms, single-use, and solved honestly by the unit and

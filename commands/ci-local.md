@@ -20,7 +20,7 @@ Before running, check:
 
 - The job/matrix names in `.github/workflows/*.yml` (`act -l` lists them without running
   anything) — and read each job's `if:`/`needs:` to see what actually gates it. Do not infer
-  a job is excluded just because the event you happen to be running doesn't trigger it; that's
+  a job is excluded just because the event you happen to be running doesn't trigger it. That's
   incidental to this run's event choice, not a rule the next invocation can rely on.
 - Which jobs deploy, publish an image, or build more than one target architecture (a
   `--platform a,b` buildx invocation, a matrix keyed on architecture). A multi-architecture
@@ -36,7 +36,7 @@ Before running, check:
 **Argument `$1` (optional):** a specific job or matrix leg to run. If empty, run every job
 *except* the ones just identified as deploy, publish, or multi-architecture — name each one to
 run explicitly with `-j` rather than invoking the event bare. A bare `act push` or
-`act pull_request` runs the *entire* file; whether it happens to skip the expensive jobs
+`act pull_request` runs the *entire* file. Whether it happens to skip the expensive jobs
 depends on that job's own `if:`, which is a property of this workflow today, not a guarantee.
 Naming the jobs you want is the only version of "the default gate" that's actually cheap and
 actually excludes the right things regardless of how the workflow is wired.

@@ -22,7 +22,7 @@ picks it up claims and times it, in its own turn, per VCS.md's *Claiming work in
 **Needs, beyond the universal git+Forgejo+`tea` baseline:** one symlink,
 `bin/lint-prose.sh` → `.claude/agent-standards/tools/vale/lint-prose.sh`. That script is the
 untracked-prose ASD-STE100 check Phase 4 runs. It takes arbitrary text (stdin, a file, or an
-inline argument) and applies the same house-style rules `lint-ste100.php` applies to tracked
+inline argument) and applies the same house-style rules `lint-prose-quality.php` applies to tracked
 files, because an issue title and body are never tracked files. The script is canonical in
 `agent-standards`, so a project symlinks it and never writes its own. See that repo's README,
 "Vale-based ASD-STE100 linting". A project without the symlink still runs this skill. Phase 4
@@ -139,10 +139,10 @@ tracker, not a draft in this conversation.
 
 **Title, body, and any comment this pass posts all go through the project's untracked-prose
 linter before they're posted — no exceptions, because none of them are a tracked file yet.**
-`lint-ste100.php` (this submodule's `tools/vale/`, symlinked into a consuming project's
+`lint-prose-quality.php` (this submodule's `tools/vale/`, symlinked into a consuming project's
 `bin/`) only ever reads paths already in the tree (`docs/**`, `CLAUDE.md`, `README.md`). An
 issue title and body have no file at all until `tea` creates them. `lint-prose.sh` covers that
-gap — same Vale config as `lint-ste100.php`, no git history needed, fed arbitrary text instead
+gap. Same Vale config as `lint-prose-quality.php`, no git history needed, fed arbitrary text instead
 of a path.
 
 **The script is canonical in this submodule, at `tools/vale/lint-prose.sh`.** A consuming

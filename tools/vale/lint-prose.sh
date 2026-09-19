@@ -2,10 +2,10 @@
 # Canonical copy: agent-standards/tools/vale/lint-prose.sh. Symlink this file into a consuming
 # project as `bin/lint-prose.sh` — see agent-standards/README.md's "Requirements on the consuming
 # project". It reads the same .vale.ini and the same tools/vale/styles/ rules that
-# bin/lint-ste100.php reads, so a project keeps no copy of the script and no copy of the rules.
+# bin/lint-prose-quality.php reads, so a project keeps no copy of the script and no copy of the rules.
 #
 # Lints arbitrary prose against ASD-STE100 via Vale — for text that never becomes a tracked
-# file, like a draft PR body or a Forgejo comment. bin/lint-ste100.php only ever reads tracked
+# file, like a draft PR body or a Forgejo comment. bin/lint-prose-quality.php only ever reads tracked
 # paths (docs/**/*.md, CLAUDE.md, README.md), diff- or whole-tree-scoped, so it has no way to
 # check a string that exists only in a draft. This script hands Vale the same style config
 # (.vale.ini) against a throwaway temp file instead — same rules, same source of truth, just a
@@ -14,11 +14,11 @@
 # Usage:
 #   ./bin/lint-prose.sh < draft-pr-body.md          # stdin
 #   ./bin/lint-prose.sh path/to/draft.md            # a file on disk
-#   ./bin/lint-prose.sh "Fixes the thing; see #42"  # inline text
+#   ./bin/lint-prose.sh "Fixes the thing, see #42"  # inline text
 #
 # Every line counts — there is no diff to scope against, since this prose has no git history.
 # Only ASD-STE100.* fails the exit code. Microsoft/Readability stay advisory, same split and
-# same reason as bin/lint-ste100.php (tuned to their own house style, not this project's).
+# same reason as bin/lint-prose-quality.php (tuned to their own house style, not this project's).
 #
 # "Advisory" describes the exit code, not the finding's worth: it means Vale won't block the
 # build over it, not that the finding is optional to read. Every advisory note printed here
@@ -44,7 +44,7 @@ if ! command -v jq >/dev/null 2>&1; then
 fi
 
 # A plain `mktemp` gives a securely-created, extensionless temp file on both BSD (macOS) and
-# GNU mktemp; renaming it to add `.md` is what makes Vale treat it as Markdown. Templating the
+# GNU mktemp. Renaming it to add `.md` is what makes Vale treat it as Markdown. Templating the
 # suffix directly (`mktemp ....XXXXXX.md`) is NOT portable — BSD mktemp only substitutes a
 # trailing run of X's, so anything after them (`.md`) is left as literal, unsubstituted text.
 tmp="$(mktemp)"
@@ -67,7 +67,7 @@ fi
 
 # Vale's own exit code is non-zero whenever it finds anything — its normal "I ran and found
 # issues" result, not a failure to run — so `|| true` keeps `set -e` from treating a finding as
-# a script error (bin/lint-ste100.php notes the same quirk).
+# a script error (bin/lint-prose-quality.php notes the same quirk).
 json="$(vale --config .vale.ini --output=JSON "$tmp" || true)"
 
 findings="$(echo "$json" | jq -r --arg f "$tmp" '.[$f] // []')"

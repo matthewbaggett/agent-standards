@@ -2,11 +2,11 @@ name: Lint tracker prose
 
 # Checks a PR body or a comment against ASD-STE100 *after* it is already posted, and flags it
 # with a reply comment if it fails — the "second process" ASD-STE100.md's own Scope section
-# already asks a skill to run before posting (bin/lint-ste100.php --file <path>, on a scratch
+# already asks a skill to run before posting (bin/lint-prose-quality.php --file <path>, on a scratch
 # file). This workflow is a net for the text that skips that step: a human typing straight into
 # Forgejo's own PR/comment box, or a skill call that didn't go through the pre-check.
 #
-# Uses tools/vale/lint-prose.sh (not lint-ste100.php) — the script built for exactly this: text
+# Uses tools/vale/lint-prose.sh (not lint-prose-quality.php) — the script built for exactly this: text
 # that has no path in the repo and never will (README.md's row for it says so). This repo's own
 # copy (bin/lint-prose.sh) is what the checkout below finds.
 #
