@@ -1,0 +1,3 @@
+# tools/alex/'s vendored install (alex + vfile-reporter-json) — package.json and
+# package-lock.json are tracked; `npm --prefix tools/alex ci` restores this.
+/tools/alex/node_modules/

@@ -18,9 +18,18 @@ declare(strict_types=1);
  * packages, Microsoft and Readability, as advisory-only extra coverage — see the "Blocking vs
  * advisory" section below for why they never fail the build.
  *
- * `--code` widens that scope to source-code comments (see its own usage note below) — opt-in,
- * because a repo that has not read its comments against ASD-STE100 before should not have them
- * suddenly gate CI the first time someone adds `--code` to a diff-scoped run elsewhere.
+ * It also runs alex (github.com/get-alex/alex — retext-equality, retext-profanities) as a
+ * third, advisory-only check for insensitive or inconsiderate language — race, gender,
+ * ableism, orientation. Vale's own three styles cover word choice, sentence structure, and
+ * readability; none of them read for bias. `--code` doesn't widen alex's scope: alex has no
+ * per-language comment extractor the way Vale does, so running it over a whole source file
+ * would read code syntax as prose. See ALEX_ALLOWED_RULE_IDS below for the false-positive
+ * cost measured against this repo's own docs, and why every alex finding stays advisory.
+ *
+ * `--code` widens Vale's scope to source-code comments (see its own usage note below) —
+ * opt-in, because a repo that has not read its comments against ASD-STE100 before should not
+ * have them suddenly gate CI the first time someone adds `--code` to a diff-scoped run
+ * elsewhere.
  *
  * The word matching itself is Vale (github.com/errata-ai/vale), not a hand-rolled regex,
  * configured by the shared .vale.ini, with the actual rules in tools/vale/styles/ASD-STE100/.
@@ -88,8 +97,8 @@ declare(strict_types=1);
  *                  (the GitHub/Forgejo Actions workflow-command format), so it surfaces as an
  *                  inline annotation on the file instead of only in the raw job log.
  *
- * Exit 0 = no ASD-STE100 violation (Microsoft/Readability notes, if any, are advisory only).
- * Exit 1 = at least one ASD-STE100 violation. Exit 2 = could not perform the check.
+ * Exit 0 = no ASD-STE100 violation (Microsoft/Readability/alex notes, if any, are advisory
+ * only). Exit 1 = at least one ASD-STE100 violation. Exit 2 = could not perform the check.
  */
 
 /**
@@ -327,6 +336,249 @@ function runVale(string $root, array $files): array
     return $decoded;
 }
 
+/**
+ * alex's own retext-profanities module — "be careful, this might be profane in some cases" —
+ * measured against every in-scope file in this repo (25 files) at the point this check was
+ * added: 132 findings, all false positives (`dead`, `fire`, `kill`, `attack`, `trap`,
+ * `execute`, `failure`, and the like — ordinary CI/security/git vocabulary, not profanity).
+ * Zero of them were a real lead. That is not "advisory, read with judgement" — it is pure
+ * noise with no signal in it, so this source is dropped outright rather than surfaced.
+ *
+ * @return list<string>
+ */
+function alexDroppedSources(): array
+{
+    return ['retext-profanities'];
+}
+
+/**
+ * retext-equality rule IDs dropped for the same reason, measured the same way: each is a
+ * generic English word this repo's docs use constantly in its ordinary, non-charged sense.
+ * `just` alone was 73 of the 125 retext-equality findings across those same 25 files; `host`
+ * (Docker/CI usage), `obvious`/`simple`/`clearly`/`easy` (condescension-adjacent, but about
+ * tone, not bias, and already covered by Microsoft's own condescension rules where it
+ * matters) made up nearly all of the rest. What is left after dropping these — three findings
+ * across the whole corpus at the time of measurement, `dumb` and twice `invalid` — is exactly
+ * the "a hit is a lead a human confirms" case advisory output is for.
+ *
+ * @return list<string>
+ */
+function alexAllowedRuleIds(): array
+{
+    return ['just', 'host-hostess', 'hostesses-hosts', 'obvious', 'simple', 'clearly', 'easy'];
+}
+
+/**
+ * Reads a `proc_open()` process's stdout and stderr pipes to completion concurrently, so
+ * neither one can deadlock the other — see runAlex()'s own comment at its call site for the
+ * exact failure this avoids. $pipes is the by-reference array `proc_open()` fills in for
+ * descriptors 1 and 2.
+ *
+ * @param array<int, resource> $pipes
+ *
+ * @return array{0: string, 1: string} [stdout, stderr]
+ */
+function drainPipes(array $pipes): array
+{
+    stream_set_blocking($pipes[1], false);
+    stream_set_blocking($pipes[2], false);
+
+    $buffers = [1 => '', 2 => ''];
+    $open = [1 => true, 2 => true];
+
+    while ($open[1] || $open[2]) {
+        $read = [];
+        foreach ([1, 2] as $fd) {
+            if ($open[$fd]) {
+                $read[] = $pipes[$fd];
+            }
+        }
+
+        $write = null;
+        $except = null;
+        if (false === @stream_select($read, $write, $except, 1)) {
+            break;
+        }
+
+        foreach ([1, 2] as $fd) {
+            if (!$open[$fd] || !\in_array($pipes[$fd], $read, true)) {
+                continue;
+            }
+
+            $chunk = fread($pipes[$fd], 65536);
+            if ('' === $chunk || false === $chunk) {
+                if (feof($pipes[$fd])) {
+                    $open[$fd] = false;
+                }
+
+                continue;
+            }
+
+            $buffers[$fd] .= $chunk;
+        }
+    }
+
+    return [$buffers[1], $buffers[2]];
+}
+
+/**
+ * Runs alex over $files (relative to $root) and returns findings in the same shape runVale()
+ * returns, so they merge into the same $byFile array. Every alex finding comes back as
+ * `Check: "Alex.<ruleId>"` — never `ASD-STE100.*` — so $isBlocking below treats it as
+ * advisory automatically, same tier as Microsoft/Readability, for the same reason (see this
+ * file's own docblock and alexDroppedSources()/alexAllowedRuleIds() above).
+ *
+ * alex is optional, not a hard requirement like Vale: a project that has not yet run
+ * `npm --prefix .../tools/alex ci` gets a note on STDERR and every other check still runs,
+ * rather than the whole script exiting 2 the way a missing Vale install does.
+ *
+ * @param list<string> $files
+ *
+ * @return array<string, list<array{Line: int, Check: string, Message: string, Match: string}>>
+ */
+function runAlex(string $root, array $files): array
+{
+    if ([] === $files) {
+        return [];
+    }
+
+    // __DIR__ is the resolved, real path (tools/vale/), not the consuming project's bin/ —
+    // see the $root comment below for why that distinction matters here, in reverse: this
+    // needs the submodule's own real location, not the caller's.
+    $alexRoot = \dirname(__DIR__) . '/alex';
+    $alexBin = $alexRoot . '/node_modules/.bin/alex';
+    // alex's own reporter loader resolves a bare `--reporter=vfile-reporter-json` specifier
+    // relative to the CURRENT WORKING DIRECTORY (proc_open below runs with $root as cwd, the
+    // consuming project's root) — not relative to alex's own file, the way Node's ordinary
+    // require/import resolution works. $root is never tools/alex/ itself, so the bare form
+    // silently fails to resolve there every time ("Could not find reporter"), no matter how
+    // correctly `npm --prefix tools/alex ci` installed it. An absolute path to the reporter's
+    // own entry file sidesteps that resolution step entirely.
+    $reporter = $alexRoot . '/node_modules/vfile-reporter-json/index.js';
+    if (!is_file($alexBin) || !is_file($reporter)) {
+        fwrite(
+            STDERR,
+            "lint-ste100: alex not installed (npm --prefix {$alexRoot} ci) — skipping the "
+                . "inclusive-language check\n",
+        );
+
+        return [];
+    }
+
+    $env = getenv();
+    // Any value skips alex's own "check npm for a newer release" background call — not the
+    // fix for the deadlock this function guards against below, but worth not paying for the
+    // network call on every run regardless.
+    $env['NO_UPDATE_NOTIFIER'] = '1';
+    // Node's own `fs.Stats constructor is deprecated` warning (unrelated to alex, from one of
+    // its dependencies) writes straight to STDERR ahead of the JSON report the moment the
+    // process starts, with no reporter/vfile hook to route it elsewhere — left in, it makes
+    // the captured STDERR text `<warning>\n[{"path":...}]`, which json_decode() below rejects
+    // outright as invalid JSON. This is a real Node runtime flag, not alex-specific, and
+    // suppresses every deprecation warning, not just this one — acceptable here since this
+    // process's only job is to parse the reporter's JSON, not to read Node's own diagnostics.
+    $env['NODE_NO_WARNINGS'] = '1';
+
+    $process = proc_open(
+        array_merge([$alexBin, "--reporter={$reporter}"], $files),
+        [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+        $pipes,
+        $root,
+        $env,
+    );
+    if (false === $process) {
+        fwrite(STDERR, "lint-ste100: could not run alex — skipping the inclusive-language check\n");
+
+        return [];
+    }
+
+    // vfile-reporter-json (like unified-engine's other bundled reporters) writes its report to
+    // STDERR, by unified's own convention of keeping STDOUT free for piped file content — not
+    // documented on alex's own --help, so drainPipes() below reads both rather than assuming
+    // which one has it. Draining them one at a time (`stream_get_contents($pipes[1])` in full,
+    // then `$pipes[2]`) is the classic proc_open deadlock: past a few dozen files, alex's JSON
+    // report exceeds the OS pipe buffer (~64KB), and it blocks trying to write the rest of it
+    // to STDERR — which nothing is reading yet, because this process is still blocked reading
+    // STDOUT to EOF, which alex will not reach until it finishes writing STDERR. Both sides
+    // wait on each other forever. drainPipes() reads whichever pipe has data as it arrives.
+    [$stdout, $stderr] = drainPipes($pipes);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    proc_close($process);
+
+    $decoded = json_decode($stdout, true);
+    if (!\is_array($decoded)) {
+        $decoded = json_decode($stderr, true);
+    }
+    if (!\is_array($decoded)) {
+        fwrite(STDERR, "lint-ste100: alex did not return valid JSON — skipping the inclusive-language check\n");
+
+        return [];
+    }
+
+    $dropped = alexDroppedSources();
+    $allowed = alexAllowedRuleIds();
+
+    // vfile-reporter-json's own "path" field is relative to alex's cwd ($root) — for a file
+    // given as a relative path, that round-trips back to the same string runVale() used as its
+    // key, but for an absolute one (a scratch file outside the repo, --file mode's own use
+    // case) it comes back as a `../../../tmp/draft.md`-style relative traversal instead, which
+    // would never match runVale()'s key for the same file and would print confusingly besides.
+    // $decoded preserves input order (verified against alex's own behaviour, not documented),
+    // so indexing against $files directly sidesteps that reformatting entirely.
+    $orderedFiles = array_values($files);
+
+    $byFile = [];
+    /** @var array{path?: string, messages?: list<array<string, mixed>>} $fileResult */
+    foreach ($decoded as $index => $fileResult) {
+        $path = $orderedFiles[$index] ?? ($fileResult['path'] ?? null);
+        if (!\is_string($path) || '' === $path) {
+            continue;
+        }
+
+        $items = [];
+        foreach ($fileResult['messages'] ?? [] as $message) {
+            $source = (string) ($message['source'] ?? '');
+            $ruleId = (string) ($message['ruleId'] ?? '');
+            if (\in_array($source, $dropped, true) || \in_array($ruleId, $allowed, true)) {
+                continue;
+            }
+
+            $items[] = [
+                'Line' => (int) ($message['line'] ?? 0),
+                'Check' => "Alex.{$ruleId}",
+                'Message' => (string) ($message['reason'] ?? ''),
+                'Match' => (string) ($message['actual'] ?? ''),
+            ];
+        }
+
+        if ([] !== $items) {
+            $byFile[$path] = $items;
+        }
+    }
+
+    return $byFile;
+}
+
+/**
+ * Combines two $byFile-shaped arrays (runVale()'s and runAlex()'s) into one, concatenating
+ * findings for a path present in both rather than letting the second array's assignment
+ * silently drop the first's.
+ *
+ * @param array<string, list<array{Line: int, Check: string, Message: string, Match: string}>> $a
+ * @param array<string, list<array{Line: int, Check: string, Message: string, Match: string}>> $b
+ *
+ * @return array<string, list<array{Line: int, Check: string, Message: string, Match: string}>>
+ */
+function mergeByFile(array $a, array $b): array
+{
+    foreach ($b as $path => $items) {
+        $a[$path] = array_merge($a[$path] ?? [], $items);
+    }
+
+    return $a;
+}
+
 // --- run ---------------------------------------------------------------------
 
 // Not `dirname(__DIR__)`: this script is symlinked into a consuming repo's `bin/` (its
@@ -381,7 +633,8 @@ $byFile = [];
 $filesChecked = 0;
 
 if ('all' === $mode) {
-    $files = everyInScopeFile($root);
+    $mdFiles = everyInScopeFile($root);
+    $files = $mdFiles;
     $scopeMsg = 'docs/**/*.md, CLAUDE.md, README.md, skills/*/SKILL.md, commands/*.md';
     if ($code) {
         $files = array_merge($files, everyCodeFile($root));
@@ -393,7 +646,10 @@ if ('all' === $mode) {
     echo "lint-ste100: whole-tree audit ({$scopeMsg})\n";
 
     $filesChecked = \count($files);
-    $byFile = array_filter(runVale($root, $files), static fn (array $items): bool => [] !== $items);
+    // alex only ever runs over $mdFiles, not the --code-widened source files — see runAlex()'s
+    // own docblock for why.
+    $byFile = mergeByFile(runVale($root, $files), runAlex($root, $mdFiles));
+    $byFile = array_filter($byFile, static fn (array $items): bool => [] !== $items);
 } elseif ('file' === $mode) {
     if (null === $explicitFile || '' === $explicitFile) {
         fwrite(STDERR, "lint-ste100: --file needs a path\n");
@@ -411,7 +667,8 @@ if ('all' === $mode) {
     echo "lint-ste100: checking {$explicitFile} in full (--file mode)\n";
 
     $filesChecked = 1;
-    $byFile = array_filter(runVale($root, [$resolved]), static fn (array $items): bool => [] !== $items);
+    $byFile = mergeByFile(runVale($root, [$resolved]), runAlex($root, [$resolved]));
+    $byFile = array_filter($byFile, static fn (array $items): bool => [] !== $items);
 } else {
     $base = resolveBase($explicitBase);
     if (null === $base) {
@@ -442,7 +699,13 @@ if ('all' === $mode) {
     $filesChecked = \count($addedByPath);
 
     if ([] !== $addedByPath) {
-        foreach (runVale($root, array_keys($addedByPath)) as $path => $items) {
+        $paths = array_keys($addedByPath);
+        // alex only ever runs over the ASD-STE100-scoped subset, not the --code-widened
+        // source files — see runAlex()'s own docblock for why.
+        $mdPaths = array_values(array_filter($paths, 'inScope'));
+        $combined = mergeByFile(runVale($root, $paths), runAlex($root, $mdPaths));
+
+        foreach ($combined as $path => $items) {
             $wanted = $addedByPath[$path];
             $filtered = array_values(array_filter($items, static fn (array $it): bool => isset($wanted[$it['Line']])));
             if ([] !== $filtered) {
@@ -485,8 +748,9 @@ foreach ($byFile as $path => $items) {
 
 if ($advisoryCount > 0) {
     fwrite(STDOUT, <<<TEXT
-        {$advisoryCount} advisory note(s) from the vendored Microsoft/Readability styles, above —
-        never fail the build (see this script's own docblock for why); read and use your judgement.
+        {$advisoryCount} advisory note(s) above, from the vendored Microsoft/Readability styles and
+        from alex's inclusive-language check — never fail the build (see this script's own
+        docblock for why); read and use your judgement.
 
         TEXT);
 }
