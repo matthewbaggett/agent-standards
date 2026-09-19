@@ -10,6 +10,17 @@ Starting a new Symfony app on this tooling? See
 decisions (base image, `sc` deploy, `.claude/launch.json` local dev, `mise` pins, the quality
 gate shape) that keep a new project coherent with the others instead of reconciled later.
 
+## Quality gate: config and template lints
+
+Symfony projects add `php bin/console lint:yaml config --parse-tags` to their quality gate to
+catch malformed YAML — every Symfony console has this, so it applies unconditionally to any
+project on this framework.
+
+**Only add `php bin/console lint:twig templates` if the project actually renders Twig.** Not
+every Symfony project does — an API-only project (API Platform, a JSON:API backend) may have
+no `templates/` directory at all, and the command has nothing to check. Gate it on the
+project's own shape, not on Symfony alone.
+
 ## API Platform: `routes.yaml` prefixes don't apply to it
 
 A `prefix:` set on a `routes.yaml` import only affects routes loaded through that mechanism —

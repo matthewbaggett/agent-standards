@@ -24,11 +24,12 @@ not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conven
 
 | Path | Purpose |
 |---|---|
-| `CLAUDE.md` | Portable "Answering style" / "Documentation style" sections, a Forgejo-not-GitHub callout, the two "show it" rules (a task list for progress, a rendered picture for state), and the "seeing changes through" habits (watch CI to green, run the app). `@`-import into a project's root `CLAUDE.md`. |
+| `CLAUDE.md` | Portable "Answering style" / "Documentation style" sections, a Forgejo-not-GitHub callout, a tooling callout, the two "show it" rules (a task list for progress, a rendered picture for state), and the "seeing changes through" habits (watch CI to green, run the app). `@`-import into a project's root `CLAUDE.md`. |
 | `docs/Topics/VCS.md` | Full git/VCS working agreement (branching, commits, PRs, CI, WIP rules). `@`-import from a project's own `docs/Topics/VCS.md` reference, or point straight at this copy. |
 | `docs/Topics/ASD-STE100.md` | ASD-STE100 Simplified Technical English rules for `CLAUDE.md`/`docs/**` prose — writing rules, a word-substitution table, worked examples. Required by the root `CLAUDE.md`'s "Documentation style" section, not optional like the two rows below. |
 | `docs/Topics/Documentation-Conventions.md` | The `docs/Topics/` + `Errata.md` + `Plans/` + `Issues/` documentation structure. **Optional** — only adopt if the project actually organises docs this way. |
 | `docs/Topics/Claude-in-CI.md` | Principles for running Claude headlessly and unattended inside a CI pipeline (kill switches, credential scoping, evidence verification, fail-closed trust gates, harness testing). **Optional** — only relevant if the project is building or running that kind of automation; interactive Claude Code use needs none of it. |
+| `docs/Topics/Tooling.md` | Prefer `docker run` for one-off tooling over local installs. Never extend a project's own `docker-compose.yml` just to get a tool. `@`-import from a project's own `docs/Topics/Tooling.md` reference, or point straight at this copy. |
 | `commands/audit-docs.md` | `/audit-docs` — checks docs against the codebase for drift. Fully generic. |
 | `commands/vcs-check.md` | `/vcs-check` — checks branch naming, then runs whatever quality gate the *consuming project's own* `CLAUDE.md` documents. Generic by design — see [Requirements on the consuming project](#requirements-on-the-consuming-project). |
 | `commands/ci-local.md` | `/ci-local` — reproduces the project's CI/CD pipeline locally via `act` (Forgejo Actions semantics, not GitHub's). Generic by design, same requirement. |
@@ -40,8 +41,9 @@ not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conven
 | `hooks/check-wiring.sh` | `SessionStart` hook — checks that this submodule is populated and that the project's symlinks into it resolve, because an empty submodule breaks both silently. **Copy it into the project, do not symlink it** — see [Session-start wiring check](#session-start-wiring-check-recommended). Fully generic; no dependencies. |
 | `hooks/check-workroot-branch.sh` | `SessionStart` hook — warns when the main checkout (not a worktree) has drifted off its default branch, because every `git worktree add` in the project forks from whatever that checkout currently has checked out. Symlink it — see [Session-start workroot-branch check](#session-start-workroot-branch-check-recommended). Fully generic; no dependencies. |
 | `skills/*/SKILL.md` | Seven skills, five Forgejo-tracker skills extracted from `someones.computer` plus `self-check` and `weekly-qc` — see [Skills](#skills) below for what each does and what it needs. `port-to-sw-agents` is the one exception: it stays here, see [Maintaining this repo](#maintaining-this-repo). |
-| `languages/php/CLAUDE.md` | PHP-specific gotchas — currently just the shared `matthewbaggett/php*` base image's prod-tuned opcache footgun, confirmed independently in all three source repos. |
-| `frameworks/symfony/CLAUDE.md` | Symfony/API Platform-specific gotchas — currently just the `routes.yaml` prefix vs. `uriTemplate` behaviour. |
+| `languages/php/CLAUDE.md` | PHP-specific gotchas plus the ParaTest/100%-coverage quality-gate convention. Also the shared `matthewbaggett/php*` base image's prod-tuned opcache footgun, confirmed independently in all three source repos. |
+| `languages/php/bin/coverage-gate.php` | Vendored coverage gate: reads a PHPUnit/ParaTest Clover XML report and fails below a threshold (100% by default). Symlink it into a consuming project's `bin/`, same pattern as the slash commands. |
+| `frameworks/symfony/CLAUDE.md` | Symfony/API Platform-specific gotchas — the `lint:yaml`/`lint:twig` quality-gate additions (Twig only where the project renders it), and the `routes.yaml` prefix vs. `uriTemplate` behaviour. |
 
 ### Skills
 
@@ -188,12 +190,27 @@ local `docs/Topics/VCS.md`:
 @.claude/agent-standards/docs/Topics/VCS.md
 ```
 
+**Tooling doc:** same pattern — `CLAUDE.md`'s tooling callout links to `docs/Topics/Tooling.md`
+by relative path, so a consuming project needs that path to resolve too:
+
+```markdown
+@.claude/agent-standards/docs/Topics/Tooling.md
+```
+
 **Language/framework layers (optional):** import only the ones that apply, alongside the
 universal `CLAUDE.md` import:
 
 ```markdown
 @.claude/agent-standards/languages/php/CLAUDE.md
 @.claude/agent-standards/frameworks/symfony/CLAUDE.md
+```
+
+**PHP coverage gate (optional):** if the project adopts the ParaTest/100%-coverage convention,
+symlink the vendored gate script instead of copying it:
+
+```bash
+mkdir -p bin
+ln -s ../.claude/agent-standards/languages/php/bin/coverage-gate.php bin/coverage-gate.php
 ```
 
 **Slash commands:** symlink each one into `.claude/commands/` so Claude Code picks it up:
@@ -356,8 +373,9 @@ git commit -m "Bump agent-standards"
 
 ## Scope
 
-The universal layer assumes only: git + Forgejo (`git.grey.ooo`, canonical) with `tea`, and
-`act`-reproducible CI defined under `.github/workflows/`. That's true for any Grey.ooo repo
-regardless of language. Anything more specific — Composer, `php bin/console`,
-PHPUnit/coverage gates, AssetMapper/Twig — belongs in the `languages/`/`frameworks/` layers
-above, imported only where it applies.
+The universal layer assumes only: git + Forgejo (`git.grey.ooo`, canonical) with `tea`,
+`act`-reproducible CI defined under `.github/workflows/`, and Docker available on the host for
+one-off tooling (see `docs/Topics/Tooling.md`). That's true for any Grey.ooo repo regardless of
+language. Anything more specific — Composer, `php bin/console`, PHPUnit/coverage gates,
+AssetMapper/Twig — belongs in the `languages/`/`frameworks/` layers above, imported only where
+it applies.

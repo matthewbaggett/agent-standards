@@ -101,20 +101,31 @@ here is expanded further down; this is the part worth having in front of you.
       default), or standing for the task because it's being worked in PR mode. See
       [Working agreement mode](#working-agreement-mode).
 
-There is no phpstan or php-cs-fixer in this project. The quality gate is the test suite at
-100% coverage plus the lints CI runs — all must pass:
+Run this project's quality gate — the test suite plus whatever lints CI runs — before
+committing. The concrete commands aren't fixed here: they're stated in the project's own root
+`CLAUDE.md` as a "Quality gate" table (or a link to `docs/Topics/Testing.md`/`CI.md`), per this
+repo's own [README.md, *Requirements on the consuming
+project*](../../README.md#requirements-on-the-consuming-project). `/vcs-check` reads that table
+and runs the whole gate at once.
+
+**Aspire to full coverage under whatever test runner the stack uses** — treat a coverage drop
+as a bug in the change, not a threshold to relax. PHP projects on this stack: ParaTest under a
+100% gate is the target, with a vendored gate script to enforce it — see
+[languages/php/CLAUDE.md](../../languages/php/CLAUDE.md#quality-gate-paratest--100-coverage).
+The worked example below is that PHP/Symfony shape. A project on a different stack states the
+equivalent commands in its own `CLAUDE.md` instead of following these literally.
 
 ```bash
-composer test:coverage                              # ParaTest + 100% coverage gate
+composer test:coverage                              # ParaTest + 100% coverage gate (PHP example)
 composer validate --strict --no-check-publish       # composer.json is well-formed
 php bin/console lint:yaml config --parse-tags        # YAML config parses
-php bin/console lint:twig templates                  # Twig templates parse
+php bin/console lint:twig templates                  # only if the project renders Twig
 actionlint                                          # the workflows themselves parse
 ```
 
-`composer test:coverage` runs the suite under coverage and fails if it drops below 100%
-(`bin/coverage-gate.php`). `composer test` is the faster no-coverage run for the inner loop.
-`/vcs-check` runs the whole gate at once and reports each result.
+`composer test:coverage` runs the suite under coverage and fails if it drops below the gate —
+`bin/coverage-gate.php`, vendored in this repo at `languages/php/bin/coverage-gate.php` rather
+than written per project. `composer test` is the faster no-coverage run for the inner loop.
 
 ### Scope the gate to the diff
 
@@ -128,7 +139,7 @@ hope**: a check may be dropped only when you can name the files it reads and sho
 |---|---|---|
 | `composer validate` | `composer.json`, `composer.lock` | either of those |
 | `lint:yaml config` | `config/**/*.{yaml,yml}` | any of them |
-| `lint:twig templates` | `templates/**/*.twig` | any of them |
+| `lint:twig templates` (only if the project renders Twig) | `templates/**/*.twig` | any of them |
 | `hadolint` | `**/Dockerfile*` | any of them |
 | `actionlint` | `.github/workflows/**` | any of them |
 | `composer test:coverage` | everything the app loads | anything outside docs (see below) |
@@ -626,9 +637,9 @@ Expectations:
     - [ ] Evidence attached to the PR **durably** (commit-pinned repo link or Forgejo
           attachment) — not only shown in chat
     - [ ] CI watched to green *and* mergeable (see below)
-- **CI must pass.** `.github/workflows/ci.yml` builds the production image, validates
-  `composer.json`, lints YAML and Twig, and runs `composer test:coverage` (100% gate) before
-  it will push an image or deploy. A red PR won't merge.
+- **CI must pass.** `.github/workflows/ci.yml` builds the production image and runs the
+  project's quality gate (see [Before you commit](#before-you-commit)) before it will push an
+  image or deploy. A red PR won't merge.
 - **`main` carries a branch protection rule that enforces this, not just the workflow's own
   gating.** Every repo on this working agreement gets a required-status-check rule on `main`
   naming its CI job(s), so Forgejo itself refuses the merge button on a red or still-running
@@ -702,8 +713,8 @@ request.
   branch-protection rule). All three must hold on the same commit before the branch leaves WIP
   — and since `main` can move while you wait on CI, re-check mergeable state after CI resolves,
   not only before.
-  - **Local:** `composer test:coverage` passes and the YAML/Twig/`composer validate`/
-    `actionlint` lints are clean (see [Before you commit](#before-you-commit)).
+  - **Local:** the project's quality gate passes in full — every check the diff earns (see
+    [Before you commit](#before-you-commit)).
   - **CI:** `.github/workflows/ci.yml` is green on the pushed commit. After pushing, check the
     run rather than assuming — `tea pulls <index> --fields state,ci` shows the PR's CI state
     (there is no built-in `--watch`; re-run it or watch the PR page). `/ci-local` reproduces
