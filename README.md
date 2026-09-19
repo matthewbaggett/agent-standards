@@ -37,7 +37,7 @@ not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conven
 | `tools/vale/` | Enforces `docs/Topics/ASD-STE100.md` with [Vale](https://vale.sh): `lint-ste100.php` and `lint-prose.sh` (both symlink into the project's `bin/`) and `vale.ini` (symlink into the project root as `.vale.ini`) — see [Vale-based ASD-STE100 linting](#vale-based-asd-ste100-linting-optional). `lint-ste100.php` checks tracked files (`--code` widens it to source-code comments). `lint-prose.sh` checks text that has no file yet, such as a draft issue body, a PR body, or a comment. A project symlinks all three and keeps its own copy of none of them. `styles/ASD-STE100/` holds the project's own words-to-avoid and no-semicolons rules. `styles/{Microsoft,Readability}/` are vendored, unmodified, MIT-licensed community packages, wired in as advisory-only extra coverage — read `lint-ste100.php`'s own docblock for why neither is a gate. Nothing under `styles/` needs copying or symlinking, because `vale.ini` points straight into this submodule. |
 | `.github/workflows/lint-prose.yml` | Reusable (`workflow_call`) wrapper around `bin/lint-ste100.php` — `mode: diff` (PR-scoped) or `mode: full` (whole tree, `--all --code`). A consuming project calls it instead of copying its steps — see [Vale-based ASD-STE100 linting](#vale-based-asd-ste100-linting-optional). |
 | `.github/workflows/lint-prose-full.yml` | Calls `lint-prose.yml` in `mode: full`, on push to `main` (plus `workflow_dispatch`) only — its own dedicated trigger, not a `pull_request`-gated job in `ci.yml`, so it never runs on a PR and nothing needs an `if:` to skip it. |
-| `.github/workflows/lint-tracker-prose.yml` | Runs `bin/lint-prose.sh` against a PR body or comment *after* it's posted (`pull_request_target`, `issue_comment`), and flags a blocking result with a reply comment. A reference implementation to copy, not a reusable workflow — needs its own `on:` triggers per repo, and a `FORGEJO_TOKEN` secret to post the flag comment. |
+| `.github/workflows/lint-tracker-prose.yml` | Runs `bin/lint-prose.sh` against a PR body or comment *after* it's posted (`pull_request_target`, `issue_comment`). Flags a blocking result with a reply comment. A reference implementation to copy, not a reusable workflow — needs its own `on:` triggers per repo, and a token secret with comment permission to post the flag comment. This repo uses the org-level `GREYOOO_WRITE_PAT`. A project without an equivalent org secret needs its own repo-level one — see the workflow's own header comment. |
 | `scripts/*.sh` | Small, single-purpose checks this repo's own CI runs against itself — see [This repo's own CI](#this-repos-own-ci-dogfooding) below. Each script is generic enough to copy into a consuming project's own pipeline, not agent-standards-specific. |
 | `.github/workflows/ci.yml`, `.github/actionlint.yaml` | This repo's own `act`-reproducible CI, described below. A reference pipeline to copy and adapt, not something a consuming project imports directly the way it imports `CLAUDE.md` or `commands/`. |
 | `hooks/stop-recap.sh` | `Stop` hook — enforces the "Answering style" section by blocking the first attempt to end a turn with an instruction to give a clean, concise recap. Fully generic; needs only `jq`. |
@@ -294,8 +294,10 @@ comment — the `file-an-issue` skill's Phase 4 is the worked example.
 same script against a PR body or comment Forgejo already has, on `pull_request_target` and
 `issue_comment`, and flags a blocking result with a reply comment. Copy that workflow (it is
 not a `workflow_call` — a webhook-triggered workflow needs its own `on:` block per repo) and
-add a `FORGEJO_TOKEN` repository secret. Without the secret it still lints in its own job log.
-It just can't post the flag comment — see that file's own comment for where to create one.
+point it at a token secret with comment permission — this repo already has one at the org
+level (`GREYOOO_WRITE_PAT`). A project without an equivalent needs its own repo-level secret
+instead. Without a working token it still lints in its own job log. It just can't post the
+flag comment — see that file's own comment for where to create one.
 
 | Job | Script | Input |
 |---|---|---|
