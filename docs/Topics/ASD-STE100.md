@@ -110,8 +110,12 @@ first (the working agreement already requires this, for the unrelated reason tha
 strings break on apostrophes and backticks) and check it with `bin/lint-ste100.php --file
 <path>` before handing it to `tea` — see that script's own `--file` usage note.
 
-**Doesn't apply to:** code, config values, file paths, command output, commit messages and PR
-titles (their own rules live in [VCS.md](VCS.md)), and a direct quote from an external source.
+**Doesn't apply to:** code itself, config values, file paths, command output, commit messages
+and PR titles (their own rules live in [VCS.md](VCS.md)), and a direct quote from an external
+source. A source-code *comment* is prose a person wrote, not code, so it's in scope, but only
+where a project opts in with `bin/lint-ste100.php --code` (or `.github/workflows/lint-prose.yml`'s
+`full` mode) — see that script's own docblock for why this is opt-in rather than folded into
+the default scope above.
 
 **New and edited prose follows these rules now.** A full rewrite of existing docs isn't
 required today. Clean up old prose when you touch it anyway — a normal edit, or an

@@ -18,6 +18,10 @@ declare(strict_types=1);
  * packages, Microsoft and Readability, as advisory-only extra coverage — see the "Blocking vs
  * advisory" section below for why they never fail the build.
  *
+ * `--code` widens that scope to source-code comments (see its own usage note below) — opt-in,
+ * because a repo that has not read its comments against ASD-STE100 before should not have them
+ * suddenly gate CI the first time someone adds `--code` to a diff-scoped run elsewhere.
+ *
  * The word matching itself is Vale (github.com/errata-ai/vale), not a hand-rolled regex,
  * configured by the shared .vale.ini, with the actual rules in tools/vale/styles/ASD-STE100/.
  * Vale is Markdown-aware on its own: fenced code, inline code spans, link destinations, and —
@@ -64,13 +68,24 @@ declare(strict_types=1);
  * either package as a gate would enforce a style the project never chose.
  *
  * Usage:
- *   bin/lint-ste100.php [--base <ref>] [--all] [--file <path>]
+ *   bin/lint-ste100.php [--base <ref>] [--all] [--file <path>] [--code] [--annotate]
  *
  *   --base <ref>   Diff against this git ref; check only lines added since it.
  *                  Default: origin/main (falls back to main).
  *   --all          Whole-tree: check every line of every in-scope file, regardless of history.
  *   --file <path>  Check this one file in full, in or out of the repo's own scope — for a
  *                  scratch file a skill drafted (an issue/PR/comment body) before submitting it.
+ *   --code         Widen scope to source-code comments too (`.vale.ini`'s code-extension
+ *                  section — php/sh/js/mjs/cjs/ts/go/py/rb by default), on top of whichever of
+ *                  --base/--all is in effect. Tracked files are found with `git ls-files`, so
+ *                  this respects .gitignore the same way the rest of the repo does. Off by
+ *                  default: ASD-STE100.md's own "Scope" section names docs/CLAUDE.md/README/
+ *                  skills/commands as what this standard covers day to day, and most repos'
+ *                  source comments were never written to it — this flag is for a repo that
+ *                  has opted in, not a silent scope change for everyone already using --all.
+ *   --annotate     Also print each blocking violation as a `::error file=…,line=…::…` line
+ *                  (the GitHub/Forgejo Actions workflow-command format), so it surfaces as an
+ *                  inline annotation on the file instead of only in the raw job log.
  *
  * Exit 0 = no ASD-STE100 violation (Microsoft/Readability notes, if any, are advisory only);
  * 1 = at least one ASD-STE100 violation; 2 = could not perform the check.
@@ -191,6 +206,45 @@ function everyInScopeFile(string $root): array
 }
 
 /**
+ * The extensions `--code` widens scope to, in sync with `.vale.ini`'s
+ * `[*.{php,sh,js,mjs,cjs,ts,go,py,rb}]` section — Vale only extracts comments for a file whose
+ * extension has a matching section there, so adding one to this list without the other either
+ * lints nothing (missing from `.vale.ini`) or walks files Vale silently skips (missing here).
+ *
+ * @return list<string>
+ */
+function codeExtensions(): array
+{
+    return ['php', 'sh', 'js', 'mjs', 'cjs', 'ts', 'go', 'py', 'rb'];
+}
+
+/** Whether $path's extension is one `--code` covers. */
+function codeInScope(string $path): bool
+{
+    $ext = pathinfo($path, PATHINFO_EXTENSION);
+
+    return \in_array($ext, codeExtensions(), true);
+}
+
+/**
+ * Every git-tracked file matching `codeExtensions()`, for `--all --code`. `git ls-files`
+ * rather than a directory walk, so this respects .gitignore (vendor/, node_modules/, a build
+ * output directory) the same way every other check in this repo does, instead of re-deriving
+ * its own exclude list.
+ *
+ * @return list<string>
+ */
+function everyCodeFile(string $root): array
+{
+    $patterns = array_map(static fn (string $ext): string => "*.{$ext}", codeExtensions());
+    $output = ste100Run(array_merge(['git', '-C', $root, 'ls-files', '--'], $patterns));
+    $files = array_values(array_filter(explode("\n", trim($output)), static fn (string $p): bool => '' !== $p));
+    sort($files);
+
+    return $files;
+}
+
+/**
  * Line numbers (1-indexed, in the new file) added by $base...HEAD for $path. `-U0` reports only
  * changed lines, none of context, so every `+` line advances the running new-file line counter
  * that each `@@ -a,b +c,d @@` hunk header seeds, and every `-` line is skipped without advancing
@@ -290,6 +344,8 @@ chdir($root);
 $mode = 'diff';
 $explicitBase = null;
 $explicitFile = null;
+$code = false;
+$annotate = false;
 
 $args = $_SERVER['argv'];
 array_shift($args);
@@ -307,6 +363,10 @@ while ([] !== $args) {
         $explicitBase = array_shift($args);
     } elseif (str_starts_with($arg, '--base=')) {
         $explicitBase = substr($arg, \strlen('--base='));
+    } elseif ('--code' === $arg) {
+        $code = true;
+    } elseif ('--annotate' === $arg) {
+        $annotate = true;
     } else {
         fwrite(STDERR, "lint-ste100: unknown argument '{$arg}'\n");
 
@@ -319,9 +379,17 @@ $byFile = [];
 $filesChecked = 0;
 
 if ('all' === $mode) {
-    echo "lint-ste100: whole-tree audit (docs/**/*.md, CLAUDE.md, README.md, skills/*/SKILL.md, commands/*.md)\n";
-
     $files = everyInScopeFile($root);
+    $scopeMsg = 'docs/**/*.md, CLAUDE.md, README.md, skills/*/SKILL.md, commands/*.md';
+    if ($code) {
+        $files = array_merge($files, everyCodeFile($root));
+        $scopeMsg .= ', plus source-code comments (' . implode(', ', array_map(
+            static fn (string $ext): string => "*.{$ext}",
+            codeExtensions(),
+        )) . ')';
+    }
+    echo "lint-ste100: whole-tree audit ({$scopeMsg})\n";
+
     $filesChecked = \count($files);
     $byFile = array_filter(runVale($root, $files), static fn (array $items): bool => [] !== $items);
 } elseif ('file' === $mode) {
@@ -352,10 +420,14 @@ if ('all' === $mode) {
         exit(2);
     }
 
-    echo "lint-ste100: diff-scoped against {$base} (checking only prose this change adds)\n";
+    $scopeNote = $code ? ' (docs plus source-code comments)' : '';
+    echo "lint-ste100: diff-scoped against {$base}{$scopeNote} (checking only prose this change adds)\n";
 
     $changed = explode("\n", trim(ste100Run(['git', 'diff', '--name-only', '--diff-filter=AM', "{$base}...HEAD"])));
-    $changed = array_values(array_filter($changed, static fn (string $p): bool => '' !== $p && inScope($p)));
+    $changed = array_values(array_filter(
+        $changed,
+        static fn (string $p): bool => '' !== $p && (inScope($p) || ($code && codeInScope($p))),
+    ));
 
     /** @var array<string, array<int, true>> $addedByPath */
     $addedByPath = [];
@@ -397,6 +469,15 @@ foreach ($byFile as $path => $items) {
         $snippet = trim($lines[$it['Line'] - 1] ?? '');
         $tag = $isBlocking($it) ? '' : ' [advisory — does not fail the build]';
         fwrite(STDOUT, sprintf("%s:%d: %s%s\n  %s\n\n", $path, $it['Line'], $it['Message'], $tag, $snippet));
+
+        // GitHub/Forgejo Actions workflow-command syntax: a `::error file=…,line=…::…` line
+        // makes the runner attach this as an inline annotation on the file, not just a line
+        // buried in the job log — `--annotate` is the "fail noisily" mode a CI job opts into,
+        // left off by default since it's meaningless noise outside a workflow's own log parser.
+        if ($annotate && $isBlocking($it)) {
+            $annotationMessage = str_replace(["\r", "\n", '%'], ['', ' ', '%25'], $it['Message']);
+            fwrite(STDOUT, sprintf("::error file=%s,line=%d::%s\n", $path, $it['Line'], $annotationMessage));
+        }
     }
 }
 
