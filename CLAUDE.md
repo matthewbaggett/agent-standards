@@ -19,7 +19,7 @@
 > reading this file through a consuming project's `@`-import), it runs in PR mode for its own
 > commits, pushes, and PR.** An importing project's mode is whatever *its own* `CLAUDE.md`
 > declares — this file carries no mode with it into that context.
-
+>
 > **Prefer `docker run` for one-off tooling over local installs**, and never extend a
 > project's own `docker-compose.yml` just to get a tool. See [Tooling.md](docs/Topics/Tooling.md).
 
