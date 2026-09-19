@@ -12,8 +12,8 @@ on the host, or via `docker compose exec <service> ...`) — are documented in t
 root `CLAUDE.md`, usually as a "Quality gate" table or a link to a `docs/Topics/Testing.md` /
 `CI.md`. Read that and run the checks it lists, in whatever execution context the project's
 Environment section specifies (host shell vs. inside a container). Don't stop at the first
-failure — run everything you decided to run, so the user sees every problem at once;
-independent checks can usually run in parallel.
+failure — run everything you decided to run, so the user sees every problem at once.
+Independent checks can usually run in parallel.
 
 **Scope the gate to the diff** per
 [VCS.md](docs/Topics/VCS.md#scope-the-gate-to-the-diff). Take

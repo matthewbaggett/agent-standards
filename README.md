@@ -28,7 +28,7 @@ not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conven
 | `docs/Topics/VCS.md` | Full git/VCS working agreement (branching, commits, PRs, CI, WIP rules). `@`-import from a project's own `docs/Topics/VCS.md` reference, or point straight at this copy. |
 | `docs/Topics/ASD-STE100.md` | ASD-STE100 Simplified Technical English rules for `CLAUDE.md`/`docs/**` prose — writing rules, a word-substitution table, worked examples. Required by the root `CLAUDE.md`'s "Documentation style" section, not optional like the two rows below. |
 | `docs/Topics/Documentation-Conventions.md` | The `docs/Topics/` + `Errata.md` + `Plans/` + `Issues/` documentation structure. **Optional** — only adopt if the project actually organises docs this way. |
-| `docs/Topics/Claude-in-CI.md` | Principles for running Claude headlessly and unattended inside a CI pipeline (kill switches, credential scoping, evidence verification, fail-closed trust gates, harness testing). **Optional** — only relevant if the project is building or running that kind of automation; interactive Claude Code use needs none of it. |
+| `docs/Topics/Claude-in-CI.md` | Principles for running Claude headlessly and unattended inside a CI pipeline (kill switches, credential scoping, evidence verification, fail-closed trust gates, harness testing). **Optional** — only relevant if the project is building or running that kind of automation. Interactive Claude Code use needs none of it. |
 | `docs/Topics/Tooling.md` | Prefer `docker run` for one-off tooling over local installs. Never extend a project's own `docker-compose.yml` just to get a tool. `@`-import from a project's own `docs/Topics/Tooling.md` reference, or point straight at this copy. |
 | `commands/audit-docs.md` | `/audit-docs` — checks docs against the codebase for drift. Fully generic. |
 | `commands/vcs-check.md` | `/vcs-check` — checks branch naming, then runs whatever quality gate the *consuming project's own* `CLAUDE.md` documents. Generic by design — see [Requirements on the consuming project](#requirements-on-the-consuming-project). |
@@ -40,9 +40,9 @@ not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conven
 | `.github/workflows/lint-tracker-prose.yml` | Runs `bin/lint-prose.sh` against a PR body or comment *after* it's posted (`pull_request_target`, `issue_comment`), and flags a blocking result with a reply comment. A reference implementation to copy, not a reusable workflow — needs its own `on:` triggers per repo, and a `FORGEJO_TOKEN` secret to post the flag comment. |
 | `scripts/*.sh` | Small, single-purpose checks this repo's own CI runs against itself — see [This repo's own CI](#this-repos-own-ci-dogfooding) below. Each script is generic enough to copy into a consuming project's own pipeline, not agent-standards-specific. |
 | `.github/workflows/ci.yml`, `.github/actionlint.yaml` | This repo's own `act`-reproducible CI, described below. A reference pipeline to copy and adapt, not something a consuming project imports directly the way it imports `CLAUDE.md` or `commands/`. |
-| `hooks/stop-recap.sh` | `Stop` hook — enforces the "Answering style" section by blocking the first attempt to end a turn with an instruction to give a clean, concise recap. Fully generic; needs only `jq`. |
-| `hooks/check-wiring.sh` | `SessionStart` hook — checks that this submodule is populated and that the project's symlinks into it resolve, because an empty submodule breaks both silently. **Copy it into the project, do not symlink it** — see [Session-start wiring check](#session-start-wiring-check-recommended). Fully generic; no dependencies. |
-| `hooks/check-workroot-branch.sh` | `SessionStart` hook — warns when the main checkout (not a worktree) has drifted off its default branch, because every `git worktree add` in the project forks from whatever that checkout currently has checked out. Symlink it — see [Session-start workroot-branch check](#session-start-workroot-branch-check-recommended). Fully generic; no dependencies. |
+| `hooks/stop-recap.sh` | `Stop` hook — enforces the "Answering style" section by blocking the first attempt to end a turn with an instruction to give a clean, concise recap. Fully generic. Needs only `jq`. |
+| `hooks/check-wiring.sh` | `SessionStart` hook — checks that this submodule is populated and that the project's symlinks into it resolve, because an empty submodule breaks both silently. **Copy it into the project, do not symlink it** — see [Session-start wiring check](#session-start-wiring-check-recommended). Fully generic. No dependencies. |
+| `hooks/check-workroot-branch.sh` | `SessionStart` hook — warns when the main checkout (not a worktree) has drifted off its default branch, because every `git worktree add` in the project forks from whatever that checkout currently has checked out. Symlink it — see [Session-start workroot-branch check](#session-start-workroot-branch-check-recommended). Fully generic. No dependencies. |
 | `skills/*/SKILL.md` | Seven skills, five Forgejo-tracker skills extracted from `someones.computer` plus `self-check` and `weekly-qc` — see [Skills](#skills) below for what each does and what it needs. `port-to-sw-agents` is the one exception: it stays here, see [Maintaining this repo](#maintaining-this-repo). |
 | `languages/php/CLAUDE.md` | PHP-specific gotchas plus the ParaTest/100%-coverage quality-gate convention. Also the shared `matthewbaggett/php*` base image's prod-tuned opcache footgun, confirmed independently in all three source repos. |
 | `languages/php/bin/coverage-gate.php` | Vendored coverage gate: reads a PHPUnit/ParaTest Clover XML report and fails below a threshold (100% by default). Symlink it into a consuming project's `bin/`, same pattern as the slash commands. |
@@ -103,7 +103,7 @@ flowchart LR
 Solid arrows are an actual invocation (one skill's own steps say "run `/other-skill`"). Dashed
 arrows are a weaker relationship — `/loop` re-firing `triage-loop` on a timer, and `issue-triage`
 leaving open questions in an issue body that `ask-me-questions` later picks up, not a call.
-Double-bordered boxes are the three internal helpers above; the rest are the five in the table.
+Double-bordered boxes are the three internal helpers above. The rest are the five in the table.
 `ask-me-questions` and `all-good` are always leaves — nothing they do invokes another skill in
 this set.
 
@@ -155,10 +155,10 @@ doc-paths check apply to any project with `skills/`, `commands/`, or `docs/Topic
 ### Requirements on the consuming project
 
 `vcs-check` and `ci-local` don't hardcode tool invocations — projects differ (host `composer`
-vs. `docker compose exec <service> ...`; PHPUnit-only vs. PHPUnit+PHPStan+php-cs-fixer). Instead
+vs. `docker compose exec <service> ...`, PHPUnit-only vs. PHPUnit+PHPStan+php-cs-fixer). Instead
 they read the consuming project's own root `CLAUDE.md` for a "Quality gate" table (or
 equivalent — a link to `docs/Topics/Testing.md`/`CI.md`) that names the concrete checks and how
-to run them. Keep that table accurate locally; these commands are only as good as it is.
+to run them. Keep that table accurate locally. These commands are only as good as it is.
 `resolve-pr-conflicts` and `issue-triage` read the same table to prove a merge or a started
 group — one table, several consumers.
 
@@ -374,7 +374,7 @@ ln -s ../agent-standards/hooks/check-workroot-branch.sh check-workroot-branch.sh
 
 **Skills (optional, pick per project):** symlink the *directory*, not just `SKILL.md` — Claude
 Code discovers a skill by its containing folder. Only symlink the ones whose "Needs" column
-(above) actually matches this project; symlinking one that doesn't fit costs nothing to try but
+(above) actually matches this project. Symlinking one that doesn't fit costs nothing to try but
 won't do anything useful:
 
 ```bash

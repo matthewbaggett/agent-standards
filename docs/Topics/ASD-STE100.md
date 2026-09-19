@@ -68,20 +68,20 @@ This is a short list of common cases, not the full dictionary. Check
 
 | Avoid | Use instead | Why |
 |---|---|---|
-| however | but | Two words for the same job. Use the shorter one. |
-| utilize | use | Same meaning, plainer word. |
-| in order to | to | "In order to" adds three words that carry no extra meaning. |
-| prior to | before | Plainer word, same meaning. |
-| subsequent to | after | Plainer word, same meaning. |
-| approximately | about | Plainer word, same meaning. |
-| sufficient | enough | Plainer word, same meaning. |
-| commence | start / begin | Plainer word, same meaning. |
-| terminate | stop / end | Plainer word, same meaning. |
-| ensure | make sure | Plainer phrase, same meaning. |
-| obtain | get | Plainer word, same meaning. |
-| purchase | buy | Plainer word, same meaning. |
-| and/or | "and", or "or" — pick the one you mean | "And/or" hides two different instructions in one sentence. That breaks the "one instruction per sentence" rule. |
-| since (to mean "because") | because | "Since" already carries a time meaning ("since Tuesday"). Reusing it for cause brings back the ambiguity the dictionary exists to remove. |
+| `however` | `but` | Two words for the same job. Use the shorter one. |
+| `utilize` | `use` | Same meaning, plainer word. |
+| `in order to` | `to` | "`In order to`" adds three words that carry no extra meaning. |
+| `prior to` | `before` | Plainer word, same meaning. |
+| `subsequent to` | `after` | Plainer word, same meaning. |
+| `approximately` | `about` | Plainer word, same meaning. |
+| `sufficient` | `enough` | Plainer word, same meaning. |
+| `commence` | `start` / `begin` | Plainer word, same meaning. |
+| `terminate` | `stop` / `end` | Plainer word, same meaning. |
+| `ensure` | `make sure` | Plainer phrase, same meaning. |
+| `obtain` | `get` | Plainer word, same meaning. |
+| `purchase` | `buy` | Plainer word, same meaning. |
+| `and/or` | "and", or "or" — pick the one you mean | Hides two different instructions in one sentence. That breaks the "one instruction per sentence" rule. |
+| `since` (to mean "because") | `because` | "Since" already carries a time meaning ("since Tuesday"). Reusing it for cause brings back the ambiguity the dictionary exists to remove. |
 
 ## Before and after
 
