@@ -112,7 +112,7 @@ and runs the whole gate at once.
 as a bug in the change, not a threshold to relax. PHP projects on this stack: ParaTest under a
 100% gate is the target, with a vendored gate script to enforce it — see
 [languages/php/CLAUDE.md](../../languages/php/CLAUDE.md#quality-gate-paratest--100-coverage).
-The worked example below is that PHP/Symfony shape; a project on a different stack states the
+The worked example below is that PHP/Symfony shape. A project on a different stack states the
 equivalent commands in its own `CLAUDE.md` instead of following these literally.
 
 ```bash
