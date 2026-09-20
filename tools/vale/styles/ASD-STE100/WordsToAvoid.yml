@@ -1,0 +1,21 @@
+extends: substitution
+# Vale's own %s ordering for `substitution` is (replacement, match) — the reverse of what reads
+# naturally here — so this uses Go fmt's explicit argument indices to print match-then-suggestion.
+message: "ASD-STE100 avoids '%[2]s' — use %[1]s instead"
+level: error
+ignorecase: true
+action:
+  name: replace
+swap:
+  utiliz(e|es|ed|ing|ation): use
+  utilis(e|es|ed|ing|ation): use
+  in order to: to
+  prior to: before
+  subsequent to: after
+  approximately: about
+  sufficient(ly)?: enough
+  commenc(e|es|ed|ing|ement): start/begin
+  ensur(e|es|ed|ing): make sure
+  obtain(s|ed|ing)?: get
+  purchas(e|es|ed|ing): buy
+  and/or: '"and", or "or" — pick the one you mean'

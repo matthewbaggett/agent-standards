@@ -2,20 +2,24 @@
 
 How this project's docs are organised, so both humans and agents know where a given fact
 should live and where to look for it. Optional to adopt — import it only if the project
-actually structures its docs this way; it assumes a `docs/Topics/` directory exists.
+actually structures its docs this way. It assumes a `docs/Topics/` directory exists.
+
+This file covers *where* a fact lives. For *how the prose itself should read*, see
+[ASD-STE100.md](ASD-STE100.md) — that one applies everywhere, not just to projects using this
+structure.
 
 ## Root `CLAUDE.md` is an index, not the source
 
 **Before working on any topic, read the relevant file in `docs/Topics/`.** The root
 `CLAUDE.md` is a quick-reference and index only — it links to the authoritative doc for each
 area rather than duplicating it. When a fact in `CLAUDE.md` and a `docs/Topics/*.md` file
-disagree, the Topics file wins; update `CLAUDE.md`'s summary to match.
+disagree, the Topics file wins. Update `CLAUDE.md`'s summary to match.
 
 ## `docs/Topics/*.md` — one authoritative file per area
 
 Each file owns one area (e.g. `Testing.md`, `VCS.md`, `Networking.md`, `Auth.md`) and is the
 durable place to record something learned about that area. Update the relevant topic file when
-you learn something that will matter again; don't let durable facts accumulate only in chat or
+you learn something that will matter again. Don't let durable facts accumulate only in chat or
 in a one-off PR description.
 
 ## `docs/Topics/Errata.md` — known quirks and broken things
@@ -37,4 +41,4 @@ by `Proposal`.
 
 Investigations into a specific, non-obvious problem — more detail than an `Errata.md` line
 warrants. Header convention: `**Scope:**` and `**Last updated:**`. Link the short version from
-`Errata.md`; keep the deep dive here so `Errata.md` stays a scannable index.
+`Errata.md`. Keep the deep dive here so `Errata.md` stays a scannable index.

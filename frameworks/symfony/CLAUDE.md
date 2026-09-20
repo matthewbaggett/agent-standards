@@ -5,6 +5,22 @@
   a project-specific architectural choice belongs in that project's own docs/Topics/, not here.
 -->
 
+Starting a new Symfony app on this tooling? See
+[Bootstrap-Checklist.md](docs/Bootstrap-Checklist.md) — the running list of infra/tooling
+decisions (base image, `sc` deploy, `.claude/launch.json` local dev, `mise` pins, the quality
+gate shape) that keep a new project coherent with the others instead of reconciled later.
+
+## Quality gate: config and template lints
+
+Symfony projects add `php bin/console lint:yaml config --parse-tags` to their quality gate to
+catch malformed YAML — every Symfony console has this, so it applies unconditionally to any
+project on this framework.
+
+**Only add `php bin/console lint:twig templates` if the project actually renders Twig.** Not
+every Symfony project does — an API-only project (API Platform, a JSON:API backend) may have
+no `templates/` directory at all, and the command has nothing to check. Gate it on the
+project's own shape, not on Symfony alone.
+
 ## API Platform: `routes.yaml` prefixes don't apply to it
 
 A `prefix:` set on a `routes.yaml` import only affects routes loaded through that mechanism —
@@ -15,3 +31,24 @@ module name), an ApiPlatform resource must embed that prefix directly in its own
 (`Shapeways\Deprecated\*Service` modules, each with its own `/api/<module>` prefix baked into
 every operation's `uriTemplate`) — worth checking for the same shape wherever a project mixes
 plain-`#[Route]` controllers and ApiPlatform resources under a shared prefix convention.
+
+## The Symfony Web Debug Toolbar breaks full-page screenshots
+
+The dev-environment toolbar (`web_profiler` bundle) is `position: fixed` to the viewport
+bottom. A Playwright `page.screenshot({ fullPage: true })` composites the whole scrollable
+page into one image, but does not re-pin fixed-position elements to the bottom of that
+composed image — the toolbar renders at its position relative to the *initial* viewport
+instead, so it shows up floating mid-page in anything taller than one screen. Before a
+full-page shot on a dev-environment page, hide it or force it to the true bottom:
+
+The fixed wrapper is `<div class="sf-toolbar">` (the actual content lives in a child
+`#sfwdt<token>`, `token` being per-request — target the stable `.sf-toolbar` class, not that id):
+
+```js
+await page.addStyleTag({ content: '.sf-toolbar { display: none !important; }' });
+// or, to keep it visible at the bottom of the composed image:
+await page.addStyleTag({ content: '.sf-toolbar { position: absolute !important; bottom: 0; }' });
+```
+
+Confirmed on someones.computer (Symfony 8.1, `web_profiler` v8.1.4) — do this proactively for
+any full-page PR screenshot rather than waiting for a reviewer to point out the floating bar.

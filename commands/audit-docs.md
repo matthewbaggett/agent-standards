@@ -33,7 +33,7 @@ Cite `doc:line` for the claim and the `file:line` source of truth you checked it
 | **Env var names** (`DATABASE_URL`, `OAUTH_*`, `MAILER_DSN`, ...) | `grep` in `.env`, `.env.*`, `compose*.yaml`, and the code that reads them. |
 | **Config keys / values** (mcp, api_platform, security, twig) | Read the referenced `config/**/*.yaml` and confirm the key/value. |
 | **Routes & prefixes** (routes.yaml, ApiPlatform `uriTemplate`) | Read `config/routes.yaml`, `config/routes/*.yaml`, and the controllers/attributes. |
-| **Commands** (`composer test:coverage`, `php bin/console ...`, `./deploy.sh`, `act ...`) | The script/console command exists (`composer.json` scripts, `bin/console`); flags match. |
+| **Commands** (`composer test:coverage`, `php bin/console ...`, `./deploy.sh`, `act ...`) | The script/console command exists (`composer.json` scripts, `bin/console`). Flags match. |
 | **Docker / compose** (service `app`, port `7500`, image tags) | Read `compose.yaml`, `compose.*.yaml`, `Dockerfile`. |
 | **CI pipeline** (build → validate → lint yaml/twig → test:coverage → push → deploy) | Match `.github/workflows/ci.yml`. |
 | **Cross-doc links** (`[...](...)`, anchors) | The target file/anchor exists. |

@@ -1,0 +1,152 @@
+<svg viewBox="0 0 1000 1080" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+  <style>
+    .box-title { font-size: 14px; font-weight: 600; }
+    .box-sub { font-size: 11.5px; }
+    .decision-title { font-size: 13.5px; font-weight: 600; }
+    .edge { fill: none; stroke: #94a3b8; stroke-width: 2; marker-end: url(#a4); }
+    .edge-label { font-size: 12px; font-weight: 700; fill: #cbd5e1; }
+    .edge-label-bg { fill: #0f172a; }
+    .diagram-title { font-size: 22px; font-weight: 700; fill: #f1f5f9; }
+    .diagram-sub { font-size: 13px; fill: #94a3b8; }
+  </style>
+
+  <rect x="0" y="0" width="1000" height="1080" fill="#0f172a"/>
+  <text x="500" y="34" text-anchor="middle" class="diagram-title">Phase 1 — Assess, in detail</text>
+  <text x="500" y="54" text-anchor="middle" class="diagram-sub">/triage-loop — enough steps to run by hand; feeds Phase 2 (Count beds)</text>
+
+  <!-- 1. Pull the tracker -->
+  <rect x="130" y="80" width="360" height="50" rx="20" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+  <text x="310" y="99" text-anchor="middle" class="box-title" fill="#e2e8f0">Pull the tracker</text>
+  <text x="310" y="116" text-anchor="middle" class="box-sub" fill="#cbd5e1">issues (open + closed), PRs + mergeability, milestones</text>
+
+  <!-- 2. per-issue subprocess (double border = loop) -->
+  <rect x="130" y="158" width="360" height="52" rx="10" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+  <rect x="136" y="164" width="348" height="40" rx="7" fill="none" stroke="#94a3b8" stroke-width="1.2"/>
+  <text x="310" y="188" text-anchor="middle" class="box-title" fill="#e2e8f0">For each issue: read the full</text>
+  <text x="310" y="203" text-anchor="middle" class="box-sub" fill="#cbd5e1">body and every comment</text>
+
+  <!-- 3. decision: cached verification current? -->
+  <rect x="130" y="240" width="360" height="70" rx="10" fill="#1e293b" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5,4"/>
+  <text x="310" y="269" text-anchor="middle" class="decision-title" fill="#e2e8f0">a current verification comment</text>
+  <text x="310" y="287" text-anchor="middle" class="decision-title" fill="#e2e8f0">already there? (commit is still HEAD's ancestor)</text>
+
+  <!-- trust-cache side box -->
+  <rect x="560" y="245" width="260" height="60" rx="10" fill="#0f2e1e" stroke="#4ade80" stroke-width="2"/>
+  <text x="690" y="270" text-anchor="middle" class="box-title" fill="#bbf7d0">Trust it — skip re-verifying</text>
+  <text x="690" y="288" text-anchor="middle" class="box-sub" fill="#86efac">this is the good outcome, not a shortcut</text>
+
+  <!-- 4. verify against code -->
+  <rect x="130" y="358" width="360" height="50" rx="10" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+  <text x="310" y="388" text-anchor="middle" class="box-title" fill="#e2e8f0">Verify against the code — grep, read, git log</text>
+
+  <!-- 5. decision: backlog large -->
+  <rect x="130" y="438" width="360" height="70" rx="10" fill="#1e293b" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5,4"/>
+  <text x="310" y="467" text-anchor="middle" class="decision-title" fill="#e2e8f0">tracker big enough that reading</text>
+  <text x="310" y="485" text-anchor="middle" class="decision-title" fill="#e2e8f0">every issue inline would blow the context?</text>
+
+  <!-- delegate side box -->
+  <rect x="560" y="428" width="260" height="90" rx="10" fill="#241b3a" stroke="#a78bfa" stroke-width="2"/>
+  <text x="690" y="452" text-anchor="middle" class="box-title" fill="#ddd6fe">Delegate to a research worker</text>
+  <text x="690" y="470" text-anchor="middle" class="box-sub" fill="#c4b5fd">general-purpose agent gathers +</text>
+  <text x="690" y="484" text-anchor="middle" class="box-sub" fill="#c4b5fd">verifies a batch, reports back a</text>
+  <text x="690" y="498" text-anchor="middle" class="box-sub" fill="#c4b5fd">structured table — not prose</text>
+
+  <!-- 6. classify -->
+  <rect x="130" y="556" width="360" height="60" rx="10" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+  <text x="310" y="574" text-anchor="middle" class="box-title" fill="#e2e8f0">Classify each issue</text>
+  <text x="310" y="591" text-anchor="middle" class="box-sub" fill="#cbd5e1" font-size="10.5">valid · stale premise · already fixed</text>
+  <text x="310" y="605" text-anchor="middle" class="box-sub" fill="#cbd5e1" font-size="10.5">needs-scoping · answered by an open PR</text>
+
+  <!-- 7. decision: code can't decide -->
+  <rect x="130" y="646" width="360" height="70" rx="10" fill="#1e293b" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5,4"/>
+  <text x="310" y="675" text-anchor="middle" class="decision-title" fill="#e2e8f0">something the code can't settle?</text>
+  <text x="310" y="693" text-anchor="middle" class="decision-title" fill="#e2e8f0">(intent, priority, still wanted)</text>
+
+  <!-- bank + ask side boxes -->
+  <rect x="560" y="616" width="260" height="46" rx="10" fill="#332008" stroke="#fb923c" stroke-width="2"/>
+  <text x="690" y="644" text-anchor="middle" class="box-title" fill="#fed7aa">Bank the question</text>
+
+  <rect x="560" y="678" width="260" height="76" rx="10" fill="#332008" stroke="#fb923c" stroke-width="2"/>
+  <text x="690" y="700" text-anchor="middle" class="box-title" fill="#fed7aa">At the phase boundary:</text>
+  <text x="690" y="716" text-anchor="middle" class="box-title" fill="#fed7aa">AskUserQuestion</text>
+  <text x="690" y="734" text-anchor="middle" class="box-sub" fill="#fdba74">batch ≤4, recommended option first —</text>
+  <text x="690" y="748" text-anchor="middle" class="box-sub" fill="#fdba74">never one popup per issue</text>
+
+  <!-- answered / declined split -->
+  <rect x="560" y="778" width="120" height="52" rx="10" fill="#0f2e1e" stroke="#4ade80" stroke-width="2"/>
+  <text x="620" y="799" text-anchor="middle" class="box-sub" fill="#bbf7d0" font-size="12">Answered</text>
+  <text x="620" y="815" text-anchor="middle" class="box-sub" fill="#86efac" font-size="10.5">record it, attributed</text>
+
+  <rect x="700" y="778" width="120" height="60" rx="10" fill="#2e1414" stroke="#f87171" stroke-width="2"/>
+  <text x="760" y="796" text-anchor="middle" class="box-sub" fill="#fecaca" font-size="12">Declined</text>
+  <text x="760" y="811" text-anchor="middle" class="box-sub" fill="#fca5a5" font-size="9.5">take the default,</text>
+  <text x="760" y="824" text-anchor="middle" class="box-sub" fill="#fca5a5" font-size="9.5">flag as assumption</text>
+
+  <!-- 8. write back -->
+  <rect x="130" y="866" width="360" height="60" rx="10" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+  <text x="310" y="890" text-anchor="middle" class="box-title" fill="#e2e8f0">Write back</text>
+  <text x="310" y="908" text-anchor="middle" class="box-sub" fill="#cbd5e1">close/comment corrections · file new issues · apply labels + milestones</text>
+
+  <!-- 9. order -->
+  <rect x="130" y="946" width="360" height="60" rx="10" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
+  <text x="310" y="970" text-anchor="middle" class="box-title" fill="#e2e8f0">Order into waves, then group</text>
+  <text x="310" y="988" text-anchor="middle" class="box-sub" fill="#cbd5e1">dependency/signal quality · shared files, prerequisite, same root cause</text>
+
+  <!-- exit -->
+  <rect x="180" y="1030" width="260" height="40" rx="20" fill="#0e2c33" stroke="#22d3ee" stroke-width="2"/>
+  <text x="310" y="1055" text-anchor="middle" class="box-title" fill="#a5f3fc">→ Phase 2: Count beds</text>
+
+  <!-- === spine arrows (the "no"/default continuation path) === -->
+  <path class="edge" d="M310,130 L310,156"/>
+  <path class="edge" d="M310,210 L310,238"/>
+  <path class="edge" d="M310,408 L310,436"/>
+  <path class="edge" d="M310,616 L310,644"/>
+  <path class="edge" d="M310,716 L310,864"/>
+  <path class="edge" d="M310,926 L310,944"/>
+  <path class="edge" d="M310,1006 L310,1028"/>
+
+  <rect class="edge-label-bg" x="290" y="220" width="30" height="16"/>
+  <text x="305" y="232" text-anchor="middle" class="edge-label">no</text>
+  <rect class="edge-label-bg" x="290" y="726" width="30" height="16"/>
+  <text x="305" y="738" text-anchor="middle" class="edge-label">no</text>
+
+  <!-- === decision 3: yes -> trust-cache; both outcomes reach Verify/Classify via a far-right return lane so nothing crosses the spine === -->
+  <path class="edge" d="M490,275 L558,275"/>
+  <rect class="edge-label-bg" x="500" y="255" width="30" height="16"/>
+  <text x="515" y="267" text-anchor="middle" class="edge-label">yes</text>
+  <path class="edge" d="M310,310 L310,356"/>
+  <!-- trust-cache return: right edge -> far-right lane -> into Classify's right edge -->
+  <path class="edge" d="M820,275 L900,275 L900,576 L492,576"/>
+
+  <!-- === decision 5: yes -> delegate; return joins Classify's right edge lower down === -->
+  <path class="edge" d="M490,473 L558,473"/>
+  <rect class="edge-label-bg" x="500" y="453" width="30" height="16"/>
+  <text x="515" y="465" text-anchor="middle" class="edge-label">yes</text>
+  <path class="edge" d="M310,508 L310,554"/>
+  <rect class="edge-label-bg" x="290" y="518" width="30" height="16"/>
+  <text x="305" y="530" text-anchor="middle" class="edge-label">no</text>
+  <path class="edge" d="M820,473 L940,473 L940,596 L492,596"/>
+
+  <!-- === decision 7: yes -> bank -> ask -> answered/declined; both rejoin Write back's right edge === -->
+  <path class="edge" d="M490,671 L558,639"/>
+  <rect class="edge-label-bg" x="500" y="646" width="30" height="16"/>
+  <text x="515" y="658" text-anchor="middle" class="edge-label">yes</text>
+  <path class="edge" d="M690,662 L690,676"/>
+  <path class="edge" d="M660,754 L620,776"/>
+  <path class="edge" d="M720,754 L760,776"/>
+  <rect class="edge-label-bg" x="595" y="758" width="65" height="16"/>
+  <text x="627" y="770" text-anchor="middle" class="edge-label" font-size="11">answered</text>
+  <rect class="edge-label-bg" x="726" y="758" width="60" height="16"/>
+  <text x="756" y="770" text-anchor="middle" class="edge-label" font-size="11">declined</text>
+
+  <!-- answered/declined return: far-right lane -> Write back's right edge, two lanes so they don't overlap -->
+  <path class="edge" d="M620,830 L620,890 L492,890"/>
+  <path class="edge" d="M760,838 L760,904 L492,904" stroke-dasharray="3,3"/>
+
+  <text x="20" y="1075" class="diagram-sub" font-size="11.5">Both outcomes write into the issue body — attributed to the user, or flagged as an assumption. Either way, Write back is where it lands.</text>
+</svg>

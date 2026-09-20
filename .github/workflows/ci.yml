@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  vale-ste100:
+    name: ASD-STE100 (Vale)
+    uses: ./.github/workflows/lint-prose.yml
+    with:
+      mode: diff
+      base: origin/main
+
+  markdownlint:
+    name: Markdown structure
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npx --yes markdownlint-cli2
+
+  shell-lint:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ludeeus/action-shellcheck@2.0.0
+        with:
+          scandir: "./hooks"
+      - uses: ludeeus/action-shellcheck@2.0.0
+        with:
+          scandir: "./scripts"
+      - uses: ludeeus/action-shellcheck@2.0.0
+        with:
+          scandir: "./tools"
+
+  actionlint:
+    name: actionlint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install actionlint + shellcheck
+        run: |
+          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
+          sudo apt-get update -y && sudo apt-get install -y shellcheck
+      - run: ./actionlint -color
+
+  frontmatter:
+    name: Skill/command frontmatter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/check-frontmatter.sh
+
+  doc-paths:
+    name: Doc link targets resolve
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/check-doc-paths.sh
+
+  commit-attribution:
+    name: No AI-attribution trailers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch main
+        run: git fetch --no-tags --prune origin +refs/heads/main:refs/remotes/origin/main
+      - run: ./scripts/check-commit-attribution.sh origin/main HEAD
+
+  submodule-pin-direction:
+    name: Submodule pins move forward
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - name: Fetch main
+        run: git fetch --no-tags --prune origin +refs/heads/main:refs/remotes/origin/main
+      - run: ./scripts/check-submodule-pin-direction.sh origin/main HEAD
+
+  secrets-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest \
+            detect --source=/repo --redact -v
