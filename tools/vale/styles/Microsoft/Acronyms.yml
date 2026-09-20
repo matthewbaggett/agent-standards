@@ -6,9 +6,12 @@ ignorecase: false
 # Ensures that the existence of 'first' implies the existence of 'second'.
 first: '\b([A-Z]{3,5})\b'
 second: '(?:\b[A-Z][a-z]+ )+\(([A-Z]{3,5})\)'
-# ... with the exception of these:
+# ... with the exception of these. ASD and MIT are this project's own additions (see
+# tools/vale/vale.ini's comment): Technical Names ASD-STE100.md's own scope carves out, not
+# part of the vendored default.
 exceptions:
   - API
+  - ASD
   - ASP
   - CLI
   - CPU
@@ -33,6 +36,7 @@ exceptions:
   - JSX
   - LESS
   - LLDB
+  - MIT
   - NET
   - NOTE
   - NVDA

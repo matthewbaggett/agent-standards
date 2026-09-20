@@ -35,7 +35,7 @@ not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conven
 | `commands/vcs-check.md` | `/vcs-check` — checks branch naming, then runs whatever quality gate the *consuming project's own* `CLAUDE.md` documents. Generic by design — see [Requirements on the consuming project](#requirements-on-the-consuming-project). |
 | `commands/ci-local.md` | `/ci-local` — reproduces the project's CI/CD pipeline locally via `act` (Forgejo Actions semantics, not GitHub's). Generic by design, same requirement. |
 | `commands/file-an-issue.md` | `/file-an-issue` — thin pointer to the `file-an-issue` skill, needed only because this project's client resolves typed `/name` invocations against `commands/`, not `skills/`. |
-| `tools/vale/` | Enforces `docs/Topics/ASD-STE100.md` with [Vale](https://vale.sh): `lint-prose-quality.php` and `lint-prose.sh` (both symlink into the project's `bin/`) and `vale.ini` (symlink into the project root as `.vale.ini`). See [Vale-based ASD-STE100 linting](#vale-based-asd-ste100-linting-optional). `lint-prose-quality.php` checks tracked files (`--code` widens it to source-code comments). `lint-prose.sh` checks text that has no file yet, such as a draft issue body, a PR body, or a comment. A project symlinks all three and keeps its own copy of none of them. `styles/ASD-STE100/` holds the project's own words-to-avoid and no-semicolons rules. `styles/{Microsoft,Readability}/` are vendored, unmodified, MIT-licensed community packages, wired in as extra coverage; every finding from them blocks the build, same as `Microsoft.Dashes` (banning the em/en dash): read `lint-prose-quality.php`'s own docblock and [Prose-Quality.md](docs/Topics/Prose-Quality.md) for why. Nothing under `styles/` needs copying or symlinking, because `vale.ini` points straight into this submodule. |
+| `tools/vale/` | Enforces the writing standard from [docs/Topics/ASD-STE100.md](docs/Topics/ASD-STE100.md) with [Vale](https://vale.sh): `lint-prose-quality.php` and `lint-prose.sh` (both symlink into the project's `bin/`) and `vale.ini` (symlink into the project root as `.vale.ini`). See [Vale-based ASD-STE100 linting](#vale-based-asd-ste100-linting-optional). `lint-prose-quality.php` checks tracked files (`--code` widens it to source-code comments). `lint-prose.sh` checks text that has no file yet, such as a draft issue body, a PR body, or a comment. A project symlinks all three and keeps its own copy of none of them. `styles/ASD-STE100/` holds the project's own words-to-avoid and no-semicolons rules. `styles/{Microsoft,Readability}/` vendor two unmodified, permissively licensed community packages, wired in as extra coverage. Every finding from them blocks the build, same as `Microsoft.Dashes` (which bans the em dash and the en dash). Read `lint-prose-quality.php`'s own docblock and [Prose-Quality.md](docs/Topics/Prose-Quality.md) for why. Nothing under `styles/` needs copying or symlinking, because `vale.ini` points straight into this submodule. |
 | `.github/workflows/lint-prose.yml` | Reusable (`workflow_call`) wrapper around `bin/lint-prose-quality.php`: `mode: diff` (PR-scoped) or `mode: full` (whole tree, `--all --code`). A consuming project calls it instead of copying its steps. See [Vale-based ASD-STE100 linting](#vale-based-asd-ste100-linting-optional). |
 | `.github/workflows/lint-prose-full.yml` | Calls `lint-prose.yml` in `mode: full`, on push to `main` (plus `workflow_dispatch`) only — its own dedicated trigger, not a `pull_request`-gated job in `ci.yml`, so it never runs on a PR and nothing needs an `if:` to skip it. |
 | `.github/workflows/lint-tracker-prose.yml` | Runs `bin/lint-prose.sh` against a PR body or comment *after* it's posted (`pull_request_target`, `issue_comment`). Flags a blocking result with a reply comment. A reference implementation to copy, not a reusable workflow — needs its own `on:` triggers per repo, and a token secret with comment permission to post the flag comment. This repo uses the org-level `GREYOOO_WRITE_PAT`. A project without an equivalent org secret needs its own repo-level one — see the workflow's own header comment. |
@@ -282,15 +282,15 @@ jobs:
       mode: diff
 ```
 
-Read `lint-prose-quality.php`'s own docblock before relying on it: it explains the diff-scoping, the
+Read `lint-prose-quality.php`'s own docblock before relying on it. It explains the diff-scoping, the
 `--code` opt-in for source-code comments, the zero-tolerance policy (every finding from the
-project's own style and the two vendored ones blocks), and why two entries from ASD-STE100.md's
+project's own style and the two vendored ones blocks), and why two entries from the standard's
 own word table aren't checked.
 
 `bin/lint-prose.sh` covers the other half: text that no file holds yet. It takes stdin, a file
 path, or an inline string, and it applies the same rules with the same zero-tolerance policy. A
-person or a skill calls it by hand before posting a draft issue body, PR body, or comment — the
-`file-an-issue` skill's Phase 4 is the worked example.
+person or a skill calls it by hand before posting a draft issue body, a PR body, or a comment.
+The `file-an-issue` skill's Phase 4 is the worked example.
 `.github/workflows/lint-tracker-prose.yml` is the second, after-the-fact check: it re-runs the
 same script against a PR body or comment Forgejo already has, on `pull_request_target` and
 `issue_comment`, and flags a blocking result with a reply comment. Copy that workflow (it is

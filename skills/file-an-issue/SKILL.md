@@ -166,10 +166,10 @@ EOF
 (The invocation above is the same in every project that has the symlink, because every project
 runs the same script.)
 
-- **Any finding stops the file — zero-tolerance, no advisory tier.** Rewrite the flagged
-  sentence and re-lint — don't file over a real violation. If `CLAUDE.md` already names a
-  deliberate house-style exception (spaced em dashes are the standing example in the repos
-  this skill was built against), say so once instead of rewriting around it.
+- **Any finding stops the file. Zero-tolerance, no advisory tier.** Rewrite the flagged
+  sentence and re-lint. Don't file over a real violation. If `CLAUDE.md` already names a
+  deliberate house-style exception (this skill's own source repos have a standing example:
+  spaced em dashes), say so once instead of rewriting around it.
 - **The script failing to run at all (missing a dependency, no such script) isn't a pass —
   it's the check not having run.** Say so, try to get it running (install the missing
   dependency), or tell the user the text was never linted before it was filed.
@@ -261,7 +261,7 @@ Lead with what actually happened, not the phases run to get there:
 1. **Filed** — the issue as a link, its title, and whether it carries a label.
 2. **Asked** — the questions from Phase 2 and what was answered, or "none — the report was
    already actionable" when Phase 2 asked nothing.
-3. **Linted** — clean, or what was fixed, or "nothing to run" if this project has no
+3. **Linted** — clean, or what got fixed, or "nothing to run" if this project has no
    untracked-prose check.
 4. **Notified** — the matched triage-loop session (link it) and that it was messaged
    index-and-title-only, **or** the new work chip's title, **or** that this project hasn't

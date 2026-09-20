@@ -37,7 +37,7 @@ runs. A clean run can still end in a conflicted PR."
 
 **After:** "The hook is fully generic. It needs only `jq`."
 
-This is enforced as `Microsoft.Dashes` and blocks the build like every other finding. See
+`Microsoft.Dashes` enforces this rule and blocks the build like every other finding. See
 [lint-prose-quality.php](../../tools/vale/lint-prose-quality.php)'s own docblock for the full
 zero-tolerance policy. It isn't an ASD-STE100 rule. The official standard has no opinion on
 dashes. It's this project's own addition, on top.
@@ -48,8 +48,8 @@ dashes. It's this project's own addition, on top.
 reads as insensitive or inconsiderate: race, gender, ableism, orientation. Every finding it
 reports blocks the build, same as every other check here. alex's general-purpose word list
 flags plenty of ordinary technical usage (`host`, `kill`, `master`) that isn't insensitive in
-context, so the rule IDs and the profanity source measured to be pure noise are dropped outright
-before they ever reach that point, rather than reported and left to a human's judgement. See the
+context. The rule IDs and the profanity source measured to be pure noise never reach that point:
+this script drops them outright instead of reporting them for a human to judge. See the
 script's own docblock for the measured false-positive rate behind that list.
 
 ## Backlog
