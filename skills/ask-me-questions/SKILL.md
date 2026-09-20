@@ -235,9 +235,9 @@ sentences. One fact per sentence. Plain, active verbs.
 php bin/lint-prose-quality.php --file "$SCRATCH/body-<idx>.md"    # or the project's own path to it
 ```
 
-Fix every blocking finding — a word from the avoid-list, or a semicolon. An advisory note is a
-judgement call, not a blocker. No linter wired up on this project? Read the file once against
-`docs/Topics/ASD-STE100.md`'s word table and "no semicolons" rule instead.
+Fix every finding it reports. Zero-tolerance, no advisory tier. If this project has no linter
+wired up, read the file once, using `docs/Topics/ASD-STE100.md`'s word table and "no
+semicolons" rule instead.
 
 Re-read each issue afterwards. `tea issues edit` prints the body, not the label set, so its
 output is not confirmation that a label came off.
