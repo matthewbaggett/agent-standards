@@ -12,22 +12,33 @@
 > **Prefer `docker run` for one-off tooling over local installs**, and never extend a
 > project's own `docker-compose.yml` just to get a tool. See [Tooling.md](docs/Topics/Tooling.md).
 
-## Answering style — clear, concise, short
+## Answering style — clear, concise, short, zero-tolerance
 
 Favour the shortest answer that fully addresses the question. Lead with the conclusion, drop
 preamble and filler, and stop once the point is made — no restating the question, no
 summarising what you just did. Prose over bullet-lists of self-evident steps; a direct
 sentence over a paragraph. Depth is fine when the task genuinely needs it, but default to
-brevity and let the user ask for more.
+brevity and let the user ask for more. **This is a hard requirement, not a preference:** before
+sending a response, check it against these rules and cut anything that fails — a padded
+preamble, a restated question, a trailing summary, bullets for self-evident steps — the same
+way you'd fix a failing test before calling a change done, not something to note and move past.
 
-## Documentation style — compact and information-dense
+## Documentation style — compact and information-dense, zero-tolerance
 
 The same preference applies to the docs themselves (`CLAUDE.md`, `docs/**`): information
 density beats prose volume. Reach for tables and lists wherever facts are enumerable
 (endpoints, env vars, commands, mappings). Cut filler and history that doesn't change what
 the reader does next; keep the *why* only where it prevents a repeat mistake. State exact
 paths, class names, and config values on purpose — keep claims concrete and verifiable, and
-update them when the code moves (see `/audit-docs`).
+update them when the code moves (see `/audit-docs`). **Zero-tolerance:** a doc edit that pads
+with filler, restates what the diff already shows, or leaves a fact stale is a failed edit —
+fix it before it lands, don't wave it through as a style nitpick.
+
+**A prose linter's own severity labels don't apply here.** If a project runs vale (or any
+similar prose linter) in CI, treat every finding it reports as fatal — fix it, don't file it —
+regardless of whether the tool itself calls it `suggestion`, `warning`, or `error`. A config
+that only fails the build on `error`-level alerts is a bug in that config: set
+`--minAlertLevel=suggestion` (or the project's equivalent) so any hit fails the run.
 
 ## Seeing changes through — don't stop at "looks done"
 
