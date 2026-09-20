@@ -17,18 +17,13 @@
 #   ./bin/lint-prose.sh "Fixes the thing, see #42"  # inline text
 #
 # Every line counts — there is no diff to scope against, since this prose has no git history.
-# Only ASD-STE100.* fails the exit code. Microsoft/Readability stay advisory, same split and
-# same reason as bin/lint-prose-quality.php (tuned to their own house style, not this project's).
+# Zero-tolerance: every Vale finding fails the exit code, ASD-STE100, Microsoft, and
+# Readability alike — same as bin/lint-prose-quality.php. Fix it, or have a specific, statable
+# reason it's a deliberate house-style choice (CLAUDE.md's ASD-STE100 section has the standing
+# example: this org's own spaced em dashes), before this text gets posted.
 #
-# "Advisory" describes the exit code, not the finding's worth: it means Vale won't block the
-# build over it, not that the finding is optional to read. Every advisory note printed here
-# needs one of two responses before this text gets posted — fix the prose, or have a specific,
-# statable reason it's a deliberate house-style choice (CLAUDE.md's ASD-STE100 section has the
-# standing example: this org's own spaced em dashes). Neither response is "skim past it."
-#
-# Exit 0 = clean, or advisory-only (read every note above before treating this as done).
-# Exit 1 = at least one ASD-STE100 violation. Exit 2 = could not run the check (vale/jq missing,
-# no input).
+# Exit 0 = clean. Exit 1 = at least one finding. Exit 2 = could not run the check (vale/jq
+# missing, no input).
 set -euo pipefail
 
 root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
@@ -74,30 +69,17 @@ findings="$(echo "$json" | jq -r --arg f "$tmp" '.[$f] // []')"
 total="$(echo "$findings" | jq 'length')"
 
 if [ "$total" = "0" ]; then
-    echo "lint-prose: clean — no ASD-STE100 word or semicolon issues, no advisory notes."
+    echo "lint-prose: clean — no findings."
     exit 0
 fi
 
-echo "$findings" | jq -r '
-  .[] |
-  (if (.Check | startswith("ASD-STE100.")) then "" else " [advisory — fix it, or state why not]" end) as $tag |
-  "line \(.Line): \(.Message)\($tag)\n  > \(.Match)\n"
-'
+echo "$findings" | jq -r '.[] | "line \(.Line): \(.Message)\n  > \(.Match)\n"'
 
-blocking="$(echo "$findings" | jq '[.[] | select(.Check | startswith("ASD-STE100."))] | length')"
-advisory=$((total - blocking))
-
-if [ "$blocking" != "0" ]; then
-    echo "lint-prose: $blocking ASD-STE100 violation(s), $advisory advisory note(s) above." >&2
-    # Named from the agent-standards repo root, because that is where this script lives. A
-    # consuming project reads the same file one level down, at
-    # .claude/agent-standards/docs/Topics/ASD-STE100.md.
-    echo "See docs/Topics/ASD-STE100.md in agent-standards — from a consuming project, that" >&2
-    echo "path is .claude/agent-standards/docs/Topics/ASD-STE100.md." >&2
-    exit 1
-fi
-
-echo "lint-prose: no blocking violations, but $advisory advisory note(s) above — fix each one"
-echo "before posting, or state the specific reason it's a deliberate choice. Not blocking is not"
-echo "the same as not read."
-exit 0
+echo "lint-prose: $total finding(s) above — every one blocks. Fix each one before posting, or" >&2
+echo "have a specific, statable reason it's a deliberate house-style choice." >&2
+# Named from the agent-standards repo root, because that is where this script lives. A
+# consuming project reads the same file one level down, at
+# .claude/agent-standards/docs/Topics/ASD-STE100.md.
+echo "See docs/Topics/ASD-STE100.md in agent-standards — from a consuming project, that" >&2
+echo "path is .claude/agent-standards/docs/Topics/ASD-STE100.md." >&2
+exit 1

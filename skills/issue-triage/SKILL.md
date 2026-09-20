@@ -725,9 +725,8 @@ ASD-STE100 linting*):
 php bin/lint-prose-quality.php --file "$SCRATCH/comment-17.md"    # or the project's own path to it
 ```
 
-Fix every blocking finding it reports — a word from the avoid-list, or a semicolon. An
-advisory note (from the vendored Microsoft/Readability styles) is a judgement call, not a
-blocker. No linter wired up on this project? Read the file once against
+Fix every finding it reports — zero-tolerance, no advisory tier, including the vendored
+Microsoft/Readability styles. No linter wired up on this project? Read the file once against
 `docs/Topics/ASD-STE100.md`'s word table and "no semicolons" rule before it ships.
 
 Issue-body shape when the analysis is partly inferred — the split is the point, so a reader

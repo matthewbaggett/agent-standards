@@ -15,17 +15,21 @@ declare(strict_types=1);
  * submodule): the "words to avoid" substitution table, and "no semicolons" — over
  * docs/**\/*.md, CLAUDE.md, README.md, skills/*\/SKILL.md and commands/*.md, the scope
  * ASD-STE100.md's own "Scope" section names. It also surfaces two vendored community Vale
- * packages, Microsoft and Readability, as advisory-only extra coverage, with one exception
- * promoted to blocking (`Microsoft.Dashes`, banning the em/en dash) — see the "Blocking vs
- * advisory" section below for why the rest stay advisory and that one doesn't.
+ * packages, Microsoft and Readability, as extra coverage.
  *
  * It also runs alex (github.com/get-alex/alex — retext-equality, retext-profanities) as a
- * third, advisory-only check for insensitive or inconsiderate language — race, gender,
- * ableism, orientation. Vale's own three styles cover word choice, sentence structure, and
- * readability. None of them read for bias. `--code` doesn't widen alex's scope: alex has no
- * per-language comment extractor the way Vale does, so running it over a whole source file
- * would read code syntax as prose. See ALEX_ALLOWED_RULE_IDS below for the false-positive
- * cost measured against this repo's own docs, and why every alex finding stays advisory.
+ * third check for insensitive or inconsiderate language — race, gender, ableism, orientation.
+ * Vale's own three styles cover word choice, sentence structure, and readability. None of them
+ * read for bias. `--code` doesn't widen alex's scope: alex has no per-language comment
+ * extractor the way Vale does, so running it over a whole source file would read code syntax as
+ * prose. See ALEX_ALLOWED_RULE_IDS below for the false-positive cost measured against this
+ * repo's own docs, and why those specific rule IDs and the profanity source are dropped
+ * outright rather than reported.
+ *
+ * Zero-tolerance: every reported finding — ASD-STE100, Microsoft, Readability, or alex — blocks
+ * the build. There is no advisory tier. A check that would only ever generate noise (measured,
+ * not guessed) is dropped outright instead — see alexDroppedSources() and
+ * alexAllowedRuleIds() — rather than reported and ignored.
  *
  * `--code` widens Vale's scope to source-code comments (see its own usage note below) —
  * opt-in, because a repo that has not read its comments against ASD-STE100 before should not
@@ -64,18 +68,9 @@ declare(strict_types=1);
  * `--file <path>` is a third mode, for a skill that drafts tracker prose (an issue body, a PR
  * body, a comment) into a scratch file before handing it to `tea`. That file is never part of
  * this repo's tracked tree, so it can't be reached by `--base`'s git diff or by `--all`'s
- * directory walk — `--file` checks exactly the one path given, in full, against the same
- * ASD-STE100 rules, and reports the same blocking/advisory split. A skill's own phase for
- * writing a body to a file gains one more step this way: write it, lint it with `--file`, fix
- * what's blocking, then pass it to `tea`.
- *
- * Blocking vs advisory: a `Check` beginning `ASD-STE100.`, or the single exception
- * `Microsoft.Dashes`, affects the exit code. Everything else from `Microsoft.*`/`Readability.*`
- * prints but never fails the build — the same "a hit is a lead a human confirms, not an
- * instruction" stance a project might already take for its own advisory-only checks. Both
- * packages are tuned to their own house style, not any one consuming project's, which is why
- * only one rule from either was promoted, on this project's own explicit choice to ban the
- * em/en dash outright, not on the packages' own authority.
+ * directory walk — `--file` checks exactly the one path given, in full, against the same rules.
+ * A skill's own phase for writing a body to a file gains one more step this way: write it, lint
+ * it with `--file`, fix every finding, then pass it to `tea`.
  *
  * Usage:
  *   bin/lint-prose-quality.php [--base <ref>] [--all] [--file <path>] [--code] [--annotate]
@@ -98,8 +93,8 @@ declare(strict_types=1);
  *                  (the GitHub/Forgejo Actions workflow-command format), so it surfaces as an
  *                  inline annotation on the file instead of only in the raw job log.
  *
- * Exit 0 = no ASD-STE100 violation (Microsoft/Readability/alex notes, if any, are advisory
- * only). Exit 1 = at least one ASD-STE100 violation. Exit 2 = could not perform the check.
+ * Exit 0 = no finding from ASD-STE100, Microsoft, Readability, or alex. Exit 1 = at least one
+ * finding — every finding this script reports blocks. Exit 2 = could not perform the check.
  */
 
 /**
@@ -425,9 +420,9 @@ function drainPipes(array $pipes): array
 /**
  * Runs alex over $files (relative to $root) and returns findings in the same shape runVale()
  * returns, so they merge into the same $byFile array. Every alex finding comes back as
- * `Check: "Alex.<ruleId>"` — never `ASD-STE100.*` — so $isBlocking below treats it as
- * advisory automatically, same tier as Microsoft/Readability, for the same reason (see this
- * file's own docblock and alexDroppedSources()/alexAllowedRuleIds() above).
+ * `Check: "Alex.<ruleId>"` and blocks the build like any other finding — see
+ * alexDroppedSources()/alexAllowedRuleIds() above for the noise this drops before it ever
+ * reaches that point.
  *
  * alex is optional, not a hard requirement like Vale: a project that has not yet run
  * `npm --prefix .../tools/alex ci` gets a note on STDERR and every other check still runs,
@@ -722,55 +717,36 @@ if ([] === $byFile) {
     exit(0);
 }
 
-$isBlocking = static fn (array $it): bool => str_starts_with($it['Check'], 'ASD-STE100.')
-    || 'Microsoft.Dashes' === $it['Check'];
-
-$blockingCount = 0;
-$advisoryCount = 0;
+// Zero-tolerance: every finding this script reports blocks the build. Nothing here is
+// advisory-only any more — a hit from ASD-STE100, the vendored Microsoft/Readability styles,
+// or alex is a violation to fix, not a note to read and weigh. (alexDroppedSources() and
+// alexAllowedRuleIds() still filter out zero-signal noise before a finding ever reaches this
+// point — that's not a blocking/advisory tier, it's not reporting the finding at all.)
+$violationCount = 0;
 fwrite(STDOUT, "\n");
 foreach ($byFile as $path => $items) {
     $readPath = str_starts_with($path, '/') ? $path : $root . '/' . $path;
     $lines = explode("\n", (string) file_get_contents($readPath));
     foreach ($items as $it) {
-        $isBlocking($it) ? ++$blockingCount : ++$advisoryCount;
+        ++$violationCount;
         $snippet = trim($lines[$it['Line'] - 1] ?? '');
-        $tag = $isBlocking($it) ? '' : ' [advisory — does not fail the build]';
-        fwrite(STDOUT, sprintf("%s:%d: %s%s\n  %s\n\n", $path, $it['Line'], $it['Message'], $tag, $snippet));
+        fwrite(STDOUT, sprintf("%s:%d: %s\n  %s\n\n", $path, $it['Line'], $it['Message'], $snippet));
 
         // GitHub/Forgejo Actions workflow-command syntax: a `::error file=…,line=…::…` line
         // makes the runner attach this as an inline annotation on the file, not just a line
         // buried in the job log — `--annotate` is the "fail noisily" mode a CI job opts into,
         // left off by default since it's meaningless noise outside a workflow's own log parser.
-        if ($annotate && $isBlocking($it)) {
+        if ($annotate) {
             $annotationMessage = str_replace(["\r", "\n", '%'], ['', ' ', '%25'], $it['Message']);
             fwrite(STDOUT, sprintf("::error file=%s,line=%d::%s\n", $path, $it['Line'], $annotationMessage));
         }
     }
 }
 
-if ($advisoryCount > 0) {
-    fwrite(STDOUT, <<<TEXT
-        {$advisoryCount} advisory note(s) above, from the vendored Microsoft/Readability styles and
-        from alex's inclusive-language check — never fail the build (see this script's own
-        docblock for why); read and use your judgement.
-
-        TEXT);
-}
-
-if (0 === $blockingCount) {
-    printf(
-        "lint-prose-quality: %d file(s) checked, no ASD-STE100 word or semicolon violations (%d advisory note(s) above).\n",
-        $filesChecked,
-        $advisoryCount,
-    );
-
-    exit(0);
-}
-
 fwrite(STDOUT, <<<TEXT
-    {$blockingCount} ASD-STE100 violation(s) across {$filesChecked} file(s) checked.
-    See .claude/agent-standards/docs/Topics/ASD-STE100.md — "Words to avoid, and a plain
-    replacement", and "No semicolons" in the core writing rules.
+    {$violationCount} prose violation(s) across {$filesChecked} file(s) checked (ASD-STE100,
+    Microsoft, Readability, and alex findings all block — see .claude/agent-standards/docs/Topics/ASD-STE100.md
+    and this script's own docblock).
 
     TEXT);
 
