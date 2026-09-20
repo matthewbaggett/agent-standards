@@ -722,20 +722,22 @@ Per round:
     open PRs were failing `CI / Test` *right now*, on their current heads, not stale and not
     fixed. **A quiet obs chart is not the same as a quiet ward.** Beds you admitted are not
     the whole PR queue, and this check covers PRs nobody has admitted a bed for at all.
-- **One failing job repeated across many unrelated PRs is a single root cause, not many
-  patients.** The same `CI / Test` (or `CI / Lint`) context failing on PRs that share no files
-  is the tell. Every branch cut since some point inherited one broken thing on `main` itself
-  (a PHPStan-proven-dead branch, an uncovered line the coverage gate now catches, a Rector
-  rule). Confirmed twice in one ward's history: #1729 (phpstan) and a coverage gap in
-  `AccessGateSettingsController.php` each explained most of the open queue's red state at
-  once. **Root-cause and fix it once, directly on `main` via its own small PR**, rather than
-  admitting a bed per affected PR. Every other PR clears for free the moment it merges `main`
-  back in. Read one full job log (`tea actions runs logs --job <id> <run-id>`) before assuming
-  two failing PRs share a cause. A shared context name is a strong hint, not proof.
-- **`mergeable: false` in the summary table is not evidence of a conflict on its own.** Check
-  `conflicted_files` via the API, and cross-check with `git merge-tree` (3a, above) before
-  reporting a PR as conflicted. A draft PR, or one waiting on a required review, reads
-  `mergeable: false` with `conflicted_files: null` and no real conflict at all.
+
+    **One failing job repeated across many unrelated PRs is a single root cause, not many
+    patients.** The same `CI / Test` (or `CI / Lint`) context failing on PRs that share no
+    files is the tell. Every branch cut since some point inherited one broken thing on `main`
+    itself (a PHPStan-proven-dead branch, an uncovered line the coverage gate now catches, a
+    Rector rule). Confirmed twice in one ward's history: #1729 (phpstan) and a coverage gap in
+    `AccessGateSettingsController.php` each explained most of the open queue's red state at
+    once. **Root-cause and fix it once, directly on `main` via its own small PR**, rather than
+    admitting a bed per affected PR. Every other PR clears for free the moment it merges
+    `main` back in. Read one full job log (`tea actions runs logs --job <id> <run-id>`) before
+    assuming two failing PRs share a cause. A shared context name is a strong hint, not proof.
+
+    **`mergeable: false` in the summary table is not evidence of a conflict on its own.**
+    Check `conflicted_files` via the API, and cross-check with `git merge-tree` (3a, above)
+    before reporting a PR as conflicted. A draft PR, or one waiting on a required review,
+    reads `mergeable: false` with `conflicted_files: null` and no real conflict at all.
 4. **Re-count the beds** (Phase 2). The ward moves as stacks come up and go away, and a bed in
    **CI-wait** (*Bed lifecycle*) counts as free even though its worktree is still up — pull the
    next waiting-room patient into it rather than leaving it idle until the worker fully returns.
