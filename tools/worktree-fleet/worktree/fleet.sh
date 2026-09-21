@@ -18,6 +18,7 @@
 set -euo pipefail
 
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=/dev/null
 . "$HERE/common.sh"
 
 MODE=${1:-list}

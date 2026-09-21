@@ -10,6 +10,7 @@
 # stdin: {"worktree_path": "..."}
 set -euo pipefail
 
+# shellcheck source=/dev/null
 . "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/common.sh"
 
 INPUT=$(cat)

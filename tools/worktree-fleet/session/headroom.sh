@@ -24,6 +24,7 @@
 set -uo pipefail
 
 HERE=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
+# shellcheck source=/dev/null
 . "$HERE/../worktree/common.sh"
 
 INPUT=$(cat 2>/dev/null || true)

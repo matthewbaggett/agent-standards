@@ -11,6 +11,7 @@
 # stdout: the absolute worktree path, and nothing else.
 set -euo pipefail
 
+# shellcheck source=/dev/null
 . "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/common.sh"
 
 # stdin is readable exactly once; anything that needs it reads from $INPUT.

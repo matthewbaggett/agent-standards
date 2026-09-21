@@ -231,6 +231,9 @@ ensure_app_deps() {
     # assets/ from the working directory, so running this a level up scatters a
     # vendor/, public/ and assets/ across the repo root that no .gitignore rule
     # matches, because they are all anchored to /app/.
+    # shellcheck disable=SC2016 # single-quoted on purpose: $1/$2 are the inner
+    # sh -c's own positional params (bound below via `_ "$root" "$lock"`), not
+    # meant to expand in this outer shell.
     setsid nohup sh -c '
         root=$1 lock=$2
         ini=$(mktemp -d) || exit 0

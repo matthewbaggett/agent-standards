@@ -24,6 +24,7 @@
 # Never fatal: every path exits 0.
 set -uo pipefail
 
+# shellcheck source=/dev/null
 . "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/../worktree/common.sh"
 
 INPUT=$(cat 2>/dev/null || true)
