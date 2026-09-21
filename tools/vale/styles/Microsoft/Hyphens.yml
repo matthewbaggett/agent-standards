@@ -12,3 +12,8 @@ action:
     - " "
 tokens:
   - '\b[^\s-]+ly-\w+\b'
+# ... with the exception of these. weekly-qc is this project's own addition (see
+# tools/vale/vale.ini's comment): a skill's `name:` frontmatter value, a machine identifier,
+# not the adverb-hyphen construction this rule exists to catch.
+exceptions:
+  - weekly-qc

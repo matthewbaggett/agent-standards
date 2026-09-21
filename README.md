@@ -1,13 +1,14 @@
 # Grey.ooo agent-standards
 
-Shared Claude Code working agreement for Grey.ooo projects: answering style, git/VCS ground
-rules, and the slash commands that enforce them — plus optional, layered language- and
-framework-specific conventions. Extracted from `someones.computer`, Printshop, and Interchange
-so every repo stays coherent instead of drifting copy-by-copy.
+This is the shared Claude Code working agreement for Grey.ooo projects. It sets the answering
+style, the git and Version Control System (VCS) ground rules, and the slash commands that
+enforce them. It also offers optional, layered language, and framework conventions. This repo
+took it from `someones.computer`, Printshop, and Interchange. Each repo stays coherent this way,
+instead of drifting from separate copies.
 
 ## Layering
 
-Three layers, each independently importable — a project only pulls in what applies to it:
+There are three layers. A project imports only the layers that apply to it:
 
 | Layer | Path | Applies to |
 |---|---|---|
@@ -15,68 +16,68 @@ Three layers, each independently importable — a project only pulls in what app
 | Language | `languages/<lang>/CLAUDE.md` (+ topic docs) | Every project in that language |
 | Framework | `frameworks/<name>/CLAUDE.md` (+ topic docs) | Every project on that framework |
 
-Only `languages/php/` and `frameworks/symfony/` exist today, since that's what's been audited
-so far. Add a new layer the same way: a `CLAUDE.md` entry point, only facts confirmed across
-**two or more repos** (a single project's quirk belongs in that project's own `docs/Topics/`,
-not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conventions.md)).
+Only `languages/php/` and `frameworks/symfony/` exist today. This repo has audited only those two
+so far.
+Add a new layer the same way. Give it a `CLAUDE.md` entry point. Include only facts confirmed
+across **two or more repos**. A single project's quirk belongs in that project's own
+`docs/Topics/`, not here. See [Documentation-Conventions.md](docs/Topics/Documentation-Conventions.md).
 
 ## What's in here
 
 | Path | Purpose |
 |---|---|
-| `CLAUDE.md` | Portable "Answering style" / "Documentation style" sections, a Forgejo-not-GitHub callout, a tooling callout, the two "show it" rules (a task list for progress, a rendered picture for state), and the "seeing changes through" habits (watch CI to green, run the app). `@`-import into a project's root `CLAUDE.md`. |
-| `docs/Topics/VCS.md` | Full git/VCS working agreement (branching, commits, PRs, CI, WIP rules). `@`-import from a project's own `docs/Topics/VCS.md` reference, or point straight at this copy. |
-| `docs/Topics/ASD-STE100.md` | ASD-STE100 Simplified Technical English rules for `CLAUDE.md`/`docs/**` prose — writing rules, a word-substitution table, worked examples. Required by the root `CLAUDE.md`'s "Documentation style" section, not optional like the two rows below. |
-| `docs/Topics/Prose-Quality.md` | Project-specific rules layered on top of ASD-STE100, aimed at prose that reads like a quality human-written product rather than generated text (the em/en dash ban is the first one). Same required scope as `ASD-STE100.md`. |
-| `docs/Topics/Documentation-Conventions.md` | The `docs/Topics/` + `Errata.md` + `Plans/` + `Issues/` documentation structure. **Optional** — only adopt if the project actually organises docs this way. |
-| `docs/Topics/Claude-in-CI.md` | Principles for running Claude headlessly and unattended inside a CI pipeline (kill switches, credential scoping, evidence verification, fail-closed trust gates, harness testing). **Optional**, only relevant if the project is building or running that kind of automation. Interactive Claude Code use needs none of it. |
-| `docs/Topics/Tooling.md` | Prefer `docker run` for one-off tooling over local installs. Never extend a project's own `docker-compose.yml` just to get a tool. `@`-import from a project's own `docs/Topics/Tooling.md` reference, or point straight at this copy. |
-| `commands/audit-docs.md` | `/audit-docs` — checks docs against the codebase for drift. Fully generic. |
-| `commands/vcs-check.md` | `/vcs-check` — checks branch naming, then runs whatever quality gate the *consuming project's own* `CLAUDE.md` documents. Generic by design — see [Requirements on the consuming project](#requirements-on-the-consuming-project). |
-| `commands/ci-local.md` | `/ci-local` — reproduces the project's CI/CD pipeline locally via `act` (Forgejo Actions semantics, not GitHub's). Generic by design, same requirement. |
-| `commands/file-an-issue.md` | `/file-an-issue` — thin pointer to the `file-an-issue` skill, needed only because this project's client resolves typed `/name` invocations against `commands/`, not `skills/`. |
-| `tools/vale/` | Enforces the writing standard from [docs/Topics/ASD-STE100.md](docs/Topics/ASD-STE100.md) with [Vale](https://vale.sh): `lint-prose-quality.php` and `lint-prose.sh` (both symlink into the project's `bin/`) and `vale.ini` (symlink into the project root as `.vale.ini`). See [Vale-based ASD-STE100 linting](#vale-based-asd-ste100-linting-optional). `lint-prose-quality.php` checks tracked files (`--code` widens it to source-code comments). `lint-prose.sh` checks text that has no file yet, such as a draft issue body, a PR body, or a comment. A project symlinks all three and keeps its own copy of none of them. `styles/ASD-STE100/` holds the project's own words-to-avoid and no-semicolons rules. `styles/{Microsoft,Readability}/` vendor two unmodified, permissively licensed community packages, wired in as extra coverage. Every finding from them blocks the build, same as `Microsoft.Dashes` (which bans the em dash and the en dash). Read `lint-prose-quality.php`'s own docblock and [Prose-Quality.md](docs/Topics/Prose-Quality.md) for why. Nothing under `styles/` needs copying or symlinking, because `vale.ini` points straight into this submodule. |
-| `.github/workflows/lint-prose.yml` | Reusable (`workflow_call`) wrapper around `bin/lint-prose-quality.php`: `mode: diff` (PR-scoped) or `mode: full` (whole tree, `--all --code`). A consuming project calls it instead of copying its steps. See [Vale-based ASD-STE100 linting](#vale-based-asd-ste100-linting-optional). |
-| `.github/workflows/lint-prose-full.yml` | Calls `lint-prose.yml` in `mode: full`, on push to `main` (plus `workflow_dispatch`) only — its own dedicated trigger, not a `pull_request`-gated job in `ci.yml`, so it never runs on a PR and nothing needs an `if:` to skip it. |
-| `.github/workflows/lint-tracker-prose.yml` | Runs `bin/lint-prose.sh` against a PR body or comment *after* it's posted (`pull_request_target`, `issue_comment`). Flags a blocking result with a reply comment. A reference implementation to copy, not a reusable workflow — needs its own `on:` triggers per repo, and a token secret with comment permission to post the flag comment. This repo uses the org-level `GREYOOO_WRITE_PAT`. A project without an equivalent org secret needs its own repo-level one — see the workflow's own header comment. |
-| `scripts/*.sh` | Small, single-purpose checks this repo's own CI runs against itself — see [This repo's own CI](#this-repos-own-ci-dogfooding) below. Each script is generic enough to copy into a consuming project's own pipeline, not agent-standards-specific. |
-| `.github/workflows/ci.yml`, `.github/actionlint.yaml` | This repo's own `act`-reproducible CI, described below. A reference pipeline to copy and adapt, not something a consuming project imports directly the way it imports `CLAUDE.md` or `commands/`. |
-| `hooks/stop-recap.sh` | `Stop` hook: enforces the "Answering style" section by blocking the first attempt to end a turn with an instruction to give a clean, concise recap. Fully generic. Needs only `jq`. |
-| `hooks/check-wiring.sh` | `SessionStart` hook: checks that this submodule is populated and that the project's symlinks into it resolve, because an empty submodule breaks both silently. **Copy it into the project, do not symlink it** (see [Session-start wiring check](#session-start-wiring-check-recommended)). Fully generic. No dependencies. |
-| `hooks/check-workroot-branch.sh` | `SessionStart` hook: warns when the main checkout (not a worktree) has drifted off its default branch, because every `git worktree add` in the project forks from whatever that checkout currently has checked out. Symlink it (see [Session-start workroot-branch check](#session-start-workroot-branch-check-recommended)). Fully generic. No dependencies. |
-| `skills/*/SKILL.md` | Seven skills, five Forgejo-tracker skills extracted from `someones.computer` plus `self-check` and `weekly-qc` — see [Skills](#skills) below for what each does and what it needs. `port-to-sw-agents` is the one exception: it stays here, see [Maintaining this repo](#maintaining-this-repo). |
-| `languages/php/CLAUDE.md` | PHP-specific gotchas plus the ParaTest/100%-coverage quality-gate convention. Also the shared `matthewbaggett/php*` base image's prod-tuned opcache footgun, confirmed independently in all three source repos. |
-| `languages/php/bin/coverage-gate.php` | Vendored coverage gate: reads a PHPUnit/ParaTest Clover XML report and fails below a threshold (100% by default). Symlink it into a consuming project's `bin/`, same pattern as the slash commands. |
-| `frameworks/symfony/CLAUDE.md` | Symfony/API Platform-specific gotchas — the `lint:yaml`/`lint:twig` quality-gate additions (Twig only where the project renders it), and the `routes.yaml` prefix vs. `uriTemplate` behaviour. |
+| `CLAUDE.md` | Portable "Answering style" and "Documentation style" sections, a Forgejo-not-GitHub callout, and a tooling callout. It also has the two "show it" rules (a task list for progress, a rendered picture for state). It adds the "seeing changes through" habits too: watch continuous integration (CI) to green, and run the app. `@`-import this into a project's root `CLAUDE.md`. |
+| `docs/Topics/VCS.md` | Full git and VCS working agreement: branching, commits, pull requests (PRs), CI, and Work In Progress (WIP) rules. `@`-import this from a project's own `docs/Topics/VCS.md` reference, or point straight at this copy. |
+| `docs/Topics/ASD-STE100.md` | ASD-STE100 Simplified Technical English rules for `CLAUDE.md` and `docs/**` prose: writing rules, a word-substitution table, and worked examples. The root `CLAUDE.md`'s "Documentation style" section requires this file. It isn't optional, unlike the two rows below. |
+| `docs/Topics/Prose-Quality.md` | Project-specific rules layered on top of ASD-STE100. These aim at prose that reads like a quality human-written product, not generated text. The em-dash and en-dash ban is the first rule. This file shares the same required scope as `ASD-STE100.md`. |
+| `docs/Topics/Documentation-Conventions.md` | The `docs/Topics/` plus `Errata.md` plus `Plans/` plus `Issues/` documentation structure. **Optional.** Adopt it only if the project organises docs this way. |
+| `docs/Topics/Claude-in-CI.md` | Principles for running Claude headlessly and unattended inside a CI pipeline: kill switches, credential scoping, evidence verification, fail-closed trust gates, and harness testing. **Optional.** It matters only if the project builds or runs that kind of automation. Interactive Claude Code use needs none of it. |
+| `docs/Topics/Tooling.md` | Prefer `docker run` for one-off tooling over local installs. Never extend a project's own `docker-compose.yml` just to get a tool. `@`-import this from a project's own `docs/Topics/Tooling.md` reference, or point straight at this copy. |
+| `commands/audit-docs.md` | `/audit-docs`: compares docs with the codebase to find drift. Fully generic. |
+| `commands/vcs-check.md` | `/vcs-check`: checks branch naming, then runs whatever quality gate the *consuming project's own* `CLAUDE.md` documents. Generic by design. See [Requirements on the consuming project](#requirements-on-the-consuming-project). |
+| `commands/ci-local.md` | `/ci-local`: reproduces the project's CI/CD pipeline locally through `act` (Forgejo Actions semantics, not GitHub's). Generic by design, with the same requirement. |
+| `commands/file-an-issue.md` | `/file-an-issue`: a thin pointer to the `file-an-issue` skill. This project's client resolves typed `/name` invocations in `commands/`, not `skills/`, so the pointer exists. |
+| `tools/vale/` | Enforces the writing standard from [docs/Topics/ASD-STE100.md](docs/Topics/ASD-STE100.md) with [Vale](https://vale.sh). It has `lint-prose-quality.php` and `lint-prose.sh` (both symlink into the project's `bin/`) and `vale.ini` (symlink into the project root as `.vale.ini`). See [Prose-style linting with Vale](#prose-style-linting-with-vale-optional). `lint-prose-quality.php` checks tracked files (`--code` widens it to source-code comments). `lint-prose.sh` checks text with no file yet, such as a draft issue body, a PR body, or a comment. A project symlinks all three and keeps no copy of any of them. `styles/ASD-STE100/` holds the project's own words-to-avoid and no-semicolons rules. `styles/{Microsoft,Readability}/` vendor two unmodified, permissively licensed community packages as extra coverage. Every finding from them blocks the build, the same as `Microsoft.Dashes` (which bans the em dash and the en dash). Read `lint-prose-quality.php`'s own docblock and [Prose-Quality.md](docs/Topics/Prose-Quality.md) for why. Nothing under `styles/` needs copying or symlinking, because `vale.ini` points straight into this submodule. |
+| `.github/workflows/lint-prose.yml` | A reusable (`workflow_call`) wrapper around `bin/lint-prose-quality.php`, with `mode: diff` (PR-scoped, for a consuming project that wants a cheaper check) or `mode: full` (whole tree, `--all --code`, what this repo's own `ci.yml` uses). A consuming project calls it instead of copying its steps. See [Prose-style linting with Vale](#prose-style-linting-with-vale-optional). |
+| `.github/workflows/lint-tracker-prose.yml` | Runs `bin/lint-prose.sh` on a PR body or comment *after* it's posted (`pull_request_target`, `issue_comment`). It flags a blocking result with a reply comment. This is a reference implementation to copy, not a reusable workflow. It needs its own `on:` triggers per repo, and a token secret with comment permission to post the flag comment. This repo uses the org-level `GREYOOO_WRITE_PAT`. A project without an equivalent org secret needs its own repo-level one. See the workflow's own header comment. |
+| `scripts/*.sh` | Small, single-purpose checks this repo's own CI runs on itself. See [This repo's own build checks](#this-repos-own-build-checks-dogfooding) below. Each script is generic enough to copy into a consuming project's own pipeline. None are agent-standards-specific. |
+| `.github/workflows/ci.yml`, `.github/actionlint.yaml` | This repo's own `act`-reproducible CI, described below. This is a reference pipeline to copy and adapt. A consuming project doesn't import it directly the way it imports `CLAUDE.md` or `commands/`. |
+| `hooks/stop-recap.sh` | `Stop` hook: enforces the "Answering style" section. It blocks the first attempt to end a turn, with an instruction to give a clean, concise recap. Fully generic. Needs only `jq`. |
+| `hooks/check-wiring.sh` | `SessionStart` hook: checks that this submodule has content and that the project's symlinks into it resolve. An empty submodule breaks both without any error message. **Copy it into the project. Don't symlink it.** See [Session-start wiring check](#session-start-wiring-check-recommended). Fully generic. No dependencies. |
+| `hooks/check-workroot-branch.sh` | `SessionStart` hook: warns when the main checkout (not a worktree) has drifted off its default branch. Every `git worktree add` in the project forks from whatever that checkout currently has checked out. Symlink it. See [Session-start workroot-branch check](#session-start-workroot-branch-check-recommended). Fully generic. No dependencies. |
+| `skills/*/SKILL.md` | Seven skills: five Forgejo-tracker skills taken from `someones.computer`, plus `self-check` and `weekly-qc`. See [Skills](#skills) below for what each does and what it needs. `port-to-sw-agents` is the one exception. It stays here. See [Maintaining this repo](#maintaining-this-repo). |
+| `languages/php/CLAUDE.md` | PHP-specific gotchas, plus the ParaTest and 100%-coverage quality-gate convention. Also the shared `matthewbaggett/php*` base image's prod-tuned opcache footgun, confirmed independently in all three source repos. |
+| `languages/php/bin/coverage-gate.php` | A vendored coverage gate. It reads a PHPUnit or ParaTest Clover XML report and fails below a threshold (100% by default). Symlink it into a consuming project's `bin/`, the same pattern as the slash commands. |
+| `frameworks/symfony/CLAUDE.md` | Symfony and API Platform-specific gotchas: the `lint:yaml` and `lint:twig` quality-gate additions (Twig only where the project renders it), and the `routes.yaml` prefix versus `uriTemplate` behaviour. |
 
 ### Skills
 
-Unlike `commands/`, these are not all-or-nothing — each one assumes something about how a
-project runs beyond the universal git+Forgejo+`tea` baseline, and adopting one that doesn't fit
-just produces a skill that stalls or asks for things the project doesn't have. Check the
-"Needs" column before symlinking:
+Unlike `commands/`, these aren't all-or-nothing. Each one assumes something about how a
+project runs, beyond the universal git, Forgejo, and `tea` baseline. Adopting one that doesn't
+fit just produces a skill that stalls, or that asks for things the project doesn't have. Check
+the "Needs" column before symlinking:
 
 | Skill | Does | Needs |
 |---|---|---|
-| `resolve-pr-conflicts` | Sweeps open PRs for merge conflicts and stale-red CI against `main`, merges and pushes the fix back | Nothing beyond the universal baseline, plus the project's own quality-gate command to prove a resolution (Phase 6 reads it from the same place `/vcs-check` does) |
-| `ask-me-questions` | Harvests open decisions from the tracker and code, puts them to the user as `AskUserQuestion` popups, writes the answers back | Nothing beyond the universal baseline |
-| `issue-triage` | Verifies the whole tracker against the code, orders it into waves, groups related issues, unsticks conflicted PRs, starts the top group as a PR | An actively-used Forgejo tracker (milestones, labels) worth verifying against — a project with a handful of untriaged issues gets less out of this than one running a real backlog. Runs `resolve-pr-conflicts` internally, so needs the same quality-gate hookup. |
-| `triage-loop` | Runs `issue-triage`'s read/verify/order/group, then works the backlog as a **ward**: counts the beds (worktree stacks) the machine can hold open, and admits that many *isolated* patients (issue groups that touch no common file). Attended by default — one work chip per patient, each clicked session handing back when it finishes. `auto` instead admits to background workers that heartbeat a five-word status onto the task list | Everything `issue-triage` needs, plus a workflow that can actually run several worktrees in parallel (a stack-per-worktree setup, or equivalent) — on a machine with one bed, this collapses to `issue-triage` with extra measurement overhead. `auto` additionally means nobody approves the commits each worker makes, so a project that wants a human gate uses the default |
-| `file-an-issue` | Takes a freetext issue report, asks only what would otherwise leave it `needs-scoping`, confirms the draft with the user, lints every string it will persist, files it in Forgejo, then wakes this project's running `triage-loop` worker or starts one in a fresh work chip | Nothing beyond the universal baseline for filing itself. Phase 4's lint needs `bin/lint-prose.sh`, the symlink to this repo's canonical `tools/vale/lint-prose.sh`. Without that symlink, Phase 4 is a no-op. Phase 6 is a no-op on a project that hasn't adopted `triage-loop` |
-| `all-good` | Checks the *current* checkout for anything uncommitted — edits, untracked files, gitignored-but-present secrets, stray stashes — and reports each as salvage-into-a-PR, safe-to-discard, or back-this-up-before-it's-lost. Exits with a plain "All good" or a short table. Read-only, no side effects | Nothing beyond the universal baseline |
-| `self-check` | Checks that a consuming project's own wiring works — the submodule, every symlink, the `CLAUDE.md` imports and quality-gate table, the Vale-based lint if adopted. Complements `hooks/check-wiring.sh`'s automatic per-session check with the parts that need judgement | Nothing beyond the universal baseline |
-| `weekly-qc` | Runs a QC pass on a fixed schedule that a per-push check misses — full suite on `main`, `/audit-docs`, a live-build check, a dependency scan, a flaky-test scan — and files each regression as a new Forgejo issue. Fixes nothing itself | A schedule (a Forgejo Actions cron trigger, or equivalent), plus the project's own quality-gate command |
+| `resolve-pr-conflicts` | Sweeps open PRs for merge conflicts and stale-red CI on `main`. Merges and pushes the fix back. | Nothing beyond the universal baseline, plus the project's own quality-gate command to prove a resolution. Phase 6 reads it from the same place `/vcs-check` does. |
+| `ask-me-questions` | Harvests open decisions from the tracker and code. Puts them to the user as `AskUserQuestion` popups. Writes the answers back. | Nothing beyond the universal baseline. |
+| `issue-triage` | Checks the whole tracker matches the code. Orders it into waves. Groups related issues. Unsticks conflicted PRs. Starts the top group as a PR. | An actively used Forgejo tracker (milestones, labels) worth checking. A project with a handful of untriaged issues gets less out of this than one running a real backlog. It runs `resolve-pr-conflicts` internally, so it needs the same quality-gate hookup. |
+| `triage-loop` | Runs `issue-triage`'s read, verify, order, and group steps. Then it works the backlog as a **ward**. It counts the beds (worktree stacks) the machine can hold open, and admits that many *isolated* patients (issue groups that touch no common file). It's attended by default: one work chip per patient, and each session hands back when it finishes. `auto` instead admits to background workers that heartbeat a five-word status onto the task list. | Everything `issue-triage` needs, plus a workflow that can run several worktrees in parallel (a stack-per-worktree setup, or equivalent). On a machine with one bed, this collapses to `issue-triage` with extra measurement overhead. `auto` also means nobody approves the commits each worker makes, so a project that wants a human gate uses the default. |
+| `file-an-issue` | Takes a freetext issue report. Asks only what would otherwise leave it `needs-scoping`. Confirms the draft with the user. Lints every string it will persist. Files it in Forgejo. Then wakes this project's running `triage-loop` worker, or starts one in a fresh work chip. | Nothing beyond the universal baseline for filing itself. Phase 4's lint needs `bin/lint-prose.sh`, the symlink to this repo's canonical `tools/vale/lint-prose.sh`. Without that symlink, Phase 4 is a no-op. Phase 6 is a no-op on a project that hasn't adopted `triage-loop`. |
+| `all-good` | Checks the *current* checkout for anything uncommitted: edits, untracked files, gitignored-but-present secrets, stray stashes. Reports each as salvage-into-a-PR, safe-to-discard, or back-this-up-before-it's-lost. Exits with a plain "All good" or a short table. Read-only, with no side effects. | Nothing beyond the universal baseline. |
+| `self-check` | Checks that a consuming project's own wiring works: the submodule, every symlink, the `CLAUDE.md` imports and quality-gate table, and the Vale-based lint if adopted. It complements `hooks/check-wiring.sh`'s automatic per-session check with the parts that need judgment. | Nothing beyond the universal baseline. |
+| `weekly-qc` | Runs a quality-control (QC) pass on a fixed schedule that a per-push check misses. This covers the full suite on `main`, `/audit-docs`, a live-build check, a dependency scan, and a flaky-test scan. Files each regression as a new Forgejo issue. Fixes nothing itself. | A schedule (a Forgejo Actions cron trigger, or equivalent), plus the project's own quality-gate command. |
 
-Each skill states its own project-specific seams inline (frontmatter `allowed-tools` that need
-extending with the project's build/test commands, illustrative script and Makefile-target names
-to swap for whatever the project actually ships) rather than assuming a stack. Read the skill
-before symlinking it, not just this table.
+Each skill states its own project-specific seams inline. This includes frontmatter
+`allowed-tools` that need extending with the project's build and test commands, and illustrative
+script and Makefile-target names to swap for whatever the project actually ships. No skill
+assumes a stack. Read the skill before symlinking it, not just this table.
 
-Three more skills exist purely as **internal helpers** the ones above call — `babysit-ci`
-(watches one PR to green-and-mergeable), `ward-cleanup` (reaps stale `.claude/worktrees`
-checkouts before `triage-loop` counts beds), and `ward-status` (prints `triage-loop`'s own board,
-read-only). Each is also fine to invoke standalone. They're just not something a project adopts
-on its own the way the skills in the table above are.
+Three more skills exist purely as **internal helpers**, called by the skills listed earlier.
+`babysit-ci` watches one PR to green-and-mergeable. `ward-cleanup` reaps stale
+`.claude/worktrees` checkouts before `triage-loop` counts beds. `ward-status` prints
+`triage-loop`'s own board, read-only. Each also works fine invoked standalone. A project
+doesn't adopt them on their own, the way it adopts the skills in the earlier table.
 
 #### How the skills call each other
 
@@ -101,50 +102,51 @@ flowchart LR
     IT -.->|"writes '## What is\n*not* established'"| AQ
 ```
 
-Solid arrows are an actual invocation (one skill's own steps say "run `/other-skill`"). Dashed
-arrows are a weaker relationship — `/loop` re-firing `triage-loop` on a timer, and `issue-triage`
-leaving open questions in an issue body that `ask-me-questions` later picks up, not a call.
-Double-bordered boxes are the three internal helpers above. The rest are the five in the table.
-`ask-me-questions` and `all-good` are always leaves — nothing they do invokes another skill in
+Solid arrows are an actual invocation: one skill's own steps say "run `/other-skill`." Dashed
+arrows show a weaker relationship, not a call. `/loop` re-fires `triage-loop` on a timer.
+`issue-triage` leaves open questions in an issue body that `ask-me-questions` later picks up.
+Double-bordered boxes are the three internal helpers listed earlier. The rest are the five in
+the table.
+`ask-me-questions` and `all-good` are always leaves. Nothing they do invokes another skill in
 this set.
 
 ### Maintaining this repo
 
-`skills/port-to-sw-agents` is not for a consuming project — it doesn't symlink out. It's this
+`skills/port-to-sw-agents` isn't for a consuming project. It doesn't symlink out. It's this
 repo's own tool for keeping [sw-agents](https://github.com/manuevo-tech/sw-agents), the
-Shapeways sibling of this repo, in sync: diff both repos, port what's missing on each side into
-the other's own tooling and voice, open a PR. Run it here, not from a consuming project.
+Shapeways sibling of this repo, in sync. It diffs both repos, ports what's missing on each side
+into the other's own tooling and voice, and opens a PR. Run it here, not from a consuming
+project.
 
-### This repo's own CI (dogfooding)
+### This repo's own build checks (dogfooding)
 
-`.github/workflows/ci.yml` checks this repo against the same standards it asks consuming
+`.github/workflows/ci.yml` checks this repo by the same standards it asks consuming
 projects to adopt. It has no app code to test, so every job checks docs, skills, hooks, and
 the pipeline itself:
 
 | Job | Checks | Backing script/tool |
 |---|---|---|
-| ASD-STE100 (Vale) | New or changed prose follows `docs/Topics/ASD-STE100.md`, diff-scoped | `.github/workflows/ci.yml` calls `lint-prose.yml` (`mode: diff`) → `bin/lint-prose-quality.php --base origin/main` |
-| ASD-STE100 (whole tree + code comments) | Every in-scope doc, plus every source-code comment `.vale.ini` covers. Push to `main` only, never gates a PR | `.github/workflows/lint-prose-full.yml` calls `lint-prose.yml` (`mode: full`) → `bin/lint-prose-quality.php --all --code` |
+| ASD-STE100 (Vale) | Every in-scope doc, plus every source-code comment `.vale.ini` covers, on every PR and every push to `main`. No backlog exception | `.github/workflows/ci.yml` calls `lint-prose.yml` (`mode: full`) → `bin/lint-prose-quality.php --all --code` |
 | Markdown structure | Broken tables, missing fenced-code languages, bad link fragments | `markdownlint-cli2` (config: `.markdownlint-cli2.jsonc`) |
 | ShellCheck | `hooks/*.sh`, `scripts/*.sh` and `tools/**/*.sh` are clean shell | `ludeeus/action-shellcheck` |
 | actionlint | The workflow file itself parses, per VCS.md's "lint the workflows" rule | `actionlint` (suppressions, if any: `.github/actionlint.yaml`) |
 | Skill/command frontmatter | Every `SKILL.md`/`commands/*.md` frontmatter block that exists is well-formed | `scripts/check-frontmatter.sh` |
 | Doc link targets resolve | Relative links in `CLAUDE.md`, `README.md`, `docs/**` point at real files | `scripts/check-doc-paths.sh` |
 | No AI-attribution trailers | No commit in the range carries `Co-Authored-By: Claude` or similar | `scripts/check-commit-attribution.sh` |
-| Submodule pins move forward | Any touched gitlink is a descendant of its old commit | `scripts/check-submodule-pin-direction.sh` — a no-op here (agent-standards has no submodules), kept as the reference implementation |
+| Submodule pins move forward | Any touched gitlink is a descendant of its old commit | `scripts/check-submodule-pin-direction.sh`. This is a no-op here, since agent-standards has no submodules, kept as the reference implementation. |
 | Secret scan | No credential-shaped string in the scanned history | `gitleaks` |
 
 **`tools/vale/lint-prose.sh` has two ways in, not one.** A person or a skill runs it by hand
-before posting a PR/issue body or a comment, same as always. `.github/workflows/lint-tracker-prose.yml`
-runs it a second time, after the fact, on the PR/comment Forgejo already has — the net for text
-that skipped the by-hand check. ShellCheck covers the script file itself. The ASD-STE100 job
-above covers the rules both callers apply.
+before posting a PR or issue body or a comment, the same as always.
+`.github/workflows/lint-tracker-prose.yml` runs it a second time, after the fact, on the PR or
+comment Forgejo already has. This is the net for text that skipped the by-hand check. ShellCheck
+covers the script file itself. The earlier ASD-STE100 job covers the rules both callers apply.
 
-`scripts/docs-only-change.sh` classifies a diff as docs-only or not, per VCS.md's own rule.
-This repo's CI does not gate on it today, since none of the jobs above are expensive enough
-to need skipping — a consuming project with a real build/test suite wires its own expensive
-jobs behind this classifier's output, the way `ci.yml`'s own `changes` job pattern
-[VCS.md](docs/Topics/VCS.md#skipping-ci-on-docs-only-changes) describes.
+`scripts/docs-only-change.sh` classifies a diff as docs-only or not, per VCS.md's own rule. This
+repo's CI doesn't gate on it today, since none of the earlier jobs are expensive enough to need
+skipping. A consuming project with a real build and test suite wires its own expensive jobs
+behind this classifier's output, the way `ci.yml`'s own `changes` job pattern
+[VCS.md](docs/Topics/VCS.md#skipping-automated-checks-on-docs-only-changes) describes.
 
 Treat this pipeline as the reference implementation, not an import. A consuming project
 copies the jobs that fit its stack and drops the rest. `vale-ste100` and `actionlint` apply
@@ -155,13 +157,13 @@ doc-paths check apply to any project with `skills/`, `commands/`, or `docs/Topic
 
 ### Requirements on the consuming project
 
-`vcs-check` and `ci-local` don't hardcode tool invocations — projects differ (host `composer`
-vs. `docker compose exec <service> ...`, PHPUnit-only vs. PHPUnit+PHPStan+php-cs-fixer). Instead
-they read the consuming project's own root `CLAUDE.md` for a "Quality gate" table (or
-equivalent — a link to `docs/Topics/Testing.md`/`CI.md`) that names the concrete checks and how
-to run them. Keep that table accurate locally. These commands are only as good as it is.
-`resolve-pr-conflicts` and `issue-triage` read the same table to prove a merge or a started
-group — one table, several consumers.
+`vcs-check` and `ci-local` don't hardcode tool invocations. Projects differ: host `composer`
+versus `docker compose exec <service> ...`, PHPUnit-only versus PHPUnit, PHPStan, and
+php-cs-fixer together. Instead, they read the consuming project's own root `CLAUDE.md` for a
+"Quality gate" table, or an equivalent link to `docs/Topics/Testing.md` or `CI.md`, that names
+the concrete checks and how to run them. Keep that table accurate locally. These commands are
+only as good as it is. `resolve-pr-conflicts` and `issue-triage` read the same table to prove a
+merge or a started group. One table serves several consumers.
 
 ## Consuming this in a project
 
@@ -172,12 +174,12 @@ git submodule add https://git.grey.ooo/Grey.ooo/agent-standards.git .claude/agen
 ```
 
 > **Every clone and every worktree must initialise the submodule.** Run
-> `git submodule update --init --recursive`. If you do not, `.claude/agent-standards/` is
+> `git submodule update --init --recursive`. If you don't, `.claude/agent-standards/` stays
 > empty. The `@` imports then resolve to nothing, and each symlink in the sections below
 > dangles. Claude Code shows no error for this. The session runs without the working
 > agreement, and nobody sees why.
 >
-> Submodules are per-worktree. An `--init` in the main checkout does not populate a worktree
+> Submodules are per-worktree. An `--init` in the main checkout doesn't populate a worktree
 > that you make later with `git worktree add`. The opposite is also true. Add the
 > [session-start wiring check](#session-start-wiring-check-recommended) to catch it.
 
@@ -196,8 +198,9 @@ local `docs/Topics/VCS.md`:
 @.claude/agent-standards/docs/Topics/VCS.md
 ```
 
-**Tooling doc:** same pattern — `CLAUDE.md`'s tooling callout links to `docs/Topics/Tooling.md`
-by relative path, so a consuming project needs that path to resolve too:
+**Tooling doc:** the same pattern applies. `CLAUDE.md`'s tooling callout links to
+`docs/Topics/Tooling.md` by relative path, so a consuming project needs that path to resolve
+too:
 
 ```markdown
 @.claude/agent-standards/docs/Topics/Tooling.md
@@ -229,7 +232,7 @@ ln -s ../agent-standards/commands/ci-local.md ci-local.md
 ```
 
 **Stop hook (optional):** symlink the script into `.claude/hooks/`, then wire it up in
-`.claude/settings.json` (there's no auto-discovery for hooks the way there is for commands and
+`.claude/settings.json` (there's no autodiscovery for hooks the way there is for commands and
 skills):
 
 ```bash
@@ -249,9 +252,9 @@ ln -s ../agent-standards/hooks/stop-recap.sh stop-recap.sh
 }
 ```
 
-### Vale-based ASD-STE100 linting (optional)
+### Prose-style linting with Vale (optional)
 
-Symlink both wrapper scripts and the config — the actual rules never need copying, since
+Symlink both wrapper scripts and the config. The actual rules never need copying, since
 the shared `vale.ini` points `StylesPath` straight into this submodule:
 
 ```bash
@@ -265,40 +268,40 @@ ln -s .claude/agent-standards/tools/vale/vale.ini .vale.ini
 the same in every project, by design. A copied script drifts, and then two projects report
 different results on the same text.
 
-Needs [Vale](https://vale.sh) on `PATH` (a single static binary — pin it the same way the
-project already pins any other one, for example via `mise`), PHP, and `jq`.
+Needs [Vale](https://vale.sh) on `PATH` (a single static binary, pinned the same way the
+project already pins any other one, for example through `mise`), PHP, and `jq`.
 
-**Use the reusable workflow for CI instead of hand-copying steps.** `.github/workflows/lint-prose.yml`
-wraps `php bin/lint-prose-quality.php` (installing Vale and PHP itself) behind two modes — `diff`
-(PR-scoped, the default) and `full` (whole tree, `--all --code`, for a push-to-main or
-scheduled audit job, not a PR gate — see that file's own comment for why). Call it instead of
-reproducing its steps:
+**Use the reusable workflow for CI instead of hand-copying steps.**
+`.github/workflows/lint-prose.yml` wraps `php bin/lint-prose-quality.php`. It installs Vale,
+PHP, and Node (for alex) itself. It has two modes: `diff` (PR-scoped, the default, a cheaper
+check) and `full` (whole tree, `--all --code`, what this repo's own `ci.yml` runs on every PR
+and push, no backlog exception). Call it instead of reproducing its steps:
 
 ```yaml
 jobs:
   lint-prose:
     uses: Grey.ooo/agent-standards/.github/workflows/lint-prose.yml@main
     with:
-      mode: diff
+      mode: full
 ```
 
-Read `lint-prose-quality.php`'s own docblock before relying on it. It explains the diff-scoping, the
-`--code` opt-in for source-code comments, the zero-tolerance policy (every finding from the
-project's own style and the two vendored ones blocks), and why two entries from the standard's
-own word table aren't checked.
+Read `lint-prose-quality.php`'s own docblock before relying on it. It explains the diff-scoping
+and the `--code` opt-in for source-code comments. It also explains the zero-tolerance policy:
+every finding from the project's own style and the two vendored ones blocks. Finally, it explains
+why two entries from the standard's own word table aren't checked.
 
 `bin/lint-prose.sh` covers the other half: text that no file holds yet. It takes stdin, a file
 path, or an inline string, and it applies the same rules with the same zero-tolerance policy. A
 person or a skill calls it by hand before posting a draft issue body, a PR body, or a comment.
 The `file-an-issue` skill's Phase 4 is the worked example.
-`.github/workflows/lint-tracker-prose.yml` is the second, after-the-fact check: it re-runs the
-same script against a PR body or comment Forgejo already has, on `pull_request_target` and
-`issue_comment`, and flags a blocking result with a reply comment. Copy that workflow (it is
-not a `workflow_call` — a webhook-triggered workflow needs its own `on:` block per repo) and
-point it at a token secret with comment permission — this repo already has one at the org
-level (`GREYOOO_WRITE_PAT`). A project without an equivalent needs its own repo-level secret
-instead. Without a working token it still lints in its own job log. It just can't post the
-flag comment — see that file's own comment for where to create one.
+`.github/workflows/lint-tracker-prose.yml` is the second, after-the-fact check. It re-runs the
+same script on a PR body or comment Forgejo already has, on `pull_request_target` and
+`issue_comment`, and flags a blocking result with a reply comment. Copy that workflow. It isn't
+a `workflow_call`, so a webhook-triggered workflow needs its own `on:` block per repo. Then point
+it at a token secret with comment permission. This repo already has one at the org level
+(`GREYOOO_WRITE_PAT`). A project without an equivalent needs its own repo-level secret instead.
+Without a working token it still lints in its own job log. It just can't post the flag comment.
+See that file's own comment for where to create one.
 
 | Job | Script | Input |
 |---|---|---|
@@ -310,10 +313,10 @@ flag comment — see that file's own comment for where to create one.
 
 `hooks/check-wiring.sh` tests two things: the submodule has content, and every symlink in
 `.claude/commands`, `.claude/hooks` and `.claude/skills` resolves. It prints nothing when the
-wiring is good. It prints a warning and the fix when the wiring is broken. It always exits 0.
+wiring is good. It prints a warning and the fix when the wiring fails. It always exits 0.
 
-**Copy this one. Do not symlink it.** Every other file here is symlinked, but this script
-reports on the submodule being absent. A script inside the submodule does not exist in that
+**Copy this one. Don't symlink it.** Every other file here uses a symlink, but this script
+reports on the submodule being absent. A script inside the submodule doesn't exist in that
 state, so it can never run. Each project keeps its own copy:
 
 ```bash
@@ -341,7 +344,7 @@ Also tell the project's own root `CLAUDE.md` to run it. The hook needs
 loads, so a line there is the backstop:
 
 > **First action in any session: run `.claude/check-wiring.sh`.** Silence means the wiring is
-> good. Output means the shared working agreement is not loaded. Fix it before you start work.
+> good. Output means the shared working agreement isn't loaded. Fix it before you start work.
 
 The script is a copy, so it can go stale. When you change
 `agent-standards/hooks/check-wiring.sh`, copy it to each consuming project again.
@@ -352,7 +355,7 @@ deleted) goes uncaught until the next one starts. `--ci` closes that gap: the sa
 plus the two facts `skills/self-check` otherwise verifies by hand (the `CLAUDE.md` import, a
 documented quality gate). It prints to stderr and exits non-zero instead of a silent `0`. Call
 the canonical copy directly. CI's own checkout step already fails the job if the submodule
-does not come down, so there is no bootstrapping problem to work around here:
+doesn't come down, so there's no bootstrapping problem to work around here:
 
 ```yaml
 jobs:
@@ -367,11 +370,11 @@ jobs:
 
 ### Session-start workroot-branch check (recommended)
 
-`hooks/check-workroot-branch.sh` warns when the main checkout — the one every `git worktree
-add` in the project branches off of — has been left on something other than its default
-branch. It only fires once the project actually has a linked worktree open (a lone checkout
-mid-feature-work on its own branch is not the "workroot" role this guards), and it only
-*warns*: it never switches branches for you, since there may be a reason it's parked there.
+`hooks/check-workroot-branch.sh` warns when the main checkout sits on something other than its
+default branch. This is the checkout every `git worktree add` in the project branches off of. It
+only fires once the project actually has a linked worktree open. A lone checkout mid-feature-work
+on its own branch isn't the "workroot" role this guards. It only *warns*: it never switches
+branches for you, since there may be a reason it's parked there.
 
 Unlike `check-wiring.sh`, this one has no bootstrapping problem, so symlink it like any other
 hook:
@@ -394,9 +397,9 @@ ln -s ../agent-standards/hooks/check-workroot-branch.sh check-workroot-branch.sh
 }
 ```
 
-**Skills (optional, pick per project):** symlink the *directory*, not just `SKILL.md` — Claude
-Code discovers a skill by its containing folder. Only symlink the ones whose "Needs" column
-(above) actually matches this project. Symlinking one that doesn't fit costs nothing to try but
+**Skills (optional, pick per project):** symlink the *directory*, not just `SKILL.md`. Claude
+Code discovers a skill by its containing folder. Only symlink the ones whose earlier "Needs"
+column actually matches this project. Symlinking one that doesn't fit costs nothing to try but
 won't do anything useful:
 
 ```bash
@@ -417,9 +420,9 @@ git commit -m "Bump agent-standards"
 
 ## Scope
 
-The universal layer assumes only: git + Forgejo (`git.grey.ooo`, canonical) with `tea`,
+The universal layer assumes only: git plus Forgejo (`git.grey.ooo`, canonical) with `tea`,
 `act`-reproducible CI defined under `.github/workflows/`, and Docker available on the host for
-one-off tooling (see `docs/Topics/Tooling.md`). That's true for any Grey.ooo repo regardless of
-language. Anything more specific — Composer, `php bin/console`, PHPUnit/coverage gates,
-AssetMapper/Twig — belongs in the `languages/`/`frameworks/` layers above, imported only where
-it applies.
+one-off tooling (see `docs/Topics/Tooling.md`). That's true for any Grey.ooo repo, regardless of
+language. Anything more specific, such as Composer, `php bin/console`, PHPUnit and coverage
+gates, or AssetMapper and Twig, belongs in the `languages/`/`frameworks/` layers described
+earlier, imported only where it applies.

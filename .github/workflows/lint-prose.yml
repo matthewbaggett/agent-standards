@@ -10,15 +10,13 @@ name: Lint prose (ASD-STE100)
 # Two modes, matching the script's own two everyday uses:
 #   diff (default) — only the lines a PR adds, against `inputs.base` (falls back to the
 #                     script's own default resolution: BASE_SHA/BASE_REF/origin/main/main).
-#                     Cheap enough to gate every PR on.
 #   full            — the whole tree, `--all --code`: every in-scope doc plus every
-#                      source-code comment Vale's `.vale.ini` config covers. This is the "use it
-#                      on ourselves, and fail noisily" mode — it is not diff-scoped, so it
-#                      re-surfaces every pre-existing violation on every run, not only new ones.
-#                      A repo adopting this for the first time is expected to have a backlog;
-#                      wire `full` to something that does not gate every PR (a push-to-main job,
-#                      a scheduled run, `workflow_dispatch`) until that backlog is clear — see
-#                      this repo's own `.github/workflows/ci.yml` for the pattern.
+#                      source-code comment Vale's `.vale.ini` config covers.
+#
+# Installs Node and runs `npm --prefix tools/alex ci` before either mode, so alex's
+# inclusive-language check actually runs in CI instead of silently no-op'ing (the script warns
+# and skips it when the package isn't installed, so a consuming project without this step gets
+# no alex coverage at all, contradicting the "every finding blocks" zero-tolerance policy).
 on:
   workflow_call:
     inputs:
@@ -49,6 +47,11 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: "8.3"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install alex (inclusive-language check)
+        run: npm --prefix tools/alex ci
       - name: Install Vale
         run: |
           curl -sSfL "https://github.com/errata-ai/vale/releases/download/v${{ inputs.vale-version }}/vale_${{ inputs.vale-version }}_Linux_64-bit.tar.gz" \

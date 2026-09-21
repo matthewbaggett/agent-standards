@@ -11,8 +11,7 @@ jobs:
     name: ASD-STE100 (Vale)
     uses: ./.github/workflows/lint-prose.yml
     with:
-      mode: diff
-      base: origin/main
+      mode: full
 
   markdownlint:
     name: Markdown structure

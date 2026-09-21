@@ -1,11 +1,11 @@
 ---
-description: Refine and confirm a freetext issue report, file it in Forgejo, and wake or start this project's triage-loop worker
-argument-hint: "<freetext>  the issue, in your own words — refined and confirmed before anything is filed"
+description: Refine and confirm a freetext issue report. File it in Forgejo. Wake or start this project's triage-loop worker
+argument-hint: "<freetext>  the issue, in your own words, refined and confirmed before the command files it"
 ---
 
 Invoke the `file-an-issue` skill via the Skill tool, passing `$ARGUMENTS` as its args.
 
-This command exists only because this project's client resolves typed `/name` invocations
-against `.claude/commands/`, not `.claude/skills/` — the skill itself (same name, same
-frontmatter shape) is the canonical source of behavior. Keep this file a thin pointer. Put any
+This project's client resolves typed `/name` commands only in `.claude/commands/`. It doesn't
+look in `.claude/skills/`. That's the only reason this file exists. The skill itself is the
+real source of behavior (same name, same frontmatter shape). Keep this file a thin pointer. Put
 real changes in `.claude/agent-standards/skills/file-an-issue/SKILL.md` instead.
