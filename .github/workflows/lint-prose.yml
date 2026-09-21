@@ -44,12 +44,16 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.3"
+      # setup-node runs before setup-php on purpose. setup-php's install script leaves `node`
+      # unresolvable on PATH for every step after it, so a setup-node step placed after it
+      # fails with "node: executable file not found in $PATH" (nektos/act#107). Placing
+      # setup-node first avoids the clobber entirely, verified locally with act.
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
       - name: Install alex (inclusive-language check)
         run: npm --prefix tools/alex ci
       - name: Install Vale
