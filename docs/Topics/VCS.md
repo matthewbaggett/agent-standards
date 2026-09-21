@@ -23,9 +23,55 @@ source of truth. Never push to it, comment on it, or open an issue or pull reque
   of truth for code, issues, pull requests, and CI run state. The `gh` CLI talks to the
   GitHub mirror. That mirror can show stale or absent data without saying so (mirrored CI
   doesn't run there). Don't use `gh`, not even to only read. If a task seems to need `gh`,
-  reach for `tea` instead. That isn't a reason to make an exception.
+  reach for `tea` instead. That isn't a reason to make an exception. `tea` still holds this
+  role. See [`tea` vs `fj`](#tea-vs-fj-forgejo-cli) for why a full switch to `fj` isn't yet
+  safe.
 - **Don't commit secrets.** `.env` carries dev defaults. Real secrets belong in
   `.env.local` or the deploy host's `prod.env`. Never put them in a tracked file.
+
+## `tea` vs `fj` (forgejo-cli)
+
+`tea` stays canonical for now. The team evaluated `fj` (Homebrew `forgejo-cli`, binary name
+`fj`, <https://codeberg.org/forgejo-contrib/forgejo-cli>) as a replacement after a `tea` bug
+surfaced on this Forgejo instance. `fj` can't cover everything `tea` does here today. Check
+the table below before you switch a skill or doc to `fj`.
+
+**Why the team questioned `tea`:** `tea actions runs view` and `tea actions runs logs`
+(without `--job`) fail with a client-side JSON unmarshal error on this server. The jobs-list
+endpoint returns a bare array. `tea`'s Gitea SDK expects it wrapped as
+`{"workflow_jobs": [...]}`. This is a real API-shape divergence in this Forgejo build, not a
+`tea` version lag: 0.16.0 is already the latest release. Workaround: get real job IDs from
+`GET /repos/{owner}/{repo}/actions/runs/<run-id>/jobs` directly. Then
+`tea actions runs logs <run-id> --job <job-id>` works.
+
+**Coverage comparison** (checked with `fj` 0.6.0's own `--help` tree and source):
+
+| Capability | `tea` | `fj` |
+|---|---|---|
+| Issue/PR create, edit, comment, close, assign | yes | yes |
+| PR mergeability + CI state in one call | `tea pulls <n> --fields state,mergeable,ci` | `fj pr status <n>` (`--wait` to block) |
+| Labels | yes | `fj repo labels`, `fj issue/pr edit labels` |
+| Wiki | no | `fj wiki` |
+| PR checkout from a fork's parent repo | no dedicated flag | `fj pr checkout ^<n>` |
+| CI job **logs** | works, with the `--job` workaround in the previous paragraph | **none**: `fj actions` has only `tasks`/`variables`/`secrets`/`dispatch` |
+| Generic raw API passthrough (`tea api ...`) | yes | **none**: no `fj api` command |
+| Time tracking (`tea times add/list`) | yes | **none** |
+| Branch protection setup | via `tea api` | **none** |
+| Draft/ready PR toggle | `--draft`/`--ready` (`tea` ≥ 0.14.2) | no flag. The `WIP:`-title-prefix trick still works with `fj pr edit <id> title` |
+
+The three **none** rows matter. This file leans on `tea api` for exactly those gaps.
+Branch protection, time tracking, and reading full comment bodies or commit statuses all use
+raw endpoints, not a `tea` subcommand. `fj` has no path to any of them yet.
+
+**The `forgejo-api` Rust crate `fj` depends on (v0.11.0) already exposes**
+`repo_get_action_job_logs` and `repo_get_action_run_logs`. `fj` just never wired them into a
+subcommand. That's a scoped upstream contribution, tracked apart from this repo's own tooling
+choice.
+
+[Issue #89](https://git.grey.ooo/Grey.ooo/agent-standards/issues/89) has the full gap
+analysis. It also has the proposed retool plan: a `curl`-based recipe, authenticated with a
+token read from a credential file instead of typed inline, standing in for everything
+`tea api` does today. Keep using `tea` under the ground rule until that plan lands.
 
 ## Working agreement mode
 
