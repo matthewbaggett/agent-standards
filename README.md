@@ -33,6 +33,10 @@ across **two or more repos**. A single project's quirk belongs in that project's
 | `docs/Topics/Documentation-Conventions.md` | The `docs/Topics/` plus `Errata.md` plus `Plans/` plus `Issues/` documentation structure. **Optional.** Adopt it only if the project organises docs this way. |
 | `docs/Topics/Claude-in-CI.md` | Principles for running Claude headlessly and unattended inside a CI pipeline: kill switches, credential scoping, evidence verification, fail-closed trust gates, and harness testing. **Optional.** It matters only if the project builds or runs that kind of automation. Interactive Claude Code use needs none of it. |
 | `docs/Topics/Tooling.md` | Prefer `docker run` for one-off tooling over local installs. Never extend a project's own `docker-compose.yml` just to get a tool. `@`-import this from a project's own `docs/Topics/Tooling.md` reference, or point straight at this copy. |
+| `docs/Topics/TaskList.md` | Task-list mechanics: which tool runs, and the `.claude/settings.json` `env` and `hooks` wiring that turns it on and checks it. `CLAUDE.md`'s "Showing progress" section sets the practice. See [Task-list convention](#task-list-convention-optional). |
+| `hooks/validate-tasklist.sh` | `PreToolUse` hook for `TodoWrite`. Rejects a malformed item, or more than one `in_progress` item at a time. Symlink it, the same pattern as `hooks/stop-recap.sh`. |
+| `hooks/tasklist-hooks.settings.json` | The canonical `env` and `hooks` fragment for the task-list convention. `.claude/settings.json` has no include mechanism, so `bin/install-tasklist-hook.sh` merges it into a project's own copy instead. |
+| `bin/install-tasklist-hook.sh` | Symlinks `hooks/validate-tasklist.sh` and merges `hooks/tasklist-hooks.settings.json` into the project's `.claude/settings.json`. Safe to run again. |
 | `commands/audit-docs.md` | `/audit-docs`: compares docs with the codebase to find drift. Fully generic. |
 | `commands/vcs-check.md` | `/vcs-check`: checks branch naming, then runs whatever quality gate the *consuming project's own* `CLAUDE.md` documents. Generic by design. See [Requirements on the consuming project](#requirements-on-the-consuming-project). |
 | `commands/ci-local.md` | `/ci-local`: reproduces the project's CI/CD pipeline locally through `act` (Forgejo Actions semantics, not GitHub's). Generic by design, with the same requirement. |
@@ -251,6 +255,29 @@ ln -s ../agent-standards/hooks/stop-recap.sh stop-recap.sh
   }
 }
 ```
+
+### Task-list convention (optional)
+
+Symlink the hook script, the same pattern as `hooks/stop-recap.sh`:
+
+```bash
+mkdir -p .claude/hooks
+cd .claude/hooks
+ln -s ../agent-standards/hooks/validate-tasklist.sh validate-tasklist.sh
+```
+
+`env` and `hooks` can't come in through an `@` import the way a doc can. Run the install
+script instead. It creates the symlink, when it's missing, and merges the canonical `env` and
+`hooks` fragment into the project's own `.claude/settings.json`. It doesn't touch a key it
+doesn't own:
+
+```bash
+.claude/agent-standards/bin/install-tasklist-hook.sh
+```
+
+Safe to run again. Run it once more after a submodule bump that changes
+`hooks/tasklist-hooks.settings.json`. See [TaskList.md](docs/Topics/TaskList.md) for what the
+fragment sets, and why.
 
 ### Prose-style linting with Vale (optional)
 
