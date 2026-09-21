@@ -23,6 +23,9 @@
 >
 > **Prefer `docker run` for one-off tooling over local installs.** Never extend a
 > project's own `docker-compose.yml` just to get a tool. See [Tooling.md](docs/Topics/Tooling.md).
+>
+> **Turn on the task-list tool, and check it, from `.claude/settings.json`.** This needs extra
+> submodule wiring, not only the `@` import. See [TaskList.md](docs/Topics/TaskList.md).
 
 ## Answering style: Clear, concise, short
 
@@ -66,6 +69,9 @@ This isn't licence to narrate. The list carries the steps, so the prose around i
 short as [Answering style](#answering-style-clear-concise-short) asks. Draw the list as a
 picture when the reader must take in every row at once. See [Showing
 state](#showing-state-a-picture-not-only-words).
+
+This section sets the practice. See [TaskList.md](docs/Topics/TaskList.md) for the
+`.claude/settings.json` wiring that turns the task-list tool on and checks it.
 
 ## Editing files: Use the file tools, not a script
 
