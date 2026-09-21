@@ -44,6 +44,8 @@ not here — see [Documentation-Conventions.md](docs/Topics/Documentation-Conven
 | `hooks/stop-recap.sh` | `Stop` hook: enforces the "Answering style" section by blocking the first attempt to end a turn with an instruction to give a clean, concise recap. Fully generic. Needs only `jq`. |
 | `hooks/check-wiring.sh` | `SessionStart` hook: checks that this submodule is populated and that the project's symlinks into it resolve, because an empty submodule breaks both silently. **Copy it into the project, do not symlink it** (see [Session-start wiring check](#session-start-wiring-check-recommended)). Fully generic. No dependencies. |
 | `hooks/check-workroot-branch.sh` | `SessionStart` hook: warns when the main checkout (not a worktree) has drifted off its default branch, because every `git worktree add` in the project forks from whatever that checkout currently has checked out. Symlink it (see [Session-start workroot-branch check](#session-start-workroot-branch-check-recommended)). Fully generic. No dependencies. |
+| `tools/worktree-fleet/` | `WorktreeCreate`/`WorktreeRemove`/`SessionStart`/`SessionEnd` hooks that create, tear down, and reap a per-task worktree's own dev stack and port claim. See [Worktree-Fleet.md](docs/Topics/Worktree-Fleet.md). A reference implementation extracted from a PHP/Symfony + Docker Compose project, not a drop-in: copy it, then work through its own "Before you adapt this" checklist. |
+| `git-hooks/` | Suggested, **opt-in**, advisory-only real git hooks — `pre-commit` (conflict markers, a branch-discipline reminder, a large-file nudge), `pre-push` (the prose lint scoped to the exact range being pushed, a branch-naming reminder), and `pre-pr` (interactively prompts for a PR title and body, lints both with `bin/lint-prose.sh`, and asks before proceeding). None of them are wired in automatically — a person runs `git-hooks/install.sh` once, which sets `core.hooksPath` for `pre-commit`/`pre-push` after checking nothing else already owns it. `pre-pr` is not a git hook (there is no such git event) and is run by hand or from a skill. See [VCS.md's "Suggested git hooks (opt-in)"](docs/Topics/VCS.md#suggested-git-hooks-opt-in). |
 | `skills/*/SKILL.md` | Seven skills, five Forgejo-tracker skills extracted from `someones.computer` plus `self-check` and `weekly-qc` — see [Skills](#skills) below for what each does and what it needs. `port-to-sw-agents` is the one exception: it stays here, see [Maintaining this repo](#maintaining-this-repo). |
 | `languages/php/CLAUDE.md` | PHP-specific gotchas plus the ParaTest/100%-coverage quality-gate convention. Also the shared `matthewbaggett/php*` base image's prod-tuned opcache footgun, confirmed independently in all three source repos. |
 | `languages/php/bin/coverage-gate.php` | Vendored coverage gate: reads a PHPUnit/ParaTest Clover XML report and fails below a threshold (100% by default). Symlink it into a consuming project's `bin/`, same pattern as the slash commands. |
@@ -282,10 +284,10 @@ jobs:
       mode: diff
 ```
 
-Read `lint-prose-quality.php`'s own docblock before relying on it. It explains the diff-scoping, the
-`--code` opt-in for source-code comments, the zero-tolerance policy (every finding from the
-project's own style and the two vendored ones blocks), and why two entries from the standard's
-own word table aren't checked.
+Read `lint-prose-quality.php`'s own docblock before relying on it. It explains the diff-scoping
+and the `--code` opt-in for source-code comments. It also explains the zero-tolerance policy:
+every finding from the project's own style and the two vendored ones blocks. And it explains
+why two entries from the standard's own word table aren't checked.
 
 `bin/lint-prose.sh` covers the other half: text that no file holds yet. It takes stdin, a file
 path, or an inline string, and it applies the same rules with the same zero-tolerance policy. A
