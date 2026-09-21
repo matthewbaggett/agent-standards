@@ -197,17 +197,17 @@ git diff --staged     # staged
 
 ### Suggested git hooks (opt-in)
 
-`git-hooks/pre-commit`, `git-hooks/pre-push`, and `git-hooks/pre-pr` are advisory checks a
-person installs by hand, never something a session installs on its own. Installing a git hook
-changes what runs on every future commit and push in the repo, for every worktree — that's a
+`git-hooks/pre-commit`, `git-hooks/pre-push`, and `git-hooks/pre-pr` are advisory checks. A
+person installs them by hand. A session never installs one on its own. Installing a git hook
+changes what runs on every future commit and push in the repo, for every worktree. That's a
 standing behavior change, not a single action to approve once. See
 [README.md's git-hooks entry](../../README.md) for what each script checks and how to install
 them (`git-hooks/install.sh`).
 
-**Advisory means advisory.** Every one of them exits 0 on its own. A finding is a printed
-note, not a blocked commit or push. That's deliberate: a repo graduates one to a hard gate
-(editing the script's own exit code, or wiring the equivalent check into CI) once it has
-proven itself against real use, not on day one.
+**Advisory means advisory.** Every one of them exits 0 on its own. A finding prints. It never
+blocks a commit or a push. That's deliberate. A repo graduates one to a hard gate only after
+real use has proven it, not on day one. Do that by editing the script's own exit code, or by
+wiring the equivalent check into CI.
 
 ## Commit messages
 
