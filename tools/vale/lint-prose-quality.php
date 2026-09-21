@@ -60,10 +60,11 @@ declare(strict_types=1);
  *     replace with "stop"/"end" — TLS termination, container/process termination — in enough of
  *     the projects this style was measured against that it would be mostly noise.
  *
- * "New and edited prose follows these rules now. A full rewrite of existing docs isn't required
- * today" (ASD-STE100.md's Scope section) is why this is diff-scoped by default: it checks only
- * the lines a change *adds*, not a touched file's pre-existing prose. `--all` is the whole-tree
- * audit, for a manual sweep (`/audit-docs`) — not run by CI or by a git hook.
+ * `--base` stays diff-scoped for a consuming project that wants a cheap PR check, or for a
+ * manual look at just what a branch adds. This repo's own CI (`.github/workflows/ci.yml`) does
+ * not use it: `ci.yml` runs `--all --code` on every PR and every push to `main`, so a file's
+ * pre-existing prose is never exempt once it's tracked here. See ASD-STE100.md's Scope section
+ * for the policy this enforces.
  *
  * `--file <path>` is a third mode, for a skill that drafts tracker prose (an issue body, a PR
  * body, a comment) into a scratch file before handing it to `tea`. That file is never part of

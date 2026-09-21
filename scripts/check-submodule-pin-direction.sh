@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Check that every submodule gitlink this diff touches moved forward, never backwards.
 #
-# VCS.md's "Submodule pins go backwards silently": a long-lived branch merging main can
-# silently revert a submodule pin, because only one side moved the gitlink so there is
-# nothing to conflict. This script is the check that section asks you to run by hand,
-# turned into a gate — see docs/Topics/VCS.md#submodule-pins-go-backwards-silently.
+# VCS.md's "Submodule pins can go backwards without a conflict": a long-lived branch
+# merging main can revert a submodule pin without saying so, because only one side moved
+# the gitlink so there is nothing to conflict. This script is the check that section asks
+# you to run by hand, turned into a gate — see
+# docs/Topics/VCS.md#submodule-pins-can-go-backwards-without-a-conflict.
 #
 # agent-standards itself has no submodules (it IS the submodule other repos add), so on
 # this repo the check always reports "nothing to check" — it exists here as the reference
@@ -55,7 +56,7 @@ for path in "${paths[@]}"; do
   if git -C "$path" merge-base --is-ancestor "$old_sha" "$new_sha"; then
     echo "OK $path: $old_sha -> $new_sha (forward)"
   elif git -C "$path" merge-base --is-ancestor "$new_sha" "$old_sha"; then
-    echo "BACKWARDS $path: $old_sha -> $new_sha — this pin went backwards, see VCS.md#submodule-pins-go-backwards-silently"
+    echo "BACKWARDS $path: $old_sha -> $new_sha — this pin went backwards, see VCS.md#submodule-pins-can-go-backwards-without-a-conflict"
     fail=1
   else
     echo "DIVERGED $path: $old_sha -> $new_sha — neither commit is an ancestor of the other, needs a human decision"
