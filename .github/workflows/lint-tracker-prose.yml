@@ -1,11 +1,19 @@
 name: Lint tracker prose
 
-# Checks a PR body or a comment against ASD-STE100 *after* it is already posted. A blocking
-# finding fails this run and gets a reply comment, zero-tolerance, same as every other prose
-# check in this repo — the "second process" ASD-STE100.md's own Scope section
-# already asks a skill to run before posting (bin/lint-prose-quality.php --file <path>, on a scratch
-# file). This workflow is a net for the text that skips that step: a human typing straight into
-# Forgejo's own PR/comment box, or a skill call that didn't go through the pre-check.
+# Checks a PR body or a comment against ASD-STE100, and against VCS.md's AI-attribution rule,
+# *after* it is already posted. A blocking finding fails this run and gets a reply comment,
+# zero-tolerance, same as every other prose check in this repo — the "second process"
+# ASD-STE100.md's own Scope section already asks a skill to run before posting
+# (bin/lint-prose-quality.php --file <path>, on a scratch file). This workflow is a net for the
+# text that skips that step: a human typing straight into Forgejo's own PR/comment box, or a
+# skill call that didn't go through the pre-check.
+#
+# The attribution half covers text a commit never touches: a stray `Co-Authored-By: Claude`
+# pasted into a PR description or a comment by hand, or by a skill that didn't strip it.
+# scripts/check-commit-attribution.sh (run by ci.yml's own "No AI-attribution trailers" job)
+# only ever reads commit messages, and only reruns when a push adds one — it can't see this.
+# scripts/check-text-attribution.sh is the same rule, applied to this workflow's own extracted
+# PR/comment body instead.
 #
 # Uses tools/vale/lint-prose.sh (not lint-prose-quality.php) — the script built for exactly this: text
 # that has no path in the repo and never will (README.md's row for it says so). This repo's own
@@ -42,7 +50,7 @@ on:
 
 jobs:
   lint-tracker-prose:
-    name: Lint PR/comment prose (ASD-STE100)
+    name: Lint PR/comment prose (ASD-STE100 + attribution)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -103,27 +111,48 @@ jobs:
           cat /tmp/lint-out.txt
           echo "blocking=$([ "$status" = "1" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
 
+      - name: Check for AI-attribution trailers
+        id: attribution
+        if: steps.extract.outputs.has_body == 'true' && steps.identity.outputs.is_self != 'true'
+        run: |
+          set +e
+          ./scripts/check-text-attribution.sh /tmp/tracker-body.md > /tmp/attribution-out.txt 2>&1
+          status=$?
+          set -e
+          cat /tmp/attribution-out.txt
+          echo "blocking=$([ "$status" = "1" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
       - name: Flag violations on the PR/comment
-        if: steps.lint.outputs.blocking == 'true'
+        if: steps.lint.outputs.blocking == 'true' || steps.attribution.outputs.blocking == 'true'
         env:
           FORGEJO_TOKEN: ${{ secrets.GREYOOO_WRITE_PAT }}
           ISSUE_NUMBER: ${{ steps.extract.outputs.issue_number }}
         run: |
           if [ -z "${FORGEJO_TOKEN:-}" ]; then
             echo "lint-tracker-prose: GREYOOO_WRITE_PAT is not set — found violations (see the" >&2
-            echo "'Lint it' step above) but cannot post a flag comment." >&2
+            echo "'Lint it'/'Check for AI-attribution trailers' steps above) but cannot post a" >&2
+            echo "flag comment." >&2
             exit 0
           fi
 
-          body=$(
-            {
+          {
+            if [ "${{ steps.lint.outputs.blocking }}" = "true" ]; then
               echo 'This text doesn'"'"'t pass the [ASD-STE100](docs/Topics/ASD-STE100.md) check this repo runs on tracker prose:'
               echo
               echo '```'
               cat /tmp/lint-out.txt
               echo '```'
-            } | jq -Rs .
-          )
+              echo
+            fi
+            if [ "${{ steps.attribution.outputs.blocking }}" = "true" ]; then
+              echo 'This text has an AI-attribution trailer. The repo bans that:'
+              echo
+              echo '```'
+              cat /tmp/attribution-out.txt
+              echo '```'
+            fi
+          } > /tmp/flag-body.md
+          body=$(jq -Rs . < /tmp/flag-body.md)
           http_code=$(curl -sS -o /tmp/comment-response.json -w '%{http_code}' -X POST \
             "${{ github.server_url }}/api/v1/repos/${{ github.repository }}/issues/${ISSUE_NUMBER}/comments" \
             -H "Authorization: token ${FORGEJO_TOKEN}" \
@@ -138,8 +167,9 @@ jobs:
           fi
 
       - name: Fail the run on a blocking finding
-        if: steps.lint.outputs.blocking == 'true'
+        if: steps.lint.outputs.blocking == 'true' || steps.attribution.outputs.blocking == 'true'
         run: |
           echo "lint-tracker-prose: zero-tolerance — a blocking finding fails this run, not" >&2
-          echo "just the flag comment above. See the 'Lint it' step's output." >&2
+          echo "just the flag comment above. See the 'Lint it'/'Check for AI-attribution" >&2
+          echo "trailers' steps' output." >&2
           exit 1
