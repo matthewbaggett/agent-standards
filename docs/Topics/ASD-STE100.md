@@ -107,7 +107,9 @@ once the work finishes."
 ## Scope
 
 **Applies to:** prose in `CLAUDE.md`, `docs/**`, `README.md`, and the markdown in
-`skills/*/SKILL.md` and `commands/*.md`, in every project that imports this standard. It also
+`skills/*/SKILL.md` and `commands/**/*.md`, in every project that imports this standard. A
+project keeps those last two directories at its own root, or under `.claude/`. Both layouts are
+in scope. The linter reads both, and a project declares nothing to get that. It also
 applies to tracker prose a skill drafts on the project's behalf: an issue body, a PR body, or a
 comment. This is true even though that text never lands as a file in the repo. Write it to a
 scratch file first. The working agreement already requires this, for the unrelated reason that

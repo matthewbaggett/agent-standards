@@ -7,7 +7,8 @@ short and literal. This file adds project rules on top of it. Each rule aims at 
 target: writing that doesn't feel generated.
 
 **Applies to:** the same scope as ASD-STE100.md: `CLAUDE.md`, `docs/**`, `README.md`,
-`skills/*/SKILL.md`, `commands/*.md`, and (opt-in, via `--code`) source-code comments. Tracker
+`skills/*/SKILL.md` and `commands/**/*.md` (at the repo root or under `.claude/`), and (opt-in,
+via `--code`) source-code comments. Tracker
 prose is in scope too. This means an issue body, a PR body, or a comment that a skill drafts on
 the project's behalf. See ASD-STE100.md's own "Scope" section for the same rule.
 

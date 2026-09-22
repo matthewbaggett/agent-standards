@@ -63,6 +63,22 @@ jobs:
       - uses: actions/checkout@v4
       - run: ./scripts/check-doc-paths.sh
 
+  prose-scope:
+    name: Prose linter reaches both layouts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+      # The scope check drives the real linter, so it needs Vale the same way lint-prose.yml
+      # does. Keep this version in step with that workflow's own `vale-version` default.
+      - name: Install Vale
+        run: |
+          curl -sSfL "https://github.com/errata-ai/vale/releases/download/v3.21.0/vale_3.21.0_Linux_64-bit.tar.gz" \
+            | tar -xz -C /usr/local/bin vale
+      - run: ./scripts/check-prose-scope.sh
+
   commit-attribution:
     name: No AI-attribution trailers
     runs-on: ubuntu-latest
