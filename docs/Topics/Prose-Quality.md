@@ -6,6 +6,9 @@ text. [ASD-STE100.md](ASD-STE100.md) is the base layer. It fixes ambiguity. It k
 short and literal. This file adds project rules on top of it. Each rule aims at the same
 target: writing that doesn't feel generated.
 
+[Prose-Primer.md](Prose-Primer.md) condenses this file and ASD-STE100.md into one page of
+habits. Read the primer before you write. Read this file for the reason behind a rule.
+
 **Applies to:** the same scope as ASD-STE100.md: `CLAUDE.md`, `docs/**`, `README.md`,
 `skills/*/SKILL.md`, `commands/*.md`, and (opt-in, via `--code`) source-code comments. Tracker
 prose is in scope too. This means an issue body, a PR body, or a comment that a skill drafts on

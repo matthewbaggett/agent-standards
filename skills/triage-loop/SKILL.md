@@ -450,7 +450,7 @@ at the user's expense:
 
   Fix every blocking finding: a word from the avoid-list, or a semicolon. If the project has no
   linter, read the draft once, using `docs/Topics/ASD-STE100.md`'s word table and "no semicolons"
-  rule instead.
+  rule instead. `docs/Topics/Prose-Primer.md` is the faster read for a worker about to draft one.
 - **That other beds run in parallel**, so a conflict with `main` can happen and
   `/resolve-pr-conflicts` is the answer to it, not a rebase. **Watching the pushed PR to
   green-and-mergeable is `/babysit-ci`'s job.** Telling a flake from a regression, re-running one

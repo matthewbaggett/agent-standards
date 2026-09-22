@@ -96,7 +96,10 @@ end. Say so when that's why. Everything else in the repo you're working in is a 
 
 Write `CLAUDE.md` and `docs/**` in ASD-STE100 Simplified Technical English. Use short
 sentences. Put one instruction, or one fact, in each sentence. Use active voice. Use plain,
-consistent words. See [ASD-STE100.md](docs/Topics/ASD-STE100.md) for the full rules, a
+consistent words. **Read [Prose-Primer.md](docs/Topics/Prose-Primer.md) before you write.** It's
+the one-page form of the standard. It holds the habits that pass the prose linter, and the
+words it replaces. It also gives the command that checks a draft before you commit it. See
+[ASD-STE100.md](docs/Topics/ASD-STE100.md) for the full rules, a
 word-substitution table, and worked before/after examples.
 
 Still reach for tables and lists wherever facts are enumerable: endpoints, env vars, commands,
