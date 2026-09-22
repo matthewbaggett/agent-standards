@@ -306,15 +306,28 @@ project already pins any other one, for example through `mise`), PHP, and `jq`.
 `.github/workflows/lint-prose.yml` wraps `php bin/lint-prose-quality.php`. It installs Vale,
 PHP, and Node (for alex) itself. It has two modes: `diff` (PR-scoped, the default, a cheaper
 check) and `full` (whole tree, `--all --code`, what this repo's own `ci.yml` runs on every PR
-and push, no backlog exception). Call it instead of reproducing its steps:
+and push, no backlog exception). Call it instead of reproducing its steps. Pin to a commit hash
+on this repo's `main`, not the branch name. Forgejo Actions resolves a cross-repo `uses:` by
+full address, not by GitHub's `owner/repo/path@ref` shorthand:
 
 ```yaml
 jobs:
   lint-prose:
-    uses: Grey.ooo/agent-standards/.github/workflows/lint-prose.yml@main
+    uses: https://git.grey.ooo/Grey.ooo/agent-standards/.github/workflows/lint-prose.yml@<sha>
     with:
       mode: full
+      # This repo's own `bin/lint-prose-quality.php` and `.vale.ini` are the real files, checked
+      # out at repo root — its own callers in this file's `ci.yml` never set this. A consuming
+      # project's copies are the symlinks made above, into wherever the submodule sits, so it
+      # names that path here. `actions/checkout` does not initialize submodules on its own —
+      # omit this and both symlinks dangle, and every step fails with "Could not open input
+      # file".
+      submodule-path: .claude/agent-standards
 ```
+
+Run diff-mode on every PR, the same as the local pre-push hook. Run full-mode on push to `main`.
+Use a `workflow_dispatch` trigger, or a scheduled run, if the tree carries a prose backlog when
+this is first adopted. `lint-prose.yml`'s own `full`-mode comment explains why.
 
 Read `lint-prose-quality.php`'s own docblock before relying on it. It explains the diff-scoping
 and the `--code` opt-in for source-code comments. It also explains the zero-tolerance policy:
