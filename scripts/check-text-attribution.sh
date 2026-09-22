@@ -14,7 +14,7 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-# shellcheck source=lib-attribution-pattern.sh
+# shellcheck source=lib-attribution-pattern.sh disable=SC1091
 source scripts/lib-attribution-pattern.sh
 
 file="${1:?usage: check-text-attribution.sh <file>}"
