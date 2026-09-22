@@ -3,9 +3,13 @@ name: Lint prose (ASD-STE100)
 # Reusable workflow wrapping bin/lint-prose-quality.php (tools/vale/lint-prose-quality.php's canonical
 # copy — see README.md's "Requirements on the consuming project"). A consuming project calls
 # it instead of hand-copying the steps below, the same way it symlinks the script itself rather
-# than pasting a copy: `uses: Grey.ooo/agent-standards/.github/workflows/lint-prose.yml@main`.
+# than pasting a copy:
+#   uses: https://git.grey.ooo/Grey.ooo/agent-standards/.github/workflows/lint-prose.yml@<sha>
+#   with: { submodule-path: .claude/agent-standards }
 # It needs `bin/lint-prose-quality.php` and `.vale.ini` symlinked in first — see README.md's
 # "Vale-based ASD-STE100 linting" section — this workflow does not do that wiring itself.
+# `submodule-path` is the one input a consumer sets that this repo's own callers never do — see
+# its own description below for why leaving it out dangles both symlinks.
 #
 # Two modes, matching the script's own two everyday uses:
 #   diff (default) — only the lines a PR adds, against `inputs.base` (falls back to the
@@ -35,6 +39,19 @@ on:
         required: false
         type: string
         default: "3.21.0"
+      submodule-path:
+        description: >-
+          A consuming project's own path for this submodule (e.g. ".claude/agent-standards"),
+          initialized right after checkout. Empty (the default, and what this repo's own callers
+          pass) skips it — `bin/lint-prose-quality.php` and `.vale.ini` are the real files here,
+          not symlinks, so this repo's own checkout needs nothing extra. A consuming project's
+          copies are symlinks into that path (README.md's "Requirements on the consuming
+          project"), and `actions/checkout` does not initialize submodules on its own — leaving
+          this empty for such a caller dangles both symlinks and every step below fails with
+          "Could not open input file".
+        required: false
+        type: string
+        default: ""
 
 jobs:
   lint-prose:
@@ -44,6 +61,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      # Scoped to exactly the one path a caller names, never `submodules: true`/`recursive` on
+      # the checkout above — a consuming project can have other submodules that are private
+      # (this repo's own consumers do), and initializing all of them here with no credential
+      # wired in would fail the checkout for every one of them.
+      - name: Initialize the consuming project's own submodule copy of this repo
+        if: inputs.submodule-path != ''
+        run: git submodule update --init "${{ inputs.submodule-path }}"
       # setup-node runs before setup-php on purpose. setup-php's install script leaves `node`
       # unresolvable on PATH for every step after it, so a setup-node step placed after it
       # fails with "node: executable file not found in $PATH" (nektos/act#107). Placing
@@ -54,8 +78,16 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: "8.3"
+      # tools/alex sits at this repo's own root, but at `${{ inputs.submodule-path }}/tools/alex`
+      # for a consuming project — the same repo-root-vs-submodule split `inputs.submodule-path`
+      # documents above, applied to a plain shell path rather than a symlink. Unlike
+      # `bin/lint-prose-quality.php`'s own alex lookup (`__DIR__`-relative, so self-locating
+      # through the symlink either way), this is `npm --prefix`, a literal path with no symlink
+      # to resolve through.
       - name: Install alex (inclusive-language check)
-        run: npm --prefix tools/alex ci
+        run: |
+          alex_dir="${{ inputs.submodule-path }}"
+          npm --prefix "${alex_dir:-.}/tools/alex" ci
       - name: Install Vale
         run: |
           curl -sSfL "https://github.com/errata-ai/vale/releases/download/v${{ inputs.vale-version }}/vale_${{ inputs.vale-version }}_Linux_64-bit.tar.gz" \
