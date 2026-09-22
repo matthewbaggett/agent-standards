@@ -13,9 +13,11 @@ declare(strict_types=1);
  *
  * Enforces the mechanical half of ASD-STE100 (docs/Topics/ASD-STE100.md, in this same
  * submodule): the "words to avoid" substitution table, and "no semicolons" — over
- * docs/**\/*.md, CLAUDE.md, README.md, skills/*\/SKILL.md and commands/*.md, the scope
- * ASD-STE100.md's own "Scope" section names. It also surfaces two vendored community Vale
- * packages, Microsoft and Readability, as extra coverage.
+ * docs/**\/*.md, CLAUDE.md, README.md, and skills/*\/SKILL.md plus commands/*.md at either the
+ * repo root or under .claude/ (see SCOPE_PREFIXES) — the scope ASD-STE100.md's own "Scope"
+ * section names. Content reached through a symlink is left out, because the repo the link points
+ * into owns it and lints it already (see isSymlinkedIn()). It also surfaces two vendored
+ * community Vale packages, Microsoft and Readability, as extra coverage.
  *
  * It also runs alex (github.com/get-alex/alex — retext-equality, retext-profanities) as a
  * third check for insensitive or inconsiderate language — race, gender, ableism, orientation.
@@ -154,8 +156,24 @@ function resolveBase(?string $explicit): ?string
 }
 
 /**
+ * Where a project keeps its slash commands and its skills. Two layouts are both normal, so both
+ * are in scope, and a repo that uses one simply has no directory at the other prefix:
+ *   - at the repo root — this repo's own layout, `skills/` and `commands/`.
+ *   - under `.claude/` — every consuming project's layout, because that's where the harness
+ *     reads them from.
+ *
+ * Before this list existed only the first was checked. A consuming project therefore linted every
+ * doc it had and silently skipped every slash command and every skill it owned — `0 file(s)
+ * checked` on a change that was one Markdown file of prose (FilingCabinet #89). Substituting
+ * `.claude/` for the root prefix, rather than accepting both, would have moved the same failure
+ * onto this repo instead of removing it.
+ */
+const SCOPE_PREFIXES = ['', '.claude/'];
+
+/**
  * Whether $path is in ASD-STE100's scope for this repo: CLAUDE.md, README.md, docs/**\/*.md,
- * skills/*\/SKILL.md, commands/*.md — exactly what ASD-STE100.md's own "Scope" section names.
+ * and — at either prefix in SCOPE_PREFIXES — skills/*\/SKILL.md and commands/*.md, exactly what
+ * ASD-STE100.md's own "Scope" section names.
  */
 function inScope(string $path): bool
 {
@@ -165,11 +183,18 @@ function inScope(string $path): bool
     if (str_starts_with($path, 'docs/') && str_ends_with($path, '.md')) {
         return true;
     }
-    if (1 === preg_match('#^skills/[^/]+/SKILL\.md$#', $path)) {
-        return true;
+
+    foreach (SCOPE_PREFIXES as $prefix) {
+        $quoted = preg_quote($prefix, '#');
+        if (1 === preg_match('#^' . $quoted . 'skills/[^/]+/SKILL\.md$#', $path)) {
+            return true;
+        }
+        if (str_starts_with($path, $prefix . 'commands/') && str_ends_with($path, '.md')) {
+            return true;
+        }
     }
 
-    return str_starts_with($path, 'commands/') && str_ends_with($path, '.md');
+    return false;
 }
 
 /** @return list<string> every in-scope path that exists in the working tree, for --all. */
@@ -193,23 +218,62 @@ function everyInScopeFile(string $root): array
         }
     }
 
-    $skillsRoot = $root . '/skills';
-    if (is_dir($skillsRoot)) {
-        foreach (glob($skillsRoot . '/*/SKILL.md') ?: [] as $path) {
-            $files[] = 'skills' . substr($path, \strlen($skillsRoot));
+    foreach (SCOPE_PREFIXES as $prefix) {
+        $skillsRoot = $root . '/' . $prefix . 'skills';
+        if (is_dir($skillsRoot)) {
+            foreach (glob($skillsRoot . '/*/SKILL.md') ?: [] as $path) {
+                if (isSymlinkedIn($path, $skillsRoot)) {
+                    continue;
+                }
+                $files[] = $prefix . 'skills' . substr($path, \strlen($skillsRoot));
+            }
         }
-    }
 
-    $commandsRoot = $root . '/commands';
-    if (is_dir($commandsRoot)) {
-        foreach (glob($commandsRoot . '/*.md') ?: [] as $path) {
-            $files[] = 'commands' . substr($path, \strlen($commandsRoot));
+        $commandsRoot = $root . '/' . $prefix . 'commands';
+        if (is_dir($commandsRoot)) {
+            foreach (glob($commandsRoot . '/*.md') ?: [] as $path) {
+                if (isSymlinkedIn($path, $commandsRoot)) {
+                    continue;
+                }
+                $files[] = $prefix . 'commands' . substr($path, \strlen($commandsRoot));
+            }
         }
     }
 
     sort($files);
 
-    return $files;
+    return array_values(array_unique($files));
+}
+
+/**
+ * Whether $path is reached through a symlink at or below $root — the file itself being a symlink,
+ * or sitting in a symlinked directory (`.claude/skills/triage-loop -> ../agent-standards/skills/
+ * triage-loop`).
+ *
+ * Such a file belongs to whichever repo the link points into, normally this one, symlinked into a
+ * consuming project so the two share one canonical copy. **A consuming project must not lint it.**
+ * The owning repo lints it already, so a second pass reports the same findings twice, and it
+ * reports them somewhere they cannot be fixed: the file is read-only from the consumer's side, and
+ * a `--all` audit would fail on prose that project never wrote and cannot edit. `--all` is the
+ * only mode that can reach one at all — git records a symlink as the link itself, so a diff never
+ * names a path underneath one.
+ *
+ * `is_dir()` and `glob()` both follow symlinks and so cannot make this distinction on their own.
+ * That is the point of checking here rather than relying on either.
+ */
+function isSymlinkedIn(string $path, string $root): bool
+{
+    if (is_link($path)) {
+        return true;
+    }
+
+    for ($dir = \dirname($path); \strlen($dir) > \strlen($root); $dir = \dirname($dir)) {
+        if (is_link($dir)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -632,7 +696,7 @@ $filesChecked = 0;
 if ('all' === $mode) {
     $mdFiles = everyInScopeFile($root);
     $files = $mdFiles;
-    $scopeMsg = 'docs/**/*.md, CLAUDE.md, README.md, skills/*/SKILL.md, commands/*.md';
+    $scopeMsg = 'docs/**/*.md, CLAUDE.md, README.md, [.claude/]skills/*/SKILL.md, [.claude/]commands/*.md';
     if ($code) {
         $files = array_merge($files, everyCodeFile($root));
         $scopeMsg .= ', plus source-code comments (' . implode(', ', array_map(
