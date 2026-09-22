@@ -44,7 +44,7 @@ across **two or more repos**. A single project's quirk belongs in that project's
 | `commands/file-an-issue.md` | `/file-an-issue`: a thin pointer to the `file-an-issue` skill. This project's client resolves typed `/name` invocations in `commands/`, not `skills/`, so the pointer exists. |
 | `tools/vale/` | Enforces the writing standard from [docs/Topics/ASD-STE100.md](docs/Topics/ASD-STE100.md) with [Vale](https://vale.sh). It has `lint-prose-quality.php` and `lint-prose.sh` (both symlink into the project's `bin/`) and `vale.ini` (symlink into the project root as `.vale.ini`). See [Prose-style linting with Vale](#prose-style-linting-with-vale-optional). `lint-prose-quality.php` checks tracked files (`--code` widens it to source-code comments). `lint-prose.sh` checks text with no file yet, such as a draft issue body, a PR body, or a comment. A project symlinks all three and keeps no copy of any of them. `styles/ASD-STE100/` holds the project's own words-to-avoid and no-semicolons rules. `styles/{Microsoft,Readability}/` vendor two unmodified, permissively licensed community packages as extra coverage. Every finding from them blocks the build, the same as `Microsoft.Dashes` (which bans the em dash and the en dash). Read `lint-prose-quality.php`'s own docblock and [Prose-Quality.md](docs/Topics/Prose-Quality.md) for why. Nothing under `styles/` needs copying or symlinking, because `vale.ini` points straight into this submodule. |
 | `.github/workflows/lint-prose.yml` | A reusable (`workflow_call`) wrapper around `bin/lint-prose-quality.php`, with `mode: diff` (PR-scoped, for a consuming project that wants a cheaper check) or `mode: full` (whole tree, `--all --code`, what this repo's own `ci.yml` uses). A consuming project calls it instead of copying its steps. See [Prose-style linting with Vale](#prose-style-linting-with-vale-optional). |
-| `.github/workflows/lint-tracker-prose.yml` | Runs `bin/lint-prose.sh` on a PR body or comment *after* it's posted (`pull_request_target`, `issue_comment`). It flags a blocking result with a reply comment. This is a reference implementation to copy, not a reusable workflow. It needs its own `on:` triggers per repo, and a token secret with comment permission to post the flag comment. This repo uses the org-level `GREYOOO_WRITE_PAT`. A project without an equivalent org secret needs its own repo-level one. See the workflow's own header comment. |
+| `.github/workflows/lint-tracker-prose.yml` | Runs `bin/lint-prose.sh` and `scripts/check-text-attribution.sh` on a PR body or comment *after* it's posted (`pull_request_target`, `issue_comment`). It flags a blocking result with a reply comment. It skips a comment posted by its own flag-posting identity, so a flag comment can't trigger a second pass on itself. This is a reference implementation to copy, not a reusable workflow. It needs its own `on:` triggers per repo, and a token secret with comment permission to post the flag comment. This repo uses the org-level `GREYOOO_WRITE_PAT`. A project without an equivalent org secret needs its own repo-level one. See the workflow's own header comment. |
 | `scripts/*.sh` | Small, single-purpose checks this repo's own CI runs on itself. See [This repo's own build checks](#this-repos-own-build-checks-dogfooding) below. Each script is generic enough to copy into a consuming project's own pipeline. None are agent-standards-specific. |
 | `.github/workflows/ci.yml`, `.github/actionlint.yaml` | This repo's own `act`-reproducible CI, described below. This is a reference pipeline to copy and adapt. A consuming project doesn't import it directly the way it imports `CLAUDE.md` or `commands/`. |
 | `hooks/stop-recap.sh` | `Stop` hook: enforces the "Answering style" section. It blocks the first attempt to end a turn, with an instruction to give a clean, concise recap. Fully generic. Needs only `jq`. |
@@ -144,8 +144,11 @@ the pipeline itself:
 **`tools/vale/lint-prose.sh` has two ways in, not one.** A person or a skill runs it by hand
 before posting a PR or issue body or a comment, the same as always.
 `.github/workflows/lint-tracker-prose.yml` runs it a second time, after the fact, on the PR or
-comment Forgejo already has. This is the net for text that skipped the by-hand check. ShellCheck
-covers the script file itself. The earlier ASD-STE100 job covers the rules both callers apply.
+comment Forgejo already has. This is the net for text that skipped the by-hand check. It also
+runs `scripts/check-text-attribution.sh` on the same text. That script is the PR-body/comment
+counterpart to `scripts/check-commit-attribution.sh`'s commit-message check. ShellCheck covers
+the script files themselves. The earlier ASD-STE100 job covers the rules both prose callers
+apply.
 
 `scripts/docs-only-change.sh` classifies a diff as docs-only or not, per VCS.md's own rule. This
 repo's CI doesn't gate on it today, since none of the earlier jobs are expensive enough to need
@@ -339,10 +342,11 @@ path, or an inline string, and it applies the same rules with the same zero-tole
 person or a skill calls it by hand before posting a draft issue body, a PR body, or a comment.
 The `file-an-issue` skill's Phase 4 is the worked example.
 `.github/workflows/lint-tracker-prose.yml` is the second, after-the-fact check. It re-runs the
-same script on a PR body or comment Forgejo already has, on `pull_request_target` and
-`issue_comment`, and flags a blocking result with a reply comment. Copy that workflow. It isn't
-a `workflow_call`, so a webhook-triggered workflow needs its own `on:` block per repo. Then point
-it at a token secret with comment permission. This repo already has one at the org level
+same script, plus `scripts/check-text-attribution.sh`, on a PR body or comment Forgejo already
+has, on `pull_request_target` and `issue_comment`, and flags a blocking result with a reply
+comment. Copy that workflow. It isn't a `workflow_call`, so a webhook-triggered workflow needs
+its own `on:` block per repo. Then point it at a token secret with comment permission. This
+repo already has one at the org level
 (`GREYOOO_WRITE_PAT`). A project without an equivalent needs its own repo-level secret instead.
 Without a working token it still lints in its own job log. It just can't post the flag comment.
 See that file's own comment for where to create one.
