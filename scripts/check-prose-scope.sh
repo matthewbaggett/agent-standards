@@ -23,6 +23,11 @@
 # Count 3 is the invariant. Diff mode reaches a file only through inScope(). --all reaches a
 # file only through everyInScopeFile(). Equal counts mean both paths saw the same set.
 #
+# Symlinked content is the one deliberate exception to that invariant. --all leaves it out, and
+# a diff never names a path below a symlink, so the two modes agree there too. See
+# isSymlinkedIn() in the linter. The fixtures hold no symlink, so this check reads the plain
+# case.
+#
 # Each fixture also holds two decoys. One is a file in a skill directory that isn't a
 # SKILL.md. The other is a file in a commands directory that isn't Markdown. A change that
 # collects too much fails this check as well.

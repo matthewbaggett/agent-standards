@@ -333,7 +333,7 @@ See that file's own comment for where to create one.
 
 | Job | Script | Input |
 |---|---|---|
-| Tracked prose, diff-scoped or whole-tree | `bin/lint-prose-quality.php` | `docs/**/*.md`, `CLAUDE.md`, `README.md`, plus `skills/*/SKILL.md` and `commands/**/*.md` at the repo root or under `.claude/` |
+| Tracked prose, diff-scoped or whole-tree | `bin/lint-prose-quality.php` | `docs/**/*.md`, `CLAUDE.md`, `README.md`, plus `skills/*/SKILL.md` and `commands/**/*.md` at the repo root or under `.claude/`. Symlinked content stays out |
 | One scratch file a skill just wrote | `bin/lint-prose-quality.php --file <path>` | A path on disk |
 | Text with no file at all | `bin/lint-prose.sh` | stdin, a path, or an inline string |
 
