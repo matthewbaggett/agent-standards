@@ -29,6 +29,7 @@ across **two or more repos**. A single project's quirk belongs in that project's
 | `CLAUDE.md` | Portable "Answering style" and "Documentation style" sections, a Forgejo-not-GitHub callout, and a tooling callout. It also has the two "show it" rules (a task list for progress, a rendered picture for state). It adds the "seeing changes through" habits too: watch continuous integration (CI) to green, and run the app. `@`-import this into a project's root `CLAUDE.md`. |
 | `docs/Topics/VCS.md` | Full git and VCS working agreement: branching, commits, pull requests (PRs), CI, and Work In Progress (WIP) rules. `@`-import this from a project's own `docs/Topics/VCS.md` reference, or point straight at this copy. |
 | `docs/Topics/ASD-STE100.md` | ASD-STE100 Simplified Technical English rules for `CLAUDE.md` and `docs/**` prose: writing rules, a word-substitution table, and worked examples. The root `CLAUDE.md`'s "Documentation style" section requires this file. It isn't optional, unlike the two rows below. |
+| `docs/Topics/Prose-Primer.md` | The one-page form of `ASD-STE100.md` and `Prose-Quality.md`. A session reads it before it writes. It holds the habits that pass the checks, the readability limits, and the words the checks replace. It also gives the command that checks a draft. The root `CLAUDE.md`'s "Documentation style" section points at it first. It isn't optional. |
 | `docs/Topics/Prose-Quality.md` | Project-specific rules layered on top of ASD-STE100. These aim at prose that reads like a quality human-written product, not generated text. The em-dash and en-dash ban is the first rule. This file shares the same required scope as `ASD-STE100.md`. |
 | `docs/Topics/Documentation-Conventions.md` | The `docs/Topics/` plus `Errata.md` plus `Plans/` plus `Issues/` documentation structure. **Optional.** Adopt it only if the project organises docs this way. |
 | `docs/Topics/Claude-in-CI.md` | Principles for running Claude headlessly and unattended inside a CI pipeline: kill switches, credential scoping, evidence verification, fail-closed trust gates, and harness testing. **Optional.** It matters only if the project builds or runs that kind of automation. Interactive Claude Code use needs none of it. |
@@ -280,6 +281,9 @@ Safe to run again. Run it once more after a submodule bump that changes
 fragment sets, and why.
 
 ### Prose-style linting with Vale (optional)
+
+[Prose-Primer.md](docs/Topics/Prose-Primer.md) is what a session reads before it writes. It
+turns the rules these scripts check into habits, so a draft passes on the first run.
 
 Symlink both wrapper scripts and the config. The actual rules never need copying, since
 the shared `vale.ini` points `StylesPath` straight into this submodule:

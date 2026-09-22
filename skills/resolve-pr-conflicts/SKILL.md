@@ -153,8 +153,8 @@ live claim.
       report it, unless the liveness check proves the claiming session dead, or the 24h
       stale-claim test passes.
 - [ ] **You're primed to write the Phase 8 PR comment in ASD-STE100 style**: short sentences, one
-      fact each, plain words. Lint it with `bin/lint-prose.sh` or `bin/lint-prose-quality.php --file
-      <path>` before it reaches `tea`. (The commit message follows `VCS.md`'s own rules instead
+      fact each, plain words (`docs/Topics/Prose-Primer.md` holds the short list). Lint it with
+      `bin/lint-prose.sh` or `bin/lint-prose-quality.php --file <path>` before it reaches `tea`. (The commit message follows `VCS.md`'s own rules instead
       of this one.)
 
 ## The pipeline

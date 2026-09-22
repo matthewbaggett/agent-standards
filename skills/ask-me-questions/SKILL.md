@@ -238,7 +238,8 @@ php bin/lint-prose-quality.php --file "$SCRATCH/body-<idx>.md"    # or the proje
 
 Fix every finding it reports. Zero-tolerance, no advisory tier. If this project has no linter
 wired up, read the file once, using `docs/Topics/ASD-STE100.md`'s word table and "no
-semicolons" rule instead.
+semicolons" rule instead. `docs/Topics/Prose-Primer.md` is the one-page form of both, to read
+before you draft.
 
 Re-read each issue afterwards. `tea issues edit` prints the body, not the label set, so its
 output isn't confirmation that a label came off.

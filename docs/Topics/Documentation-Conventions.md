@@ -4,8 +4,9 @@ This page describes how this project organizes its docs. Use it to find where a 
 Optional to adopt: import it only if the project uses a `docs/Topics/` directory this way. It
 assumes that directory exists.
 
-This file covers *where* a fact lives. See [ASD-STE100.md](ASD-STE100.md) for *how the prose
-itself should read*. That file applies everywhere, not just to projects that use this structure.
+This file covers *where* a fact lives. See [Prose-Primer.md](Prose-Primer.md) for *how the prose
+itself should read*, and [ASD-STE100.md](ASD-STE100.md) for the full standard behind it. Both
+apply everywhere, not just to projects that use this structure.
 
 ## Root `CLAUDE.md` is an index, not the source
 

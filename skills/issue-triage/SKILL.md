@@ -736,7 +736,8 @@ php bin/lint-prose-quality.php --file "$SCRATCH/comment-17.md"    # or the proje
 
 Fix every finding it reports. Zero-tolerance, no advisory tier, including the vendored
 Microsoft and Readability styles. If this project has no linter wired up, read the file once,
-and use `docs/Topics/ASD-STE100.md`'s word table and "no semicolons" rule before it ships.
+and use `docs/Topics/ASD-STE100.md`'s word table and "no semicolons" rule before it ships. Read
+`docs/Topics/Prose-Primer.md` first to write a body that passes on the first run.
 
 Use this issue-body shape when the analysis is partly inferred. The split is the point, so a
 reader knows which half to trust:

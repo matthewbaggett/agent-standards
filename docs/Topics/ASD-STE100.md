@@ -10,6 +10,10 @@ This project's docs carry instructions too. A human reads them, or an agent that
 the words without guessing. Short, plain, unambiguous sentences serve that reader better than
 elegant prose. `CLAUDE.md`, `docs/**`, and `README.md` follow ASD-STE100 for that reason.
 
+[Prose-Primer.md](Prose-Primer.md) is the short form of this file, and of
+[Prose-Quality.md](Prose-Quality.md). Read the primer before you write. Read this file when you
+need the rule behind a finding.
+
 [Prose-Quality.md](Prose-Quality.md) layers project-specific rules on top of this file. Both
 aim at the same goal, from a different angle: prose that reads like a quality human-written
 product, not generated text.
