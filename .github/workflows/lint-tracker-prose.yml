@@ -27,6 +27,13 @@ name: Lint tracker prose
 # Actions implements the same trigger names, but has not been exercised here against a live
 # webhook yet — watch the first real run (`tea pulls <index> --fields ci`, or this workflow's
 # own runs) rather than assuming it fires exactly like GitHub's.
+#
+# This workflow's own flag comment is itself an `issue_comment`, so it re-triggers this same
+# workflow. Without the "Skip self-authored comments" step below, a flag comment that itself
+# failed the check (this happened live on PR #95 — the old template text used "does not"
+# instead of "doesn't") would flag itself, forever. That step compares the comment author
+# against the login the posting token itself resolves to, so it needs no hardcoded bot
+# username and keeps working if the token is ever swapped for a different account.
 on:
   pull_request_target:
     types: [opened, edited, reopened]
@@ -65,9 +72,29 @@ jobs:
           echo "has_body=true" >> "$GITHUB_OUTPUT"
           echo "issue_number=$issue_number" >> "$GITHUB_OUTPUT"
 
+      - name: Skip self-authored comments
+        id: identity
+        if: steps.extract.outputs.has_body == 'true' && github.event_name == 'issue_comment'
+        env:
+          FORGEJO_TOKEN: ${{ secrets.GREYOOO_WRITE_PAT }}
+          COMMENT_AUTHOR: ${{ github.event.comment.user.login }}
+        run: |
+          if [ -z "${FORGEJO_TOKEN:-}" ]; then
+            echo "is_self=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          bot_login=$(curl -sS -H "Authorization: token ${FORGEJO_TOKEN}" \
+            "${{ github.server_url }}/api/v1/user" | jq -r '.login // empty')
+          if [ -n "$bot_login" ] && [ "$bot_login" = "$COMMENT_AUTHOR" ]; then
+            echo "lint-tracker-prose: comment author '$COMMENT_AUTHOR' matches the flag-posting identity — skipping, so this workflow doesn't lint its own flag comments"
+            echo "is_self=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "is_self=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Lint it
         id: lint
-        if: steps.extract.outputs.has_body == 'true'
+        if: steps.extract.outputs.has_body == 'true' && steps.identity.outputs.is_self != 'true'
         run: |
           set +e
           ./bin/lint-prose.sh /tmp/tracker-body.md > /tmp/lint-out.txt 2>&1
@@ -90,7 +117,7 @@ jobs:
 
           body=$(
             {
-              echo 'This text does not pass the [ASD-STE100](docs/Topics/ASD-STE100.md) check this repo runs on tracker prose:'
+              echo 'This text doesn'"'"'t pass the [ASD-STE100](docs/Topics/ASD-STE100.md) check this repo runs on tracker prose:'
               echo
               echo '```'
               cat /tmp/lint-out.txt
@@ -104,7 +131,7 @@ jobs:
             -d "{\"body\": ${body}}")
           if [ "$http_code" != "201" ]; then
             echo "lint-tracker-prose: comment POST failed (HTTP $http_code) — if this is a" >&2
-            echo "401/403, GREYOOO_WRITE_PAT does not have comment permission here; switch to" >&2
+            echo "401/403, GREYOOO_WRITE_PAT doesn't have comment permission here; switch to" >&2
             echo "a repo-level FORGEJO_TOKEN instead (see this file's own header comment)." >&2
             cat /tmp/comment-response.json >&2
             exit 1
