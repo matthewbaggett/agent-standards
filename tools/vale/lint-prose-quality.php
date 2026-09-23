@@ -68,6 +68,12 @@ declare(strict_types=1);
  * pre-existing prose is never exempt once it's tracked here. See ASD-STE100.md's Scope section
  * for the policy this enforces.
  *
+ * `--base` diffs the merge base of <ref> and HEAD against the working tree, not `<ref>...HEAD`.
+ * On a clean tree, as in CI, the two give the same diff. A pre-commit hook is different. There,
+ * HEAD doesn't hold the new commit yet, so `<ref>...HEAD` can't see the staged prose at all. The
+ * diff reads the working tree and not the index, because Vale reads the file on disk. So the line
+ * numbers in the diff match the line numbers in Vale's findings.
+ *
  * `--file <path>` is a third mode, for a skill that drafts tracker prose (an issue body, a PR
  * body, a comment) into a scratch file before handing it to `tea`. That file is never part of
  * this repo's tracked tree, so it can't be reached by `--base`'s git diff or by `--all`'s
@@ -78,7 +84,8 @@ declare(strict_types=1);
  * Usage:
  *   bin/lint-prose-quality.php [--base <ref>] [--all] [--file <path>] [--code] [--annotate]
  *
- *   --base <ref>   Diff against this git ref. Check only lines added since it.
+ *   --base <ref>   Diff against this git ref. Check only lines added since it, committed or
+ *                  not (staged and unstaged lines count too).
  *                  Default: origin/main (falls back to main).
  *   --all          Whole-tree: check every line of every in-scope file, regardless of history.
  *   --file <path>  Check this one file in full, in or out of the repo's own scope — for a
@@ -317,16 +324,19 @@ function everyCodeFile(string $root): array
 }
 
 /**
- * Line numbers (1-indexed, in the new file) added by $base...HEAD for $path. `-U0` reports only
+ * Line numbers (1-indexed, in the working-tree file) that the diff from commit $since to the
+ * working tree adds to $path. $since is the merge base of the base ref and HEAD, so the diff
+ * holds the branch's commits plus any staged or unstaged edit (#1803 in Someones.Computer). The
+ * working tree is the file Vale reads, so these line numbers match Vale's. `-U0` reports only
  * changed lines, none of context, so every `+` line advances the running new-file line counter
  * that each `@@ -a,b +c,d @@` hunk header seeds, and every `-` line is skipped without advancing
  * it — it names a line that no longer exists in the new file.
  *
  * @return list<int>
  */
-function addedLineNumbers(string $base, string $path): array
+function addedLineNumbers(string $since, string $path): array
 {
-    $diff = ste100Run(['git', 'diff', '-U0', "{$base}...HEAD", '--', $path]);
+    $diff = ste100Run(['git', 'diff', '-U0', $since, '--', $path]);
     $added = [];
     $lineNo = null;
 
@@ -743,7 +753,15 @@ if ('all' === $mode) {
     $scopeNote = $code ? ' (docs plus source-code comments)' : '';
     echo "lint-prose-quality: diff-scoped against {$base}{$scopeNote} (checking only prose this change adds)\n";
 
-    $changed = explode("\n", trim(ste100Run(['git', 'diff', '--name-only', '--diff-filter=AM', "{$base}...HEAD"])));
+    // Diff the merge base against the working tree, not `{$base}...HEAD`. See the `--base` part
+    // of the file docblock for why.
+    $since = trim(ste100Run(['git', 'merge-base', $base, 'HEAD']));
+    if ('' === $since) {
+        fwrite(STDERR, "lint-prose-quality: {$base} and HEAD share no merge base.\n");
+
+        exit(2);
+    }
+    $changed = explode("\n", trim(ste100Run(['git', 'diff', '--name-only', '--diff-filter=AM', $since])));
     $changed = array_values(array_filter(
         $changed,
         static fn (string $p): bool => '' !== $p && (inScope($p) || ($code && codeInScope($p))),
@@ -752,7 +770,7 @@ if ('all' === $mode) {
     /** @var array<string, array<int, true>> $addedByPath */
     $addedByPath = [];
     foreach ($changed as $path) {
-        $added = addedLineNumbers($base, $path);
+        $added = addedLineNumbers($since, $path);
         if ([] !== $added) {
             $addedByPath[$path] = array_fill_keys($added, true);
         }
