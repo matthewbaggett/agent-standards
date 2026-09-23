@@ -50,6 +50,10 @@ across **two or more repos**. A single project's quirk belongs in that project's
 | `hooks/stop-recap.sh` | `Stop` hook: enforces the "Answering style" section. It blocks the first attempt to end a turn, with an instruction to give a clean, concise recap. Fully generic. Needs only `jq`. |
 | `hooks/check-wiring.sh` | `SessionStart` hook: checks that this submodule has content and that the project's symlinks into it resolve. An empty submodule breaks both without any error message. **Copy it into the project. Don't symlink it.** See [Session-start wiring check](#session-start-wiring-check-recommended). Fully generic. No dependencies. |
 | `hooks/check-workroot-branch.sh` | `SessionStart` hook: warns when the main checkout (not a worktree) has drifted off its default branch. Every `git worktree add` in the project forks from whatever that checkout currently has checked out. Symlink it. See [Session-start workroot-branch check](#session-start-workroot-branch-check-recommended). Fully generic. No dependencies. |
+| `hooks/vcs-guard.sh`, `hooks/vcs-guard.test.sh` | `PreToolUse` hook for `Bash`: refuses `gh`, a force-push, `--no-verify`, a commit on `main` or a nonconforming branch, an AI-attribution line, and ASD-STE100 faults in commit and `tea` text. Symlink it. The second file is its test table. See [Version control guard hook](#version-control-guard-hook-recommended). Needs `jq` and `perl`. |
+| `hooks/check-local-credentials.sh` | `SessionStart` hook: warns when a worktree's `.claude/settings.local.json` holds a credential. It names the file and never prints the value. Symlink it. See [Session-start credential check](#session-start-credential-check-recommended). |
+| `templates/vcs-guard.settings.json` | The `permissions.deny` list and the hook registrations for the two hooks in the earlier rows. Merge it into a project's `.claude/settings.json`. |
+| `docs/Topics/Auto-Mode.md` | Where the auto mode classifier reads its rules, and a user `autoMode` template for `~/.claude/settings.json`. |
 | `skills/*/SKILL.md` | Seven skills: five Forgejo-tracker skills taken from `someones.computer`, plus `self-check` and `weekly-qc`. See [Skills](#skills) below for what each does and what it needs. `port-to-sw-agents` is the one exception. It stays here. See [Maintaining this repo](#maintaining-this-repo). |
 | `languages/php/CLAUDE.md` | PHP-specific gotchas, plus the ParaTest and 100%-coverage quality-gate convention. Also the shared `matthewbaggett/php*` base image's prod-tuned opcache footgun, confirmed independently in all three source repos. |
 | `languages/php/bin/coverage-gate.php` | A vendored coverage gate. It reads a PHPUnit or ParaTest Clover XML report and fails below a threshold (100% by default). Symlink it into a consuming project's `bin/`, the same pattern as the slash commands. |
@@ -134,6 +138,7 @@ the pipeline itself:
 | ASD-STE100 (Vale) | Every in-scope doc, plus every source-code comment `.vale.ini` covers, on every PR and every push to `main`. No backlog exception | `.github/workflows/ci.yml` calls `lint-prose.yml` (`mode: full`) → `bin/lint-prose-quality.php --all --code` |
 | Markdown structure | Broken tables, missing fenced-code languages, bad link fragments | `markdownlint-cli2` (config: `.markdownlint-cli2.jsonc`) |
 | ShellCheck | `hooks/*.sh`, `scripts/*.sh` and `tools/**/*.sh` are clean shell | `ludeeus/action-shellcheck` |
+| VCS guard test table | Each row of `hooks/vcs-guard.test.sh` gets the verdict it expects | `hooks/vcs-guard.test.sh`, with Vale installed |
 | actionlint | The workflow file itself parses, per VCS.md's "lint the workflows" rule | `actionlint` (suppressions, if any: `.github/actionlint.yaml`) |
 | Skill/command frontmatter | Every `SKILL.md`/`commands/*.md` frontmatter block that exists is well-formed | `scripts/check-frontmatter.sh` |
 | Doc link targets resolve | Relative links in `CLAUDE.md`, `README.md`, `docs/**` point at real files | `scripts/check-doc-paths.sh` |
@@ -444,6 +449,73 @@ ln -s ../agent-standards/hooks/check-workroot-branch.sh check-workroot-branch.sh
   }
 }
 ```
+
+### Version control guard hook (recommended)
+
+`hooks/vcs-guard.sh` reads each `Bash` command before it runs, in every permission mode. It
+refuses the commands that break [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints):
+
+- Any `gh` call, also inside a chain such as `cd x && gh pr view`.
+- A force-push: `--force`, `-f`, `--force-with-lease`, or a `+refspec`.
+- `--no-verify`, or `git commit -n`.
+- A commit on `main` or `master`, also through `git -C <dir>`.
+- A commit on a branch that fails the project's `scripts/lint-branch-name.sh`.
+- An AI-attribution line in a commit message or in `tea` text.
+- ASD-STE100 words, semicolons, and dashes in a commit message or in `tea` text.
+
+A `permissions.deny` pattern matches only the start of a command. The hook reads the full text,
+so `git -C x push --force` can't get past it.
+
+The hook reads two files from the project. When a file is absent, the hook skips that one check
+and lets the command run:
+
+| File | Check |
+|---|---|
+| `scripts/lint-branch-name.sh` | The branch name. A commit on `main` still gets a refusal without it |
+| `.vale.ini` | The ASD-STE100 prose check. It runs only the `ASD-STE100` style and `Microsoft.Dashes` |
+
+The prose check leaves out the other Microsoft and Readability rules. A grade score means
+nothing on a one-line subject. With every rule on, the hook refused 11 of 12 recent commit
+messages in one repo. The docs lint in CI still runs every rule.
+
+The hook needs `jq` and `perl`. It fails open when `jq` or `vale` is absent. Run its test table
+with `hooks/vcs-guard.test.sh`.
+
+Symlink the hook. Then merge
+[`templates/vcs-guard.settings.json`](templates/vcs-guard.settings.json) into the project's
+`.claude/settings.json`. That file has no include mechanism, so merge each key by hand. The
+fragment holds three parts:
+
+| Key | What it adds |
+|---|---|
+| `permissions.deny` | `gh`, a force-push, and `--no-verify` at the start of a command |
+| `hooks.PreToolUse` | `vcs-guard.sh`, on the `Bash` matcher |
+| `hooks.SessionStart` | `check-local-credentials.sh`. See the next section |
+
+```bash
+mkdir -p .claude/hooks
+cd .claude/hooks
+ln -s ../agent-standards/hooks/vcs-guard.sh vcs-guard.sh
+ln -s ../agent-standards/hooks/check-local-credentials.sh check-local-credentials.sh
+```
+
+Add a project-specific deny entry, such as `Bash(tofu destroy*)`, next to the shared ones.
+`check-wiring.sh` warns at session start when `.claude/settings.json` doesn't register
+`vcs-guard.sh`. Its `--ci` mode fails the job.
+
+The auto mode classifier never reads an `autoMode` block from a project's settings files. See
+[the auto mode page](docs/Topics/Auto-Mode.md) for the user-level rules that go with this hook.
+
+### Session-start credential check (recommended)
+
+`hooks/check-local-credentials.sh` reads `.claude/settings.local.json` in each worktree of the
+repo. It warns when one of these patterns matches: `AWS_SECRET_ACCESS_KEY`,
+`AWS_ACCESS_KEY_ID`, `PVEAPIToken=`, or `pveum user token add` or `remove`. The warning names
+each file. It never prints the value. It's silent on a clean repo, and it always exits 0.
+
+A secret gets into that file when someone approves a command with a literal secret, and picks
+the "for all later sessions" option. [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints) has the rule that
+stops it. Symlink and register the hook as the earlier section shows.
 
 **Skills (optional, pick per project):** symlink the *directory*, not just `SKILL.md`. Claude
 Code discovers a skill by its containing folder. Only symlink the ones whose earlier "Needs"
