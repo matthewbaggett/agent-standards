@@ -55,9 +55,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.3"
+      # PHP comes from the Ubuntu archive, not from shivammathur/setup-php. See the "Install
+      # PHP" step in lint-prose.yml for the reason.
+      - name: Install PHP
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends php-cli
+          php --version
 
       - name: Install Vale
         run: |
