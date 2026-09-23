@@ -1,0 +1,132 @@
+#!/usr/bin/env bash
+# Table test for vcs-guard.sh. Each row feeds one Bash command to the hook and
+# checks the verdict: "deny" when the hook refuses it, "allow" when it says
+# nothing. Run it from anywhere:  hooks/vcs-guard.test.sh
+#
+# The hook reads two files from the consuming project. The test builds two
+# scratch projects, so it doesn't depend on this repo's own files:
+#
+#   | Project | scripts/lint-branch-name.sh | .vale.ini            |
+#   |---------|-----------------------------|----------------------|
+#   | $FULL   | A stub of the usual rule    | This repo's styles   |
+#   | $BARE   | None                        | None                 |
+#
+# Needs jq, perl, git, and vale. It exits 2 when one is missing, because a
+# prose row with no Vale would fail for the wrong reason.
+#
+# Each row's command is literal text for the hook to read, never for this shell
+# to expand, so the single quotes around $(...) are on purpose.
+# shellcheck disable=SC2016
+set -uo pipefail
+
+for tool in jq perl git vale; do
+    command -v "$tool" >/dev/null 2>&1 || { echo "vcs-guard.test: $tool is not installed" >&2; exit 2; }
+done
+
+HERE=$(cd "$(dirname "$0")" && pwd)
+REPO=$(cd "$HERE/.." && pwd)
+HOOK="$HERE/vcs-guard.sh"
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+# Scratch repos: one on main, one on a tool-generated name, one conforming.
+for b in main claude/some-slug feature/ok-branch; do
+    d="$TMP/$(printf '%s' "$b" | tr / _)"
+    git init -q -b "$b" "$d"
+done
+MAIN="$TMP/main" BAD="$TMP/claude_some-slug" GOOD="$TMP/feature_ok-branch"
+
+# Scratch projects: one with both files, one with neither.
+FULL="$TMP/proj-full" BARE="$TMP/proj-bare"
+mkdir -p "$FULL/scripts" "$BARE"
+printf 'StylesPath = %s/tools/vale/styles\n\n[*.md]\nBasedOnStyles = ASD-STE100, Microsoft\n' "$REPO" >"$FULL/.vale.ini"
+cat >"$FULL/scripts/lint-branch-name.sh" <<'EOF'
+#!/usr/bin/env bash
+printf '%s' "$1" | grep -Eq '^(feature|fix|docs|chore)/[a-z0-9]+(-[a-z0-9]+)*$' && exit 0
+echo "branch-name: '$1' is not <type>/<short-description>. Rename it."
+exit 1
+EOF
+chmod +x "$FULL/scripts/lint-branch-name.sh"
+
+printf 'Add the guard hook\n\nThe hook reads the full command.\n' >"$TMP/good.md"
+printf 'Add the guard hook\n\nCo-Authored-By: Claude Opus <noreply@anthropic.com>\n' >"$TMP/trailer.md"
+printf 'Utilize the new hook; it helps.\n' >"$TMP/bad.txt"
+printf 'Add the hook \xe2\x80\x94 it reads the full command.\n' >"$TMP/dash.md"
+
+pass=0 fail=0
+PROJECT=$FULL
+check() {  # expected, cwd, command
+    local got out
+    out=$(jq -cn --arg c "$3" --arg d "$2" '{tool_name:"Bash",tool_input:{command:$c},cwd:$d}' \
+        | CLAUDE_PROJECT_DIR=$PROJECT "$HOOK")
+    if printf '%s' "$out" | grep -q '"permissionDecision":"deny"'; then got=deny; else got=allow; fi
+    if [ "$got" = "$1" ]; then
+        pass=$((pass + 1))
+    else
+        fail=$((fail + 1))
+        printf 'FAIL want=%s got=%s project=%s  %s\n' "$1" "$got" "${PROJECT##*/}" "$3"
+        [ -n "$out" ] && printf '     %s\n' "$out"
+    fi
+}
+
+# tea, never gh
+check deny  "$GOOD" 'gh pr view 12'
+check deny  "$GOOD" 'cd app && gh run list'
+check deny  "$GOOD" 'x=$(gh api repos)'
+check allow "$GOOD" 'tea pulls 12 --fields state,ci'
+check allow "$GOOD" 'git log --grep gh'
+
+# force-push
+check deny  "$GOOD" 'git push --force origin feature/x'
+check deny  "$GOOD" 'git push -f'
+check deny  "$GOOD" 'git -C agent push --force-with-lease'
+check deny  "$GOOD" 'git push origin +feature/x'
+check allow "$GOOD" 'git push -u origin feature/fix-thing'
+check allow "$GOOD" 'git push --follow-tags'
+
+# hook bypass
+check deny  "$GOOD" 'git commit --no-verify -m "Add x"'
+check deny  "$GOOD" 'git commit -nm "Add x"'
+check deny  "$GOOD" 'git push --no-verify'
+check allow "$GOOD" 'git push -n'
+
+# branch
+check deny  "$MAIN" 'git commit -m "Add the hook"'
+check deny  "$BAD"  'git commit -m "Add the hook"'
+check deny  "$GOOD" "git -C $MAIN commit -m 'Add the hook'"
+check allow "$GOOD" 'git commit -m "Add the hook"'
+check allow "$GOOD" 'git commit --no-edit'
+
+# AI attribution
+check deny  "$GOOD" "git commit -F $TMP/trailer.md"
+check deny  "$GOOD" 'git commit -m "Add x" -m "Co-Authored-By: Claude <noreply@anthropic.com>"'
+check deny  "$GOOD" 'tea pulls create --title "Add x" --description "Body
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)"'
+check allow "$GOOD" "git commit -F $TMP/good.md"
+
+# ASD-STE100
+check deny  "$GOOD" "git commit -F $TMP/bad.txt"
+check deny  "$GOOD" "git commit -F $TMP/dash.md"
+check deny  "$GOOD" 'git commit -m "Utilize the new hook"'
+check deny  "$GOOD" "tea pulls create --base main --title 'Add x' --description \"\$(cat $TMP/bad.txt)\""
+check deny  "$GOOD" "tea comments add 12 \"\$(cat $TMP/bad.txt)\""
+check allow "$GOOD" "tea pulls create --base main --title 'Add the guard hook' --description \"\$(cat $TMP/good.md)\""
+check allow "$GOOD" 'tea issues list --state open'
+
+# A project with no branch lint and no .vale.ini: skip those two checks, keep the rest
+PROJECT=$BARE
+check allow "$BAD"  'git commit -m "Add the hook"'
+check allow "$GOOD" "git commit -F $TMP/bad.txt"
+check allow "$GOOD" "tea comments add 12 \"\$(cat $TMP/bad.txt)\""
+check deny  "$MAIN" 'git commit -m "Add the hook"'
+check deny  "$GOOD" "git commit -F $TMP/trailer.md"
+check deny  "$GOOD" 'gh pr view 12'
+check deny  "$GOOD" 'git push --force'
+
+# fails open on junk
+out=$(printf 'not json' | "$HOOK")
+if [ -z "$out" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL junk input"; fi
+
+printf '%d passed, %d failed\n' "$pass" "$fail"
+[ "$fail" -eq 0 ]
