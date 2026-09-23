@@ -89,7 +89,7 @@ declaration means ask-permission mode.
 | Pushing the branch | Ask before every `git push` | Automatic, once there's something to share |
 | Opening the pull request | Ask | Automatic. Opens as a **draft** (see [Work in progress](#work-in-progress-not-ready-until-all-green-and-mergeable)) |
 | Watching CI, fixing red checks | As directed | Autonomous. Watch to green, fix failures, push fixes |
-| Updating the pull request | Ask before any push | Automatic. **Update, never force-push**, over what's there |
+| Updating the pull request | Ask before any push | Automatic. **New commits on top**, or a guarded rebase onto `main` (see [Updating a branch from `main`](#updating-a-branch-from-main-merge-first-rebase-allowed)) |
 | Marking the pull request ready (dropping `WIP:`) | Ask | Automatic, once all-green and mergeable hold together |
 | Returning a ready pull request to draft for rework | Ask | Automatic, the moment rework (not a quick fix) shows up. See [Sending a pull request back to draft](#sending-a-ready-pull-request-back-to-draft-rework-isnt-a-quick-fix) |
 | Merging | Ask, or offer automerge on small, low-risk pull requests | Same as ask-permission mode. The mode doesn't automate merging |
@@ -97,14 +97,38 @@ declaration means ask-permission mode.
 **Pull request mode relaxes exactly one thing: per-action confirmation on commit, push,
 opening the draft, updating it, and marking it ready.** Everything else in this document
 still applies in full. That includes branch naming, commit message style, the quality
-gate, screenshot and video evidence, claiming work in flight, the `--no-verify` and
-force-push prohibitions, and the automerge-offer rule. The task itself ("work this as a
+gate, screenshot and video evidence, and claiming work in flight. It also includes the
+`--no-verify` ban, the limits on a force-push, and the automerge-offer rule. The task itself ("work this as a
 pull request") stands as permission for those five steps. It grants no permission for
 anything else.
 
-**Force-push is off the table in both modes, always.** "Update the pull request" means new
-commits on top of what's already pushed. Never run `git push --force` to rewrite history a
-reviewer or CI has already seen. Pull request mode automates *that* it pushes, not *how*.
+**A bare `git push --force` is off the table in both modes, always.** "Update the pull
+request" means new commits on top of what's already pushed. The one exception is a rebase
+onto `main`, under the guards below. Pull request mode automates *that* it pushes, not *how*.
+
+### Updating a branch from `main`: Merge first, rebase allowed
+
+**Merge `origin/main` into the branch by default.** A merge rewrites nothing, needs no
+force-push, and is safe for anyone else who has the branch checked out.
+
+**You may rebase onto `origin/main` instead, when every one of these holds:**
+
+| Guard | Why |
+|---|---|
+| One person wrote every commit on the branch since `main` | A rebase rewrites every one of those commits. Rewriting someone else's work needs their say |
+| No other worktree has the branch checked out (`git worktree list`) | That checkout still points at the old commits. Its next push would bring them back, or fail |
+| It's a PR branch, never `main`, and never a branch other PRs stack on | A rebase of a shared base breaks every branch built on it |
+| The push is `git push --force-with-lease=<branch>:<sha>`, where `<sha>` is the remote head you rebased from | The lease fails if anyone pushed since you fetched. A bare `--force` overwrites their work without a word |
+
+- **Never a bare `--force`.** The lease is the whole of what makes a rebase safe to push.
+- **Never `--amend` a pushed commit.** That's a rewrite with none of a rebase's reasons.
+- **Prefer a merge when the rebase conflicts across many commits.** A merge resolves each
+  conflict once. A rebase can make you resolve the same conflict once per commit.
+- **Say you rebased**, in the PR comment or the report, and name the old head sha. A reviewer
+  who already read the branch needs to know the commits changed.
+- **On a squash-merge repo, a rebase buys little.** The merge commit disappears at merge time
+  anyway. On a `merge`-style repo (see [Merge style](#pull-requests)), a rebase keeps the
+  branch's own history linear in `main`.
 
 **Merging is never automated by the mode.** Reaching all-green and mergeable in pull
 request mode authorizes marking the pull request ready, not merging it. Merging still
@@ -523,8 +547,9 @@ The loop, whenever you're watching a pull request at all:
 1. **Read conflicts on every poll, beside CI, not once at the start.** A branch that was
    clean when you armed the watcher conflicts the moment anything lands on `main`.
 2. **On a conflict, run `git fetch origin main`, then `git merge origin/main`, resolve,
-   and push.** Merge, never rebase, and never `--force`. You've already pushed the branch,
-   and CI has already seen it. In pull request mode this is automatic: it's the task's
+   and push.** Merge by default. Rebase only under the guards in [Updating a
+   branch from `main`](#updating-a-branch-from-main-merge-first-rebase-allowed). Never a
+   bare `--force`. In pull request mode this is automatic: it's the task's
    own pull request. In ask-permission mode, resolve locally and ask once to push, rather
    than leaving it conflicted while you wait.
 3. **Re-check after the push.** The API needs a moment to recompute. A resolution that
