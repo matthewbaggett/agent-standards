@@ -7,15 +7,15 @@ declare(strict_types=1);
  * Canonical copy: agent-standards/tools/vale/lint-prose-quality.php. Symlink this file, and .vale.ini
  * (agent-standards/tools/vale/vale.ini), into a consuming project as `bin/lint-prose-quality.php` and
  * `.vale.ini` respectively. See agent-standards/README.md's "Requirements on the consuming
- * project". The canonical style rules live alongside it, at tools/vale/styles/, and never need
+ * project." The canonical style rules live alongside it, at tools/vale/styles/, and never need
  * copying into the consuming project at all: the shared `vale.ini` points `StylesPath` straight
  * into this submodule.
  *
  * Enforces the mechanical half of ASD-STE100 (docs/Topics/ASD-STE100.md, in this same
- * submodule): the "words to avoid" substitution table, and "no semicolons". It covers
- * docs/**\/*.md, CLAUDE.md, README.md, and skills/*\/SKILL.md plus commands/*.md at either the
+ * submodule): the "words to avoid" substitution table, and the "no semicolons" rule. It covers
+ * docs/**\/*.md, CLAUDE.md, README.md, and every skill file plus commands/*.md at either the
  * repo root or under .claude/ (see SCOPE_PREFIXES). That's the scope ASD-STE100.md's own "Scope"
- * section names. Content reached through a symlink is left out, because the repo the link points
+ * section names. This skips content reached through a symlink, because the repo the link points
  * into owns it and lints it already (see isSymlinkedIn()). It also surfaces two vendored
  * community Vale packages, Microsoft and Readability, as extra coverage.
  *
@@ -24,26 +24,25 @@ declare(strict_types=1);
  * orientation. Vale's own three styles cover word choice, sentence structure, and readability.
  * None of them read for bias. `--code` doesn't widen alex's scope: alex has no per-language
  * comment extractor the way Vale does, so running it over a whole source file would read code
- * syntax as prose. See ALEX_ALLOWED_RULE_IDS below for the false-positive cost measured against
- * this repo's own docs, and why those specific rule IDs and the profanity source are dropped
- * outright rather than reported.
+ * syntax as prose. See ALEX_ALLOWED_RULE_IDS below for the false-positive cost measured on this
+ * repo's own docs, and why this script drops those specific rule IDs and the profanity source
+ * outright rather than reporting them.
  *
  * Zero-tolerance: every reported finding blocks the build, from ASD-STE100, Microsoft,
  * Readability, or alex alike. There is no advisory tier. A check that would only ever generate
- * noise (measured, not guessed) is dropped outright instead, rather than reported and ignored.
+ * noise (measured, not guessed) goes away outright instead, rather than landing as a note nobody acts on.
  * See alexDroppedSources() and alexAllowedRuleIds().
  *
  * `--code` widens Vale's scope to source-code comments (see its own usage note below). It's
- * opt-in, because a repo that has not read its comments against ASD-STE100 before should not
- * have them suddenly gate CI the first time someone adds `--code` to a diff-scoped run
- * elsewhere.
+ * opt-in. A repo that hasn't read its comments to this standard before shouldn't have them
+ * gate CI the first time someone adds `--code` to a diff-scoped run elsewhere.
  *
  * The word matching itself is Vale (github.com/errata-ai/vale), not a hand-rolled regex,
  * configured by the shared .vale.ini, with the actual rules in tools/vale/styles/ASD-STE100/.
  * Vale is Markdown-aware on its own. Fenced code, inline code spans, link destinations, and,
- * importantly, table *cells* are parsed as what they are, not skipped wholesale the way a
- * naive "any line with a `|` is data" heuristic would. A hand-rolled first pass at this script
- * (in its originating project) did exactly that. It silently missed hundreds of genuine
+ * importantly, table *cells* parse as what they are. Vale doesn't skip them wholesale, the way
+ * a naive "any line with a `|` is data" heuristic would. A hand-rolled first pass at this script
+ * (in its originating project) did exactly that. It missed hundreds of genuine
  * semicolons sitting in a schema-reference doc's own table cells, which were prose, just
  * formatted densely. That's a mistake worth knowing about before reaching for the same shortcut
  * again. This script's own job is only the diff-scoping below. The checking is Vale's.
@@ -54,13 +53,14 @@ declare(strict_types=1);
  * purpose will find a sentence-length rule flags constantly. What's left is the
  * word-substitution table and the semicolon rule. Both are unambiguous, each has one clear fix,
  * and they're what tools/vale/styles/ASD-STE100/ checks. Two entries
- * from the table are left out of it on purpose:
+ * from the table stay out of it on purpose:
  *   - "since" (to mean "because") isn't checked: telling its causal sense from its ordinary
  *     temporal one ("since Tuesday") needs reading the sentence, not matching it.
  *   - "terminate" isn't checked: it collides with "terminate" as a Technical Verb (ASD-STE100.md's
  *     own carve-out) more often than with the general dictionary sense the table means to
- *     replace with "stop" or "end". TLS termination and container termination are the common
- *     cases. That held in enough of the projects this style was measured on to be mostly noise.
+ *     replace with "stop" or "end." Transport Layer Security (TLS) termination and container
+ *     termination are the common cases. That holds in enough of the projects this style has
+ *     run on to make the rule mostly noise.
  *
  * `--base` stays diff-scoped for a consuming project that wants a cheap PR check, or for a
  * manual look at just what a branch adds. This repo's own CI (`.github/workflows/ci.yml`) does
@@ -70,23 +70,23 @@ declare(strict_types=1);
  *
  * `--file <path>` is a third mode, for a skill that drafts tracker prose (an issue body, a PR
  * body, a comment) into a scratch file before handing it to `tea`. That file is never part of
- * this repo's tracked tree, so it can't be reached by `--base`'s git diff or by `--all`'s
- * directory walk. `--file` checks exactly the one path given, in full, against the same rules.
+ * this repo's tracked tree, so neither `--base`'s git diff nor `--all`'s directory walk can
+ * reach it. `--file` checks exactly the one path given, in full, to the same rules.
  * A skill's own phase for writing a body to a file gains one more step this way: write it, lint
  * it with `--file`, fix every finding, then pass it to `tea`.
  *
  * Usage:
  *   bin/lint-prose-quality.php [--base <ref>] [--all] [--file <path>] [--code] [--annotate]
  *
- *   --base <ref>   Diff against this git ref. Check only lines added since it.
+ *   --base <ref>   Diff with this git ref. Check only lines added since it.
  *                  Default: origin/main (falls back to main).
  *   --all          Whole-tree: check every line of every in-scope file, regardless of history.
  *   --file <path>  Check this one file in full, in or out of the repo's own scope. It suits a
  *                  scratch file a skill drafted (an issue/PR/comment body) before submitting it.
  *   --code         Widen scope to source-code comments too (`.vale.ini`'s code-extension
  *                  section, covering php/js/mjs/cjs/ts/go/py/rb by default, but not `sh`, since
- *                  Vale can't extract comments from it), on top of whichever of
- *                  --base/--all is in effect. Tracked files are found with `git ls-files`, so
+ *                  Vale can't read comments out of it), on top of whichever of
+ *                  --base/--all is in effect. `git ls-files` finds the tracked files, so
  *                  this respects .gitignore the same way the rest of the repo does. Off by
  *                  default: ASD-STE100.md's own "Scope" section names docs/CLAUDE.md/README/
  *                  skills/commands as what this standard covers day to day, and most repos'
@@ -97,7 +97,7 @@ declare(strict_types=1);
  *                  inline annotation on the file instead of only in the raw job log.
  *
  * Exit 0 = no finding from ASD-STE100, Microsoft, Readability, or alex. Exit 1 = at least one
- * finding, and every finding this script reports blocks. Exit 2 = could not perform the check.
+ * finding, and every finding this script reports blocks. Exit 2 = couldn't run the check.
  */
 
 /**
@@ -162,9 +162,9 @@ function resolveBase(?string $explicit): ?string
  *   - under `.claude/`: every consuming project's layout, because that's where the harness
  *     reads them from.
  *
- * Before this list existed only the first was checked. A consuming project therefore linted every
- * doc it had and silently skipped every slash command and every skill it owned. It reported
- * `0 file(s) checked` on a change of one Markdown file of prose (FilingCabinet #89). Substituting
+ * Before this list existed, only the first prefix counted. A consuming project therefore linted
+ * every doc it had and skipped every slash command and every skill it owned. It reported
+ * `0 files checked` on a change of one Markdown file of prose (FilingCabinet #89). Substituting
  * `.claude/` for the root prefix, rather than accepting both, would have moved the same failure
  * onto this repo instead of removing it.
  */
@@ -172,7 +172,7 @@ const SCOPE_PREFIXES = ['', '.claude/'];
 
 /**
  * Whether $path is in ASD-STE100's scope for this repo: CLAUDE.md, README.md, docs/**\/*.md,
- * plus skills/*\/SKILL.md and commands/*.md at either prefix in SCOPE_PREFIXES. That's exactly
+ * plus every skill file and commands/*.md at either prefix in SCOPE_PREFIXES. That's exactly
  * what ASD-STE100.md's own "Scope" section names.
  */
 function inScope(string $path): bool
@@ -246,20 +246,20 @@ function everyInScopeFile(string $root): array
 }
 
 /**
- * Whether $path is reached through a symlink at or below $root. That covers the file itself
+ * Whether a symlink at or below $root leads to $path. That covers the file itself
  * being a symlink, and the file sitting in a symlinked directory
  * (`.claude/skills/triage-loop -> ../agent-standards/skills/triage-loop`).
  *
  * Such a file belongs to whichever repo the link points into, normally this one, symlinked into a
  * consuming project so the two share one canonical copy. **A consuming project must not lint it.**
  * The owning repo lints it already, so a second pass reports the same findings twice, and it
- * reports them somewhere they cannot be fixed: the file is read-only from the consumer's side, and
- * a `--all` audit would fail on prose that project never wrote and cannot edit. `--all` is the
+ * reports them somewhere nobody can fix them. The consumer's side holds the file read-only,
+ * so a `--all` audit would fail on prose that project never wrote and can't edit. `--all` is the
  * only mode that can reach one at all, because git records a symlink as the link itself, so a
  * diff never names a path underneath one.
  *
- * `is_dir()` and `glob()` both follow symlinks and so cannot make this distinction on their own.
- * That is the point of checking here rather than relying on either.
+ * `is_dir()` and `glob()` both follow symlinks, so neither can draw this distinction on its own.
+ * That's the point of checking here rather than leaning on either.
  */
 function isSymlinkedIn(string $path, string $root): bool
 {
@@ -280,7 +280,7 @@ function isSymlinkedIn(string $path, string $root): bool
  * The extensions `--code` widens scope to, in sync with `.vale.ini`'s
  * `[*.{php,js,mjs,cjs,ts,go,py,rb}]` section. Vale only extracts comments for a file whose
  * extension has a matching section there, so adding one to this list without the other either
- * lints nothing (missing from `.vale.ini`) or walks files Vale silently skips (missing here).
+ * lints nothing (missing from `.vale.ini`) or walks files Vale skips without a word (missing here).
  * `sh` stays out of this list on purpose. See `.vale.ini`'s comment on its own `sh`-less section.
  *
  * @return list<string>
@@ -317,10 +317,11 @@ function everyCodeFile(string $root): array
 }
 
 /**
- * Line numbers (1-indexed, in the new file) added by $base...HEAD for $path. `-U0` reports only
+ * Line numbers (1-indexed, in the new file) that the diff range adds for $path.
+ * The `-U0` flag reports only
  * changed lines, none of context, so every `+` line advances the running new-file line counter
- * that each `@@ -a,b +c,d @@` hunk header seeds, and every `-` line is skipped without advancing
- * it, because it names a line that no longer exists in the new file.
+ * that each `@@ -a,b +c,d @@` hunk header seeds. Every `-` line skips without advancing it,
+ * because it names a line that no longer exists in the new file.
  *
  * @return list<int>
  */
@@ -398,12 +399,11 @@ function runVale(string $root, array $files): array
 }
 
 /**
- * alex's own retext-profanities module warns that a word "might be profane in some cases". It
- * was measured against every in-scope file in this repo (25 files) at the point this check was
- * added: 132 findings, all false positives (`dead`, `fire`, `kill`, `attack`, `trap`,
+ * alex's own retext-profanities module warns that a word "might be profane sometimes." A run
+ * over every in-scope file in this repo (25 files), at the point this check went in, produced 132 findings, all false positives (`dead`, `fire`, `kill`, `attack`, `trap`,
  * `execute`, `failure`, and the like, which are ordinary CI, security and git vocabulary rather
- * than profanity). Zero of them were a real lead. That isn't "advisory, read with judgement".
- * It's pure noise with no signal in it, so this source is dropped outright rather than surfaced.
+ * than profanity). Zero of them were a real lead. That isn't "advisory, read with judgement."
+ * It's pure noise with no signal in it, so this script drops the source outright.
  *
  * @return list<string>
  */
@@ -418,9 +418,9 @@ function alexDroppedSources(): array
  * `just` alone was 73 of the 125 retext-equality findings across those same 25 files. `host`
  * (Docker/CI usage), `obvious`/`simple`/`clearly`/`easy` (condescension-adjacent, but about
  * tone, not bias, and already covered by Microsoft's own condescension rules where it
- * matters) made up nearly all of the rest. What's left after dropping these is exactly the
+ * matters) made up most of the rest. What's left after dropping these is exactly the
  * "a hit is a lead a human confirms" case advisory output is for: three findings across the
- * whole corpus at the time of measurement, being `dumb` and twice `invalid`.
+ * whole corpus at the time of measurement, one ableist noun and twice `invalid`.
  *
  * @return list<string>
  */
@@ -486,11 +486,11 @@ function drainPipes(array $pipes): array
  * Runs alex over $files (relative to $root) and returns findings in the same shape runVale()
  * returns, so they merge into the same $byFile array. Every alex finding comes back as
  * `Check: "Alex.<ruleId>"` and blocks the build like any other finding. See
- * alexDroppedSources()/alexAllowedRuleIds() above for the noise this drops before it ever
+ * alexDroppedSources()/alexAllowedRuleIds() earlier for the noise this drops before it ever
  * reaches that point.
  *
- * alex is optional, not a hard requirement like Vale: a project that has not yet run
- * `npm --prefix .../tools/alex ci` gets a note on STDERR and every other check still runs,
+ * alex is optional, not a hard requirement like Vale. A project that hasn't yet run
+ * `npm --prefix <path>/tools/alex ci` gets a note on STDERR, and every other check still runs,
  * rather than the whole script exiting 2 the way a missing Vale install does.
  *
  * @param list<string> $files
@@ -509,10 +509,11 @@ function runAlex(string $root, array $files): array
     $alexRoot = \dirname(__DIR__) . '/alex';
     $alexBin = $alexRoot . '/node_modules/.bin/alex';
     // alex's own reporter loader resolves a bare `--reporter=vfile-reporter-json` specifier
-    // relative to the CURRENT WORKING DIRECTORY (proc_open below runs with $root as cwd, the
+    // relative to the *current working directory* (proc_open below runs with $root as cwd, the
     // consuming project's root), not relative to alex's own file, the way Node's ordinary
     // require/import resolution works. $root is never tools/alex/ itself, so the bare form
-    // silently fails to resolve there every time ("Could not find reporter"), no matter how
+    // fails to resolve there every time, with no warning, reporting `find reporter` trouble
+    // instead, no matter how
     // correctly `npm --prefix tools/alex ci` installed it. An absolute path to the reporter's
     // own entry file sidesteps that resolution step entirely.
     $reporter = $alexRoot . '/node_modules/vfile-reporter-json/index.js';
@@ -528,13 +529,13 @@ function runAlex(string $root, array $files): array
 
     $env = getenv();
     // Any value skips alex's own "check npm for a newer release" background call. That isn't
-    // the fix for the deadlock this function guards against below, but worth not paying for the
+    // the fix for the deadlock this function guards below, but worth not paying for the
     // network call on every run regardless.
     $env['NO_UPDATE_NOTIFIER'] = '1';
-    // Node's own `fs.Stats constructor is deprecated` warning (unrelated to alex, from one of
+    // Node's own deprecation warning about the `Stats` constructor (unrelated to alex, from one of
     // its dependencies) writes straight to STDERR ahead of the JSON report the moment the
     // process starts, with no reporter/vfile hook to route it elsewhere. Left in, it makes
-    // the captured STDERR text `<warning>\n[{"path":...}]`, which json_decode() below rejects
+    // the captured STDERR text `<warning>` then the JSON array, which json_decode() below rejects
     // outright as invalid JSON. This is a real Node runtime flag, not alex-specific, and
     // suppresses every deprecation warning, not just this one. That's acceptable here, since this
     // process's only job is to parse the reporter's JSON, not to read Node's own diagnostics.
@@ -560,7 +561,7 @@ function runAlex(string $root, array $files): array
     // then `$pipes[2]`) is the classic proc_open deadlock: past a few dozen files, alex's JSON
     // report exceeds the OS pipe buffer (~64KB), and it blocks trying to write the rest of it
     // to STDERR, which nothing is reading yet, because this process is still blocked reading
-    // STDOUT to EOF, which alex will not reach until it finishes writing STDERR. Both sides
+    // STDOUT to the end, which alex won't reach until it finishes writing STDERR. Both sides
     // wait on each other forever. drainPipes() reads whichever pipe has data as it arrives.
     [$stdout, $stderr] = drainPipes($pipes);
     fclose($pipes[1]);
@@ -585,8 +586,8 @@ function runAlex(string $root, array $files): array
     // key, but for an absolute one (a scratch file outside the repo, --file mode's own use
     // case) it comes back as a `../../../tmp/draft.md`-style relative traversal instead, which
     // would never match runVale()'s key for the same file and would print confusingly besides.
-    // $decoded preserves input order (verified against alex's own behaviour, not documented),
-    // so indexing against $files directly sidesteps that reformatting entirely.
+    // $decoded preserves input order (checked on alex's own behaviour, though undocumented),
+    // so indexing into $files directly sidesteps that reformatting entirely.
     $orderedFiles = array_values($files);
 
     $byFile = [];
@@ -624,7 +625,7 @@ function runAlex(string $root, array $files): array
 /**
  * Combines two $byFile-shaped arrays (runVale()'s and runAlex()'s) into one, concatenating
  * findings for a path present in both rather than letting the second array's assignment
- * silently drop the first's.
+ * drop the first one's without a word.
  *
  * @param array<string, list<array{Line: int, Check: string, Message: string, Match: string}>> $a
  * @param array<string, list<array{Line: int, Check: string, Message: string, Match: string}>> $b
@@ -642,10 +643,10 @@ function mergeByFile(array $a, array $b): array
 
 // --- run ---------------------------------------------------------------------
 
-// Not `dirname(__DIR__)`: this script is symlinked into a consuming repo's `bin/` (its
+// Not `dirname(__DIR__)`: a consuming repo symlinks this script into its `bin/` (the
 // canonical copy lives in the agent-standards submodule, at tools/vale/), and PHP resolves
 // __FILE__/__DIR__ through a symlink to the *real* path, so dirname(__DIR__) would land one
-// level above tools/vale/ inside the submodule, not at the consuming repo's root. `git
+// level higher than tools/vale/ inside the submodule, not at the consuming repo's root. `git
 // rev-parse --show-toplevel` reads the actual working tree instead, which is symlink-proof
 // and cwd-proof alike.
 $root = trim(ste100Run(['git', 'rev-parse', '--show-toplevel']));
@@ -799,7 +800,7 @@ foreach ($byFile as $path => $items) {
 
         // GitHub/Forgejo Actions workflow-command syntax: a `::error file=…,line=…::…` line
         // makes the runner attach this as an inline annotation on the file, not just a line
-        // buried in the job log. `--annotate` is the "fail noisily" mode a CI job opts into,
+        // buried in the job log. `--annotate` is the loud mode a CI job opts into,
         // left off by default since it's meaningless noise outside a workflow's own log parser.
         if ($annotate) {
             $annotationMessage = str_replace(["\r", "\n", '%'], ['', ' ', '%25'], $it['Message']);

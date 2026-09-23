@@ -14,19 +14,25 @@ habits. Read the primer before you write. Read this file for the reason behind a
 prose is in scope too. This means an issue body, a PR body, or a comment that a skill drafts on
 the project's behalf. See ASD-STE100.md's own "Scope" section for the same rule.
 
-**The dash rule reaches a code comment. The rest of the `Microsoft` style doesn't.**
-`vale.ini` gives a source-code comment `ASD-STE100` plus `Microsoft.Dashes`, and nothing else.
-That split is deliberate, and the reason is the shape of each rule. Most of `Microsoft` and all
-of `Readability` measure prose: sentence length, passive voice, a whole-file reading score. A
-three-line comment trips those constantly for no gain. `Microsoft.Dashes` measures nothing. It's
-a plain token match, so a short comment can't trip it by accident.
+**A code comment gets every rule a Markdown file gets.** `vale.ini` applies all three styles to
+both. A comment is prose a person reads, so it earns the same standard.
 
-A code comment is prose a person reads, so the dash rule holds there too. Issue #102 has the
-measurement that settled it: this repo's own linter docblock had collected 54 spaced dashes
-while the rule couldn't see them.
+An earlier version of this page said otherwise. It argued that `Microsoft` and `Readability`
+measure document prose, and would trip constantly on a three-line comment. Measurement didn't
+support that. Vale computes neither `Readability` nor `Microsoft.SentenceLength` over
+comment-extracted text at all, so the two rules that worry about length never fire on a comment.
+A probe with a 60-word sentence in a docblock produced no length finding and no reading score.
+What does fire is the per-sentence half: passive voice, undefined acronyms, filler words,
+contractions, and punctuation. Each reads as well in a comment as in a paragraph. Issue #102
+has the numbers.
 
-The inclusive-language check below is a third case. alex reads a whole file rather than
-extracted comments, so it would read code as prose. It stays on Markdown only.
+**Backticks don't protect a technical token in a code comment.** In Markdown, Vale skips an
+inline code span, so `` `$base...HEAD` `` passes. A code comment reaches the styles as plain
+text, with no Markdown parsing, so the same string trips the ellipsis rule and the acronym rule.
+Write the phrase out instead of reaching for backticks.
+
+The inclusive-language check below is the one exception. alex reads a whole file rather than
+extracted comments, so on a source file it would read code as prose. It stays on Markdown only.
 
 ## No em dash or en dash
 
