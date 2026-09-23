@@ -34,11 +34,20 @@ on:
         required: false
         type: string
         default: ""
+      # grey.ooo follows the latest vale release. docs/Topics/Tooling.md lists each place that
+      # pins it. Move vale-version and vale-sha256 together.
       vale-version:
-        description: "Vale release to install (github.com/errata-ai/vale/releases)."
+        description: "Vale release to install (github.com/vale-cli/vale/releases)."
         required: false
         type: string
-        default: "3.21.0"
+        default: "3.22.0"
+      vale-sha256:
+        description: >-
+          SHA-256 of vale_<vale-version>_Linux_64-bit.tar.gz, from the release's
+          vale_<vale-version>_checksums.txt file. A caller that sets vale-version sets this too.
+        required: false
+        type: string
+        default: 52f5cd0314a1b7384cac6aa102a68193977312f6ba9c9f3ae001b5deec8e3a10
       submodule-path:
         description: >-
           A consuming project's own path for this submodule (e.g. ".claude/agent-standards"),
@@ -93,9 +102,16 @@ jobs:
           alex_dir="${{ inputs.submodule-path }}"
           npm --prefix "${alex_dir:-.}/tools/alex" ci
       - name: Install Vale
+        env:
+          VALE_VERSION: ${{ inputs.vale-version }}
+          VALE_SHA256: ${{ inputs.vale-sha256 }}
         run: |
-          curl -sSfL "https://github.com/errata-ai/vale/releases/download/v${{ inputs.vale-version }}/vale_${{ inputs.vale-version }}_Linux_64-bit.tar.gz" \
-            | tar -xz -C /usr/local/bin vale
+          tarball="vale_${VALE_VERSION}_Linux_64-bit.tar.gz"
+          curl -sSfL -o "/tmp/${tarball}" \
+            "https://github.com/vale-cli/vale/releases/download/v${VALE_VERSION}/${tarball}"
+          echo "${VALE_SHA256}  /tmp/${tarball}" | sha256sum -c -
+          tar -xzf "/tmp/${tarball}" -C /usr/local/bin vale
+          vale --version
       - name: Fetch base for diff-scoping
         if: inputs.mode == 'diff'
         run: git fetch --no-tags --prune origin +refs/heads/main:refs/remotes/origin/main
