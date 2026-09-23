@@ -14,13 +14,19 @@ habits. Read the primer before you write. Read this file for the reason behind a
 prose is in scope too. This means an issue body, a PR body, or a comment that a skill drafts on
 the project's behalf. See ASD-STE100.md's own "Scope" section for the same rule.
 
-**One carve-out, and the tooling already makes it.** The rules on this page come from the
-`Microsoft` style, and `vale.ini` applies that style to Markdown only. A source-code comment
-gets `ASD-STE100` alone. So the dash rule and the inclusive-language rule apply to every file
-in that list, with a source-code comment as the one exception. `vale.ini`'s own comment gives
-the reason for it: `Microsoft` and `Readability` suit document prose, and a one-line code
-comment trips their heuristics constantly for no gain. So read the `--code` entry as the
-ASD-STE100 word list and the semicolon rule, and nothing more.
+**The dash rule reaches a code comment. The rest of the `Microsoft` style doesn't.**
+`vale.ini` gives a source-code comment `ASD-STE100` plus `Microsoft.Dashes`, and nothing else.
+That split is deliberate, and the reason is the shape of each rule. Most of `Microsoft` and all
+of `Readability` measure prose: sentence length, passive voice, a whole-file reading score. A
+three-line comment trips those constantly for no gain. `Microsoft.Dashes` measures nothing. It's
+a plain token match, so a short comment can't trip it by accident.
+
+A code comment is prose a person reads, so the dash rule holds there too. Issue #102 has the
+measurement that settled it: this repo's own linter docblock had collected 54 spaced dashes
+while the rule couldn't see them.
+
+The inclusive-language check below is a third case. alex reads a whole file rather than
+extracted comments, so it would read code as prose. It stays on Markdown only.
 
 ## No em dash or en dash
 
