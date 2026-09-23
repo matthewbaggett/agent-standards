@@ -22,8 +22,8 @@ Four sources, because each one hides content a plain glance at the working tree 
 
 | Source | Command | Misses it if you skip this |
 |---|---|---|
-| Staged/unstaged edits to tracked files | `git status --porcelain` | — |
-| Untracked files | `git status --porcelain` (the `??` rows) | — |
+| Staged/unstaged edits to tracked files | `git status --porcelain` | Nothing |
+| Untracked files | `git status --porcelain` (the `??` rows) | Nothing |
 | **Gitignored files that still exist on disk** | `git status --porcelain --ignored` | Plain `git status` never shows these at all. A `.gitignore`d `.env.local` is exactly where this repo's own convention says real secrets live (see the consuming project's version-control ground rules). |
 | **Stashes** | `git stash list` | A stash parks uncommitted work *out of the working tree*. `git status` never shows it, and it's easy to forget you made it. |
 
