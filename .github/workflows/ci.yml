@@ -63,6 +63,13 @@ jobs:
       - uses: actions/checkout@v4
       - run: ./scripts/check-doc-paths.sh
 
+  tree-sync:
+    name: Tree in sync
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./tools/git/lint-tree-sync.sh
+
   commit-attribution:
     name: No AI-attribution trailers
     runs-on: ubuntu-latest
