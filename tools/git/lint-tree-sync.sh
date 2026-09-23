@@ -62,6 +62,21 @@ cd "$root"
 
 allow_uninit="${TREE_SYNC_ALLOW_UNINITIALISED:-0}"
 
+# A git hook runs with GIT_DIR (and, for some commits, GIT_INDEX_FILE) exported. They are
+# right for the superproject reads below, but `git -C <submodule>` inherits them too and
+# then answers for the SUPERPROJECT: every submodule reported the parent's HEAD, and the
+# first pre-commit run of this script failed on all ten submodules of a clean tree. So
+# each call into a submodule clears them first, the same way git-submodule.sh does.
+local_env_vars=$(git rev-parse --local-env-vars)
+submodule_head() {
+    (
+        # Word splitting is the point: one variable name per word.
+        # shellcheck disable=SC2086
+        unset $local_env_vars
+        git -C "$1" rev-parse -q --verify HEAD 2>/dev/null
+    ) || true
+}
+
 # Lexically normalise a relative path: drop `.` and empty segments, fold `x/..`. Pure string
 # work, so a target that does not exist can still be placed inside or outside a submodule.
 normalise() {
@@ -152,7 +167,7 @@ while IFS= read -r -d '' entry; do
         continue
     fi
 
-    head=$(git -C "$path" rev-parse -q --verify HEAD 2>/dev/null || true)
+    head=$(submodule_head "$path")
     if [ "$head" != "$sha" ]; then
         drifted="${drifted:+$drifted$'\n'}$path"
         fail=1
