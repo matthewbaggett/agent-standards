@@ -687,6 +687,33 @@ what it checked and when, rather than splitting it across wakeups. Poll at a cad
 matches what you're actually waiting for. A build that takes about 8 minutes doesn't need
 60-second checks. Stop the monitor as soon as the run resolves.
 
+#### Link the run while you wait
+
+**Keep a link to the CI run in the recent chat history for as long as you wait on it.** The
+user reads the chat, not your monitor. A link lets them open the run, see the live log, and
+select a re-run without asking you for it.
+
+| When | Give the link |
+|---|---|
+| You start to wait on a run | The run's web address, in the same message that says you're waiting |
+| A push or a re-run starts a new run | The new address. The old one shows a run that's finished or replaced |
+| A status report during a long wait | The address again, so the user never scrolls far back to find it |
+| The run resolves | The address, beside the result, so the user can read the log |
+
+Get the address from the run's own `html_url`. Find the run whose `commit_sha` is the pull
+request's live head sha. This Forgejo leaves `head_sha` null, so a match on it finds nothing.
+One commit can start more than one run, one for each workflow. Give the user each one:
+
+```bash
+sha=$(tea api "/repos/{owner}/{repo}/pulls/<index>" | jq -r '.head.sha')
+tea api "/repos/{owner}/{repo}/actions/runs?limit=50" \
+  | jq -r --arg sha "$sha" '.workflow_runs[] | select(.commit_sha==$sha) | "\(.workflow_id)\t\(.html_url)"'
+```
+
+A commit status's `target_url` also works, for a link to one job. It's a web path, so put
+`https://git.grey.ooo` in front of it. A local `act` run from `/ci-local` has no web address.
+Give the path of its log file instead.
+
 **A background agent has no `Monitor`, and CI finishing doesn't wake it. Ending its turn
 "to wait" is a real cost, not a no-op.** A subagent spawned in the background (`Agent`
 with `run_in_background: true`) only runs again if something sends it a message. Nothing
