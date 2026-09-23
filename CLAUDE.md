@@ -1,6 +1,6 @@
 <!--
-  Grey.ooo shared agent-standards — answering + documentation style, Forgejo/tooling ground
-  rules, and the working habits that keep a change from being "done" prematurely.
+  Grey.ooo shared agent-standards. Answering and documentation style, Forgejo and tooling
+  ground rules, and the working habits that keep a change from being "done" prematurely.
   Import from a project's root CLAUDE.md with: @.claude/agent-standards/CLAUDE.md
   Keep anything repo-specific (stack tables, paths, commands) in the importing file, not here.
 -->

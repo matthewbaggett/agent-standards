@@ -1,7 +1,7 @@
 Print where a `/triage-loop` ward currently stands. Print a table of beds and a table of the
 waiting room. **Read-only, no side effects**: no admission, no claim, no comment, no tracker
 write, no re-verification. This is an internal helper for `/triage-loop`. It also helps a human
-mid-session who wants the picture without paying for a fresh Phase 1–5 pass. It's not
+mid-session who wants the picture without paying for a fresh Phase 1 to 5 pass. It's not
 `/issue-triage`'s board (`/issue-triage`, *The board*), which covers build, work, and progress
 across the whole tracker. This is narrower and cheaper: just the ward, as it's right now.
 
@@ -55,7 +55,7 @@ moment one opens. That's the one piece of judgement this skill adds on top of a 
 
 ## What this isn't
 
-- **Not a re-triage.** If the tracker has moved since the last Phase 1–5 pass, this skill still
+- **Not a re-triage.** If the tracker has moved since the last Phase 1 to 5 pass, this skill still
   reports what the *last* pass and the obs chart say. It doesn't re-verify anything. If nothing
   in the obs chart or tracker has moved, say so. That's itself useful information ("no change
   since the last ward round").
