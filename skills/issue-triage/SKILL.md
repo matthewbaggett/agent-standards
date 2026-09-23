@@ -99,7 +99,7 @@ When timing applies at all:
 
 | Scope | Timing and claim |
 |---|---|
-| A full sweep (Phases 1–5), the mergeability scan included | **Neither.** A sweep isn't work on one index (VCS.md, *What gets timed*). Forty issues must not produce forty ledger entries. |
+| A full sweep (Phases 1 to 5), the mergeability scan included | **Neither.** A sweep isn't work on one index (VCS.md, *What gets timed*). Forty issues must not produce forty ledger entries. |
 | A pass narrowed by `$1` to one index | **Both, from Phase 1.** The whole pass belongs to that issue, verification included. |
 | Phase 6's group | **Both, for every member.** Claim each issue in the group and give each a ledger entry (Phase 6, step 6). |
 | A conflicted PR you commit to unsticking | **Both, for the PR index.** Stamp before the first `git merge`. Log when you push or hand it back. PRs and issues share one index space. |

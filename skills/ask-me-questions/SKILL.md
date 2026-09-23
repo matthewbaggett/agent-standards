@@ -156,7 +156,7 @@ worked out to the point of options**, where the user's job is to pick, not to de
 
 | | |
 |---|---|
-| Per call | **1–4 questions**, each with **2–4 options**. Batch what belongs to one decision area so the user answers a topic in one sitting |
+| Per call | **1 to 4 questions**, each with **2 to 4 options**. Batch what belongs to one decision area so the user answers a topic in one sitting |
 | `header` | **≤ 12 chars**, a noun, such as `Zero balance`, `Retention`, or `Debit period` |
 | `multiSelect` | Use it for "pick all that apply" only, and phrase the question to match |
 | `preview` | Use it when the choice is easier seen than described: the two competing issue-body rewrites, the two `Done when` lists, two shapes of a config block |
