@@ -14,24 +14,29 @@ habits. Read the primer before you write. Read this file for the reason behind a
 prose is in scope too. This means an issue body, a PR body, or a comment that a skill drafts on
 the project's behalf. See ASD-STE100.md's own "Scope" section for the same rule.
 
-**A code comment gets every rule a Markdown file gets.** `vale.ini` applies all three styles to
-both. A comment is prose a person reads, so it earns the same standard.
+**A code comment gets the same styles a Markdown file gets, less six rules.** `vale.ini` applies
+all three styles to both. A comment is prose a person reads, so it earns the same standard.
 
-An earlier version of this page said otherwise. It argued that `Microsoft` and `Readability`
+An earlier version of this page said the opposite. It argued that `Microsoft` and `Readability`
 measure document prose, and would trip constantly on a three-line comment. Measurement didn't
 support that. Vale computes neither `Readability` nor `Microsoft.SentenceLength` over
 comment-extracted text at all, so the two rules that worry about length never fire on a comment.
 A probe with a 60-word sentence in a docblock produced no length finding and no reading score.
-What does fire is the per-sentence half: passive voice, undefined acronyms, filler words,
-contractions, and punctuation. Each reads as well in a comment as in a paragraph. Issue #102
-has the numbers.
+What does fire is the per-sentence half: passive voice, filler words, contractions, and the word
+list. Each reads as well in a comment as in a paragraph.
+
+**Six rules stay off, because each one reads code as prose and gets it wrong.** `vale.ini` lists
+them with the reason. A rule-by-rule count over 296 source files chose the list, not taste:
+`Acronyms` and `Uppercase` flag quoted SQL such as `NOT NULL` and `CREATE TABLE`. `Ellipses`
+flags the `...` that marks elided code. `UIVerbs` rewrites `click`, the precise word for a mouse
+event. `GeneralURL` rewrites `URL`, usually an identifier. `Quotes` moves punctuation inside a
+quoted literal, which changes what the literal says.
 
 **Backticks don't protect a technical token in a code comment.** In Markdown, Vale skips an
-inline code span, so `` `$base...HEAD` `` passes. A code comment reaches the styles as plain
-text, with no Markdown parsing, so the same string trips the ellipsis rule and the acronym rule.
-Write the phrase out instead of reaching for backticks.
+inline code span. A code comment reaches the styles as plain text, with no Markdown parsing, so
+the styles treat a backticked token as ordinary words. Write the phrase out instead.
 
-The inclusive-language check below is the one exception. alex reads a whole file rather than
+The inclusive-language check below is a separate case. alex reads a whole file rather than
 extracted comments, so on a source file it would read code as prose. It stays on Markdown only.
 
 ## No em dash or en dash
