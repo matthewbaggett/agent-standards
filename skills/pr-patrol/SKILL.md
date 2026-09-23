@@ -1,6 +1,6 @@
 ---
 name: pr-patrol
-description: A patrol that never ends. Each pass finds every open PR with red CI or a merge conflict, works each one to green and mergeable in parallel, one background worker per PR, then starts the next pass. When a pass finds nothing to fix, it sleeps about an hour and patrols again. Only the user can stop it.
+description: A patrol that never ends. Each pass fixes a red main first. Then it finds every open PR with red CI or a merge conflict, works each one to green and mergeable in parallel, one background worker per PR, then starts the next pass. When a pass finds nothing to fix, it sleeps about an hour and patrols again. Only the user can stop it.
 argument-hint: "[max]  optional: the most workers at once (default 4)"
 allowed-tools: Bash(tea *), Bash(gh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Read, Grep, Glob, Edit, Write, Skill, Agent, ScheduleWakeup, TaskCreate, TaskList, TaskUpdate
 ---
@@ -12,11 +12,41 @@ A PR is **sick** when one of these holds:
 | Symptom | What proves it |
 |---|---|
 | A merge conflict | `git merge-tree` exits 1 on the PR's head and base |
-| Red CI | The newest status of any context on the PR's live head is `failure` or `error` |
+| Red CI | At least one job on the PR's live head counts as **red**, as [What "red" means](#what-red-means) defines it |
 
 Every other PR is **healthy**, or it isn't **yours**. Three kinds aren't yours. One waits on a
 review. One carries a claim from another live session. One carries a park for its owner (see
 [Parking](#parking)). A PR with CI still running isn't sick yet. Look again next pass.
+
+### What "red" means
+
+**Red is a property of one job on one commit.** A PR, or `main`, counts as red when at least
+one of its jobs counts as red on its live head. Read it from the commit statuses API, never from
+`tea pulls --fields ci`, which can drop a row (`VCS.md`).
+
+1. **Read every status on the commit**: `tea api "/repos/{owner}/{repo}/commits/<sha>/statuses"`.
+2. **Keep only the newest row per context.** A context gets one row per state change, and a
+   re-run adds more. An old `failure` under a newer `success` is history, not red.
+3. **Sort that newest row** with this table:
+
+| Newest row | Description | The job is |
+|---|---|---|
+| `failure` or `error` | Anything but `Has been cancelled` | **Red** |
+| `failure` | `Has been cancelled` | **Not run.** A newer push, or a person, stopped it. It says nothing about the code. If the commit is still the live head, re-run it |
+| `pending` | `Waiting to run`, `Has started running`, `Blocked by required conditions` | **Running.** Not red yet |
+| `success` | Any | Green |
+| `skipped` | Any | Green. A classifier chose not to run it for this diff |
+
+- **Only the live head counts.** Read `.head.sha` from the PR each pass. A red job on an older
+  commit of the branch is history.
+- **Every context counts.** A red job that branch protection doesn't require still leaves
+  the PR red. The pass report names which red jobs
+  protection requires.
+- **A reusable-workflow caller row** (`<name>`, beside `<name>-1`) takes its result from the
+  job inside it. It reads `Blocked by required conditions` until that job ends. Judge the `-1`
+  row, and don't count the caller twice.
+- **"Red on `main`"** uses the same table, on each job's newest *finished* row across
+  `main`'s recent commits. See [Step 0](#step-0-read-main-first).
 
 This skill is the loop *around* two skills that already exist. It repeats none of their
 mechanics:
@@ -100,16 +130,71 @@ The rest of this file writes the `tea` form. Swap in the right column on GitHub.
 
 ```mermaid
 flowchart TD
-    A[Fetch, list open PRs] --> B[Sort each: sick, healthy, or not yours]
+    A0[Fetch, read main's baseline] --> M{Any job red on main?}
+    M -->|yes| MW[One worker on main's failure, first]
+    M -->|no| A
+    MW --> A
+    A[List open PRs] --> B[Sort each: sick, waiting on main, healthy, or not yours]
     B --> C{Any sick PRs?}
     C -->|no| S[ScheduleWakeup 3600]
     C -->|yes| D[Claim and dispatch, up to the cap]
     D --> E[Workers run at the same time]
     E -->|a worker reports| F{Queue empty and no worker running?}
     F -->|no| D
-    F -->|yes| A
-    S -.->|about an hour later| A
+    F -->|yes| A0
+    S -.->|about an hour later| A0
 ```
+
+### Step 0: Read `main` first
+
+**A PR that fails because `main` fails isn't sick. `main` is.** Ten PRs that all fail E2E
+because E2E fails on `main` need one fix on `main`, not ten workers on ten branches. A worker
+on such a branch finds nothing wrong in its diff. It burns a CI run to prove it, then parks a
+PR that was fine all along.
+
+Before you sort any PR, build the **baseline**: the newest *finished* result of each CI job on
+the base branch. Walk `main`'s first-parent history from the tip. For each job, stop at the
+first commit where that job is green or red, as [What "red" means](#what-red-means) sorts it.
+Skip running, not run, and `skipped`, because a docs-only merge skips the heavy jobs.
+
+```bash
+for c in $(git log --first-parent --format=%H origin/main -15); do
+  tea api "/repos/{owner}/{repo}/commits/$c/statuses" \
+    | jq -r 'sort_by(.created_at)|reverse|group_by(.context)|map(.[0])|.[]
+             |select(.status=="success"
+                     or ((.status=="failure" or .status=="error")
+                         and .description!="Has been cancelled"))
+             |"\(.context)\t\(.status)"'
+done | awk -F'\t' '!seen[$1]++'      # the first hit per job is its baseline
+```
+
+Normalise the context before you compare it with a PR's: drop the trailing `(push)` or
+`(pull_request)`.
+
+| The baseline says | Do |
+|---|---|
+| Every job is `success` | Go to step 1 |
+| A job is `failure` | **Fixing `main` comes first.** Dispatch the **main worker** (below) before any PR worker, unless an open PR or a live claim already works that failure. Then go to step 1 |
+
+**While a job fails on `main`, `main` outranks every branch:**
+
+- **The main worker takes the first slot**, and it uses one place under the cap, like any worker.
+- **Prioritize its fix PR's CI run**, with the run list's `Prioritize run` control (`VCS.md`).
+  A fix that turns `main` green is the case that control exists for. Clear the flag once the
+  run starts.
+- **Dispatch no PR worker for red CI while a job fails on `main`.** Step 1 sorts those PRs as waiting
+  on `main`. Only conflicts still get a worker, because a conflict needs a merge whatever
+  `main`'s CI says.
+
+**The main worker** gets the same prompt shape as a PR worker (see [The worker
+prompt](#the-worker-prompt)), with `main` in place of a PR. It reads the failing job's log on
+`main`, and decides with `/babysit-ci`'s flake table:
+
+| The failure on `main` is | The worker does |
+|---|---|
+| A regression: one commit broke it, and it fails the same way each run | Branch `fix/<short-description>` off `origin/main`, fix it, prove it with the gate, open a draft PR, watch it to green. It never merges |
+| Flaky: it fails on some `main` commits and passes on others, with no code change between | Find or file one issue for the flaky job, with the failing run links. Report `flaky` |
+| Infra: a runner, a network, a full disk | Report `infra: <what>`, so the pass report names it. Don't file an issue on every pass for the same fault. Check for an open one first |
 
 ### Step 1: Sort every open pull request
 
@@ -123,11 +208,20 @@ For each PR, take these in order. The first row that matches decides:
 | It carries `⏳in-progress`, and the claim's session is alive (`VCS.md`, *Is the claiming session still alive?*) | Not yours. Skip it |
 | The newest patrol park comment on it names the PR's current head sha | Not yours. Skip it until the head moves |
 | `git merge-tree --write-tree --name-only origin/<base> origin/<head>` exits 1 | **Sick: conflict.** Note the paths |
-| Any context's newest status on the live head is `failure` or `error` | **Sick: red.** Note which jobs |
+| Every red job on the live head is also `failure` in the baseline | **Waiting on `main`.** Don't dispatch. The main worker owns it |
+| Any job in the baseline is `failure` | **Waiting on `main`.** Don't dispatch while a job fails on `main`, even for a job that passes there. A merge of a failing `main` can't prove a fix |
+| A red job on the live head is `success` in the baseline | **Sick: red.** Note only the jobs that pass on `main` |
 | Any context is still `pending` | Healthy for now |
 | All green, but not mergeable, and not a draft | Not yours: a review or a protection rule. Name which in the pass report |
 | All green and mergeable | Healthy |
 
+- **When `main` turns green, update every waiting PR with it at once.** Its red run is now
+  stale. Dispatch one worker per waiting PR, in one message, to merge `origin/main` into the
+  branch (`/resolve-pr-conflicts`, the stale-red case). The merge is the whole fix. The next
+  pass judges the new run.
+- **Update with a merge by default. You may rebase onto `main` instead** under the guards in
+  `VCS.md`, *Updating a branch from `main`*: one person wrote every commit, no other
+  checkout, a lease on the push. Never a bare `--force`.
 - **Read `.head.sha` from the PR, every pass.** Never reuse a sha from an earlier pass.
 - **Don't trust `mergeable` alone.** A draft reads `mergeable: false` too. `git merge-tree` is
   the conflict test, and it's cheap.
@@ -137,8 +231,8 @@ For each PR, take these in order. The first row that matches decides:
 
 ### Step 2: Claim and dispatch, in parallel
 
-Order the sick PRs: conflicts first (a conflict makes the red run moot), then red, oldest
-first. For each PR, up to the cap:
+Order the work: the main worker first (step 0), then conflicts (a conflict makes the red run
+moot), then red, oldest first. For each PR, up to the cap:
 
 1. **Claim it** with the label and the claim line (`VCS.md`, *Claiming work in flight*), right
    before its dispatch.
@@ -189,10 +283,11 @@ that nobody else holds a live claim on. It covers nothing more.
 
 | Allowed | Not allowed |
 |---|---|
-| A merge of `origin/<base>` into the PR branch, and its push | A rebase, an amend, a force-push. Ever |
+| A merge of `origin/<base>` into the PR branch, and its push. Or a rebase onto it, under `VCS.md`'s guards, pushed with `--force-with-lease` | An amend of a pushed commit, or a bare `--force`. Ever |
 | A fix for a regression the PR's own diff caused, in files the PR already changes, at most two attempts | A change to files the PR doesn't touch, or a change to what the PR sets out to do |
 | A fix to its own merge resolution, within `/resolve-pr-conflicts` Phase 8's cap | Merging the PR. The patrol never merges |
 | One PR comment that says what it did and why | Closing a PR, editing its title or body, touching its reviews |
+| The main worker only: a new `fix/` branch off `main`, and a draft PR for a job red on `main` | A push to `main` itself |
 
 A fix that needs more than this is the owner's call. The worker parks the PR.
 
@@ -223,12 +318,14 @@ pass touched. Print it again each pass, not only when asked. A pass with nothing
 one line only:
 
 ```text
-2026-09-23T14:05Z  pass 12  open 9, sick 0, parked 2, running 0. Next pass in about 1h.
+2026-09-23T14:05Z  pass 12  main green. open 9, sick 0, waiting on main 0, parked 2, running 0. Next pass in about 1h.
 ```
 
 | PR | Symptom | Result |
 |---|---|---|
+| `main` | red: `E2E (Playwright)` since `f11ce58` | fix PR #420 open, run prioritized |
 | #412 Add the fleet view | conflict: `app/src/Kernel.php` | green |
+| #414 Split the tier setting | red: `E2E (Playwright)` | waiting on `main` |
 | #415 Bump phpunit | red: `Test` | flake, re-ran job 3 |
 | #409 Rework the claims | red: `Lint` | parked: the fix renames a public API |
 

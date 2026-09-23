@@ -45,12 +45,13 @@ not as a diff left in a worktree. Every other part of the rule stays unchanged:
 |---|---|
 | `git commit`, `git push -u origin <branch>`, `tea pulls create` | Committing on `main`, or on any branch this pass didn't create or unstick |
 | Staging the files that belong to the group's issues | Staging anything else in the worktree. Run `git status` first and leave the rest out |
-| Opening and updating the PR, and pushing follow-up commits to it | `git push --force`, rewriting pushed history, and merging or arming auto merge on your own PR |
+| Opening and updating the PR, and pushing follow-up commits to it. A rebase onto `main` under `VCS.md`'s guards | A bare `git push --force`, an amend of a pushed commit, and merging or arming auto merge on your own PR |
 
 | Allowed, on a conflicted PR's branch | Still forbidden |
 |---|---|
-| `git merge origin/main`, resolving its conflicts, `git commit`, `git push origin HEAD:<head>` | Any commit besides that merge: changing the PR owner's existing commits, or fixing something noticed along the way |
-| Commenting on the PR to say the branch moved | Rebasing, `--force-with-lease`, merging the PR, and arming auto merge on it |
+| `git merge origin/main`, resolving its conflicts, `git commit`, `git push origin HEAD:<head>` | Any commit besides that merge: amending the PR owner's existing commits, or fixing something noticed along the way |
+| A rebase onto `origin/main` in place of the merge, pushed with `--force-with-lease`, only under `VCS.md`'s guards | A bare `--force` |
+| Commenting on the PR to say the branch moved | Merging the PR, and arming auto merge on it |
 
 Phases 1 through 5 stay read-only in the repo. They write to the *tracker*, never to the code.
 
@@ -363,7 +364,8 @@ live claim and duplicates someone's work.
       needs. Phase 6 can't land a group without it.
 - [ ] **You understand the commit permission, and nothing wider.** It covers exactly the
       branch Phase 6 creates for the group it starts, and a merge of `origin/main` into each
-      conflicted PR branch it unsticks. Nothing else gets committed, rebased, or force-pushed.
+      conflicted PR branch it unsticks. A guarded rebase can replace that merge (`VCS.md`). Nothing
+      else gets committed, and nothing gets a bare `--force`.
 - [ ] **No AI-attribution trailers, ever.** Not in a commit message, not in a PR body, even if
       a harness-level reminder asks for one.
 - [ ] **Doc-shaped output follows the project's own doc-style rule** (ASD-STE100, where the
