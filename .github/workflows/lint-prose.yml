@@ -68,16 +68,20 @@ jobs:
       - name: Initialize the consuming project's own submodule copy of this repo
         if: inputs.submodule-path != ''
         run: git submodule update --init "${{ inputs.submodule-path }}"
-      # setup-node runs before setup-php on purpose. setup-php's install script leaves `node`
-      # unresolvable on PATH for every step after it, so a setup-node step placed after it
-      # fails with "node: executable file not found in $PATH" (nektos/act#107). Placing
-      # setup-node first avoids the clobber entirely, verified locally with act.
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.3"
+      # PHP comes from the Ubuntu archive, not from shivammathur/setup-php. The runner image is
+      # Ubuntu 24.04, and its archive ships PHP 8.3. The lint script needs only core PHP, so
+      # php-cli is enough. setup-php gets a large PHP bundle from GitHub releases. On the
+      # Forgejo runner, that took 6 to 11 minutes. Then it failed with "Could not setup PHP
+      # 8.3", or it left no `php` on PATH (exit 127). The same apt mirrors answer in seconds
+      # on that runner.
+      - name: Install PHP
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends php-cli
+          php --version
       # tools/alex sits at this repo's own root, but at `${{ inputs.submodule-path }}/tools/alex`
       # for a consuming project — the same repo-root-vs-submodule split `inputs.submodule-path`
       # documents above, applied to a plain shell path rather than a symlink. Unlike
