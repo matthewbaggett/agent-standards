@@ -439,6 +439,10 @@ function drainPipes(array $pipes): array
  * `npm --prefix .../tools/alex ci` gets a note on STDERR and every other check still runs,
  * rather than the whole script exiting 2 the way a missing Vale install does.
  *
+ * The ALEX_ROOT env var names a different directory that holds alex's node_modules/. The
+ * php8.5-tools runner image sets ALEX_ROOT=/opt/alex, because an image cannot install into
+ * a job's checkout. When ALEX_ROOT is unset or empty, alex comes from tools/alex/.
+ *
  * @param list<string> $files
  *
  * @return array<string, list<array{Line: int, Check: string, Message: string, Match: string}>>
@@ -451,8 +455,8 @@ function runAlex(string $root, array $files): array
 
     // __DIR__ is the resolved, real path (tools/vale/), not the consuming project's bin/ —
     // see the $root comment below for why that distinction matters here, in reverse: this
-    // needs the submodule's own real location, not the caller's.
-    $alexRoot = \dirname(__DIR__) . '/alex';
+    // needs the submodule's own real location, not the caller's. ALEX_ROOT overrides it.
+    $alexRoot = getenv('ALEX_ROOT') ?: \dirname(__DIR__) . '/alex';
     $alexBin = $alexRoot . '/node_modules/.bin/alex';
     // alex's own reporter loader resolves a bare `--reporter=vfile-reporter-json` specifier
     // relative to the CURRENT WORKING DIRECTORY (proc_open below runs with $root as cwd, the
@@ -465,7 +469,8 @@ function runAlex(string $root, array $files): array
     if (!is_file($alexBin) || !is_file($reporter)) {
         fwrite(
             STDERR,
-            "lint-prose-quality: alex not installed (npm --prefix {$alexRoot} ci) — skipping the "
+            "lint-prose-quality: alex not installed (npm --prefix {$alexRoot} ci, or set "
+                . "ALEX_ROOT to a directory that has it) — skipping the "
                 . "inclusive-language check\n",
         );
 
