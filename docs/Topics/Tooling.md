@@ -22,3 +22,27 @@ docker run --rm -v "$PWD":/work -w /work <image> <command>
 A project's `docker-compose.yml`, if it has one, defines the real runtime stack. It isn't a
 scratch space for ad hoc tools. Don't add a service to it just to reach a CLI tool for a single
 task. Use a standalone `docker run` instead. Scope it to that one task.
+
+## Vale: Follow the latest release
+
+grey.ooo uses the latest [Vale](https://vale.sh) release. Today that's 3.22.0. The project
+lives at `github.com/vale-cli/vale`. The old `errata-ai/vale` address redirects there. Use the
+new one.
+
+These places pin Vale's version:
+
+| Where | What to change |
+|---|---|
+| `.github/workflows/lint-tracker-prose.yml`, "Install Vale" step | `VALE_VERSION` and `VALE_SHA256` |
+| `.github/workflows/lint-prose.yml`, `workflow_call` inputs | The `vale-version` and `vale-sha256` defaults |
+| `ghcr.io/matthewbaggett/act-runner:php8.5-tools` | The image's own pin, in `Grey.ooo/actions-runner` |
+| A consuming project's `mise.toml` and `mise.lock` | The `vale` entry |
+
+Change each pin to the same release. Change the version and the hash together. Get the hash
+from the release's `vale_<version>_checksums.txt` file. The workflows check it with
+`sha256sum -c`, so a wrong hash stops the job.
+
+A new Vale release can find more with the same styles. Before you move a pin, run the old and
+the new version over a few consumers' docs and a few recent issue bodies. Read the new matches.
+Fix the real ones. Change a rule only when its new matches are false positives, and write the
+reason in the rule file. Issue #110 did this for the move to 3.22.0.

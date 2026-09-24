@@ -63,10 +63,20 @@ jobs:
           sudo apt-get install -y --no-install-recommends php-cli
           php --version
 
+      # grey.ooo follows the latest vale release. docs/Topics/Tooling.md lists each place that
+      # pins it. Move VALE_VERSION and VALE_SHA256 together. Get the hash from the release's
+      # vale_<version>_checksums.txt file.
       - name: Install Vale
+        env:
+          VALE_VERSION: "3.22.0"
+          VALE_SHA256: 52f5cd0314a1b7384cac6aa102a68193977312f6ba9c9f3ae001b5deec8e3a10
         run: |
-          curl -sSfL https://github.com/errata-ai/vale/releases/download/v3.9.5/vale_3.9.5_Linux_64-bit.tar.gz \
-            | tar -xz -C /usr/local/bin vale
+          tarball="vale_${VALE_VERSION}_Linux_64-bit.tar.gz"
+          curl -sSfL -o "/tmp/${tarball}" \
+            "https://github.com/vale-cli/vale/releases/download/v${VALE_VERSION}/${tarball}"
+          echo "${VALE_SHA256}  /tmp/${tarball}" | sha256sum -c -
+          tar -xzf "/tmp/${tarball}" -C /usr/local/bin vale
+          vale --version
 
       - name: Extract the PR/comment body
         id: extract

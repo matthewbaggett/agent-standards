@@ -38,7 +38,7 @@ declare(strict_types=1);
  * have them suddenly gate CI the first time someone adds `--code` to a diff-scoped run
  * elsewhere.
  *
- * The word matching itself is Vale (github.com/errata-ai/vale), not a hand-rolled regex,
+ * The word matching itself is Vale (github.com/vale-cli/vale), not a hand-rolled regex,
  * configured by the shared .vale.ini, with the actual rules in tools/vale/styles/ASD-STE100/.
  * Vale is Markdown-aware on its own: fenced code, inline code spans, link destinations, and —
  * importantly — table *cells* are parsed as what they are, not skipped wholesale the way a

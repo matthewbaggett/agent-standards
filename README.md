@@ -304,7 +304,9 @@ the same in every project, by design. A copied script drifts, and then two proje
 different results on the same text.
 
 Needs [Vale](https://vale.sh) on `PATH` (a single static binary, pinned the same way the
-project already pins any other one, for example through `mise`), PHP, and `jq`.
+project already pins any other one, for example through `mise`), PHP, and `jq`. Pin the
+latest Vale release. [Tooling.md](docs/Topics/Tooling.md#vale-follow-the-latest-release) lists
+every pin.
 
 **Use the reusable workflow for CI instead of hand-copying steps.**
 `.github/workflows/lint-prose.yml` wraps `php bin/lint-prose-quality.php`. It installs Vale,
