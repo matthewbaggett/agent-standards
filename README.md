@@ -138,7 +138,7 @@ the pipeline itself:
 | ShellCheck | `hooks/*.sh`, `scripts/*.sh` and `tools/**/*.sh` are clean shell | `ludeeus/action-shellcheck` |
 | actionlint | The workflow file itself parses, per VCS.md's "lint the workflows" rule | `actionlint` (suppressions, if any: `.github/actionlint.yaml`) |
 | Skill/command frontmatter | Every `SKILL.md`/`commands/*.md` frontmatter block that exists is well-formed | `scripts/check-frontmatter.sh` |
-| Doc link targets resolve | Relative links in `CLAUDE.md`, `README.md`, `docs/**` point at real files | `scripts/check-doc-paths.sh` |
+| Doc link targets resolve | Relative links in every Markdown file point at real files. Links in code and `…` placeholders don't count | `scripts/check-doc-paths.sh` |
 | No AI-attribution trailers | No commit in the range carries `Co-Authored-By: Claude` or similar | `scripts/check-commit-attribution.sh` |
 | Submodule pins move forward | Any touched gitlink is a descendant of its old commit | `scripts/check-submodule-pin-direction.sh`. This is a no-op here, since agent-standards has no submodules, kept as the reference implementation. |
 | Secret scan | No credential-shaped string in the scanned history | `gitleaks` |

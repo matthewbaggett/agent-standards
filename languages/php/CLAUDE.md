@@ -73,7 +73,7 @@ native `arm64`. The repo README gives each of these environment variables:
 
 The image ships `00_opcache.ini` at `fs/php-nginx/etc/php/conf.d/00_opcache.ini`:
 
-```
+```ini
 opcache.enable = On
 opcache.enable_cli = On
 opcache.file_cache = "/tmp"
