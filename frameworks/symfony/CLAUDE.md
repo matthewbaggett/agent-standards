@@ -52,3 +52,21 @@ await page.addStyleTag({ content: '.sf-toolbar { position: absolute !important; 
 
 Confirmed on someones.computer (Symfony 8.1, `web_profiler` v8.1.4) — do this proactively for
 any full-page PR screenshot rather than waiting for a reviewer to point out the floating bar.
+
+## Standing priorities for Symfony agents
+
+- **Test coverage.** Every change ships with tests (unit for services/logic, functional/API
+  tests for controllers and ApiPlatform resources). Flag untested new code paths rather than
+  letting them slide.
+- **Latest stable everything.** Default to the current stable Symfony LTS/release and current
+  stable versions of bundles/dependencies, not whatever floor a `composer.json` constraint
+  happens to allow. Flag outdated dependencies and deprecated APIs when touching a file, even
+  if unrelated to the immediate task.
+- **Best-practice Symfony.** Follow the official Symfony Best Practices (thin controllers,
+  services over static helpers, autowiring/autoconfiguration, attribute-based config over YAML
+  where idiomatic, Doctrine repositories for queries, Messenger for async work).
+- **Prefer Symfony UX / Turbo over JavaScript.** Default to Turbo (Drive/Frames/Streams) and
+  Symfony UX components (Stimulus only where interactivity genuinely requires it, LiveComponent
+  for dynamic UI) instead of reaching for a JS framework or hand-rolled JS. The strategic intent
+  is to minimize JavaScript surface area — treat a proposal to add a JS dependency or a large
+  client-side script as something to question, not a default.
