@@ -122,7 +122,8 @@ this set.
 repo's own tool for keeping [sw-agents](https://github.com/manuevo-tech/sw-agents), the
 Shapeways sibling of this repo, in sync. It diffs both repos, ports what's missing on each side
 into the other's own tooling and voice, and opens a PR. Run it here, not from a consuming
-project.
+project. The symlink `.claude/skills/port-to-sw-agents` makes Claude Code load it in this
+repo's own sessions as `/port-to-sw-agents`.
 
 ### This repo's own build checks (dogfooding)
 
