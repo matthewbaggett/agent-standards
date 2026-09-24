@@ -8,7 +8,7 @@ The checks are strict. Every finding blocks the build. There's no advisory tier,
 for old text. A draft that reads like ordinary model output fails on the first run. Most of the
 fixes are small. Make them while you write, not after CI marks the branch red.
 
-**In scope:** `CLAUDE.md`, `README.md`, `docs/**`, `skills/*/SKILL.md`, `commands/*.md`, and
+**In scope:** every Markdown file (`**/*.md`), and
 tracker prose (an issue body, a PR body, a comment). See
 [ASD-STE100.md](ASD-STE100.md#scope) for the full scope.
 

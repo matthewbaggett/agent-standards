@@ -357,7 +357,7 @@ See that file's own comment for where to create one.
 
 | Job | Script | Input |
 |---|---|---|
-| Tracked prose, diff-scoped or whole-tree | `bin/lint-prose-quality.php` | `docs/**/*.md`, `CLAUDE.md`, `README.md`, `skills/*/SKILL.md`, `commands/*.md` |
+| Tracked prose, diff-scoped or whole-tree | `bin/lint-prose-quality.php` | Every Markdown file, `**/*.md` |
 | One scratch file a skill just wrote | `bin/lint-prose-quality.php --file <path>` | A path on disk |
 | Text with no file at all | `bin/lint-prose.sh` | stdin, a path, or an inline string |
 

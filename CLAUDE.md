@@ -94,7 +94,7 @@ end. Say so when that's why. Everything else in the repo you're working in is a 
 
 ## Documentation style: Plain and dense
 
-Write `CLAUDE.md` and `docs/**` in ASD-STE100 Simplified Technical English. Use short
+Write every Markdown file in ASD-STE100 Simplified Technical English. Use short
 sentences. Put one instruction, or one fact, in each sentence. Use active voice. Use plain,
 consistent words. **Read [Prose-Primer.md](docs/Topics/Prose-Primer.md) before you write.** It's
 the one-page form of the standard. It holds the habits that pass the prose linter, and the
