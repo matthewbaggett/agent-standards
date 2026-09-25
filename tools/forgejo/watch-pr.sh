@@ -76,7 +76,10 @@ finish() {
 # Prints the conflicted files, one on each line. Prints nothing for a clean merge.
 conflicts() {
   local base="$1" out status
-  git fetch -q "$remote" "+refs/heads/$base:$base_ref" "+refs/pull/$index/head:$head_ref"
+  # An empty --refmap stops git from also updating refs/remotes/<remote>/<base>. Two watchers
+  # at once, or a git fetch in another shell, then can't fight over that ref's lock.
+  git fetch -q --refmap= --no-write-fetch-head "$remote" \
+    "+refs/heads/$base:$base_ref" "+refs/pull/$index/head:$head_ref"
   set +e
   out="$(git merge-tree --write-tree --name-only --no-messages "$base_ref" "$head_ref")"
   status=$?
