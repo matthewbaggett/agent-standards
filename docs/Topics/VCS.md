@@ -419,13 +419,14 @@ Two corollaries worth stating outright:
 
 A Claude Code desktop session carries the title **`<ticket> <branch>`**: the branch it
 works on, prefixed by the Forgejo index it belongs to, as `#236` (issue) or `PR#241`
-(pull request).
+(pull request). Every title starts with an index. A title with no index is always wrong.
 
 | Situation | Title |
 |---|---|
 | Working an issue | `#236 fix/staging-production-collapse-guard` |
 | A pull request is open for it | `PR#241 fix/staging-production-collapse-guard` |
-| No ticket, or a sweep spanning many | `fix/prodcheck-sweep-compose-project` |
+| A sweep across many issues | `#250 fix/prodcheck-sweep-compose-project`, with `#250` as the lead or tracking issue |
+| No ticket yet | Open an issue with `tea issues create` first. Then use its index |
 
 The pull request index supersedes the issue index once a pull request exists. With a dozen
 worktree sessions open at once, the sidebar is the only view of every one of them. An automatic
@@ -1150,7 +1151,7 @@ this section.
 |----------------------------------------|--------------------------------------------|
 | New branch off main                    | `git switch -c fix/thing main`             |
 | Rename a non-conforming branch         | `git branch -m fix/thing`                  |
-| Title a session                        | `#<issue>` or `PR#<idx>` plus branch. See [Session titles](#session-titles-mirror-the-branch) |
+| Title a session                        | Always `#<issue>` or `PR#<idx>`, then the branch. See [Session titles](#session-titles-mirror-the-branch) |
 | Stage a file                           | `git add path/to/file`                     |
 | Review staged diff                     | `git diff --staged`                        |
 | Check which mode is active             | Check the repo's `CLAUDE.md`. See [Working agreement mode](#working-agreement-mode) |
