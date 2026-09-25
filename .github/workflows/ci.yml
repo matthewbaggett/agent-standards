@@ -16,41 +16,32 @@ jobs:
   markdownlint:
     name: Markdown structure
     runs-on: ubuntu-latest
+    # The image has Node. It has markdownlint-cli, not markdownlint-cli2, and this repo's
+    # config is for cli2, so npx still gets cli2.
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
       - run: npx --yes markdownlint-cli2
 
   shell-lint:
     name: ShellCheck
     runs-on: ubuntu-latest
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
     steps:
       - uses: actions/checkout@v4
-      - uses: ludeeus/action-shellcheck@2.0.0
-        with:
-          scandir: "./hooks"
-      - uses: ludeeus/action-shellcheck@2.0.0
-        with:
-          scandir: "./scripts"
-      - uses: ludeeus/action-shellcheck@2.0.0
-        with:
-          scandir: "./tools"
-      - uses: ludeeus/action-shellcheck@2.0.0
-        with:
-          scandir: "./languages"
+      - run: shellcheck --version
+      - name: Lint each tracked shell script
+        run: git ls-files -z 'hooks/*.sh' 'scripts/*.sh' 'tools/*.sh' 'languages/*.sh' | xargs -0 shellcheck
 
   actionlint:
     name: actionlint
     runs-on: ubuntu-latest
+    # The image has actionlint and shellcheck. actionlint uses shellcheck to lint `run:` blocks.
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
     steps:
       - uses: actions/checkout@v4
-      - name: Install actionlint + shellcheck
-        run: |
-          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
-          sudo apt-get update -y && sudo apt-get install -y shellcheck
-      - run: ./actionlint -color
+      - run: actionlint -version
+      - run: actionlint -color
 
   frontmatter:
     name: Skill/command frontmatter
