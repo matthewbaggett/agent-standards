@@ -115,8 +115,10 @@ patients end up cross-contaminating the same files.
       and opening a PR all belong to the worker treating the patient, never to the triage nurse.
 - [ ] **The nurse opens no claim or ledger row.** Each worker claims and times its own
       indexes. A ward assessment sweeps many indexes and treats none of them.
-- [ ] **The nurse asks no questions inside a timed round.** Blocking questions go to a consult
-      chip. The user's selection of that chip is the only test that the user is available.
+- [ ] **The nurse doesn't ask the questions that block patients.** They go to a consult chip.
+      The user's selection of that chip is the only test that the user is available.
+- [ ] **Edit a diagram's `.dot` source in `images/src/`, never its `.svg` file.** Then run
+      `images/render.sh`. Graphviz sizes each box to fit its text.
 - [ ] **Measure the bed count. Don't assume it.** Run `/ward-cleanup` first, every pass,
       before trusting Phase 2's arithmetic.
 - [ ] **Admit together only patients whose treatment can't touch the same files.** The
@@ -262,6 +264,8 @@ answers back the way `/ask-me-questions` Phase 5 does, and re-run this phase's g
 round never asks inline. It reports the blocking questions and goes on.
 
 ## Phase 2: Count the beds
+
+![Phase 2: Count the beds](images/count-beds.svg)
 
 **Measure the bed count. Never assume it.** It's the smallest of three ceilings. Two of them are
 about the ward, and one is about the patients. In practice, the patients bind first.
@@ -760,6 +764,8 @@ Three rules keep the chart honest:
   reads.
 
 ## Phase 5: The ward round
+
+![Phase 5: The ward round](images/ward-round-steps.svg)
 
 The name is the point: one pass fills the ward, and the ward empties as PRs land. Each round runs
 Phases 1 to 4 again on a tracker that has moved.

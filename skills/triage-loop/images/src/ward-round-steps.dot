@@ -1,0 +1,47 @@
+// Phase 5: The ward round, signal by signal. Render with ../render.sh.
+digraph round {
+  graph [bgcolor="#0f172a", rankdir=TB, pad=0.4, nodesep=0.35, ranksep=0.42,
+         fontname="Helvetica", fontcolor="#f1f5f9", labelloc=t,
+         label=<<b><font point-size="20">Phase 5: The ward round</font></b><br/><font point-size="12" color="#94a3b8">/triage-loop. The turn a signal arrives is the turn the round runs.</font><br/> >];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=13,
+         fillcolor="#1e293b", color="#94a3b8", fontcolor="#e2e8f0", penwidth=1.6, margin="0.28,0.12"];
+  edge  [color="#94a3b8", fontname="Helvetica", fontsize=11, fontcolor="#cbd5e1", penwidth=1.4, arrowsize=0.8];
+
+  subgraph cluster_signals {
+    label=<<b>Signals</b>>; style="rounded,dashed"; color="#475569"; fontcolor="#cbd5e1"; fontname="Helvetica"; margin=12;
+    rank=same;
+    timer     [label=<<b>/loop timer fires</b>>];
+    handover  [fillcolor="#331327", color="#f472b6", fontcolor="#fbcfe8",
+               label=<<b>Handover or final result</b><br/><font point-size="11" color="#f9a8d4">or "background task ended"</font>>];
+    report    [fillcolor="#332008", color="#fb923c", fontcolor="#fed7aa",
+               label=<<b>Consult report</b><br/><font point-size="11" color="#fdba74">issues updated</font>>];
+    heartbeat [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
+               label=<<b>Heartbeat</b><br/><font point-size="11" color="#fde68a">a bed changed state</font>>];
+  }
+
+  obs     [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
+           label=<<b>Record it on the obs chart</b><br/><font point-size="11" color="#fde68a">no round. No bed freed.</font>>];
+  regroup [fillcolor="#332008", color="#fb923c", fontcolor="#fed7aa",
+           label=<<b>Re-read the named issues</b><br/><font point-size="11" color="#fdba74">re-group only those. Trust every other chart.</font>>];
+
+  board    [label=<<b>1. Ward board</b><br/><font point-size="11" color="#cbd5e1">/ward-status: beds and waiting room</font>>];
+  recount  [label=<<b>2. Recount</b><br/><font point-size="11" color="#cbd5e1">what landed, which cards got selected, obs chart rows</font>>];
+  reap     [label=<<b>3. Discharge</b><br/><font point-size="11" color="#cbd5e1">offer to reap idle stacks</font>>];
+  prs      [label=<<b>3a and 3b. Every open PR</b><br/><font point-size="11" color="#cbd5e1">fresh conflict? real CI state on its head commit?</font>>];
+  beds     [label=<<b>4. Re-count the beds</b><br/><font point-size="11" color="#cbd5e1">Phase 2. CI-wait beds count free.</font>>];
+  topup    [fillcolor="#0e2c33", color="#22d3ee", fontcolor="#a5f3fc",
+            label=<<b>5. Top up</b><br/><font point-size="11" color="#67e8f9">admit into the free beds, Phases 3 and 4</font>>];
+  consult  [fillcolor="#332008", color="#fb923c", fontcolor="#fed7aa", style="rounded,filled,dashed",
+            label=<<b>5a. Keep the consult current</b><br/><font point-size="11" color="#fdba74">spawn, leave, or supersede the one chip</font>>];
+  stop     [label=<<b>6. Say why nobody else fits</b><br/><font point-size="11" color="#cbd5e1">no isolated patient, no free bed, or nobody fit</font>>];
+  quiet    [style="rounded,filled,dashed", label=<<b>Nothing admitted or discharged?</b>>];
+  back     [label=<<b>Back off the timer</b><br/><font point-size="11" color="#cbd5e1">30 min, 1 h, 2 h, 4 h ceiling. Never cancel it.</font>>];
+  reset    [label=<<b>Reset the timer to 30 min</b>>];
+
+  heartbeat -> obs;
+  report -> regroup;
+  timer -> board; handover -> board; regroup -> board;
+  board -> recount -> reap -> prs -> beds -> topup -> consult -> stop -> quiet;
+  quiet -> back  [label="  yes"];
+  quiet -> reset [label="  no"];
+}

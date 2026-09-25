@@ -1,0 +1,62 @@
+// Phase 1: Assess, in detail. Render with ../render.sh.
+digraph assess {
+  graph [bgcolor="#0f172a", rankdir=TB, pad=0.4, nodesep=0.45, ranksep=0.42,
+         fontname="Helvetica", fontcolor="#f1f5f9", labelloc=t,
+         label=<<b><font point-size="20">Phase 1: Assess, in detail</font></b><br/><font point-size="12" color="#94a3b8">/triage-loop. Dashed boxes are questions. The orange frame is the consult, its own thread.</font><br/> >];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=13,
+         fillcolor="#1e293b", color="#94a3b8", fontcolor="#e2e8f0", penwidth=1.6, margin="0.28,0.12"];
+  edge  [color="#94a3b8", fontname="Helvetica", fontsize=11, fontcolor="#cbd5e1", penwidth=1.4, arrowsize=0.8];
+
+  pull     [label=<<b>Pull the tracker</b><br/><font point-size="11" color="#cbd5e1">open and closed issues, PRs with mergeability, milestones</font>>];
+  big      [style="rounded,filled,dashed", label=<<b>Too many issues to read</b><br/><b>in this context?</b>>];
+  delegate [fillcolor="#241b3a", color="#a78bfa", fontcolor="#ddd6fe",
+            label=<<b>Delegate to research workers</b><br/><font point-size="11" color="#c4b5fd">each one gathers and verifies a batch,</font><br/><font point-size="11" color="#c4b5fd">and returns a table, not prose</font>>];
+  read     [peripheries=2, label=<<b>For each issue</b><br/><font point-size="11" color="#cbd5e1">read the body and every comment</font>>];
+  cached   [style="rounded,filled,dashed", label=<<b>A current verification comment?</b><br/><font point-size="11" color="#cbd5e1">its commit is still an ancestor of HEAD</font>>];
+  trust    [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+            label=<<b>Trust it</b><br/><font point-size="11" color="#86efac">skip re-verifying</font>>];
+  verify   [label=<<b>Verify against the code</b><br/><font point-size="11" color="#cbd5e1">grep, read, git log</font>>];
+  classify [label=<<b>Classify each issue</b><br/><font point-size="11" color="#cbd5e1">valid · stale premise · already fixed</font><br/><font point-size="11" color="#cbd5e1">needs-scoping · answered by an open PR</font>>];
+  settle   [style="rounded,filled,dashed", label=<<b>Can the code settle it?</b><br/><font point-size="11" color="#cbd5e1">intent, priority, still wanted</font>>];
+  bank     [fillcolor="#332008", color="#fb923c", fontcolor="#fed7aa",
+            label=<<b>Bank the question</b><br/><font point-size="11" color="#fdba74">with its source and what it blocks</font>>];
+  write    [label=<<b>Write back</b><br/><font point-size="11" color="#cbd5e1">comment corrections, close stale issues,</font><br/><font point-size="11" color="#cbd5e1">file new issues, apply labels and milestones</font>>];
+  order    [label=<<b>Order into waves, then group</b><br/><font point-size="11" color="#cbd5e1">shared files, prerequisites, same root cause</font>>];
+  exit     [fillcolor="#0e2c33", color="#22d3ee", fontcolor="#a5f3fc", label=<<b>Phase 2: Count beds</b>>];
+
+  subgraph cluster_consult {
+    label=<<b>Consult chip</b><br/><font point-size="11" color="#fdba74">waits until the user selects it</font>>;
+    style="rounded,dashed"; color="#fb923c"; penwidth=1.6; fontcolor="#fed7aa"; fontname="Helvetica"; fontsize=13; margin=14;
+    node [fillcolor="#332008", color="#fb923c", fontcolor="#fed7aa"];
+    offer    [label=<<b>One chip, all banked questions</b><br/><font point-size="11" color="#fdba74">offered at the phase boundary</font>>];
+    ask      [label=<<b>AskUserQuestion</b><br/><font point-size="11" color="#fdba74">up to 4 in a batch,</font><br/><font point-size="11" color="#fdba74">recommended option first</font>>];
+    answered [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+              label=<<b>Answered</b><br/><font point-size="11" color="#86efac">record the decision</font>>];
+    declined [fillcolor="#2e1414", color="#f87171", fontcolor="#fecaca",
+              label=<<b>Declined</b><br/><font point-size="11" color="#fca5a5">take the default,</font><br/><font point-size="11" color="#fca5a5">flag it as an assumption</font>>];
+    report   [label=<<b>Update the issues, then report</b><br/><font point-size="11" color="#fdba74">send the nurse the issue links</font>>];
+  }
+
+  pull -> big;
+  big -> read      [label="  no"];
+  big -> delegate  [label="  yes"];
+  read -> cached;
+  cached -> trust  [label="  yes"];
+  cached -> verify [label="  no"];
+  delegate -> classify;
+  trust -> classify;
+  verify -> classify;
+  classify -> settle;
+  settle -> write  [label="  yes"];
+  settle -> bank   [label="  no"];
+  bank -> write    [label="  the nurse\l  keeps working\l"];
+  write -> order -> exit;
+
+  bank -> offer    [style=dashed, color="#fb923c"];
+  offer -> ask     [style=dashed, color="#fb923c", fontcolor="#fdba74", label="  the user\l  selects it\l"];
+  ask -> answered;
+  ask -> declined;
+  answered -> report;
+  declined -> report;
+  report -> order  [style=dashed, color="#fb923c", fontcolor="#fdba74", constraint=false, label="  re-group the\l  updated issues\l"];
+}

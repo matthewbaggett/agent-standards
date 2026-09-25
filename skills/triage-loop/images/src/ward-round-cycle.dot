@@ -1,0 +1,27 @@
+// layout=neato. The ward round cycle, with fixed positions. Render with ../render.sh.
+digraph cycle {
+  graph [layout=neato, bgcolor="#0f172a", pad=0.4, splines=true, overlap=false,
+         fontname="Helvetica", fontcolor="#f1f5f9", labelloc=t,
+         label=<<b><font point-size="20">The ward round cycle</font></b><br/><font point-size="12" color="#94a3b8">/triage-loop. One pass of Phase 5, repeated while the tracker has work.</font><br/> >];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=15, penwidth=1.8, margin="0.3,0.14", width=2.9];
+  edge  [color="#94a3b8", fontname="Helvetica", fontsize=11, fontcolor="#cbd5e1", penwidth=1.4, arrowsize=0.8];
+
+  assess  [pos="0,4.2!", fillcolor="#1e1b3a", color="#818cf8", fontcolor="#c7d2fe",
+           label=<<font point-size="10" color="#a5b4fc"><b>PHASE 1</b></font><br/><b>Assess</b><br/><font point-size="11" color="#a5b4fc">gather and verify the tracker</font><br/><font point-size="11" color="#a5b4fc">(/issue-triage Phases 1 to 5)</font>>];
+  count   [pos="7,4.2!", fillcolor="#241b3a", color="#a78bfa", fontcolor="#ddd6fe",
+           label=<<font point-size="10" color="#c4b5fd"><b>PHASE 2</b></font><br/><b>Count beds</b><br/><font point-size="11" color="#c4b5fd">the smallest of three ceilings,</font><br/><font point-size="11" color="#c4b5fd">capped by the argument</font>>];
+  admit   [pos="7,0!", fillcolor="#0e2c33", color="#22d3ee", fontcolor="#a5f3fc",
+           label=<<font point-size="10" color="#67e8f9"><b>PHASES 3 AND 4</b></font><br/><b>Admit</b><br/><font point-size="11" color="#67e8f9">cross-contamination check,</font><br/><font point-size="11" color="#67e8f9">hand each patient to a worker</font>>];
+  round   [pos="0,0!", fillcolor="#331327", color="#f472b6", fontcolor="#fbcfe8",
+           label=<<font point-size="10" color="#f9a8d4"><b>PHASE 5</b></font><br/><b>Ward round</b><br/><font point-size="11" color="#f9a8d4">discharge, recount, top up,</font><br/><font point-size="11" color="#f9a8d4">on each handover or report</font>>];
+  consult [pos="3.5,2.1!", fillcolor="#332008", color="#fb923c", fontcolor="#fed7aa", style="rounded,filled,dashed",
+           label=<<font point-size="10" color="#fdba74"><b>CONSULT CHIP</b></font><br/><b>Ask the user</b><br/><font point-size="11" color="#fdba74">waits until the user selects it,</font><br/><font point-size="11" color="#fdba74">runs /ask-me-questions,</font><br/><font point-size="11" color="#fdba74">updates the issues</font>>];
+
+  assess -> count   [label="groups ordered"];
+  count -> admit    [label="bed cap measured"];
+  admit -> round    [tailport=sw, headport=se, label="workers admitted"];
+  round -> assess   [label="next round:\ntracker moved"];
+  round -> admit    [tailport=ne, headport=nw, label="bed freed: top up now"];
+  assess -> consult [style=dashed, color="#fb923c", fontcolor="#fdba74", label="blocking questions"];
+  consult -> round  [style=dashed, color="#fb923c", fontcolor="#fdba74", label="report: issues updated"];
+}
