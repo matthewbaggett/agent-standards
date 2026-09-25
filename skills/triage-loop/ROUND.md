@@ -93,6 +93,17 @@ flowchart TD
     B12 -.->|next tick or handover| R0
 ```
 
+### Each bead in detail
+
+The next diagram opens each bead into its own questions and outcomes. A green box acts. A
+yellow box waits on a named event. A red box finds nothing. Each "no" on a bead's first
+question walks on to the next bead.
+
+![The ward round, each bead in detail](images/round-beads-detail.svg)
+
+Both diagrams render from Graphviz sources in `images/src/`. Edit the `.dot` file, and never the
+`.svg` file.
+
 ## Find the runner
 
 A runner fault looks like a code fault until you read the log. Look for these signs: `No space
