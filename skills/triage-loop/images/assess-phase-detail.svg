@@ -71,11 +71,11 @@
   <rect x="560" y="616" width="260" height="46" rx="10" fill="#332008" stroke="#fb923c" stroke-width="2"/>
   <text x="690" y="644" text-anchor="middle" class="box-title" fill="#fed7aa">Bank the question</text>
 
-  <rect x="560" y="678" width="260" height="76" rx="10" fill="#332008" stroke="#fb923c" stroke-width="2"/>
+  <rect x="560" y="678" width="260" height="76" rx="10" fill="#332008" stroke="#fb923c" stroke-width="2" stroke-dasharray="6,4"/>
   <text x="690" y="700" text-anchor="middle" class="box-title" fill="#fed7aa">At the phase boundary:</text>
-  <text x="690" y="716" text-anchor="middle" class="box-title" fill="#fed7aa">AskUserQuestion</text>
-  <text x="690" y="734" text-anchor="middle" class="box-sub" fill="#fdba74">batch ≤4, recommended option first —</text>
-  <text x="690" y="748" text-anchor="middle" class="box-sub" fill="#fdba74">never one popup per issue</text>
+  <text x="690" y="716" text-anchor="middle" class="box-title" fill="#fed7aa">offer one consult chip</text>
+  <text x="690" y="734" text-anchor="middle" class="box-sub" fill="#fdba74">the nurse keeps working; the chip asks</text>
+  <text x="690" y="748" text-anchor="middle" class="box-sub" fill="#fdba74">in popups once the user selects it</text>
 
   <!-- answered / declined split -->
   <rect x="560" y="778" width="120" height="52" rx="10" fill="#0f2e1e" stroke="#4ade80" stroke-width="2"/>
@@ -148,5 +148,5 @@
   <path class="edge" d="M620,830 L620,890 L492,890"/>
   <path class="edge" d="M760,838 L760,904 L492,904" stroke-dasharray="3,3"/>
 
-  <text x="20" y="1075" class="diagram-sub" font-size="11.5">Both outcomes write into the issue body — attributed to the user, or flagged as an assumption. Either way, Write back is where it lands.</text>
+  <text x="20" y="1075" class="diagram-sub" font-size="11.5">The consult writes both outcomes into the issue body. Its report makes the nurse re-group those issues at once.</text>
 </svg>

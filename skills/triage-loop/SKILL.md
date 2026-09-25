@@ -153,8 +153,9 @@ matches. Both fields are in every listing, so the worker needs nothing else.
 comments, and open PRs with mergeability. Verify each claim by reading the code. Order into
 waves. Group the issues that belong together. Apply milestones and labels. Write back what you
 learned. Every rule there applies as written. Trust a current chart instead of rewriting it.
-Stamp new comments with their commit. Use `-L` to add, and never to replace. Ask the dialog
-rather than guessing.
+Stamp new comments with their commit. Use `-L` to add, and never to replace. Don't guess.
+**One rule changes: the nurse doesn't open the dialog itself.** It banks each question that
+the code can't settle, and puts the banked questions in the consult chip (next section).
 
 Three outputs of that pass are this skill's inputs. No admission is possible without them.
 

@@ -45,7 +45,7 @@
   <text x="180" y="466" text-anchor="middle" class="phase-num" fill="#f9a8d4">PHASE 5</text>
   <text x="180" y="490" text-anchor="middle" class="box-title" fill="#fbcfe8">Ward round</text>
   <text x="180" y="508" text-anchor="middle" class="box-sub" fill="#f9a8d4">discharge, recount, top up</text>
-  <text x="180" y="522" text-anchor="middle" class="box-sub" fill="#f9a8d4">on every handover or heartbeat</text>
+  <text x="180" y="522" text-anchor="middle" class="box-sub" fill="#f9a8d4">on a handover, heartbeat, or report</text>
 
   <!-- outer cycle arrows -->
   <path class="edge" d="M290,155 L708,155"/>
@@ -72,6 +72,27 @@
   <rect class="edge-label-bg" x="120" y="329" width="150" height="16"/>
   <text x="195" y="341" text-anchor="middle" class="edge-label">tracker moved, re-verify</text>
 
-  <text x="20" y="590" class="diagram-sub" font-size="12">A handover, a heartbeat, or the harness's own "background task ended" signal all trigger the same re-count —</text>
-  <text x="20" y="608" class="diagram-sub" font-size="12">discharge frees a bed immediately; the loop does not wait out the full interval to notice.</text>
+  <!-- Consult: a side thread that waits for the user, then reports back -->
+  <rect x="400" y="222" width="220" height="112" rx="14" fill="#332008" stroke="#fb923c" stroke-width="2" stroke-dasharray="6,4"/>
+  <text x="510" y="246" text-anchor="middle" class="phase-num" fill="#fdba74">CONSULT CHIP</text>
+  <text x="510" y="270" text-anchor="middle" class="box-title" fill="#fed7aa">Ask the user</text>
+  <text x="510" y="288" text-anchor="middle" class="box-sub" fill="#fdba74">waits until the user selects it,</text>
+  <text x="510" y="302" text-anchor="middle" class="box-sub" fill="#fdba74">runs /ask-me-questions,</text>
+  <text x="510" y="316" text-anchor="middle" class="box-sub" fill="#fdba74">updates the issues</text>
+
+  <!-- Assess -> consult: blocking questions -->
+  <path class="edge" d="M290,190 C 340,205 360,250 398,262" stroke-dasharray="5,4"/>
+  <rect class="edge-label-bg" x="296" y="206" width="104" height="30"/>
+  <text x="348" y="218" text-anchor="middle" class="edge-label">blocking</text>
+  <text x="348" y="232" text-anchor="middle" class="edge-label">questions</text>
+
+  <!-- consult -> ward round: report -->
+  <path class="edge" d="M420,334 C 390,380 320,395 262,438"/>
+  <rect class="edge-label-bg" x="298" y="360" width="112" height="30"/>
+  <text x="354" y="372" text-anchor="middle" class="edge-label">report: issues</text>
+  <text x="354" y="386" text-anchor="middle" class="edge-label">updated</text>
+
+  <text x="20" y="580" class="diagram-sub" font-size="12">A handover, a heartbeat, or the harness's own "background task ended" signal all trigger the same re-count —</text>
+  <text x="20" y="598" class="diagram-sub" font-size="12">discharge frees a bed immediately; the loop does not wait out the full interval to notice.</text>
+  <text x="20" y="620" class="diagram-sub" font-size="12">The consult frees no bed. Its report is still a trigger: the round re-groups the updated issues and admits the patients now fit.</text>
 </svg>
