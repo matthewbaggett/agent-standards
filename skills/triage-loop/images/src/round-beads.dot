@@ -1,0 +1,36 @@
+// The ward round, bead by bead (ROUND.md). Render with ../render.sh, or: dot -Tsvg src/round-beads.dot -o round-beads.svg
+digraph round_beads {
+  graph [bgcolor="#0f172a", rankdir=TB, pad=0.4, nodesep=0.5, ranksep=0.28,
+         fontname="Helvetica", fontcolor="#f1f5f9", labelloc=t,
+         label=<<b><font point-size="20">The ward round, bead by bead</font></b><br/><font point-size="12" color="#94a3b8">/triage-loop ROUND.md. The round ends only when a full walk has no bead that acted.</font><br/><font point-size="12" color="#a5b4fc">Blue: the ward.   </font><font point-size="12" color="#fcd34d">Amber: work on a quiet ward.   </font><font point-size="12" color="#86efac">Green: the timer.</font><br/> >];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=13, width=5.2,
+         fillcolor="#1e1b3a", color="#818cf8", fontcolor="#c7d2fe", penwidth=1.6, margin="0.28,0.10"];
+  edge  [color="#94a3b8", fontname="Helvetica", fontsize=11, fontcolor="#cbd5e1", penwidth=1.4, arrowsize=0.8];
+
+  b0  [label=<<b>0  Re-read ROUND.md</b><br/><font point-size="11" color="#a5b4fc">the plan of record for this round</font>>];
+  b1  [label=<<b>1  Signals since the last round</b><br/><font point-size="11" color="#a5b4fc">a finish signal frees a bed</font>>];
+  b2  [label=<<b>2  Board and recount (/ward-status)</b><br/><font point-size="11" color="#a5b4fc">re-title each bed whose PR opened</font>>];
+  b3  [label=<<b>3  Discharge</b><br/><font point-size="11" color="#a5b4fc">reap safe stacks, offer to archive</font>>];
+  b4  [label=<<b>4  Bed free, and a patient admissible?</b><br/><font point-size="11" color="#a5b4fc">admit. If not, walk on to bead 5</font>>];
+
+  node [fillcolor="#26210f", color="#fbbf24", fontcolor="#fde68a"];
+  b5  [label=<<b>5  CI fails on main?</b><br/><font point-size="11" color="#fcd34d">read one log, name the cause and the runner</font>>];
+  b6  [label=<<b>6  Same fault on unrelated PRs?</b><br/><font point-size="11" color="#fcd34d">hold re-runs, file or update one issue</font>>];
+  b7  [label=<<b>7  Sick PR (conflict or red diff), no live claim?</b><br/><font point-size="11" color="#fcd34d">hand to a PR-queue bed, or admit it</font>>];
+  b8  [label=<<b>8  Red only from infra, and the fault is clear?</b><br/><font point-size="11" color="#fcd34d">re-run one job at a time</font>>];
+  b9  [label=<<b>9  Bed idle 60 min, with a red PR or a question?</b><br/><font point-size="11" color="#fcd34d">send it a status request</font>>];
+  b10 [label=<<b>10  Claim left by a closed session?</b><br/><font point-size="11" color="#fcd34d">run the liveness check, then release</font>>];
+  b11 [label=<<b>11  Green and mergeable, waiting on a human?</b><br/><font point-size="11" color="#fcd34d">list it in the report, once per round</font>>];
+
+  acted [shape=diamond, style="filled", width=2.6, fillcolor="#1e293b", color="#e2e8f0", fontcolor="#f1f5f9",
+         label=<<b>Any bead acted?</b>>];
+
+  b12 [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+       label=<<b>12  Pick the next interval</b><br/><font point-size="11" color="#86efac">print the report</font>>];
+
+  b0 -> b1 -> b2 -> b3 -> b4 -> b5 -> b6 -> b7 -> b8 -> b9 -> b10 -> b11 -> acted;
+  // The two loops are drawn as reversed forward edges, so dot routes them down the side.
+  b1 -> acted  [dir=back, tailport=w, headport=w, label="  yes: walk again from bead 1  "];
+  acted -> b12 [label="  no"];
+  b0 -> b12    [dir=back, tailport=e, headport=e, style=dashed, label="  next tick, or a handover  "];
+}

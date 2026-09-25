@@ -1,164 +1,209 @@
-<svg viewBox="0 0 1000 1070" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
-  <defs>
-    <marker id="arrow-beads" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
-    </marker>
-  </defs>
-  <style>
-    .check { font-size: 15px; font-weight: 700; }
-    .action { font-size: 13.5px; }
-    .num { font-size: 15px; font-weight: 700; }
-    .edge { fill: none; stroke: #94a3b8; stroke-width: 2; marker-end: url(#arrow-beads); }
-    .edge-dash { fill: none; stroke: #94a3b8; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow-beads); }
-    .edge-label { font-size: 12.5px; fill: #cbd5e1; }
-    .diagram-title { font-size: 22px; font-weight: 700; fill: #f1f5f9; }
-    .diagram-sub { font-size: 13px; fill: #94a3b8; }
-    .legend { font-size: 12.5px; }
-  </style>
-
-  <rect x="0" y="0" width="1000" height="1070" fill="#0f172a"/>
-  <text x="500" y="34" text-anchor="middle" class="diagram-title">The ward round, bead by bead</text>
-  <text x="500" y="54" text-anchor="middle" class="diagram-sub">/triage-loop ROUND.md: the round ends only when a full walk has no bead that acted</text>
-  <text x="330" y="80" text-anchor="middle" class="legend" fill="#a5b4fc">beads 0 to 4: the ward</text>
-  <text x="530" y="80" text-anchor="middle" class="legend" fill="#fcd34d">beads 5 to 11: work on a quiet ward</text>
-  <text x="730" y="80" text-anchor="middle" class="legend" fill="#86efac">bead 12: the timer</text>
-
-  <!-- Bead 0 -->
-  <circle cx="70" cy="124" r="18" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
-  <text x="70" y="129" text-anchor="middle" class="num" fill="#c7d2fe">0</text>
-  <rect x="110" y="100" width="430" height="48" rx="10" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
-  <text x="130" y="130" class="check" fill="#c7d2fe">Re-read ROUND.md</text>
-  <path class="edge" d="M540,124 L596,124"/>
-  <rect x="600" y="100" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
-  <text x="620" y="130" class="action" fill="#e2e8f0">The plan of record for this round</text>
-  <path class="edge" d="M325,148 L325,162"/>
-
-  <!-- Bead 1 -->
-  <circle cx="70" cy="188" r="18" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
-  <text x="70" y="193" text-anchor="middle" class="num" fill="#c7d2fe">1</text>
-  <rect x="110" y="164" width="430" height="48" rx="10" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
-  <text x="130" y="194" class="check" fill="#c7d2fe">Signals since the last round</text>
-  <path class="edge" d="M540,188 L596,188"/>
-  <rect x="600" y="164" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
-  <text x="620" y="194" class="action" fill="#e2e8f0">A finish signal frees a bed</text>
-  <path class="edge" d="M325,212 L325,226"/>
-
-  <!-- Bead 2 -->
-  <circle cx="70" cy="252" r="18" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
-  <text x="70" y="257" text-anchor="middle" class="num" fill="#c7d2fe">2</text>
-  <rect x="110" y="228" width="430" height="48" rx="10" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
-  <text x="130" y="258" class="check" fill="#c7d2fe">Board and recount (/ward-status)</text>
-  <path class="edge" d="M540,252 L596,252"/>
-  <rect x="600" y="228" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
-  <text x="620" y="258" class="action" fill="#e2e8f0">Re-title each bed whose PR opened</text>
-  <path class="edge" d="M325,276 L325,290"/>
-
-  <!-- Bead 3 -->
-  <circle cx="70" cy="316" r="18" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
-  <text x="70" y="321" text-anchor="middle" class="num" fill="#c7d2fe">3</text>
-  <rect x="110" y="292" width="430" height="48" rx="10" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
-  <text x="130" y="322" class="check" fill="#c7d2fe">Discharge</text>
-  <path class="edge" d="M540,316 L596,316"/>
-  <rect x="600" y="292" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
-  <text x="620" y="322" class="action" fill="#e2e8f0">Reap safe stacks, offer to archive</text>
-  <path class="edge" d="M325,340 L325,354"/>
-
-  <!-- Bead 4 -->
-  <circle cx="70" cy="380" r="18" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
-  <text x="70" y="385" text-anchor="middle" class="num" fill="#c7d2fe">4</text>
-  <rect x="110" y="356" width="430" height="48" rx="10" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
-  <text x="130" y="386" class="check" fill="#c7d2fe">Bed free, and a patient admissible?</text>
-  <path class="edge" d="M540,380 L596,380"/>
-  <rect x="600" y="356" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
-  <text x="620" y="386" class="action" fill="#e2e8f0">Admit. If not, walk on to bead 5</text>
-  <path class="edge" d="M325,404 L325,418"/>
-
-  <!-- Bead 5 -->
-  <circle cx="70" cy="444" r="18" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
-  <text x="70" y="449" text-anchor="middle" class="num" fill="#fde68a">5</text>
-  <rect x="110" y="420" width="430" height="48" rx="10" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
-  <text x="130" y="450" class="check" fill="#fde68a">CI fails on main?</text>
-  <path class="edge" d="M540,444 L596,444"/>
-  <rect x="600" y="420" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
-  <text x="620" y="450" class="action" fill="#e2e8f0">Read one log, name the cause and the runner</text>
-  <path class="edge" d="M325,468 L325,482"/>
-
-  <!-- Bead 6 -->
-  <circle cx="70" cy="508" r="18" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
-  <text x="70" y="513" text-anchor="middle" class="num" fill="#fde68a">6</text>
-  <rect x="110" y="484" width="430" height="48" rx="10" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
-  <text x="130" y="514" class="check" fill="#fde68a">Same fault on unrelated PRs?</text>
-  <path class="edge" d="M540,508 L596,508"/>
-  <rect x="600" y="484" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
-  <text x="620" y="514" class="action" fill="#e2e8f0">Hold re-runs, file or update one issue</text>
-  <path class="edge" d="M325,532 L325,546"/>
-
-  <!-- Bead 7 -->
-  <circle cx="70" cy="572" r="18" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
-  <text x="70" y="577" text-anchor="middle" class="num" fill="#fde68a">7</text>
-  <rect x="110" y="548" width="430" height="48" rx="10" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
-  <text x="130" y="578" class="check" fill="#fde68a">Sick PR (conflict or red diff), no live claim?</text>
-  <path class="edge" d="M540,572 L596,572"/>
-  <rect x="600" y="548" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
-  <text x="620" y="578" class="action" fill="#e2e8f0">Hand to a PR-queue bed, or admit it</text>
-  <path class="edge" d="M325,596 L325,610"/>
-
-  <!-- Bead 8 -->
-  <circle cx="70" cy="636" r="18" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
-  <text x="70" y="641" text-anchor="middle" class="num" fill="#fde68a">8</text>
-  <rect x="110" y="612" width="430" height="48" rx="10" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
-  <text x="130" y="642" class="check" fill="#fde68a">Red only from infra, and the fault is clear?</text>
-  <path class="edge" d="M540,636 L596,636"/>
-  <rect x="600" y="612" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
-  <text x="620" y="642" class="action" fill="#e2e8f0">Re-run one job at a time</text>
-  <path class="edge" d="M325,660 L325,674"/>
-
-  <!-- Bead 9 -->
-  <circle cx="70" cy="700" r="18" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
-  <text x="70" y="705" text-anchor="middle" class="num" fill="#fde68a">9</text>
-  <rect x="110" y="676" width="430" height="48" rx="10" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
-  <text x="130" y="706" class="check" fill="#fde68a">Bed idle 60 min, with a red PR or a question?</text>
-  <path class="edge" d="M540,700 L596,700"/>
-  <rect x="600" y="676" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
-  <text x="620" y="706" class="action" fill="#e2e8f0">Send it a status request</text>
-  <path class="edge" d="M325,724 L325,738"/>
-
-  <!-- Bead 10 -->
-  <circle cx="70" cy="764" r="18" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
-  <text x="70" y="769" text-anchor="middle" class="num" fill="#fde68a">10</text>
-  <rect x="110" y="740" width="430" height="48" rx="10" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
-  <text x="130" y="770" class="check" fill="#fde68a">Claim left by a closed session?</text>
-  <path class="edge" d="M540,764 L596,764"/>
-  <rect x="600" y="740" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
-  <text x="620" y="770" class="action" fill="#e2e8f0">Run the liveness check, then release</text>
-  <path class="edge" d="M325,788 L325,802"/>
-
-  <!-- Bead 11 -->
-  <circle cx="70" cy="828" r="18" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
-  <text x="70" y="833" text-anchor="middle" class="num" fill="#fde68a">11</text>
-  <rect x="110" y="804" width="430" height="48" rx="10" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
-  <text x="130" y="834" class="check" fill="#fde68a">Green and mergeable, waiting on a human?</text>
-  <path class="edge" d="M540,828 L596,828"/>
-  <rect x="600" y="804" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
-  <text x="620" y="834" class="action" fill="#e2e8f0">List it in the report, once per round</text>
-  <path class="edge" d="M325,852 L325,866"/>
-
-  <!-- Decision -->
-  <path d="M325,868 L415,908 L325,948 L235,908 Z" fill="#1e293b" stroke="#e2e8f0" stroke-width="2"/>
-  <text x="325" y="913" text-anchor="middle" class="check" fill="#f1f5f9">Any bead acted?</text>
-  <path class="edge" d="M235,908 L22,908 L22,188 L48,188"/>
-  <text x="40" y="560" class="edge-label" transform="rotate(-90 40 560)" text-anchor="middle">yes: walk again from bead 1</text>
-  <path class="edge" d="M325,948 L325,978"/>
-  <text x="338" y="968" class="edge-label">no</text>
-
-  <!-- Bead 12 -->
-  <circle cx="70" cy="1004" r="18" fill="#0f2e1e" stroke="#4ade80" stroke-width="2"/>
-  <text x="70" y="1009" text-anchor="middle" class="num" fill="#bbf7d0">12</text>
-  <rect x="110" y="980" width="430" height="48" rx="10" fill="#0f2e1e" stroke="#4ade80" stroke-width="2"/>
-  <text x="130" y="1010" class="check" fill="#bbf7d0">Pick the next interval</text>
-  <path class="edge" d="M540,1004 L596,1004"/>
-  <rect x="600" y="980" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
-  <text x="620" y="1010" class="action" fill="#e2e8f0">Print the report</text>
-  <path class="edge-dash" d="M960,1004 L984,1004 L984,124 L964,124"/>
-  <text x="968" y="560" class="edge-label" transform="rotate(90 968 560)" text-anchor="middle">next tick, or a handover</text>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+ "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- Generated by graphviz version 16.1.0 (20260904.0139)
+ -->
+<!-- Title: round_beads Pages: 1 -->
+<svg width="665pt" height="974pt"
+ viewBox="0.00 0.00 665.00 974.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(28.8 944.8)">
+<title>round_beads</title>
+<polygon fill="#0f172a" stroke="none" points="-28.8,28.8 -28.8,-944.8 636.55,-944.8 636.55,28.8 -28.8,28.8"/>
+<text xml:space="preserve" text-anchor="start" x="161.38" y="-894" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="20.00" fill="#f1f5f9">The ward round, bead by bead</text>
+<text xml:space="preserve" text-anchor="start" x="74.75" y="-881.6" font-family="Helvetica,sans-Serif" font-size="12.00" fill="#94a3b8">/triage&#45;loop ROUND.md. The round ends only when a full walk has no bead that acted.</text>
+<text xml:space="preserve" text-anchor="start" x="134" y="-869.6" font-family="Helvetica,sans-Serif" font-size="12.00" fill="#a5b4fc">Blue: the ward. &#160;&#160;</text>
+<text xml:space="preserve" text-anchor="start" x="222.5" y="-869.6" font-family="Helvetica,sans-Serif" font-size="12.00" fill="#fcd34d">Amber: work on a quiet ward. &#160;&#160;</text>
+<text xml:space="preserve" text-anchor="start" x="386" y="-869.6" font-family="Helvetica,sans-Serif" font-size="12.00" fill="#86efac">Green: the timer.</text>
+<text xml:space="preserve" text-anchor="start" x="302" y="-855.7" font-family="Helvetica,sans-Serif" font-size="14.00" fill="#f1f5f9"> </text>
+<!-- b0 -->
+<g id="node1" class="node">
+<title>b0</title>
+<path fill="#1e1b3a" stroke="#818cf8" stroke-width="1.6" d="M458.2,-850C458.2,-850 107.8,-850 107.8,-850 101.8,-850 95.8,-844 95.8,-838 95.8,-838 95.8,-823.6 95.8,-823.6 95.8,-817.6 101.8,-811.6 107.8,-811.6 107.8,-811.6 458.2,-811.6 458.2,-811.6 464.2,-811.6 470.2,-817.6 470.2,-823.6 470.2,-823.6 470.2,-838 470.2,-838 470.2,-844 464.2,-850 458.2,-850"/>
+<text xml:space="preserve" text-anchor="start" x="212.5" y="-831.45" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#c7d2fe">0 &#160;Re&#45;read ROUND.md</text>
+<text xml:space="preserve" text-anchor="start" x="208" y="-820.35" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#a5b4fc">the plan of record for this round</text>
+</g>
+<!-- b1 -->
+<g id="node2" class="node">
+<title>b1</title>
+<path fill="#1e1b3a" stroke="#818cf8" stroke-width="1.6" d="M417.2,-790.6C417.2,-790.6 66.8,-790.6 66.8,-790.6 60.8,-790.6 54.8,-784.6 54.8,-778.6 54.8,-778.6 54.8,-764.2 54.8,-764.2 54.8,-758.2 60.8,-752.2 66.8,-752.2 66.8,-752.2 417.2,-752.2 417.2,-752.2 423.2,-752.2 429.2,-758.2 429.2,-764.2 429.2,-764.2 429.2,-778.6 429.2,-778.6 429.2,-784.6 423.2,-790.6 417.2,-790.6"/>
+<text xml:space="preserve" text-anchor="start" x="144.88" y="-772.05" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#c7d2fe">1 &#160;Signals since the last round</text>
+<text xml:space="preserve" text-anchor="start" x="181.25" y="-760.95" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#a5b4fc">a finish signal frees a bed</text>
+</g>
+<!-- b0&#45;&gt;b1 -->
+<g id="edge1" class="edge">
+<title>b0&#45;&gt;b1</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M269.58,-811.01C266.86,-807.2 263.95,-803.13 261.08,-799.11"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="263.48,-797.65 256.55,-792.77 258.92,-800.9 263.48,-797.65"/>
+</g>
+<!-- b12 -->
+<g id="node14" class="node">
+<title>b12</title>
+<path fill="#0f2e1e" stroke="#4ade80" stroke-width="1.6" d="M458.2,-38.4C458.2,-38.4 107.8,-38.4 107.8,-38.4 101.8,-38.4 95.8,-32.4 95.8,-26.4 95.8,-26.4 95.8,-12 95.8,-12 95.8,-6 101.8,0 107.8,0 107.8,0 458.2,0 458.2,0 464.2,0 470.2,-6 470.2,-12 470.2,-12 470.2,-26.4 470.2,-26.4 470.2,-32.4 464.2,-38.4 458.2,-38.4"/>
+<text xml:space="preserve" text-anchor="start" x="204.25" y="-19.85" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#bbf7d0">12 &#160;Pick the next interval</text>
+<text xml:space="preserve" text-anchor="start" x="247.75" y="-8.75" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#86efac">print the report</text>
+</g>
+<!-- b0&#45;&gt;b12 -->
+<g id="edge15" class="edge">
+<title>b0:e&#45;&gt;b12:e</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="5,2" d="M480.91,-828.61C493.8,-820.98 484,-794.82 484,-772.4 484,-772.4 484,-772.4 484,-97.3 484,-62.13 506.37,-19.2 471.2,-19.2"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="480.45,-825.84 473.27,-830.33 481.69,-831.3 480.45,-825.84"/>
+<text xml:space="preserve" text-anchor="middle" x="545.88" y="-434.75" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;next tick, or a handover &#160;</text>
+</g>
+<!-- b2 -->
+<g id="node3" class="node">
+<title>b2</title>
+<path fill="#1e1b3a" stroke="#818cf8" stroke-width="1.6" d="M417.2,-731.2C417.2,-731.2 66.8,-731.2 66.8,-731.2 60.8,-731.2 54.8,-725.2 54.8,-719.2 54.8,-719.2 54.8,-704.8 54.8,-704.8 54.8,-698.8 60.8,-692.8 66.8,-692.8 66.8,-692.8 417.2,-692.8 417.2,-692.8 423.2,-692.8 429.2,-698.8 429.2,-704.8 429.2,-704.8 429.2,-719.2 429.2,-719.2 429.2,-725.2 423.2,-731.2 417.2,-731.2"/>
+<text xml:space="preserve" text-anchor="start" x="128.75" y="-712.65" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#c7d2fe">2 &#160;Board and recount (/ward&#45;status)</text>
+<text xml:space="preserve" text-anchor="start" x="157.25" y="-701.55" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#a5b4fc">re&#45;title each bed whose PR opened</text>
+</g>
+<!-- b1&#45;&gt;b2 -->
+<g id="edge2" class="edge">
+<title>b1&#45;&gt;b2</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M242,-751.61C242,-748.4 242,-745.01 242,-741.62"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="244.8,-741.76 242,-733.76 239.2,-741.76 244.8,-741.76"/>
+</g>
+<!-- acted -->
+<g id="node13" class="node">
+<title>acted</title>
+<polygon fill="#1e293b" stroke="#e2e8f0" stroke-width="1.6" points="242,-126.2 93.68,-98.3 242,-70.4 390.32,-98.3 242,-126.2"/>
+<text xml:space="preserve" text-anchor="start" x="188" y="-93.7" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#f1f5f9">Any bead acted?</text>
+</g>
+<!-- b1&#45;&gt;acted -->
+<g id="edge13" class="edge">
+<title>b1:w&#45;&gt;acted:w</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M43.94,-770.75C15.07,-766.77 0,-744.84 0,-713 0,-713 0,-713 0,-165.4 0,-116 39.2,-98.3 88.6,-98.3"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="43.52,-773.53 51.69,-771.26 43.89,-767.94 43.52,-773.53"/>
+<text xml:space="preserve" text-anchor="middle" x="73.12" y="-434.75" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;yes: walk again from bead 1 &#160;</text>
+</g>
+<!-- b3 -->
+<g id="node4" class="node">
+<title>b3</title>
+<path fill="#1e1b3a" stroke="#818cf8" stroke-width="1.6" d="M417.2,-671.8C417.2,-671.8 66.8,-671.8 66.8,-671.8 60.8,-671.8 54.8,-665.8 54.8,-659.8 54.8,-659.8 54.8,-645.4 54.8,-645.4 54.8,-639.4 60.8,-633.4 66.8,-633.4 66.8,-633.4 417.2,-633.4 417.2,-633.4 423.2,-633.4 429.2,-639.4 429.2,-645.4 429.2,-645.4 429.2,-659.8 429.2,-659.8 429.2,-665.8 423.2,-671.8 417.2,-671.8"/>
+<text xml:space="preserve" text-anchor="start" x="201.88" y="-653.25" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#c7d2fe">3 &#160;Discharge</text>
+<text xml:space="preserve" text-anchor="start" x="164.38" y="-642.15" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#a5b4fc">reap safe stacks, offer to archive</text>
+</g>
+<!-- b2&#45;&gt;b3 -->
+<g id="edge3" class="edge">
+<title>b2&#45;&gt;b3</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M242,-692.21C242,-689 242,-685.61 242,-682.22"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="244.8,-682.36 242,-674.36 239.2,-682.36 244.8,-682.36"/>
+</g>
+<!-- b4 -->
+<g id="node5" class="node">
+<title>b4</title>
+<path fill="#1e1b3a" stroke="#818cf8" stroke-width="1.6" d="M417.2,-612.4C417.2,-612.4 66.8,-612.4 66.8,-612.4 60.8,-612.4 54.8,-606.4 54.8,-600.4 54.8,-600.4 54.8,-586 54.8,-586 54.8,-580 60.8,-574 66.8,-574 66.8,-574 417.2,-574 417.2,-574 423.2,-574 429.2,-580 429.2,-586 429.2,-586 429.2,-600.4 429.2,-600.4 429.2,-606.4 423.2,-612.4 417.2,-612.4"/>
+<text xml:space="preserve" text-anchor="start" x="121.62" y="-593.85" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#c7d2fe">4 &#160;Bed free, and a patient admissible?</text>
+<text xml:space="preserve" text-anchor="start" x="168.5" y="-582.75" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#a5b4fc">admit. If not, walk on to bead 5</text>
+</g>
+<!-- b3&#45;&gt;b4 -->
+<g id="edge4" class="edge">
+<title>b3&#45;&gt;b4</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M242,-632.81C242,-629.6 242,-626.21 242,-622.82"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="244.8,-622.96 242,-614.96 239.2,-622.96 244.8,-622.96"/>
+</g>
+<!-- b5 -->
+<g id="node6" class="node">
+<title>b5</title>
+<path fill="#26210f" stroke="#fbbf24" stroke-width="1.6" d="M417.2,-553C417.2,-553 66.8,-553 66.8,-553 60.8,-553 54.8,-547 54.8,-541 54.8,-541 54.8,-526.6 54.8,-526.6 54.8,-520.6 60.8,-514.6 66.8,-514.6 66.8,-514.6 417.2,-514.6 417.2,-514.6 423.2,-514.6 429.2,-520.6 429.2,-526.6 429.2,-526.6 429.2,-541 429.2,-541 429.2,-547 423.2,-553 417.2,-553"/>
+<text xml:space="preserve" text-anchor="start" x="180.88" y="-534.45" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#fde68a">5 &#160;CI fails on main?</text>
+<text xml:space="preserve" text-anchor="start" x="134" y="-523.35" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#fcd34d">read one log, name the cause and the runner</text>
+</g>
+<!-- b4&#45;&gt;b5 -->
+<g id="edge5" class="edge">
+<title>b4&#45;&gt;b5</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M242,-573.41C242,-570.2 242,-566.81 242,-563.42"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="244.8,-563.56 242,-555.56 239.2,-563.56 244.8,-563.56"/>
+</g>
+<!-- b6 -->
+<g id="node7" class="node">
+<title>b6</title>
+<path fill="#26210f" stroke="#fbbf24" stroke-width="1.6" d="M417.2,-493.6C417.2,-493.6 66.8,-493.6 66.8,-493.6 60.8,-493.6 54.8,-487.6 54.8,-481.6 54.8,-481.6 54.8,-467.2 54.8,-467.2 54.8,-461.2 60.8,-455.2 66.8,-455.2 66.8,-455.2 417.2,-455.2 417.2,-455.2 423.2,-455.2 429.2,-461.2 429.2,-467.2 429.2,-467.2 429.2,-481.6 429.2,-481.6 429.2,-487.6 423.2,-493.6 417.2,-493.6"/>
+<text xml:space="preserve" text-anchor="start" x="139.25" y="-475.05" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#fde68a">6 &#160;Same fault on unrelated PRs?</text>
+<text xml:space="preserve" text-anchor="start" x="154.62" y="-463.95" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#fcd34d">hold re&#45;runs, file or update one issue</text>
+</g>
+<!-- b5&#45;&gt;b6 -->
+<g id="edge6" class="edge">
+<title>b5&#45;&gt;b6</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M242,-514.01C242,-510.8 242,-507.41 242,-504.02"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="244.8,-504.16 242,-496.16 239.2,-504.16 244.8,-504.16"/>
+</g>
+<!-- b7 -->
+<g id="node8" class="node">
+<title>b7</title>
+<path fill="#26210f" stroke="#fbbf24" stroke-width="1.6" d="M417.2,-423.2C417.2,-423.2 66.8,-423.2 66.8,-423.2 60.8,-423.2 54.8,-417.2 54.8,-411.2 54.8,-411.2 54.8,-396.8 54.8,-396.8 54.8,-390.8 60.8,-384.8 66.8,-384.8 66.8,-384.8 417.2,-384.8 417.2,-384.8 423.2,-384.8 429.2,-390.8 429.2,-396.8 429.2,-396.8 429.2,-411.2 429.2,-411.2 429.2,-417.2 423.2,-423.2 417.2,-423.2"/>
+<text xml:space="preserve" text-anchor="start" x="97.62" y="-404.65" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#fde68a">7 &#160;Sick PR (conflict or red diff), no live claim?</text>
+<text xml:space="preserve" text-anchor="start" x="156.12" y="-393.55" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#fcd34d">hand to a PR&#45;queue bed, or admit it</text>
+</g>
+<!-- b6&#45;&gt;b7 -->
+<g id="edge7" class="edge">
+<title>b6&#45;&gt;b7</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M242,-454.71C242,-448.22 242,-440.8 242,-433.69"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="244.8,-433.79 242,-425.79 239.2,-433.79 244.8,-433.79"/>
+</g>
+<!-- b8 -->
+<g id="node9" class="node">
+<title>b8</title>
+<path fill="#26210f" stroke="#fbbf24" stroke-width="1.6" d="M417.2,-363.8C417.2,-363.8 66.8,-363.8 66.8,-363.8 60.8,-363.8 54.8,-357.8 54.8,-351.8 54.8,-351.8 54.8,-337.4 54.8,-337.4 54.8,-331.4 60.8,-325.4 66.8,-325.4 66.8,-325.4 417.2,-325.4 417.2,-325.4 423.2,-325.4 429.2,-331.4 429.2,-337.4 429.2,-337.4 429.2,-351.8 429.2,-351.8 429.2,-357.8 423.2,-363.8 417.2,-363.8"/>
+<text xml:space="preserve" text-anchor="start" x="99.88" y="-345.25" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#fde68a">8 &#160;Red only from infra, and the fault is clear?</text>
+<text xml:space="preserve" text-anchor="start" x="186.12" y="-334.15" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#fcd34d">re&#45;run one job at a time</text>
+</g>
+<!-- b7&#45;&gt;b8 -->
+<g id="edge8" class="edge">
+<title>b7&#45;&gt;b8</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M242,-384.21C242,-381 242,-377.61 242,-374.22"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="244.8,-374.36 242,-366.36 239.2,-374.36 244.8,-374.36"/>
+</g>
+<!-- b9 -->
+<g id="node10" class="node">
+<title>b9</title>
+<path fill="#26210f" stroke="#fbbf24" stroke-width="1.6" d="M417.2,-304.4C417.2,-304.4 66.8,-304.4 66.8,-304.4 60.8,-304.4 54.8,-298.4 54.8,-292.4 54.8,-292.4 54.8,-278 54.8,-278 54.8,-272 60.8,-266 66.8,-266 66.8,-266 417.2,-266 417.2,-266 423.2,-266 429.2,-272 429.2,-278 429.2,-278 429.2,-292.4 429.2,-292.4 429.2,-298.4 423.2,-304.4 417.2,-304.4"/>
+<text xml:space="preserve" text-anchor="start" x="90.88" y="-285.85" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#fde68a">9 &#160;Bed idle 60 min, with a red PR or a question?</text>
+<text xml:space="preserve" text-anchor="start" x="186.5" y="-274.75" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#fcd34d">send it a status request</text>
+</g>
+<!-- b8&#45;&gt;b9 -->
+<g id="edge9" class="edge">
+<title>b8&#45;&gt;b9</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M242,-324.81C242,-321.6 242,-318.21 242,-314.82"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="244.8,-314.96 242,-306.96 239.2,-314.96 244.8,-314.96"/>
+</g>
+<!-- b10 -->
+<g id="node11" class="node">
+<title>b10</title>
+<path fill="#26210f" stroke="#fbbf24" stroke-width="1.6" d="M417.2,-245C417.2,-245 66.8,-245 66.8,-245 60.8,-245 54.8,-239 54.8,-233 54.8,-233 54.8,-218.6 54.8,-218.6 54.8,-212.6 60.8,-206.6 66.8,-206.6 66.8,-206.6 417.2,-206.6 417.2,-206.6 423.2,-206.6 429.2,-212.6 429.2,-218.6 429.2,-218.6 429.2,-233 429.2,-233 429.2,-239 423.2,-245 417.2,-245"/>
+<text xml:space="preserve" text-anchor="start" x="131" y="-226.45" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#fde68a">10 &#160;Claim left by a closed session?</text>
+<text xml:space="preserve" text-anchor="start" x="156.5" y="-215.35" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#fcd34d">run the liveness check, then release</text>
+</g>
+<!-- b9&#45;&gt;b10 -->
+<g id="edge10" class="edge">
+<title>b9&#45;&gt;b10</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M242,-265.41C242,-262.2 242,-258.81 242,-255.42"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="244.8,-255.56 242,-247.56 239.2,-255.56 244.8,-255.56"/>
+</g>
+<!-- b11 -->
+<g id="node12" class="node">
+<title>b11</title>
+<path fill="#26210f" stroke="#fbbf24" stroke-width="1.6" d="M417.2,-185.6C417.2,-185.6 66.8,-185.6 66.8,-185.6 60.8,-185.6 54.8,-179.6 54.8,-173.6 54.8,-173.6 54.8,-159.2 54.8,-159.2 54.8,-153.2 60.8,-147.2 66.8,-147.2 66.8,-147.2 417.2,-147.2 417.2,-147.2 423.2,-147.2 429.2,-153.2 429.2,-159.2 429.2,-159.2 429.2,-173.6 429.2,-173.6 429.2,-179.6 423.2,-185.6 417.2,-185.6"/>
+<text xml:space="preserve" text-anchor="start" x="93.12" y="-167.05" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#fde68a">11 &#160;Green and mergeable, waiting on a human?</text>
+<text xml:space="preserve" text-anchor="start" x="161.75" y="-155.95" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#fcd34d">list it in the report, once per round</text>
+</g>
+<!-- b10&#45;&gt;b11 -->
+<g id="edge11" class="edge">
+<title>b10&#45;&gt;b11</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M242,-206.01C242,-202.8 242,-199.41 242,-196.02"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="244.8,-196.16 242,-188.16 239.2,-196.16 244.8,-196.16"/>
+</g>
+<!-- b11&#45;&gt;acted -->
+<g id="edge12" class="edge">
+<title>b11&#45;&gt;acted</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M242,-146.64C242,-143.58 242,-140.33 242,-137.01"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="244.8,-137.12 242,-129.12 239.2,-137.12 244.8,-137.12"/>
+</g>
+<!-- acted&#45;&gt;b12 -->
+<g id="edge14" class="edge">
+<title>acted&#45;&gt;b12</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M255.2,-72.48C259.42,-64.55 264.11,-55.72 268.42,-47.62"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="270.8,-49.11 272.08,-40.73 265.86,-46.48 270.8,-49.11"/>
+<text xml:space="preserve" text-anchor="middle" x="276.38" y="-49.95" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;no</text>
+</g>
+</g>
 </svg>
