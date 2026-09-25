@@ -15,9 +15,13 @@ digraph round {
                label=<<b>Handover or final result</b><br/><font point-size="11" color="#f9a8d4">or "background task ended"</font>>];
     report    [fillcolor="#332008", color="#fb923c", fontcolor="#fed7aa",
                label=<<b>Consult report</b><br/><font point-size="11" color="#fdba74">issues updated</font>>];
+    newissue  [label=<<b>New-issue message</b><br/><font point-size="11" color="#cbd5e1">from /file-an-issue</font>>];
     heartbeat [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
                label=<<b>Heartbeat</b><br/><font point-size="11" color="#fde68a">a bed changed state</font>>];
   }
+
+  samerepo [style="rounded,filled,dashed", label=<<b>Is the issue in</b><br/><b>this ward's repo?</b>>];
+  ignore   [label=<<b>Don't touch this tracker</b><br/><font point-size="11" color="#cbd5e1">reply to the sender, tell the user</font>>];
 
   obs     [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
            label=<<b>Record it on the obs chart</b><br/><font point-size="11" color="#fde68a">no round. No bed freed.</font>>];
@@ -40,6 +44,9 @@ digraph round {
 
   heartbeat -> obs;
   report -> regroup;
+  newissue -> samerepo;
+  samerepo -> board  [label="  yes"];
+  samerepo -> ignore [label="  no"];
   timer -> board; handover -> board; regroup -> board;
   board -> recount -> reap -> prs -> beds -> topup -> consult -> stop -> quiet;
   quiet -> back  [label="  yes"];

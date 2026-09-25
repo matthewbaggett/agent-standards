@@ -777,9 +777,9 @@ a misconfigured loop, not a thorough one.
 
 **A handover is a trigger, not just a For Your Information (FYI) note, and so is the harness's
 own "background task has ended" notification.** Several signals arrive from the beds. The first
-thing to read off any of them is whether a bed just became free. Two kinds don't mean that: a
-heartbeat, and a consult's report. A consult's report is still a trigger, because it can make a
-waiting patient fit for admission.
+thing to read off any of them is whether a bed just became free. Three kinds don't mean that: a
+heartbeat, a consult's report, and a new-issue message. The last two are still triggers, because
+each one can make a waiting patient fit for admission.
 
 | Signal | What it means | What to do |
 |---|---|---|
@@ -789,6 +789,7 @@ waiting patient fit for admission.
 | A background worker's **heartbeat** (`SendMessage`) | That bed's state changed. It isn't finished. | Record it on the obs chart and carry on. See *The obs chart*. **Don't run the steps below.** No bed has freed up, and a re-count per heartbeat makes a ward round every thirty seconds. |
 | A background worker's **final result** | The bed's work has ended: landed, blocked, or handed back | Close its obs row (`completed` only if the PR is open), then run the steps below |
 | A **consult's report** (`Consult done. Updated issues: …`) | The user answered questions, and the named issues changed. No bed freed. The answers can make a waiting patient fit for admission. | Re-read each named issue. Re-run Phase 1's grouping for those issues only, and trust every other chart. Then run the steps below. Offer a new consult only for the questions under *Still open*. |
+| A **new-issue message** from `/file-an-issue` | Somebody filed an issue, maybe in this repo | Check the repo first. See *A new-issue message*. Run the steps below only if the repo is this ward's |
 
 **Don't just acknowledge a finishing signal and stop. Run the steps below before ending your
 turn**, in the same response that received the signal. A one-line "noted, will recount on the
@@ -878,6 +879,24 @@ Per round:
 6. **Stop when there's nobody to admit**, and say which: no patient left the ward can isolate, no
    bed free, or no open patient fit for admission. Those are three different problems with three
    different fixes, and "no cards this time" tells the user none of them.
+
+### A new-issue message: Check the repo first
+
+`/file-an-issue` finds this session by its title and by its checkout's `origin`. A sender can
+still pick the wrong session: an old sender with no repo check, a title that matches by
+accident, or a slug typed by hand. So check the message before you act on it:
+
+1. **Read the slug from the message.** The form is `New issue filed in <owner>/<repo>: #<idx>
+   ...`.
+2. **Read this ward's own slug.** Run `git remote get-url origin` in this session's checkout.
+   Reduce it to `<owner>/<repo>` by the same rule `/file-an-issue` uses.
+3. **Compare them, case-insensitively.**
+
+| Result | What to do |
+|---|---|
+| The slugs match | Run the steps in *The ward round* now. No bed became free, but the waiting room grew by one |
+| The slugs differ | Do nothing to this tracker. Don't read, label, or admit the index. An index number means nothing in a different repo. Reply to the sender with `send_message`, and name both slugs. Tell the user in one line |
+| The message has no slug | Don't guess. Look up the index in this repo with `tea issues <idx>`. Act only if the title matches the title in the message. Otherwise treat it as a mismatch |
 
 ### Archiving a finished session
 

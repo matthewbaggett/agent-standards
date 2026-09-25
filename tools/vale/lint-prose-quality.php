@@ -440,8 +440,9 @@ function drainPipes(array $pipes): array
  * rather than the whole script exiting 2 the way a missing Vale install does.
  *
  * The ALEX_ROOT env var names a different directory that holds alex's node_modules/. The
- * php8.5-tools runner image sets ALEX_ROOT=/opt/alex, because an image cannot install into
- * a job's checkout. When ALEX_ROOT is unset or empty, alex comes from tools/alex/.
+ * php8.5-tools runner image holds alex at /opt/alex, because an image cannot install into a
+ * job's checkout. A job in that image sets ALEX_ROOT=/opt/alex. When ALEX_ROOT is unset or
+ * empty, alex comes from tools/alex/.
  *
  * @param list<string> $files
  *

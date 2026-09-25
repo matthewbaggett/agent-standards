@@ -107,8 +107,8 @@ npm --prefix tools/alex ci
 ```
 
 To use alex from a different directory, set `ALEX_ROOT` to the directory that holds its
-`node_modules/`. The `php8.5-tools` runner image sets `ALEX_ROOT=/opt/alex`, so a job in that
-image needs no install.
+`node_modules/`. The `php8.5-tools` runner image holds alex at `/opt/alex`. A job in that
+image sets `ALEX_ROOT=/opt/alex` and needs no install.
 
 The script skips the inclusive-language check, with a note, when that install is absent. CI
 always runs it. A local run that skips it can still fail in CI.
