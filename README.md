@@ -16,8 +16,8 @@ There are three layers. A project imports only the layers that apply to it:
 | Language | `languages/<lang>/CLAUDE.md` (+ topic docs) | Every project in that language |
 | Framework | `frameworks/<name>/CLAUDE.md` (+ topic docs) | Every project on that framework |
 
-Only `languages/php/` and `frameworks/symfony/` exist today. This repo has audited only those two
-so far.
+Only `languages/php/`, `languages/go/`, and `frameworks/symfony/` exist today. This repo has
+audited only those three so far.
 Add a new layer the same way. Give it a `CLAUDE.md` entry point. Include only facts confirmed
 across **two or more repos**. A single project's quirk belongs in that project's own
 `docs/Topics/`, not here. See [Documentation-Conventions.md](docs/Topics/Documentation-Conventions.md).
@@ -51,9 +51,12 @@ across **two or more repos**. A single project's quirk belongs in that project's
 | `hooks/stop-recap.sh` | `Stop` hook: enforces the "Answering style" section. It blocks the first attempt to end a turn, with an instruction to give a clean, concise recap. Fully generic. Needs only `jq`. |
 | `hooks/check-wiring.sh` | `SessionStart` hook: checks that this submodule has content and that the project's symlinks into it resolve. An empty submodule breaks both without any error message. **Copy it into the project. Don't symlink it.** See [Session-start wiring check](#session-start-wiring-check-recommended). Fully generic. No dependencies. |
 | `hooks/check-workroot-branch.sh` | `SessionStart` hook: warns when the main checkout (not a worktree) has drifted off its default branch. Every `git worktree add` in the project forks from whatever that checkout currently has checked out. Symlink it. See [Session-start workroot-branch check](#session-start-workroot-branch-check-recommended). Fully generic. No dependencies. |
-| `skills/*/SKILL.md` | Seven skills: five Forgejo-tracker skills taken from `someones.computer`, plus `self-check` and `weekly-qc`. See [Skills](#skills) below for what each does and what it needs. `port-to-sw-agents` is the one exception. It stays here. See [Maintaining this repo](#maintaining-this-repo). |
-| `languages/php/CLAUDE.md` | PHP-specific gotchas, plus the ParaTest and 100%-coverage quality-gate convention. Also the shared `matthewbaggett/php*` base image's prod-tuned opcache footgun, confirmed independently in all three source repos. |
+| `commands/dead-code.md` | `/dead-code`: a thin pointer to the `dead-code` skill, for the same reason as `/file-an-issue`. |
+| `skills/*/SKILL.md` | Eight skills: five Forgejo-tracker skills taken from `someones.computer`, plus `self-check`, `weekly-qc`, and `dead-code`. See [Skills](#skills) below for what each does and what it needs. `port-to-sw-agents` is the one exception. It stays here. See [Maintaining this repo](#maintaining-this-repo). |
+| `languages/php/CLAUDE.md` | PHP-specific gotchas, plus the ParaTest and 100%-coverage quality-gate convention. It also sets the dead-code gate: `shipmonk/dead-code-detector` inside PHPStan, with a baseline. Also the shared `matthewbaggett/php*` base image's prod-tuned opcache footgun, confirmed independently in all three source repos. |
 | `languages/php/bin/coverage-gate.php` | A vendored coverage gate. It reads a PHPUnit or ParaTest Clover XML report and fails below a threshold (100% by default). Symlink it into a consuming project's `bin/`, the same pattern as the slash commands. |
+| `languages/go/CLAUDE.md` | The Go quality gate: `golangci-lint` v2 with `default: standard`, plus the dead-code gate (`unused`, `deadcode`, and `go mod tidy -diff`). The base config comes from the shared `.golangci.yaml` that the someones.computer Go repos keep in step. |
+| `languages/go/bin/deadcode-gate.sh` | A vendored dead-code gate. It runs `deadcode`, compares the findings with `deadcode.baseline`, and fails on new dead code or a stale entry. Symlink it into a consuming project's `bin/`. |
 | `frameworks/symfony/CLAUDE.md` | Symfony and API Platform-specific gotchas: the `lint:yaml` and `lint:twig` quality-gate additions (Twig only where the project renders it), and the `routes.yaml` prefix versus `uriTemplate` behaviour. |
 
 ### Skills
@@ -73,7 +76,8 @@ the "Needs" column before symlinking:
 | `file-an-issue` | Takes a freetext issue report. Asks only what would otherwise leave it `needs-scoping`. Confirms the draft with the user. Lints every string it will persist. Files it in Forgejo. Then wakes this project's running `triage-loop` worker, or starts one in a fresh work chip. | Nothing beyond the universal baseline for filing itself. Phase 4's lint needs `bin/lint-prose.sh`, the symlink to this repo's canonical `tools/vale/lint-prose.sh`. Without that symlink, Phase 4 is a no-op. Phase 6 is a no-op on a project that hasn't adopted `triage-loop`. |
 | `all-good` | Checks the *current* checkout for anything uncommitted: edits, untracked files, gitignored-but-present secrets, stray stashes. Reports each as salvage-into-a-PR, safe-to-discard, or back-this-up-before-it's-lost. Exits with a plain "All good" or a short table. Read-only, with no side effects. | Nothing beyond the universal baseline. |
 | `self-check` | Checks that a consuming project's own wiring works: the submodule, every symlink, the `CLAUDE.md` imports and quality-gate table, and the Vale-based lint if adopted. It complements `hooks/check-wiring.sh`'s automatic per-session check with the parts that need judgment. | Nothing beyond the universal baseline. |
-| `weekly-qc` | Runs a quality-control (QC) pass on a fixed schedule that a per-push check misses. This covers the full suite on `main`, `/audit-docs`, a live-build check, a dependency scan, and a flaky-test scan. Files each regression as a new Forgejo issue. Fixes nothing itself. | A schedule (a Forgejo Actions cron trigger, or equivalent), plus the project's own quality-gate command. |
+| `weekly-qc` | Runs a quality-control (QC) pass on a fixed schedule that a per-push check misses. This covers the full suite on `main`, `/audit-docs`, a live-build check, a dependency scan, a flaky-test scan, and `/dead-code report`. Files each regression as a new Forgejo issue. Fixes nothing itself. | A schedule (a Forgejo Actions cron trigger, or equivalent), plus the project's own quality-gate command. |
+| `dead-code` | Finds the dead code in a PHP or Go project, with the dead code that a baseline hides. Sorts each finding into delete, keep with a reason, or false positive. `report` mode only reads. `fix` mode deletes the confirmed dead code on a branch, and makes the baseline smaller. | The dead-code gate from `languages/php/` or `languages/go/`, plus the project's own quality-gate command for `fix` mode. |
 
 Each skill states its own project-specific seams inline. This includes frontmatter
 `allowed-tools` that need extending with the project's build and test commands, and illustrative
@@ -136,7 +140,7 @@ the pipeline itself:
 |---|---|---|
 | ASD-STE100 (Vale) | Every in-scope doc, plus every source-code comment `.vale.ini` covers, on every PR and every push to `main`. No backlog exception | `.github/workflows/ci.yml` calls `lint-prose.yml` (`mode: full`) → `bin/lint-prose-quality.php --all --code` |
 | Markdown structure | Broken tables, missing fenced-code languages, bad link fragments | `markdownlint-cli2` (config: `.markdownlint-cli2.jsonc`) |
-| ShellCheck | `hooks/*.sh`, `scripts/*.sh` and `tools/**/*.sh` are clean shell | `ludeeus/action-shellcheck` |
+| ShellCheck | `hooks/*.sh`, `scripts/*.sh`, `tools/**/*.sh` and `languages/**/*.sh` are clean shell | `ludeeus/action-shellcheck` |
 | actionlint | The workflow file itself parses, per VCS.md's "lint the workflows" rule | `actionlint` (suppressions, if any: `.github/actionlint.yaml`) |
 | Skill/command frontmatter | Every `SKILL.md`/`commands/*.md` frontmatter block that exists is well-formed | `scripts/check-frontmatter.sh` |
 | SVG files are valid images | Each tracked SVG file is well-formed XML, with an `<svg>` root in the SVG namespace and a `viewBox`. The job runs the test table first | `bin/lint-svg.sh`, tested by `tools/svg/lint-svg.test.sh` |

@@ -16,6 +16,79 @@
   no test. Don't let it slide.
 - **PHPStan.** Static checks catch bugs early. Run PHPStan at the highest level the code can
   pass. A new PHPStan error from a change blocks that change.
+- **No new dead code.** A change that leaves a method, constant, or property with no caller
+  blocks that change. See [Quality gate: Dead code](#quality-gate-dead-code).
+
+## Quality gate: Dead code
+
+[`shipmonk/dead-code-detector`](https://github.com/shipmonk-rnd/dead-code-detector) is a PHPStan
+extension. It finds each class member that nothing uses: a method, a constant, a property, or
+an enum case. It runs inside the PHPStan gate, so it needs no new CI job. It knows the entry
+points of Symfony, Doctrine, Twig, PHPUnit, and Laravel, so a controller or an event listener
+isn't reported as dead.
+
+```bash
+composer require --dev shipmonk/dead-code-detector
+```
+
+```neon
+includes:
+    - vendor/shipmonk/dead-code-detector/rules.neon
+
+parameters:
+    shipmonkDeadCode:
+        usageExcluders:
+            tests:
+                enabled: true
+                devPaths:
+                    - %currentWorkingDirectory%/tests
+```
+
+Turn on the `tests` excluder. With it, the detector reports a method that only a test calls. A
+test that calls it doesn't make it live code.
+
+**An existing project starts from a baseline.** The first run on old code finds much dead
+code. Put it in the PHPStan baseline, so the gate blocks new dead code only:
+
+```bash
+vendor/bin/phpstan analyse --generate-baseline
+```
+
+Then make the baseline smaller over time. The `/dead-code` skill does this. Don't add a new
+finding to the baseline to make a change pass. Delete the code, or state why it stays.
+
+| Identifier | What it reports |
+|---|---|
+| `shipmonk.deadMethod` | A method that nothing calls |
+| `shipmonk.deadConstant` | A constant that nothing reads |
+| `shipmonk.deadProperty` | A property that nothing reads, or that nothing writes |
+| `shipmonk.deadEnumCase` | An enum case that nothing uses |
+
+### When the detector is wrong
+
+PHP can call code in ways that static analysis can't see. These cases look dead, but aren't:
+
+| Case | Fix |
+|---|---|
+| A public API that another package calls | Add `@api` to the method or the class |
+| A call through a string, `__call`, or a callable in config | Write a usage provider. Tag it `shipmonk.deadCode.memberUsageProvider` |
+| A framework entry point that the detector doesn't know | Write a usage provider for it. Don't add each member to the baseline |
+| A template or a serializer that reads a property by name | Search the templates for the name first. Then write a usage provider |
+
+The detector can delete dead code itself. Run `vendor/bin/phpstan analyse --error-format
+removeDeadCode`, then read the diff before you commit it. Use it on one finding type at a time,
+so the review stays small.
+
+### Unused packages
+
+[`shipmonk/composer-dependency-analyser`](https://github.com/shipmonk-rnd/composer-dependency-analyser)
+finds a package in `composer.json` that no code uses. It also finds a class that the code uses
+from a package that `composer.json` doesn't list. Add it to the gate:
+
+```bash
+composer require --dev shipmonk/composer-dependency-analyser
+vendor/bin/composer-dependency-analyser
+```
 
 ## Quality gate: ParaTest and full coverage
 

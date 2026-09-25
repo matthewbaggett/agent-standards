@@ -1,6 +1,6 @@
 ---
 name: weekly-qc
-description: Run a QC pass on a fixed schedule that a per-push check doesn't cover (full test suite on main, a docs audit, a live-build check, a dependency scan, and a flaky-test scan), and file each regression it finds as a new Forgejo issue
+description: Run a QC pass on a fixed schedule that a per-push check doesn't cover (full test suite on main, a docs audit, a live-build check, a dependency scan, a flaky-test scan, and a dead-code sweep), and file each regression it finds as a new Forgejo issue
 argument-hint: "(no arguments, runs the full pass on main)"
 allowed-tools: Bash(git *), Bash(tea *), Bash(composer *), Bash(npm *), Read, Grep, Glob
 ---
@@ -41,7 +41,7 @@ An example: a flaky test that happened to pass on its last push.
 ## Phase 2: Audit the docs
 
 Run `/audit-docs`, with no argument, so it checks every doc. It reports drift. It doesn't fix
-it. Carry its drifted-fact list into Phase 6 unchanged.
+it. Carry its drifted-fact list into Phase 7 unchanged.
 
 ## Phase 3: Check the live build matches `main`
 
@@ -77,7 +77,16 @@ Read the failed run's log for the test name (`tea api
 same commit, passed. A test that fails and passes with no code change between the two runs is
 flaky.
 
-## Phase 6: File what this pass found
+## Phase 6: Sweep for dead code
+
+Run `/dead-code report`. It lists the dead code that the baseline hides, and it sorts each
+finding into a group. Carry its "Delete" group into Phase 7 as one issue for each package or
+directory, not one issue for each finding. Skip this phase on a project with no PHP or Go code.
+
+Note the baseline size in the output line, so that the next pass can compare. A baseline that
+got bigger since the last pass is a regression. File it.
+
+## Phase 7: File what this pass found
 
 File one new issue per regression, not one issue for the whole pass. A pass that finds three
 unrelated problems and files them as one issue makes each one harder to close on its own.
