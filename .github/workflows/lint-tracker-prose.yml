@@ -52,31 +52,14 @@ jobs:
   lint-tracker-prose:
     name: Lint PR/comment prose (ASD-STE100 + attribution)
     runs-on: ubuntu-latest
+    # The image holds Vale, jq, and curl, so the job installs nothing. It pins Vale.
+    # docs/Topics/Tooling.md says how to move that pin.
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
     steps:
       - uses: actions/checkout@v4
 
-      # PHP comes from the Ubuntu archive, not from shivammathur/setup-php. See the "Install
-      # PHP" step in lint-prose.yml for the reason.
-      - name: Install PHP
-        run: |
-          sudo apt-get update -y
-          sudo apt-get install -y --no-install-recommends php-cli
-          php --version
-
-      # grey.ooo follows the latest vale release. docs/Topics/Tooling.md lists each place that
-      # pins it. Move VALE_VERSION and VALE_SHA256 together. Get the hash from the release's
-      # vale_<version>_checksums.txt file.
-      - name: Install Vale
-        env:
-          VALE_VERSION: "3.22.0"
-          VALE_SHA256: 52f5cd0314a1b7384cac6aa102a68193977312f6ba9c9f3ae001b5deec8e3a10
-        run: |
-          tarball="vale_${VALE_VERSION}_Linux_64-bit.tar.gz"
-          curl -sSfL -o "/tmp/${tarball}" \
-            "https://github.com/vale-cli/vale/releases/download/v${VALE_VERSION}/${tarball}"
-          echo "${VALE_SHA256}  /tmp/${tarball}" | sha256sum -c -
-          tar -xzf "/tmp/${tarball}" -C /usr/local/bin vale
-          vale --version
+      - name: Show the Vale version
+        run: vale --version
 
       - name: Extract the PR/comment body
         id: extract

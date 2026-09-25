@@ -17,10 +17,10 @@ name: Lint prose (ASD-STE100)
 #   full            — the whole tree, `--all --code`: every in-scope doc plus every
 #                      source-code comment Vale's `.vale.ini` config covers.
 #
-# Installs Node and runs `npm --prefix tools/alex ci` before either mode, so alex's
-# inclusive-language check actually runs in CI instead of silently no-op'ing (the script warns
-# and skips it when the package isn't installed, so a consuming project without this step gets
-# no alex coverage at all, contradicting the "every finding blocks" zero-tolerance policy).
+# The job runs in the `php8.5-tools` image from Grey.ooo/actions-runner. The image holds PHP,
+# Vale, and alex, so the job installs nothing. alex is at /opt/alex, and ALEX_ROOT below points
+# the script at it. Without ALEX_ROOT, the script skips alex with only a warning, and CI loses
+# the inclusive-language check.
 on:
   workflow_call:
     inputs:
@@ -34,20 +34,6 @@ on:
         required: false
         type: string
         default: ""
-      # grey.ooo follows the latest vale release. docs/Topics/Tooling.md lists each place that
-      # pins it. Move vale-version and vale-sha256 together.
-      vale-version:
-        description: "Vale release to install (github.com/vale-cli/vale/releases)."
-        required: false
-        type: string
-        default: "3.22.0"
-      vale-sha256:
-        description: >-
-          SHA-256 of vale_<vale-version>_Linux_64-bit.tar.gz, from the release's
-          vale_<vale-version>_checksums.txt file. A caller that sets vale-version sets this too.
-        required: false
-        type: string
-        default: 52f5cd0314a1b7384cac6aa102a68193977312f6ba9c9f3ae001b5deec8e3a10
       submodule-path:
         description: >-
           A consuming project's own path for this submodule (e.g. ".claude/agent-standards"),
@@ -66,6 +52,10 @@ jobs:
   lint-prose:
     name: ASD-STE100 (Vale)
     runs-on: ubuntu-latest
+    # The image pins Vale. docs/Topics/Tooling.md says how to move that pin.
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    env:
+      ALEX_ROOT: /opt/alex
     steps:
       - uses: actions/checkout@v4
         with:
@@ -77,41 +67,11 @@ jobs:
       - name: Initialize the consuming project's own submodule copy of this repo
         if: inputs.submodule-path != ''
         run: git submodule update --init "${{ inputs.submodule-path }}"
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      # PHP comes from the Ubuntu archive, not from shivammathur/setup-php. The runner image is
-      # Ubuntu 24.04, and its archive ships PHP 8.3. The lint script needs only core PHP, so
-      # php-cli is enough. setup-php gets a large PHP bundle from GitHub releases. On the
-      # Forgejo runner, that took 6 to 11 minutes. Then it failed with "Could not setup PHP
-      # 8.3", or it left no `php` on PATH (exit 127). The same apt mirrors answer in seconds
-      # on that runner.
-      - name: Install PHP
+      - name: Show the tool versions
         run: |
-          sudo apt-get update -y
-          sudo apt-get install -y --no-install-recommends php-cli
           php --version
-      # tools/alex sits at this repo's own root, but at `${{ inputs.submodule-path }}/tools/alex`
-      # for a consuming project — the same repo-root-vs-submodule split `inputs.submodule-path`
-      # documents above, applied to a plain shell path rather than a symlink. Unlike
-      # `bin/lint-prose-quality.php`'s own alex lookup (`__DIR__`-relative, so self-locating
-      # through the symlink either way), this is `npm --prefix`, a literal path with no symlink
-      # to resolve through.
-      - name: Install alex (inclusive-language check)
-        run: |
-          alex_dir="${{ inputs.submodule-path }}"
-          npm --prefix "${alex_dir:-.}/tools/alex" ci
-      - name: Install Vale
-        env:
-          VALE_VERSION: ${{ inputs.vale-version }}
-          VALE_SHA256: ${{ inputs.vale-sha256 }}
-        run: |
-          tarball="vale_${VALE_VERSION}_Linux_64-bit.tar.gz"
-          curl -sSfL -o "/tmp/${tarball}" \
-            "https://github.com/vale-cli/vale/releases/download/v${VALE_VERSION}/${tarball}"
-          echo "${VALE_SHA256}  /tmp/${tarball}" | sha256sum -c -
-          tar -xzf "/tmp/${tarball}" -C /usr/local/bin vale
           vale --version
+          "${ALEX_ROOT}/node_modules/.bin/alex" --version
       - name: Fetch base for diff-scoping
         if: inputs.mode == 'diff'
         run: git fetch --no-tags --prune origin +refs/heads/main:refs/remotes/origin/main
