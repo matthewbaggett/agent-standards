@@ -43,6 +43,7 @@ across **two or more repos**. A single project's quirk belongs in that project's
 | `commands/ci-local.md` | `/ci-local`: reproduces the project's CI/CD pipeline locally through `act` (Forgejo Actions semantics, not GitHub's). Generic by design, with the same requirement. |
 | `commands/file-an-issue.md` | `/file-an-issue`: a thin pointer to the `file-an-issue` skill. This project's client resolves typed `/name` invocations in `commands/`, not `skills/`, so the pointer exists. |
 | `tools/vale/` | Enforces the writing standard from [docs/Topics/ASD-STE100.md](docs/Topics/ASD-STE100.md) with [Vale](https://vale.sh). It has `lint-prose-quality.php` and `lint-prose.sh` (both symlink into the project's `bin/`) and `vale.ini` (symlink into the project root as `.vale.ini`). See [Prose-style linting with Vale](#prose-style-linting-with-vale-optional). `lint-prose-quality.php` checks tracked files (`--code` widens it to source-code comments). `lint-prose.sh` checks text with no file yet, such as a draft issue body, a PR body, or a comment. A project symlinks all three and keeps no copy of any of them. `styles/ASD-STE100/` holds the project's own words-to-avoid and no-semicolons rules. `styles/{Microsoft,Readability}/` vendor two unmodified, permissively licensed community packages as extra coverage. Every finding from them blocks the build, the same as `Microsoft.Dashes` (which bans the em dash and the en dash). Read `lint-prose-quality.php`'s own docblock and [Prose-Quality.md](docs/Topics/Prose-Quality.md) for why. Nothing under `styles/` needs copying or symlinking, because `vale.ini` points straight into this submodule. |
+| `tools/svg/` | `lint-svg.sh` checks that each tracked SVG file is an image a browser can show: well-formed XML, an `<svg>` root in the SVG namespace, and a `viewBox`. Symlink it into the project's `bin/`. `lint-svg.test.sh` is its test table. See [Vector image lint](#vector-image-lint-recommended). |
 | `.github/workflows/lint-prose.yml` | A reusable (`workflow_call`) wrapper around `bin/lint-prose-quality.php`, with `mode: diff` (PR-scoped, for a consuming project that wants a cheaper check) or `mode: full` (whole tree, `--all --code`, what this repo's own `ci.yml` uses). A consuming project calls it instead of copying its steps. See [Prose-style linting with Vale](#prose-style-linting-with-vale-optional). |
 | `.github/workflows/lint-tracker-prose.yml` | Runs `bin/lint-prose.sh` and `scripts/check-text-attribution.sh` on a PR body or comment *after* it's posted (`pull_request_target`, `issue_comment`). It flags a blocking result with a reply comment. It skips a comment posted by its own flag-posting identity, so a flag comment can't trigger a second pass on itself. This is a reference implementation to copy, not a reusable workflow. It needs its own `on:` triggers per repo, and a token secret with comment permission to post the flag comment. This repo uses the org-level `GREYOOO_WRITE_PAT`. A project without an equivalent org secret needs its own repo-level one. See the workflow's own header comment. |
 | `scripts/*.sh` | Small, single-purpose checks this repo's own CI runs on itself. See [This repo's own build checks](#this-repos-own-build-checks-dogfooding) below. Each script is generic enough to copy into a consuming project's own pipeline. None are agent-standards-specific. |
@@ -138,6 +139,7 @@ the pipeline itself:
 | ShellCheck | `hooks/*.sh`, `scripts/*.sh` and `tools/**/*.sh` are clean shell | `ludeeus/action-shellcheck` |
 | actionlint | The workflow file itself parses, per VCS.md's "lint the workflows" rule | `actionlint` (suppressions, if any: `.github/actionlint.yaml`) |
 | Skill/command frontmatter | Every `SKILL.md`/`commands/*.md` frontmatter block that exists is well-formed | `scripts/check-frontmatter.sh` |
+| SVG files are valid images | Each tracked SVG file is well-formed XML, with an `<svg>` root in the SVG namespace and a `viewBox`. The job runs the test table first | `bin/lint-svg.sh`, tested by `tools/svg/lint-svg.test.sh` |
 | Doc link targets resolve | Relative links in every Markdown file point at real files. Links in code and `…` placeholders don't count | `scripts/check-doc-paths.sh` |
 | No AI-attribution trailers | No commit in the range carries `Co-Authored-By: Claude` or similar | `scripts/check-commit-attribution.sh` |
 | Submodule pins move forward | Any touched gitlink is a descendant of its old commit | `scripts/check-submodule-pin-direction.sh`. This is a no-op here, since agent-standards has no submodules, kept as the reference implementation. |
@@ -161,7 +163,8 @@ behind this classifier's output, the way `ci.yml`'s own `changes` job pattern
 Treat this pipeline as the reference implementation, not an import. A consuming project
 copies the jobs that fit its stack and drops the rest. `vale-ste100` and `actionlint` apply
 to any project that adopted those pieces. `markdownlint`, the frontmatter check, and the
-doc-paths check apply to any project with `skills/`, `commands/`, or `docs/Topics/`.
+doc-paths check apply to any project with `skills/`, `commands/`, or `docs/Topics/`. The `svg`
+job applies to any project that tracks an SVG file.
 `submodule-pin-direction` only earns its keep once a project actually consumes
 `agent-standards` (or any other submodule) and can go backwards.
 
@@ -360,6 +363,44 @@ See that file's own comment for where to create one.
 | Tracked prose, diff-scoped or whole-tree | `bin/lint-prose-quality.php` | Every Markdown file, `**/*.md` |
 | One scratch file a skill just wrote | `bin/lint-prose-quality.php --file <path>` | A path on disk |
 | Text with no file at all | `bin/lint-prose.sh` | stdin, a path, or an inline string |
+
+### Vector image lint (recommended)
+
+A broken SVG file shows as a broken image in a browser and on the forge. No other check finds
+it. Symlink the lint into the project's `bin/`:
+
+```bash
+mkdir -p bin
+ln -s ../.claude/agent-standards/tools/svg/lint-svg.sh bin/lint-svg.sh
+```
+
+Needs `python3` and `git` on `PATH`. Nothing else. The parser is Python's standard
+`xml.parsers.expat`. `xmllint` needs an extra package on a Debian-based runner.
+
+| Check | Result |
+|---|---|
+| The file is well-formed XML | Blocks |
+| The root element is `<svg>` in `http://www.w3.org/2000/svg` | Blocks |
+| The root `<svg>` has a `viewBox`. Without it, the image doesn't scale in Markdown | Blocks |
+| A `<style>` block has `prefers-color-scheme`, but an element sets a fixed `fill` or `stroke` colour | Advisory. A CSS rule can override the colour, so a person must look |
+
+With no arguments, the script checks every `*.svg` file in `git ls-files`. It skips symlinks,
+submodules, and any path under `vendor/` or `node_modules/`. With arguments, it checks only
+those files. Each fault prints as `file:line:column: error: message`. The exit is 1 on any
+blocking fault.
+
+Add it as a CI step:
+
+```yaml
+      - name: Lint the tracked SVG files
+        run: ./bin/lint-svg.sh
+```
+
+A real fault shows why this check exists. A render script ran Graphviz, then used `awk` to put
+a `<style>` block after the first line that holds `<svg`. Graphviz 16.1 writes the open tag
+over two lines. The `<style>` block went inside the tag, and it broke all 8 diagrams in that
+repo. A script that edits generated SVG must parse it as XML, not match lines. Run this lint
+after every render.
 
 ### Session-start wiring check (recommended)
 

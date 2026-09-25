@@ -56,6 +56,16 @@ jobs:
       - uses: actions/checkout@v4
       - run: ./scripts/check-frontmatter.sh
 
+  svg:
+    name: SVG files are valid images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the SVG lint
+        run: ./tools/svg/lint-svg.test.sh
+      - name: Lint the tracked SVG files
+        run: ./bin/lint-svg.sh
+
   doc-paths:
     name: Doc link targets resolve
     runs-on: ubuntu-latest
