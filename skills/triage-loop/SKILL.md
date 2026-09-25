@@ -704,6 +704,7 @@ a heartbeat.
 | A handover that says **ready to archive** | That session has nothing left to do *or to say*. It passed all four tests in Phase 4. | The bed is free now, not once the PR merges. Run the steps below, and see *Archiving a finished session*. |
 | A background worker's **heartbeat** (`SendMessage`) | That bed's state changed. It isn't finished. | Record it on the obs chart and carry on. See *The obs chart*. **Don't run the steps below.** No bed has freed up, and a re-count per heartbeat makes a ward round every thirty seconds. |
 | A background worker's **final result** | The bed's work has ended: landed, blocked, or handed back | Close its obs row (`completed` only if the PR is open), then run the steps below |
+| A **new-issue message** from `/file-an-issue` | Somebody filed an issue, maybe in this repo | Check the repo first. See *A new-issue message*. Run the steps below only if the repo is this ward's |
 
 **Don't just acknowledge a finishing signal and stop. Run the steps below before ending your
 turn**, in the same response that received the signal. A one-line "noted, will recount on the
@@ -790,6 +791,24 @@ Per round:
 6. **Stop when there's nobody to admit**, and say which: no patient left the ward can isolate, no
    bed free, or no open patient fit for admission. Those are three different problems with three
    different fixes, and "no cards this time" tells the user none of them.
+
+### A new-issue message: Check the repo first
+
+`/file-an-issue` finds this session by its title and by its checkout's `origin`. A sender can
+still pick the wrong session: an old sender with no repo check, a title that matches by
+accident, or a slug typed by hand. So check the message before you act on it:
+
+1. **Read the slug from the message.** The form is `New issue filed in <owner>/<repo>: #<idx>
+   ...`.
+2. **Read this ward's own slug.** Run `git remote get-url origin` in this session's checkout.
+   Reduce it to `<owner>/<repo>` by the same rule `/file-an-issue` uses.
+3. **Compare them, case-insensitively.**
+
+| Result | What to do |
+|---|---|
+| The slugs match | Run the steps in *The ward round* now. No bed became free, but the waiting room grew by one |
+| The slugs differ | Do nothing to this tracker. Don't read, label, or admit the index. An index number means nothing in a different repo. Reply to the sender with `send_message`, and name both slugs. Tell the user in one line |
+| The message has no slug | Don't guess. Look up the index in this repo with `tea issues <idx>`. Act only if the title matches the title in the message. Otherwise treat it as a mismatch |
 
 ### Archiving a finished session
 
