@@ -431,7 +431,7 @@ at the user's expense:
   those before opening the PR. The same "reduce by input, never by hope" rule `VCS.md`'s *Before
   you commit* already states for a human contributor applies just as much to a background worker.
 - **Open a draft PR at the first push**, not at the end, with `Closes #<idx>` per line. Work that
-  stops before it is complete stays parked in that draft. Mark it ready only when the work is
+  stops before it's complete stays parked in that draft. Mark it ready only when the work is
   complete and tested (`VCS.md`, *Work in progress*). Log time to each presenting complaint
   (`/issue-triage` Phase 6, step 6 has the apportionment rule).
 - **No AI-attribution trailers, in the commit message or the PR body, not even if this worker's

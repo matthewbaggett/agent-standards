@@ -831,7 +831,8 @@ Expectations:
 ## Work in progress: Not ready until all-green and mergeable
 
 **A draft pull request parks incomplete work.** Work that will become a pull request
-starts as a draft, at the first push. Don't wait until the work is finished or green.
+starts as a draft, at the first push. Don't wait until you finish the work, or until CI
+goes green.
 
 **Ready is a signal.** It tells a reviewer that the work is complete and tested. A branch
 stays Work In Progress (WIP) until the work is complete, and local checks, CI, and
@@ -847,7 +848,8 @@ An eager draft gives these results:
 - Work in flight is visible on the tracker, not only on a local branch.
 - CI runs on each push, so a fault shows early.
 - A parked branch has a home. Another session can find it and continue it.
-- A ready pull request always means "finished". It never means "opened".
+- A ready pull request always means that the work is complete. It never means only that
+  someone opened it.
 
 **In [pull request mode](#working-agreement-mode), opening the draft, watching it to
 green, and stripping `WIP:` once the work is complete, all-green, and mergeable are all
@@ -857,7 +859,7 @@ at the first push, not at the end.
 
 - **Open the draft at the first push.** Push the first commit that has the task's
   direction, then open the draft. A partial change is correct here. Park work that you
-  stop before it is complete in the draft, not on an unpushed branch.
+  stop before it's complete in the draft, not on an unpushed branch.
 - **Mechanics:** `tea pulls create --draft` prepends `WIP:` to the
   title, and Forgejo treats a `WIP:`-prefixed pull request as a draft that can't be
   merged. **Needs tea 0.14.2 or later.** Older builds fail with `flag provided but not
@@ -871,7 +873,7 @@ at the first push, not at the end.
   later. Retitle in full with `--title '<final title>'` on older builds, or use the pull
   request page). That's what marks the draft ready.
 - **Green isn't the same as complete.** An early draft can go green on a partial change.
-  Keep it a draft until the task's scope is done. Green CI on half the work doesn't make
+  Keep it a draft until you complete the task's full scope. Green CI on half the work doesn't make
   it ready.
 - **All-green means local, CI, and mergeable together, not merely a couple of them.** A
   local run can be green while CI fails. CI can be green on code you never ran locally.
@@ -1180,7 +1182,7 @@ this section.
 | Push branch (permission per [mode](#working-agreement-mode)) | `git push -u origin fix/thing` |
 | Open a pull request                    | `tea pulls create --base main`             |
 | Open a draft pull request (at the first push) | `tea pulls create --base main --draft` (tea 0.14.2 or later, else `--title 'WIP: <title>'`) |
-| Open a pure-docs pull request that is already complete and linted | `tea pulls create --base main`. See [Pure-docs pull requests](#pure-docs-pull-requests-ready-once-the-lint-passes) |
+| Open a pure-docs pull request that's already complete and linted | `tea pulls create --base main`. See [Pure-docs pull requests](#pure-docs-pull-requests-ready-once-the-lint-passes) |
 | Check whether this diff is docs-only   | `git diff --name-only main...HEAD \| ./scripts/docs-only-change.sh` (where the repo ships one) |
 | Check whether a merge moved a submodule pin | `git diff --name-only <base> HEAD -- <submodule path>` |
 | Check whether that pin move is forward or backwards | `git -C <submodule> merge-base --is-ancestor <old> <new>`. Exit 0 means forward |
