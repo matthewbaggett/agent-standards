@@ -26,7 +26,7 @@ digraph round_beads {
          label=<<b>Any bead acted?</b>>];
 
   b12 [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
-       label=<<b>12  Pick the next interval</b><br/><font point-size="11" color="#86efac">print the report</font>>];
+       label=<<b>12  Pick the interval, and check the timer runs</b><br/><font point-size="11" color="#86efac">print the report. The timer check is the last action of every turn.</font>>];
 
   b0 -> b1 -> b2 -> b3 -> b4 -> b5 -> b6 -> b7 -> b8 -> b9 -> b10 -> b11 -> acted;
   // The two loops are drawn as reversed forward edges, so dot routes them down the side.

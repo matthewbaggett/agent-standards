@@ -39,8 +39,8 @@
 <g id="node14" class="node">
 <title>b12</title>
 <path fill="#0f2e1e" stroke="#4ade80" stroke-width="1.6" d="M458.2,-38.4C458.2,-38.4 107.8,-38.4 107.8,-38.4 101.8,-38.4 95.8,-32.4 95.8,-26.4 95.8,-26.4 95.8,-12 95.8,-12 95.8,-6 101.8,0 107.8,0 107.8,0 458.2,0 458.2,0 464.2,0 470.2,-6 470.2,-12 470.2,-12 470.2,-26.4 470.2,-26.4 470.2,-32.4 464.2,-38.4 458.2,-38.4"/>
-<text xml:space="preserve" text-anchor="start" x="204.25" y="-19.85" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#bbf7d0">12 &#160;Pick the next interval</text>
-<text xml:space="preserve" text-anchor="start" x="247.75" y="-8.75" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#86efac">print the report</text>
+<text xml:space="preserve" text-anchor="start" x="136.75" y="-19.85" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#bbf7d0">12 &#160;Pick the interval, and check the timer runs</text>
+<text xml:space="preserve" text-anchor="start" x="133.75" y="-8.75" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#86efac">print the report. The timer check is the last action of every turn.</text>
 </g>
 <!-- b0&#45;&gt;b12 -->
 <g id="edge15" class="edge">

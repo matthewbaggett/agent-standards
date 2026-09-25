@@ -261,12 +261,21 @@ digraph round_beads_detail {
     t1n [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
          label=<<b>Back off one step</b><br/><font point-size="11" color="#fde68a">30 min, 1 h, 2 h, then 4 h at most.</font><br/><font point-size="11" color="#fde68a">Never stop the loop.</font>>];
     rep [label=<<b>Print the report</b><br/><font point-size="11" color="#cbd5e1">the beads, and the PRs waiting on a human</font>>];
+    tm  [style="rounded,filled,dashed", label=<<b>Before the turn ends: a timer runs?</b><br/><font point-size="11" color="#cbd5e1">CronList shows the job, or ScheduleWakeup was called</font>>];
+    tmn [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>Start it again</b><br/><font point-size="11" color="#86efac">/loop 30m /triage-loop</font>>];
+    end [label=<<b>End the turn</b><br/><font point-size="11" color="#cbd5e1">only the user, in chat, stops the loop</font>>];
     { rank=same; t1y; t1n; }
+    { rank=same; tm; tmn; }
   }
   acted -> t1 [label="  no"];
   t1 -> t1y  [label="  yes"];
   t1 -> t1n  [label="  no: only nothing, or a human"];
   t1y -> rep;
   t1n -> rep;
-  b0 -> rep  [dir=back, tailport=e, headport=e, style=dashed, label="  next tick, or a handover  "];
+  rep -> tm;
+  tm -> tmn  [label="  no"];
+  tm -> end  [label="  yes"];
+  tmn -> end;
+  b0 -> end  [dir=back, tailport=e, headport=e, style=dashed, label="  next tick, or a handover  "];
 }
