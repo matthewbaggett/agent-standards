@@ -1,0 +1,164 @@
+<svg viewBox="0 0 1000 1070" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <defs>
+    <marker id="arrow-beads" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
+    </marker>
+  </defs>
+  <style>
+    .check { font-size: 15px; font-weight: 700; }
+    .action { font-size: 13.5px; }
+    .num { font-size: 15px; font-weight: 700; }
+    .edge { fill: none; stroke: #94a3b8; stroke-width: 2; marker-end: url(#arrow-beads); }
+    .edge-dash { fill: none; stroke: #94a3b8; stroke-width: 2; stroke-dasharray: 6 5; marker-end: url(#arrow-beads); }
+    .edge-label { font-size: 12.5px; fill: #cbd5e1; }
+    .diagram-title { font-size: 22px; font-weight: 700; fill: #f1f5f9; }
+    .diagram-sub { font-size: 13px; fill: #94a3b8; }
+    .legend { font-size: 12.5px; }
+  </style>
+
+  <rect x="0" y="0" width="1000" height="1070" fill="#0f172a"/>
+  <text x="500" y="34" text-anchor="middle" class="diagram-title">The ward round, bead by bead</text>
+  <text x="500" y="54" text-anchor="middle" class="diagram-sub">/triage-loop ROUND.md: the round ends only when a full walk has no bead that acted</text>
+  <text x="330" y="80" text-anchor="middle" class="legend" fill="#a5b4fc">beads 0 to 4: the ward</text>
+  <text x="530" y="80" text-anchor="middle" class="legend" fill="#fcd34d">beads 5 to 11: work on a quiet ward</text>
+  <text x="730" y="80" text-anchor="middle" class="legend" fill="#86efac">bead 12: the timer</text>
+
+  <!-- Bead 0 -->
+  <circle cx="70" cy="124" r="18" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
+  <text x="70" y="129" text-anchor="middle" class="num" fill="#c7d2fe">0</text>
+  <rect x="110" y="100" width="430" height="48" rx="10" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
+  <text x="130" y="130" class="check" fill="#c7d2fe">Re-read ROUND.md</text>
+  <path class="edge" d="M540,124 L596,124"/>
+  <rect x="600" y="100" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="620" y="130" class="action" fill="#e2e8f0">The plan of record for this round</text>
+  <path class="edge" d="M325,148 L325,162"/>
+
+  <!-- Bead 1 -->
+  <circle cx="70" cy="188" r="18" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
+  <text x="70" y="193" text-anchor="middle" class="num" fill="#c7d2fe">1</text>
+  <rect x="110" y="164" width="430" height="48" rx="10" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
+  <text x="130" y="194" class="check" fill="#c7d2fe">Signals since the last round</text>
+  <path class="edge" d="M540,188 L596,188"/>
+  <rect x="600" y="164" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="620" y="194" class="action" fill="#e2e8f0">A finish signal frees a bed</text>
+  <path class="edge" d="M325,212 L325,226"/>
+
+  <!-- Bead 2 -->
+  <circle cx="70" cy="252" r="18" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
+  <text x="70" y="257" text-anchor="middle" class="num" fill="#c7d2fe">2</text>
+  <rect x="110" y="228" width="430" height="48" rx="10" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
+  <text x="130" y="258" class="check" fill="#c7d2fe">Board and recount (/ward-status)</text>
+  <path class="edge" d="M540,252 L596,252"/>
+  <rect x="600" y="228" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="620" y="258" class="action" fill="#e2e8f0">Re-title each bed whose PR opened</text>
+  <path class="edge" d="M325,276 L325,290"/>
+
+  <!-- Bead 3 -->
+  <circle cx="70" cy="316" r="18" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
+  <text x="70" y="321" text-anchor="middle" class="num" fill="#c7d2fe">3</text>
+  <rect x="110" y="292" width="430" height="48" rx="10" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
+  <text x="130" y="322" class="check" fill="#c7d2fe">Discharge</text>
+  <path class="edge" d="M540,316 L596,316"/>
+  <rect x="600" y="292" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="620" y="322" class="action" fill="#e2e8f0">Reap safe stacks, offer to archive</text>
+  <path class="edge" d="M325,340 L325,354"/>
+
+  <!-- Bead 4 -->
+  <circle cx="70" cy="380" r="18" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
+  <text x="70" y="385" text-anchor="middle" class="num" fill="#c7d2fe">4</text>
+  <rect x="110" y="356" width="430" height="48" rx="10" fill="#1e1b3a" stroke="#818cf8" stroke-width="2"/>
+  <text x="130" y="386" class="check" fill="#c7d2fe">Bed free, and a patient admissible?</text>
+  <path class="edge" d="M540,380 L596,380"/>
+  <rect x="600" y="356" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="620" y="386" class="action" fill="#e2e8f0">Admit. If not, walk on to bead 5</text>
+  <path class="edge" d="M325,404 L325,418"/>
+
+  <!-- Bead 5 -->
+  <circle cx="70" cy="444" r="18" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
+  <text x="70" y="449" text-anchor="middle" class="num" fill="#fde68a">5</text>
+  <rect x="110" y="420" width="430" height="48" rx="10" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
+  <text x="130" y="450" class="check" fill="#fde68a">CI fails on main?</text>
+  <path class="edge" d="M540,444 L596,444"/>
+  <rect x="600" y="420" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="620" y="450" class="action" fill="#e2e8f0">Read one log, name the cause and the runner</text>
+  <path class="edge" d="M325,468 L325,482"/>
+
+  <!-- Bead 6 -->
+  <circle cx="70" cy="508" r="18" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
+  <text x="70" y="513" text-anchor="middle" class="num" fill="#fde68a">6</text>
+  <rect x="110" y="484" width="430" height="48" rx="10" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
+  <text x="130" y="514" class="check" fill="#fde68a">Same fault on unrelated PRs?</text>
+  <path class="edge" d="M540,508 L596,508"/>
+  <rect x="600" y="484" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="620" y="514" class="action" fill="#e2e8f0">Hold re-runs, file or update one issue</text>
+  <path class="edge" d="M325,532 L325,546"/>
+
+  <!-- Bead 7 -->
+  <circle cx="70" cy="572" r="18" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
+  <text x="70" y="577" text-anchor="middle" class="num" fill="#fde68a">7</text>
+  <rect x="110" y="548" width="430" height="48" rx="10" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
+  <text x="130" y="578" class="check" fill="#fde68a">Sick PR (conflict or red diff), no live claim?</text>
+  <path class="edge" d="M540,572 L596,572"/>
+  <rect x="600" y="548" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="620" y="578" class="action" fill="#e2e8f0">Hand to a PR-queue bed, or admit it</text>
+  <path class="edge" d="M325,596 L325,610"/>
+
+  <!-- Bead 8 -->
+  <circle cx="70" cy="636" r="18" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
+  <text x="70" y="641" text-anchor="middle" class="num" fill="#fde68a">8</text>
+  <rect x="110" y="612" width="430" height="48" rx="10" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
+  <text x="130" y="642" class="check" fill="#fde68a">Red only from infra, and the fault is clear?</text>
+  <path class="edge" d="M540,636 L596,636"/>
+  <rect x="600" y="612" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="620" y="642" class="action" fill="#e2e8f0">Re-run one job at a time</text>
+  <path class="edge" d="M325,660 L325,674"/>
+
+  <!-- Bead 9 -->
+  <circle cx="70" cy="700" r="18" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
+  <text x="70" y="705" text-anchor="middle" class="num" fill="#fde68a">9</text>
+  <rect x="110" y="676" width="430" height="48" rx="10" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
+  <text x="130" y="706" class="check" fill="#fde68a">Bed idle 60 min, with a red PR or a question?</text>
+  <path class="edge" d="M540,700 L596,700"/>
+  <rect x="600" y="676" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="620" y="706" class="action" fill="#e2e8f0">Send it a status request</text>
+  <path class="edge" d="M325,724 L325,738"/>
+
+  <!-- Bead 10 -->
+  <circle cx="70" cy="764" r="18" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
+  <text x="70" y="769" text-anchor="middle" class="num" fill="#fde68a">10</text>
+  <rect x="110" y="740" width="430" height="48" rx="10" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
+  <text x="130" y="770" class="check" fill="#fde68a">Claim left by a closed session?</text>
+  <path class="edge" d="M540,764 L596,764"/>
+  <rect x="600" y="740" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="620" y="770" class="action" fill="#e2e8f0">Run the liveness check, then release</text>
+  <path class="edge" d="M325,788 L325,802"/>
+
+  <!-- Bead 11 -->
+  <circle cx="70" cy="828" r="18" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
+  <text x="70" y="833" text-anchor="middle" class="num" fill="#fde68a">11</text>
+  <rect x="110" y="804" width="430" height="48" rx="10" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
+  <text x="130" y="834" class="check" fill="#fde68a">Green and mergeable, waiting on a human?</text>
+  <path class="edge" d="M540,828 L596,828"/>
+  <rect x="600" y="804" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="620" y="834" class="action" fill="#e2e8f0">List it in the report, once per round</text>
+  <path class="edge" d="M325,852 L325,866"/>
+
+  <!-- Decision -->
+  <path d="M325,868 L415,908 L325,948 L235,908 Z" fill="#1e293b" stroke="#e2e8f0" stroke-width="2"/>
+  <text x="325" y="913" text-anchor="middle" class="check" fill="#f1f5f9">Any bead acted?</text>
+  <path class="edge" d="M235,908 L22,908 L22,188 L48,188"/>
+  <text x="40" y="560" class="edge-label" transform="rotate(-90 40 560)" text-anchor="middle">yes: walk again from bead 1</text>
+  <path class="edge" d="M325,948 L325,978"/>
+  <text x="338" y="968" class="edge-label">no</text>
+
+  <!-- Bead 12 -->
+  <circle cx="70" cy="1004" r="18" fill="#0f2e1e" stroke="#4ade80" stroke-width="2"/>
+  <text x="70" y="1009" text-anchor="middle" class="num" fill="#bbf7d0">12</text>
+  <rect x="110" y="980" width="430" height="48" rx="10" fill="#0f2e1e" stroke="#4ade80" stroke-width="2"/>
+  <text x="130" y="1010" class="check" fill="#bbf7d0">Pick the next interval</text>
+  <path class="edge" d="M540,1004 L596,1004"/>
+  <rect x="600" y="980" width="360" height="48" rx="10" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="620" y="1010" class="action" fill="#e2e8f0">Print the report</text>
+  <path class="edge-dash" d="M960,1004 L984,1004 L984,124 L964,124"/>
+  <text x="968" y="560" class="edge-label" transform="rotate(90 968 560)" text-anchor="middle">next tick, or a handover</text>
+</svg>

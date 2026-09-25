@@ -103,7 +103,9 @@ Pass the same prompt back in each `ScheduleWakeup` call: `/pr-patrol $ARGUMENTS`
       gate table, the same place `/vcs-check` reads it. Workers need it verbatim.
 - [ ] **You know the worker cap.** `$1`, or 4. Machines that also run a `/triage-loop` ward
       share their beds with it. Count the worktrees in `.claude/worktrees/` and lower the cap if
-      the machine is already busy.
+      the machine is already busy. A live patrol is that ward's standing PR-queue bed. The
+      triage nurse hands you each sick PR with no live claim
+      ([`ROUND.md`](../triage-loop/ROUND.md) bead 7).
 
 ## Which forge
 

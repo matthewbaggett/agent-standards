@@ -17,6 +17,10 @@ owner's test doesn't work" and gets handed back to them. The real state is that 
 red for a moment, someone fixed it there, and this branch predates the fix. Nothing in the PR's
 own diff is wrong. No amount of owner attention fixes it. Only the merge does.
 
+A `/triage-loop` ward calls this skill from bead 7 of its round, in
+[`ROUND.md`](../triage-loop/ROUND.md), for each conflicted PR with no live claim. It calls it also
+when no bed is free for a new issue.
+
 Still **not** this skill's problem: a red run whose failure still reproduces *after* you merge
 main in (that one is the branch's own bug). Also not this skill's problem: a stale review, or
 anything you merely notice in passing. The one thing you always own is breakage *you* caused

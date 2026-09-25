@@ -17,7 +17,8 @@ below).
 **One pass starts one group.** If the machine can run several worktrees at once, and the
 backlog has separate work in it, `/triage-loop` runs this same index, then fans out. It
 measures the capacity, picks that many groups that don't touch each other's files, and offers a
-chip for each instead of starting one itself.
+chip for each instead of starting one itself. Its round doesn't end at the admissions. See
+`/triage-loop`'s [`ROUND.md`](../triage-loop/ROUND.md) for the beads that act on a quiet ward.
 
 **Work already in flight outranks work not started.** An open PR that git can't merge is a
 finished change the tracker still counts as outstanding. The issue it closes can't close. The

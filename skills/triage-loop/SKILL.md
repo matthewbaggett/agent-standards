@@ -2,7 +2,7 @@
 name: triage-loop
 description: Triage the tracker the way /issue-triage does. Then run the backlog as a ward. Measure how many beds (worktree stacks) this machine can carry, admit that many patients (issue groups) whose treatment can't touch the same files, and hand each to its own worker. Attended by default (one work chip per patient), or auto (background workers heartbeating onto the task list). A re-run tops the ward back up.
 argument-hint: "[n] [auto]  optional: cap the beds. `auto` admits to background workers instead of work chips"
-allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(date *), Read, Grep, Glob, Write, Skill, Agent, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session
+allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session
 ---
 
 `/issue-triage` reads the tracker, orders it, starts the top group, and hands everything else
@@ -122,6 +122,9 @@ patients end up cross-contaminating the same files.
       body and any comment in short, plain, active sentences, and lint the draft with
       `bin/lint-prose-quality.php --file <path>` before it reaches `tea` (Phase 4). A worker gets
       nothing but its own notes, so state this there. Don't assume the worker knows it.
+- [ ] **Read [ROUND.md](ROUND.md) at the top of every round, and after every handover.** It
+      lists the round bead by bead. The round ends only when every bead reports that it has
+      nothing to do.
 
 ![The ward round cycle](images/ward-round-cycle.svg)
 
@@ -310,7 +313,7 @@ do." Report the blocker plainly: name what's blocking it, and what would clear i
 grant, freed disk, a quieter host). Then keep working every part of the round that blocker
 doesn't touch. This is what makes the loop genuinely autonomous. A round that goes idle the
 moment one step blocks needs a human to notice and restart it by hand, which defeats the point of
-looping at all.
+looping at all. [ROUND.md](ROUND.md) beads 5 to 11 list the work that needs no free bed.
 
 ## Phase 3: Admit only patients who can't cross-contaminate
 
@@ -619,6 +622,26 @@ These aren't new rules. They're the same ones described earlier, as the sequence
 a ward round doesn't drift mid-pass. The nurse checks these on every ward round (Phase 5). A
 worker's admission notes should carry the worker half verbatim.
 
+**The nurse, per round, across the whole PR queue.** These are mandatory. Run each one on each
+round, also when no bed is free and nobody is admissible. Each box is one bead of
+[ROUND.md](ROUND.md). Read that page for the detail.
+
+- [ ] Re-read [ROUND.md](ROUND.md) (bead 0).
+- [ ] If CI fails on `main`, read one failing log and name the cause. For a runner fault, name
+      the runner, from the log's first line and the runners API (bead 5).
+- [ ] If the same job, or the same runner, fails unrelated PRs, stop the re-runs on them. File
+      one issue, or update the open one. Hold the re-runs until it clears (bead 6).
+- [ ] Hand each conflicted or diff-red PR with no live claim to a standing PR-queue bed. If
+      there's none, admit it before any new issue (bead 7).
+- [ ] Once an infra fault clears, re-run each PR it turned red, one job at a time (bead 8).
+- [ ] Send a status request to each bed idle for 60 minutes with a red PR or an open question
+      (bead 9).
+- [ ] Run the liveness check on each claim whose session closed, and release the dead ones
+      (bead 10).
+- [ ] List each green, mergeable PR that waits on a human in the report (bead 11).
+- [ ] Walk the beads again while any bead acted. Pick the next interval only after a full walk
+      with no action (bead 12).
+
 **The nurse, per bed, per round:**
 
 - [ ] Determine whether this bed is still **Treating**, or has pushed and gone quiet. Check with
@@ -729,7 +752,8 @@ right now." Say so, and why: name a specific blocker, and don't stay silent. But
 reach and state that conclusion before its attention moves elsewhere. A quiet ward is a fine
 outcome. A ward that went quiet without anyone checking isn't.
 
-Per round:
+Per round, walk the beads of [ROUND.md](ROUND.md) in order. The steps below give the detail for
+its beads 1 to 7. The round ends only when a full walk finds nothing to do:
 
 1. **Ward board first**: build, work, progress, `Δ` from the previous round, plus **the bed
    and waiting-room tables `/ward-status` prints.** That skill is the mechanism for this step, not
@@ -752,6 +776,12 @@ Per round:
     already owns it: check `git worktree list` for its branch, and the claim label or comment on
     its index (`VCS.md`, *Claiming work in flight*). A conflict with an active claim is someone
     else's, not a new admission.
+
+    **Act on each conflict with no live claim, in the same round. Checking it isn't enough.**
+    This is [ROUND.md](ROUND.md) bead 7. Hand the PR to a standing PR-queue bed if one exists.
+    If not, admit it as a patient with `/resolve-pr-conflicts`. It takes the next free bed
+    before any new issue. With no bed free, put it first in the waiting room, and name it in the
+    report.
 3b. **Re-check every open PR's real CI state each round, not just the admitted patients'.** Never
     trust `tea pulls list --fields ci` alone. That table has known gaps (a job's row can go
     missing entirely) and can read stale compared with a PR's *current* head. Pull each open PR's
@@ -779,15 +809,29 @@ Per round:
     `conflicted_files` via the API, and cross-check with `git merge-tree` (3a, earlier) before
     reporting a PR as conflicted. A draft PR, or one waiting on a required review, reads
     `mergeable: false` with `conflicted_files: null` and no real conflict at all.
+
+    **Act on each red PR in the same round. Reading its state isn't enough.** Read one log, and
+    sort the cause:
+
+    | The cause | The action | Bead |
+    |---|---|---|
+    | CI also fails on `main` | Name the cause on `main` first. A runner fault names the runner | 5 |
+    | The same job or the same runner fails unrelated PRs | Stop the re-runs. File or update one issue. Hold the re-runs until it clears | 6 |
+    | The PR's own diff, with no live claim | Hand it to a PR-queue bed, or admit it with `/babysit-ci` | 7 |
+    | Infra only (a full disk, a fetch that stopped responding, a runner crash), and the fault cleared | Re-run one job at a time | 8 |
+
 4. **Re-count the beds** (Phase 2). The ward moves as stacks come up and go away, and a bed in
    **CI-wait** (*Bed lifecycle*) counts as free even though its worktree is still up. Pull the
    next waiting-room patient into it rather than leaving it idle until the worker fully returns.
 5. **Top up to the new figure.** Compare it with *cards still waiting unselected*, and *beds
    still `in_progress` on the obs chart*, **excluding CI-wait ones**. Skip that, and each round
    admits the same patient again under a new id.
-6. **Stop when there's nobody to admit**, and say which: no patient left the ward can isolate, no
-   bed free, or no open patient fit for admission. Those are three different problems with three
-   different fixes, and "no cards this time" tells the user none of them.
+6. **Stop admitting when there's nobody to admit**, and say which: no patient left the ward can
+   isolate, no bed free, or no open patient fit for admission. Those are three different problems
+   with three different fixes, and "no cards this time" tells the user none of them. **This ends
+   the admission bead, not the round.** Walk [ROUND.md](ROUND.md) beads 5 to 11 next. They
+   hold the work of a quiet ward: a failing `main`, a shared runner fault, a sick PR, an idle
+   bed, and an orphan claim.
 
 ### Archiving a finished session
 
@@ -820,8 +864,12 @@ five identical no-op rounds. The user corrected this at once. Cancelling the loo
 "notice when something changes" job back to the user, the one job the loop exists to do instead.
 
 **On a no-op round, lengthen the interval. Don't cancel the loop.** A no-op round is one where
-nothing got admitted and nothing got discharged since the last check. Back off on a clean
-doubling sequence, and stop doubling once you reach the 4-hour ceiling:
+every bead of [ROUND.md](ROUND.md) reports nothing to do, or waits only on a human. **No
+admission and no discharge don't make a round a no-op.** A round that finds a red or conflicted
+PR it can act on stays at the base interval. So does a round that waits on a CI run or a runner
+fix. Observed directly: a timer backed off to 2 hours because a round had no admission and
+no discharge. Fixable PRs stayed red all that time. Back off on a clean doubling sequence, and stop doubling once you reach
+the 4-hour ceiling:
 
 | Step | Interval | Cron expression |
 |---|---|---|
@@ -836,7 +884,7 @@ running at its existing cadence instead of stopping it. A timer that checks more
 needed is still doing its job. A stopped one isn't.
 
 **Reset to the base interval the moment real work appears.** On the next round that finds an
-admission, a discharge, a landed merge, or a new issue, drop straight back to the 30-minute base
+admission, a discharge, a landed merge, a new issue, or any bead that acted, drop straight back to the 30-minute base
 cadence. A ward that just came back to life is exactly when a short interval matters most.
 
 **Only two reasons ever justify stopping the loop.** The user explicitly asks for it to stop, or
@@ -860,6 +908,8 @@ repo itself, for example). "It has been quiet for a while" is never one of the t
 | Leaked networks (closes the ward, Compose-specific) | `docker network ls`: zero-container entries left over from removed stacks |
 | Unstick a PR a patient's treatment conflicted with | `/resolve-pr-conflicts <index>` |
 | Run the ward round on a timer | `/loop 30m /triage-loop` |
+| Walk one round, bead by bead | [ROUND.md](ROUND.md) |
+| Name the runner that ran a failed job | `tea api "/repos/{owner}/{repo}/actions/jobs/<job-id>/logs" \| head -1`, then match the `uuid` in `tea api /admin/actions/runners` |
 | Get the handover address | `pwd`. A session can't learn its own id. `get_session` and `set_session_title` both refuse `"self"`, and `$CLAUDE_CODE_SESSION_ID` is the *transcript* id, a different namespace. |
 | Title a bed (**the nurse does this, not the bed**) | `mcp__ccd_session_mgmt__set_session_title` by id. It refuses `"self"`, so a worker can't title itself. |
 | A treating session: hand over on finishing | `mcp__ccd_session_mgmt__list_sessions`, match the nurse's `cwd`, then `mcp__ccd_session_mgmt__send_message` |
@@ -889,6 +939,12 @@ arithmetic, not the answer). Then:
    to archive, and whether a leaked-network ceiling is in play.
 5. **Not fit for admission.** `blocked`, `needs-scoping`, or claimed elsewhere, with the counts.
 6. **Next round.** What has to change before another round would admit anybody new.
+7. **The beads.** One line for each of [ROUND.md](ROUND.md) beads 5 to 10: acted, waiting (on
+   what), or nothing. Name each runner fault, each held re-run, each PR handed on or admitted,
+   each status request, and each claim released. This section is mandatory, also on a quiet
+   round.
+8. **Waiting on a human.** Each green, mergeable PR, as a link, once per round (bead 11). Then
+   the next interval, and why.
 
 Every index, PR, branch, run and path is a link (`/issue-triage`, *Link everything you name*).
 
