@@ -530,6 +530,33 @@ requested review, a check going red again) as still in progress, not a blip to w
 A conflict found this way isn't a finding to report. It's work to do, immediately. See
 [Fix your own conflicts](#fix-your-own-conflicts-proactively-not-when-someone-points-at-them).
 
+### Watch it with the script
+
+**Start `bin/watch-pr.sh` the moment `tea pulls create` returns. Don't wait for someone to
+ask.** The desktop app's automatic CI fixer can't do this job. Its pull request monitor reads a pull
+request through `gh`, and it rejects a `git.grey.ooo` address. So nothing wakes the session
+when a check goes red or when `main` moves. The script is the replacement.
+
+```bash
+ln -s ../.claude/agent-standards/tools/forgejo/watch-pr.sh bin/watch-pr.sh   # once per project
+./bin/watch-pr.sh <index>                                                    # in the background, or under Monitor
+```
+
+The script reads the live head sha on each poll. It tests the merge with `git merge-tree`,
+not with the API. It counts a required check that has no status yet as pending. It prints one
+line each time the state changes, then one `RESULT:` line.
+
+| Exit | Means | Do next |
+|---|---|---|
+| 0 | Every check passed, every required check is present, no conflict | Report green and mergeable |
+| 1 | A check failed. The script names it and gives its link | Read the log, fix it, push, and start the script again |
+| 2 | A conflict with the base branch. The script names the files | Merge `origin/main`, resolve, push, and start the script again |
+| 3 | Someone closed or merged the pull request | Stop |
+| 4 | The timeout came first (default 3600 seconds) | Say which checks are still pending or have no status |
+
+Options: `--repo owner/name` (default: from the `origin` remote), `--interval` seconds
+(default 30), and `--timeout` seconds. The script needs `jq`, and git 2.38 or later.
+
 ### Fix your own conflicts, proactively, not when someone points at them
 
 **A conflict on a pull request you opened is yours, and it's fixed the moment you see
@@ -568,11 +595,22 @@ your mind. Ask the API instead of reasoning about it:
 tea api '/repos/{owner}/{repo}/pulls/<index>' | jq '{draft, mergeable, conflicted_files}'
 ```
 
+**A `conflicted_files: null` result doesn't prove the merge is clean.** This Forgejo returns `null` for a
+real conflict too. On 2026-09-26, pull request 104 read `draft: false`, `mergeable: false`,
+`conflicted_files: null`, and `git merge-tree` found a conflict in
+`tools/vale/lint-prose-quality.php`. Test the merge with git:
+
+```bash
+git fetch origin main "refs/pull/<index>/head:refs/tmp/pr"
+git merge-tree --write-tree --name-only origin/main refs/tmp/pr   # exit 1 = conflict
+git update-ref -d refs/tmp/pr
+```
+
 | Reads | Means |
 |---|---|
-| `draft: true`, `conflicted_files: null` | The `WIP:` flag, nothing more. Not conflicted. |
-| `conflicted_files: [...]` | A real conflict, in exactly those files. Act now. |
-| `draft: false`, `mergeable: false`, `conflicted_files: null` | Neither. A required review or a protection rule. Say which, don't merge-and-hope. |
+| `draft: true` | The `WIP:` flag. Test the merge with git before you call it clean. |
+| `git merge-tree` exits 1 | A real conflict, in the files it names. Act now. |
+| `draft: false`, `mergeable: false`, `git merge-tree` exits 0 | Neither. A required review or a protection rule. Say which, don't merge-and-hope. |
 
 **Watch the pull request's live head, not a sha you captured when you armed the
 watcher.** A poll loop holding `sha=$(git rev-parse HEAD)` keeps reading statuses for a

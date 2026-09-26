@@ -60,6 +60,15 @@ jobs:
       - name: Lint the tracked SVG files
         run: ./bin/lint-svg.sh
 
+  watch-pr:
+    name: Pull request watcher
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The watcher needs `git merge-tree --write-tree`, from git 2.38.
+      - run: git --version && jq --version
+      - run: ./tools/forgejo/watch-pr.test.sh
+
   doc-paths:
     name: Doc link targets resolve
     runs-on: ubuntu-latest
