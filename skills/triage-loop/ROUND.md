@@ -29,8 +29,9 @@ you spawned, or a status request you sent, doesn't count twice.
    the last round. A finish signal frees a bed. See [Phase 5](SKILL.md#phase-5-the-ward-round).
 2. **Board and recount.** Run `/ward-status`. Note what landed, what's open, and each card or
    obs-chart row. Re-title the beds whose PR opened.
-3. **Discharge.** Reap each idle stack that `/ward-cleanup` marks safe. Offer to archive each
-   session that said it's ready to archive.
+3. **Discharge.** Let `/ward-cleanup` reap the worktrees it marks safe. List each idle
+   container stack, and offer to reap it. Don't reap a stack without asking, because a reap
+   deletes its volumes. Offer to archive each session that said it's ready to archive.
 4. **Admission.** Count the beds (Phase 2). Admit each isolated patient that fits (Phases 3
    and 4). If no bed is free, or nobody is admissible, this bead reports **Waiting** or
    **Nothing**, and the walk goes on to bead 5.

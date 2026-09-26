@@ -2,7 +2,7 @@
 name: resolve-pr-conflicts
 description: Find open PRs that conflict with main or turn red because they lag it, then resolve each in its own scratch worktree via a background worker, merging main in and pushing the result back to the PR branch
 argument-hint: "[index]  optional: one PR index to resolve instead of sweeping every open PR"
-allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Bash(date *), Read, Grep, Glob, Edit, Write, Agent
+allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Bash(date *), Bash(hostname *), Bash(python3 *), Bash(cp *), Bash(./bin/lint-prose.sh *), Read, Grep, Glob, Edit, Write, Agent
 ---
 
 Sweep the open PRs for the two things **merging `main` in fixes**, and push that merge back to

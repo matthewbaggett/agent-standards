@@ -1135,6 +1135,11 @@ api /user/stopwatches` reports only your own timers, so nothing could see the co
 coming, and nothing could detect it afterward. A ledger you keep per session has no
 shared state to collide over.
 
+**Stop a stopwatch that's still running.** An older session, or a person, can leave one
+running. It adds time to an index that nobody works on. Before a sweep, run `tea api
+/user/stopwatches`. The result must be `[]`. If it isn't, stop each stopwatch it lists, and
+say which index it was on.
+
 ### The ledger
 
 `time-ledger.md`, in the memory directory named in your system prompt. The project, not
