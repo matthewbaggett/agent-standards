@@ -87,10 +87,10 @@ declaration means ask-permission mode.
 |---|---|---|
 | Intermediate commits | Ask before every `git commit` | Automatic |
 | Pushing the branch | Ask before every `git push` | Automatic, once there's something to share |
-| Opening the pull request | Ask | Automatic. Opens as a **draft** (see [Work in progress](#work-in-progress-not-ready-until-all-green-and-mergeable)) |
+| Opening the pull request | Ask, at the first push | Automatic, at the first push. Opens as a **draft** (see [Work in progress](#work-in-progress-not-ready-until-all-green-and-mergeable)) |
 | Watching CI, fixing red checks | As directed | Autonomous. Watch to green, fix failures, push fixes |
 | Updating the pull request | Ask before any push | Automatic. **New commits on top**, or a guarded rebase onto `main` (see [Updating a branch from `main`](#updating-a-branch-from-main-merge-first-rebase-allowed)) |
-| Marking the pull request ready (dropping `WIP:`) | Ask | Automatic, once all-green and mergeable hold together |
+| Marking the pull request ready (dropping `WIP:`) | Ask | Automatic, once the work is complete and all-green and mergeable hold together |
 | Returning a ready pull request to draft for rework | Ask | Automatic, the moment rework (not a quick fix) shows up. See [Sending a pull request back to draft](#sending-a-ready-pull-request-back-to-draft-rework-isnt-a-quick-fix) |
 | Merging | Ask, or offer automerge on small, low-risk pull requests | Same as ask-permission mode. The mode doesn't automate merging |
 
@@ -329,8 +329,8 @@ and pay for it with a pull request nobody can merge.
 - **A submodule bump is code.** That holds however prose-only the change inside it is.
   The parent repo sees a gitlink rather than a `*.md` path. A submodule pointer can carry
   anything. A change to these standards lands as two pull requests as a result. Prose
-  lands in the `agent-standards` repo, which can skip the draft. The pointer bump lands
-  in the consuming repo, which can't.
+  lands in the `agent-standards` repo, which can go ready once the lint passes. The
+  pointer bump lands in the consuming repo, which must wait for the full all-green.
 
 - **It's checked on the pushed head commit.** Put the tag on the tip of the push, not an
   earlier commit.
@@ -831,16 +831,37 @@ Expectations:
 
 ## Work in progress: Not ready until all-green and mergeable
 
-**A branch stays Work In Progress (WIP) until local checks, CI, and mergeability are all
-green.** Until then it isn't ready for review, and the pull request must advertise that
-it's unfinished.
+**A draft pull request parks incomplete work.** Work that will become a pull request
+starts as a draft, at the first push. Don't wait until you finish the work, or until CI
+goes green.
+
+**Ready is a signal.** It tells a reviewer that the work is complete and tested. A branch
+stays Work In Progress (WIP) until the work is complete, and local checks, CI, and
+mergeability are all green. Until then, the pull request stays a draft.
+
+| State | Means | Enter it when |
+|---|---|---|
+| Draft (`WIP:`) | The work is incomplete, or not yet tested | The first push of work that targets a pull request |
+| Ready | The work is complete and tested. Review can start | The work is complete, and all-green and mergeable hold on the same commit |
+
+An eager draft gives these results:
+
+- Work in flight is visible on the tracker, not only on a local branch.
+- CI runs on each push, so a fault shows early.
+- A parked branch has a home. Another session can find it and continue it.
+- A ready pull request always means that the work is complete. It never means only that
+  someone opened it.
 
 **In [pull request mode](#working-agreement-mode), opening the draft, watching it to
-green, and stripping `WIP:` once it's all-green and mergeable are all automatic.** The
-steps below still happen. They just don't wait for a per-step ask. Ask-permission mode
-runs the same steps on request.
+green, and stripping `WIP:` once the work is complete, all-green, and mergeable are all
+automatic.** The steps below still happen. They just don't wait for a per-step ask.
+Ask-permission mode runs the same steps on request. In that mode, ask to open the draft
+at the first push, not at the end.
 
-- **Open unfinished work as a draft.** `tea pulls create --draft` prepends `WIP:` to the
+- **Open the draft at the first push.** Push the first commit that has the task's
+  direction, then open the draft. A partial change is correct here. Park work that you
+  stop before it's complete in the draft, not on an unpushed branch.
+- **Mechanics:** `tea pulls create --draft` prepends `WIP:` to the
   title, and Forgejo treats a `WIP:`-prefixed pull request as a draft that can't be
   merged. **Needs tea 0.14.2 or later.** Older builds fail with `flag provided but not
   defined: -draft` rather than ignoring it, so no pull request gets created at all.
@@ -848,10 +869,13 @@ runs the same steps on request.
   does.
 - **Take the `WIP:` off before merge.** Because the pull request title becomes the
   squash-merge subject on repos using that style (see [Merge style](#pull-requests)), a
-  leftover `WIP:` prefix would leak into permanent history there. Once the branch is
-  all-green and mergeable, strip it with `tea pulls edit <index> --ready` (also 0.14.2 or
+  leftover `WIP:` prefix would leak into permanent history there. Once the work is
+  complete and the branch is all-green and mergeable, strip it with `tea pulls edit <index> --ready` (also 0.14.2 or
   later. Retitle in full with `--title '<final title>'` on older builds, or use the pull
   request page). That's what marks the draft ready.
+- **Green isn't the same as complete.** An early draft can go green on a partial change.
+  Keep it a draft until you complete the task's full scope. Green CI on half the work doesn't make
+  it ready.
 - **All-green means local, CI, and mergeable together, not merely a couple of them.** A
   local run can be green while CI fails. CI can be green on code you never ran locally.
   Both can be green while the pull request itself can't merge (conflict with `main`, a
@@ -892,33 +916,33 @@ pull request sitting "ready" while it's actually not.
 - **Strip it again once the rework finishes and all-green and mergeable hold**, using
   the same criteria and the same command as the first time the pull request left draft.
 
-### Pure-docs pull requests skip the draft
+### Pure-docs pull requests: Ready once the lint passes
 
-**A pull request whose diff is documentation and nothing else opens ready, not draft.**
+**A pull request whose diff is documentation and nothing else starts as a draft too.**
+Incomplete docs are incomplete work. The difference is the test. For a docs-only change,
+"tested" means `make lint-markdown` passes. That lint runs in full on your machine, and
+CI's docs-only path runs that same lint and nothing else. So mark it ready as soon as the
+text is complete and the lint passes locally. You don't need to wait for a second opinion
+from CI.
 
-```bash
-tea pulls create --base main --title '…' --description "$(cat <file>)"   # no --draft, no WIP:
-```
+- **Docs finished in one pass can open ready.** When the text is already complete and
+  linted at the first push, there's no incomplete state to park. Omit `--draft`:
 
-Draft exists to advertise that something is still *unknown*: a check that hasn't run, or
-ran red. A docs-only change has nothing unknown about it. The entire gate that applies is
-`make lint-markdown`. You can run it all locally before you push, and CI's docs-only
-path runs that same lint and nothing else. There's no second opinion still coming, so
-there's nothing for a `WIP:` prefix to warn a reader about. It would only mean "the title
-is wrong: this work already finished."
+  ```bash
+  tea pulls create --base main --title '…' --description "$(cat <file>)"   # no --draft, no WIP:
+  ```
 
-- **Run the lint before you push**, not after. `make lint-markdown`
+- **Run the lint before you mark it ready**, not after. `make lint-markdown`
   (`bin/lint-markdown.sh`) is the local half of all-green. For this kind of change, it's
   the whole of it.
-- **Still let CI run.** See [Skipping automated checks](#skipping-automated-checks-on-docs-only-changes). Opening
-  ready costs no extra pipeline. `docs_only` already gates the expensive jobs off,
-  exactly as `draft` would have. Pairing this exemption with `[skip ci]` is the one
-  combination that fails, because then there's no run to be green.
+- **Still let CI run.** See [Skipping automated checks](#skipping-automated-checks-on-docs-only-changes).
+  `docs_only` already gates the expensive jobs off. Don't pair a pull request with
+  `[skip ci]`. Then there's no run to be green.
 - **Classify the diff, don't eyeball it.** See
   [Skipping automated checks](#skipping-automated-checks-on-docs-only-changes) for what counts, and for the
-  classifier this repo ships. A mixed diff takes the ordinary draft-first path however
-  small the code half is. A one-line `Makefile` tweak alongside a page of prose is a
-  code change.
+  classifier this repo ships. A mixed diff waits for the full all-green, however small
+  the code half is. A one-line `Makefile` tweak alongside a page of prose is a code
+  change.
 
 ## Claiming work in flight
 
@@ -1158,12 +1182,12 @@ this section.
 | Commit (permission per [mode](#working-agreement-mode)) | `git commit` |
 | Push branch (permission per [mode](#working-agreement-mode)) | `git push -u origin fix/thing` |
 | Open a pull request                    | `tea pulls create --base main`             |
-| Open a draft pull request (not yet all-green) | `tea pulls create --base main --draft` (tea 0.14.2 or later, else `--title 'WIP: <title>'`) |
-| Open a pure-docs pull request (no draft) | `tea pulls create --base main`. See [Pure-docs pull requests](#pure-docs-pull-requests-skip-the-draft) |
+| Open a draft pull request (at the first push) | `tea pulls create --base main --draft` (tea 0.14.2 or later, else `--title 'WIP: <title>'`) |
+| Open a pure-docs pull request that's already complete and linted | `tea pulls create --base main`. See [Pure-docs pull requests](#pure-docs-pull-requests-ready-once-the-lint-passes) |
 | Check whether this diff is docs-only   | `git diff --name-only main...HEAD \| ./scripts/docs-only-change.sh` (where the repo ships one) |
 | Check whether a merge moved a submodule pin | `git diff --name-only <base> HEAD -- <submodule path>` |
 | Check whether that pin move is forward or backwards | `git -C <submodule> merge-base --is-ancestor <old> <new>`. Exit 0 means forward |
-| Mark draft ready (drop `WIP:`)         | `tea pulls edit <index> --ready` (tea 0.14.2 or later, else `--title '<title>'`) |
+| Mark draft ready (drop `WIP:`) when complete and all-green | `tea pulls edit <index> --ready` (tea 0.14.2 or later, else `--title '<title>'`) |
 | Send a ready pull request back to draft for rework | `tea pulls edit <index> --title 'WIP: <title>'`. See [Sending a pull request back to draft](#sending-a-ready-pull-request-back-to-draft-rework-isnt-a-quick-fix) |
 | Show a pull request's CI state         | `tea pulls <index> --fields state,ci`      |
 | Show a pull request's CI and merge state | `tea pulls <index> --fields state,ci,mergeable` |
