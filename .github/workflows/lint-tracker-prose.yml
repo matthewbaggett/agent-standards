@@ -42,9 +42,19 @@ name: Lint tracker prose
 # instead of "doesn't") would flag itself, forever. That step compares the comment author
 # against the login the posting token itself resolves to, so it needs no hardcoded bot
 # username and keeps working if the token is ever swapped for a different account.
+#
+# Branch protection on main requires this check. Two rules follow from that:
+#
+# - A late, out-of-date run must not set the status. Each body edit starts a new run, and all
+#   runs share one status context. A queued run for the old text can finish last. So the "Lint
+#   it" step doesn't lint the event payload. It reads the current body from the API. It reads
+#   the body again after the lint. If the body changed, it lints the new text. The last run to
+#   finish then always reports on the current text.
+# - Each new commit needs its own status, so `synchronize` starts a run too. A `synchronize` run
+#   doesn't post a flag comment. The body didn't change, so the first run already flagged it.
 on:
   pull_request_target:
-    types: [opened, edited, reopened]
+    types: [opened, edited, reopened, synchronize]
   issue_comment:
     types: [created, edited]
 
@@ -52,17 +62,14 @@ jobs:
   lint-tracker-prose:
     name: Lint PR/comment prose (ASD-STE100 + attribution)
     runs-on: ubuntu-latest
+    # The image holds Vale, jq, and curl, so the job installs nothing. It pins Vale.
+    # docs/Topics/Tooling.md says how to move that pin.
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
     steps:
       - uses: actions/checkout@v4
 
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.3"
-
-      - name: Install Vale
-        run: |
-          curl -sSfL https://github.com/errata-ai/vale/releases/download/v3.9.5/vale_3.9.5_Linux_64-bit.tar.gz \
-            | tar -xz -C /usr/local/bin vale
+      - name: Show the Vale version
+        run: vale --version
 
       - name: Extract the PR/comment body
         id: extract
@@ -76,9 +83,18 @@ jobs:
             echo "has_body=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          printf '%s' "$body" > /tmp/tracker-body.md
-          echo "has_body=true" >> "$GITHUB_OUTPUT"
-          echo "issue_number=$issue_number" >> "$GITHUB_OUTPUT"
+          api="${{ github.server_url }}/api/v1/repos/${{ github.repository }}"
+          comment_id=$(jq -r '.comment.id // empty' "$EVENT_PATH")
+          if [ -n "$comment_id" ]; then
+            body_url="$api/issues/comments/$comment_id"
+          else
+            body_url="$api/pulls/$issue_number"
+          fi
+          {
+            echo "has_body=true"
+            echo "issue_number=$issue_number"
+            echo "body_url=$body_url"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Skip self-authored comments
         id: identity
@@ -100,38 +116,51 @@ jobs:
             echo "is_self=false" >> "$GITHUB_OUTPUT"
           fi
 
+      # Runs the ASD-STE100 lint and the attribution check on the current body, not the event
+      # payload. See the header comment for why it reads the body again after the lint.
       - name: Lint it
         id: lint
         if: steps.extract.outputs.has_body == 'true' && steps.identity.outputs.is_self != 'true'
+        env:
+          BODY_URL: ${{ steps.extract.outputs.body_url }}
+          FORGEJO_TOKEN: ${{ github.token }}
         run: |
-          set +e
-          ./bin/lint-prose.sh /tmp/tracker-body.md > /tmp/lint-out.txt 2>&1
-          status=$?
-          set -e
-          cat /tmp/lint-out.txt
-          echo "blocking=$([ "$status" = "1" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
-
-      - name: Check for AI-attribution trailers
-        id: attribution
-        if: steps.extract.outputs.has_body == 'true' && steps.identity.outputs.is_self != 'true'
-        run: |
-          set +e
-          ./scripts/check-text-attribution.sh /tmp/tracker-body.md > /tmp/attribution-out.txt 2>&1
-          status=$?
-          set -e
-          cat /tmp/attribution-out.txt
-          echo "blocking=$([ "$status" = "1" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          fetch_body() {
+            curl -sSf -H "Authorization: token ${FORGEJO_TOKEN}" "$BODY_URL" | jq -r '.body // ""'
+          }
+          body=$(fetch_body)
+          for attempt in 1 2 3 4 5; do
+            printf '%s' "$body" > /tmp/tracker-body.md
+            set +e
+            ./bin/lint-prose.sh /tmp/tracker-body.md > /tmp/lint-out.txt 2>&1
+            lint_status=$?
+            ./scripts/check-text-attribution.sh /tmp/tracker-body.md > /tmp/attribution-out.txt 2>&1
+            attribution_status=$?
+            set -e
+            latest=$(fetch_body)
+            if [ "$latest" = "$body" ]; then
+              break
+            fi
+            echo "lint-tracker-prose: the body changed during lint pass $attempt. Linting the new text."
+            body=$latest
+          done
+          cat /tmp/lint-out.txt /tmp/attribution-out.txt
+          {
+            echo "blocking=$([ "$lint_status" = "1" ] && echo true || echo false)"
+            echo "attribution_blocking=$([ "$attribution_status" = "1" ] && echo true || echo false)"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Flag violations on the PR/comment
-        if: steps.lint.outputs.blocking == 'true' || steps.attribution.outputs.blocking == 'true'
+        if: >-
+          github.event.action != 'synchronize' &&
+          (steps.lint.outputs.blocking == 'true' || steps.lint.outputs.attribution_blocking == 'true')
         env:
           FORGEJO_TOKEN: ${{ secrets.GREYOOO_WRITE_PAT }}
           ISSUE_NUMBER: ${{ steps.extract.outputs.issue_number }}
         run: |
           if [ -z "${FORGEJO_TOKEN:-}" ]; then
             echo "lint-tracker-prose: GREYOOO_WRITE_PAT is not set — found violations (see the" >&2
-            echo "'Lint it'/'Check for AI-attribution trailers' steps above) but cannot post a" >&2
-            echo "flag comment." >&2
+            echo "'Lint it' step above) but cannot post a flag comment." >&2
             exit 0
           fi
 
@@ -144,7 +173,7 @@ jobs:
               echo '```'
               echo
             fi
-            if [ "${{ steps.attribution.outputs.blocking }}" = "true" ]; then
+            if [ "${{ steps.lint.outputs.attribution_blocking }}" = "true" ]; then
               echo 'This text has an AI-attribution trailer. The repo bans that:'
               echo
               echo '```'
@@ -167,9 +196,8 @@ jobs:
           fi
 
       - name: Fail the run on a blocking finding
-        if: steps.lint.outputs.blocking == 'true' || steps.attribution.outputs.blocking == 'true'
+        if: steps.lint.outputs.blocking == 'true' || steps.lint.outputs.attribution_blocking == 'true'
         run: |
           echo "lint-tracker-prose: zero-tolerance — a blocking finding fails this run, not" >&2
-          echo "just the flag comment above. See the 'Lint it'/'Check for AI-attribution" >&2
-          echo "trailers' steps' output." >&2
+          echo "just the flag comment above. See the 'Lint it' step's output." >&2
           exit 1

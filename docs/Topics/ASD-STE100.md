@@ -8,7 +8,7 @@ without doubt.
 
 This project's docs carry instructions too. A human reads them, or an agent that must act on
 the words without guessing. Short, plain, unambiguous sentences serve that reader better than
-elegant prose. `CLAUDE.md`, `docs/**`, and `README.md` follow ASD-STE100 for that reason.
+elegant prose. Every Markdown file follows ASD-STE100 for that reason.
 
 [Prose-Primer.md](Prose-Primer.md) is the short form of this file, and of
 [Prose-Quality.md](Prose-Quality.md). Read the primer before you write. Read this file when you
@@ -110,8 +110,9 @@ once the work finishes."
 
 ## Scope
 
-**Applies to:** prose in `CLAUDE.md`, `docs/**`, `README.md`, and the markdown in
-`skills/*/SKILL.md` and `commands/*.md`, in every project that imports this standard. It also
+**Applies to:** prose in every Markdown file (`**/*.md`), in every project that imports this
+standard. That covers `CLAUDE.md`, `README.md`, `docs/**`, skills, and commands. It also
+covers the `languages/` and `frameworks/` layers and each nested `CLAUDE.md`. It also
 applies to tracker prose a skill drafts on the project's behalf: an issue body, a PR body, or a
 comment. This is true even though that text never lands as a file in the repo. Write it to a
 scratch file first. The working agreement already requires this, for the unrelated reason that

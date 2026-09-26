@@ -1,0 +1,28 @@
+// Ward bed lifecycle. Render with ../render.sh.
+digraph lifecycle {
+  graph [bgcolor="#0f172a", rankdir=LR, pad=0.4, nodesep=0.9, ranksep=1.1,
+         fontname="Helvetica", fontcolor="#f1f5f9", labelloc=t,
+         label=<<b><font point-size="20">Ward bed lifecycle</font></b><br/><font point-size="12" color="#94a3b8">/triage-loop. One bed, from admission to discharge. A CI-wait bed counts free for the next admission.</font><br/> >];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=15, penwidth=1.8, margin="0.3,0.14"];
+  edge  [color="#94a3b8", fontname="Helvetica", fontsize=11, fontcolor="#cbd5e1", penwidth=1.4, arrowsize=0.8];
+
+  start [shape=circle, style=filled, fillcolor="#e2e8f0", color="#e2e8f0", label="", width=0.18];
+  end   [shape=doublecircle, style=filled, fillcolor="#e2e8f0", color="#e2e8f0", label="", width=0.14];
+
+  treating   [fillcolor="#1e293b", color="#60a5fa", fontcolor="#bfdbfe",
+              label=<<b>Treating</b><br/><font point-size="11" color="#93c5fd">edits, resolves a conflict,</font><br/><font point-size="11" color="#93c5fd">runs the gate</font><br/><font point-size="11" color="#93c5fd">counts as a bed</font>>];
+  ciwait     [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
+              label=<<b>CI-wait</b><br/><font point-size="11" color="#fde68a">pushed, the nurse's Monitor watches</font><br/><font point-size="11" color="#fde68a">counts free</font>>];
+  discharged [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+              label=<<b>Discharged</b><br/><font point-size="11" color="#86efac">landed as a PR, or handed back</font><br/><font point-size="11" color="#86efac">stack reaped</font>>];
+  consult    [fillcolor="#332008", color="#fb923c", fontcolor="#fed7aa", style="rounded,filled,dashed",
+              label=<<b>Next consult chip</b><br/><font point-size="11" color="#fdba74">carries the hand-back's question</font>>];
+
+  start -> treating      [label="admit"];
+  treating -> ciwait     [label="pushed,\nchecks running"];
+  ciwait -> treating     [label="fresh conflict, or\na check needs a fix"];
+  ciwait -> discharged   [label="green and\nmergeable"];
+  treating -> discharged [label="hand-back: needs the\nauthor or a decision"];
+  discharged -> end      [label="claim released,\ntime logged"];
+  discharged -> consult  [style=dashed, color="#fb923c", fontcolor="#fdba74", label="a decision\nblocks it"];
+}
