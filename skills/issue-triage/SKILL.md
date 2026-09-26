@@ -628,6 +628,7 @@ of. The type and status columns are project-agnostic:
 | Type | `bug`, `feature`, `docs`, `chore`, `security` |
 | Area | Whatever domains this repo's code falls into. Check `tea labels list` for what's already in use before you mint new ones |
 | Status | `needs-scoping` (title-only or underspecified), `blocked` (waiting on something external), `⏳in-progress` (claimed by a live session, never applied in bulk here, only to the issues of the group you start in Phase 6) |
+| Bot-owned | Labels that a bot applies, such as Renovate's `dependencies`. Find them in `tea labels list` and in the bot's config. Never add, remove, or rename them, and don't count one as the area. The bot applies them again and undoes your change |
 
 Run `tea labels list` first. Create only what's genuinely missing. Reusing a near-match beats
 minting a synonym. But a cluster of four or more issues that no existing area describes has

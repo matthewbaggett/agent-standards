@@ -2,7 +2,7 @@
 name: triage-loop
 description: Triage the tracker the way /issue-triage does. Then run the backlog as a ward. Measure how many beds (worktree stacks) this machine can carry, admit that many patients (issue groups) whose treatment can't touch the same files, and hand each to its own worker. Attended by default (one work chip per patient), or auto (background workers heartbeating onto the task list). A re-run tops the ward back up.
 argument-hint: "[n] [auto]  optional: cap the beds. `auto` admits to background workers instead of work chips"
-allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session
+allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session
 ---
 
 `/issue-triage` reads the tracker, orders it, starts the top group, and hands everything else
