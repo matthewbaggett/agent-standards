@@ -111,27 +111,31 @@ digraph round_beads_detail {
     label=<<b>Bead 6: a shared cause</b>>; style="rounded,dashed"; color="#fbbf24"; fontcolor="#fde68a";
     fontname="Helvetica"; fontsize=13; margin=14;
     s1 [style="rounded,filled,dashed", label=<<b>6  The same job, or the same runner,</b><br/><b>fails unrelated PRs?</b>>];
-    s2 [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0", label=<<b>Stop every re-run on those PRs</b>>];
     s3 [style="rounded,filled,dashed", label=<<b>An open issue for it?</b>>];
     s3y [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
          label=<<b>Update it</b><br/><font point-size="11" color="#86efac">run links, runner name and uuid</font>>];
     s3n [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
          label=<<b>File one issue</b><br/><font point-size="11" color="#86efac">run links, runner name and uuid</font>>];
+    s5 [style="rounded,filled,dashed", label=<<b>Does every re-run fail the same way,</b><br/><b>on any runner?</b><br/><font point-size="11" color="#cbd5e1">for example, each disk is full</font>>];
     s4 [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
         label=<<b>Hold the re-runs</b><br/><font point-size="11" color="#fde68a">the PRs wait on that issue</font>>];
+    s6 [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+        label=<<b>Keep re-running, one job at a time</b><br/><font point-size="11" color="#86efac">bead 8. A re-run usually lands on another runner.</font><br/><font point-size="11" color="#86efac">The runner stays. That's the user's call.</font>>];
     { rank=same; s3y; s3n; }
+    { rank=same; s4; s6; }
   }
   m1 -> s1  [label="  no"];
   m2y -> s1;
   m4r -> s1;
   m4f -> s1;
   m4i -> s1;
-  s1 -> s2 [label="  yes"];
-  s2 -> s3;
+  s1 -> s3 [label="  yes"];
   s3 -> s3y [label="  yes"];
   s3 -> s3n [label="  no"];
-  s3y -> s4;
-  s3n -> s4;
+  s3y -> s5;
+  s3n -> s5;
+  s5 -> s4 [label="  yes"];
+  s5 -> s6 [label="  no: one runner"];
 
   // ---- Bead 7: a sick PR with no live claim -------------------------------------------
   subgraph cluster_sick {
@@ -158,6 +162,7 @@ digraph round_beads_detail {
   }
   s1 -> k1 [label="  no"];
   s4 -> k1;
+  s6 -> k1;
   k1 -> k2  [label="  yes"];
   k2 -> k2y [label="  yes"];
   k2 -> k3  [label="  no"];
@@ -170,14 +175,16 @@ digraph round_beads_detail {
 
   // ---- Bead 8: infra re-runs ----------------------------------------------------------
   subgraph cluster_infra {
-    label=<<b>Bead 8: red only from infra</b>>; style="rounded,dashed"; color="#fbbf24"; fontcolor="#fde68a";
+    label=<<b>Bead 8: red, or stuck, only from infra</b>>; style="rounded,dashed"; color="#fbbf24"; fontcolor="#fde68a";
     fontname="Helvetica"; fontsize=13; margin=14;
-    i1 [style="rounded,filled,dashed", label=<<b>8  A PR red only from infra?</b><br/><font point-size="11" color="#cbd5e1">full disk, fetch that stopped responding, runner crash</font>>];
-    i2 [style="rounded,filled,dashed", label=<<b>The fault is clear?</b><br/><font point-size="11" color="#cbd5e1">bead 6 no longer holds it</font>>];
+    i1 [style="rounded,filled,dashed", label=<<b>8  A job red only from infra, or stuck for</b><br/><b>10 min in checkout or "Merge the base branch"?</b><br/><font point-size="11" color="#cbd5e1">full disk, fetch that stopped responding, runner crash</font>>];
+    i2 [style="rounded,filled,dashed", label=<<b>Does bead 6 hold its re-runs?</b>>];
     i2n [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
          label=<<b>Waiting</b><br/><font point-size="11" color="#fde68a">on the fault issue</font>>];
+    i0 [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+        label=<<b>Cancel a stuck run</b>>];
     i3 [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
-        label=<<b>Re-run one job</b><br/><font point-size="11" color="#86efac">/babysit-ci's re-run steps</font>>];
+        label=<<b>Re-run one job</b><br/><font point-size="11" color="#86efac">/babysit-ci's re-run steps. If the job icon</font><br/><font point-size="11" color="#86efac">starts nothing, use "Re-run all jobs".</font>>];
     i4 [style="rounded,filled,dashed", label=<<b>It started on a healthy runner,</b><br/><b>and more jobs wait?</b>>];
     { rank=same; i2; i2n; }
   }
@@ -188,8 +195,9 @@ digraph round_beads_detail {
   k5c -> i1;
   k5r -> i1;
   i1 -> i2  [label="  yes"];
-  i2 -> i2n [label="  no"];
-  i2 -> i3  [label="  yes"];
+  i2 -> i2n [label="  yes"];
+  i2 -> i0  [label="  no"];
+  i0 -> i3;
   i3 -> i4;
   i4 -> i3  [label="  yes", constraint=false];
 

@@ -633,10 +633,12 @@ round, also when no bed is free and nobody is admissible. Each box is one bead o
 - [ ] If CI fails on `main`, read one failing log and name the cause. For a runner fault, name
       the runner, from the log's first line and the runners API (bead 5).
 - [ ] If the same job, or the same runner, fails unrelated PRs, stop the re-runs on them. File
-      one issue, or update the open one. Hold the re-runs until it clears (bead 6).
+      one issue, or update the open one. Hold the re-runs only when every re-run fails the same
+      way (bead 6).
 - [ ] Hand each conflicted or diff-red PR with no live claim to a standing PR-queue bed. If
       there's none, admit it before any new issue (bead 7).
-- [ ] Once an infra fault clears, re-run each PR it turned red, one job at a time (bead 8).
+- [ ] Cancel each job stuck for more than 10 minutes in the checkout step, or in the "Merge the
+      base branch" step. Re-run each job that infra turned red or stuck, one job at a time (bead 8).
 - [ ] Send a status request to each bed idle for 60 minutes with a red PR or an open question
       (bead 9).
 - [ ] Run the liveness check on each claim whose session closed, and release the dead ones
@@ -820,9 +822,9 @@ its beads 1 to 7. The round ends only when a full walk finds nothing to do:
     | The cause | The action | Bead |
     |---|---|---|
     | CI also fails on `main` | Name the cause on `main` first. A runner fault names the runner | 5 |
-    | The same job or the same runner fails unrelated PRs | Stop the re-runs. File or update one issue. Hold the re-runs until it clears | 6 |
+    | The same job or the same runner fails unrelated PRs | File or update one issue. Stop the re-runs only if every re-run fails the same way | 6 |
     | The PR's own diff, with no live claim | Hand it to a PR-queue bed, or admit it with `/babysit-ci` | 7 |
-    | Infra only (a full disk, a fetch that stopped responding, a runner crash), and the fault cleared | Re-run one job at a time | 8 |
+    | Infra only (a full disk, a fetch that stopped responding, a runner crash), or a job stuck for 10 minutes in checkout | Cancel it, then re-run one job at a time | 8 |
 
 4. **Re-count the beds** (Phase 2). The ward moves as stacks come up and go away, and a bed in
    **CI-wait** (*Bed lifecycle*) counts as free even though its worktree is still up. Pull the

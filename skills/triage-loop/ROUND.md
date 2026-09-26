@@ -39,18 +39,26 @@ you spawned, or a status request you sent, doesn't count twice.
    runner](#find-the-runner)). A regression gets one fix PR on `main`, admitted like a patient.
    It outranks every other patient.
 6. **A shared cause.** The same job fails on unrelated PRs, or the same runner fails jobs on
-   unrelated PRs. Stop every re-run on those PRs. File one issue, or update the open one, with
-   the run links and the runner name. Hold the re-runs until that issue clears. The PRs report
-   **Waiting**, on that issue.
+   unrelated PRs. File one issue, or update the open one, with the run links and the runner
+   name. Then sort the fault:
+
+   | The fault | Do this |
+   |---|---|
+   | One runner stops responding or fails, and the others are healthy | Keep the re-runs going, one job at a time (bead 8). A re-run usually lands on another runner. Don't take the runner offline. That's the user's call |
+   | Every re-run fails the same way, on any runner (for example, each disk is full) | Stop every re-run on those PRs. Hold them until the issue clears. The PRs report **Waiting**, on that issue |
+
 7. **A sick PR with no live claim.** The PR has a conflict, or its own diff turns CI red. Check
    for a live claim first: the label, the claim line, and `git worktree list`. If a standing
    PR-queue bed exists (a `/pr-patrol` loop, for example), hand the PR to that bed. If not,
    admit the PR as a patient: a `/resolve-pr-conflicts` card or worker for a conflict, and a
    `/babysit-ci` card or worker for a red diff. A sick PR takes the next free bed before any new
    issue does.
-8. **Red only from infra, and the fault is clear.** The failure was a full disk, a fetch that
-   stopped responding, or a runner crash, and bead 6 no longer holds it. Re-run one job, with `/babysit-ci`'s
-   re-run steps. Wait for that job to start on a healthy runner before you re-run the next one.
+8. **Red, or stuck, only from infra.** The failure was a full disk, a fetch that stopped
+   responding, or a runner crash, and bead 6 doesn't hold it. A job that stays in checkout or
+   in "Merge the base branch" for more than 10 minutes counts too. Cancel that run. Re-run one
+   job, with `/babysit-ci`'s re-run steps. Wait for that job to start on a healthy runner
+   before you re-run the next one. If the per-job re-run icon starts nothing, use "Re-run all
+   jobs" on the run page.
 9. **An idle bed.** A bed has a red PR or an open question, and it sent no heartbeat or handover
    for 60 minutes. Send it a status request: `send_message` for a card, `SendMessage` for a
    background worker. Ask for its state, its PR, and what blocks it.
@@ -78,11 +86,11 @@ flowchart TD
     B4 -->|no| B5{5 main red?}
     B5 -->|yes| A5[Read one log, name the cause and the runner] --> B6
     B5 -->|no| B6{6 Same fault on unrelated PRs?}
-    B6 -->|yes| A6[Hold re-runs, file or update one issue] --> B7
+    B6 -->|yes| A6[File or update one issue, hold re-runs only if all fail] --> B7
     B6 -->|no| B7{7 Sick PR, no live claim?}
     B7 -->|yes| A7[Hand to PR-queue bed, or admit it] --> B8
-    B7 -->|no| B8{8 Infra red, fault clear?}
-    B8 -->|yes| A8[Re-run one job] --> B9
+    B7 -->|no| B8{8 Infra red, or stuck 10 min?}
+    B8 -->|yes| A8[Cancel, re-run one job] --> B9
     B8 -->|no| B9{9 Bed idle 60 min with red PR or question?}
     B9 -->|yes| A9[Send a status request] --> B10
     B9 -->|no| B10{10 Claim from a closed session?}
