@@ -33,14 +33,35 @@ These places pin Vale's version:
 
 | Where | What to change |
 |---|---|
-| `.github/workflows/lint-tracker-prose.yml`, "Install Vale" step | `VALE_VERSION` and `VALE_SHA256` |
-| `.github/workflows/lint-prose.yml`, `workflow_call` inputs | The `vale-version` and `vale-sha256` defaults |
-| `ghcr.io/matthewbaggett/act-runner:php8.5-tools` | The image's own pin, in `Grey.ooo/actions-runner` |
+| `ghcr.io/matthewbaggett/act-runner:php8.5-tools` | `VALE_VERSION` and its checksums, in the `Dockerfile` of `Grey.ooo/actions-runner` |
 | A consuming project's `mise.toml` and `mise.lock` | The `vale` entry |
 
-Change each pin to the same release. Change the version and the hash together. Get the hash
-from the release's `vale_<version>_checksums.txt` file. The workflows check it with
-`sha256sum -c`, so a wrong hash stops the job.
+This repo's workflows install no Vale. Each job that runs Vale runs in the `php8.5-tools`
+image, so the image pin is the CI pin. Change each pin to the same release. Change the version
+and the hash together. Get the hash from the release's `vale_<version>_checksums.txt` file.
+
+## Workflow jobs: Use the `php8.5-tools` image
+
+A CI job that needs PHP, Vale, alex, Node, ShellCheck, actionlint, or Go runs in
+`ghcr.io/matthewbaggett/act-runner:php8.5-tools`. The job doesn't install these tools. See the
+README of `Grey.ooo/actions-runner` for each tool and its version.
+
+```yaml
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    env:
+      ALEX_ROOT: /opt/alex
+```
+
+| Don't add | Why |
+|---|---|
+| `apt-get install php-cli`, or `shivammathur/setup-php` | The image has PHP 8.5 |
+| A Vale download | The image pins Vale |
+| `actions/setup-node`, or `npm --prefix tools/alex ci` | The image has Node, and alex is at `/opt/alex`. Set `ALEX_ROOT=/opt/alex`. The image doesn't set it |
+| `actions/setup-go` | The image has Go 1.27.1 |
+| A ShellCheck or actionlint download | The image has both |
 
 A new Vale release can find more with the same styles. Before you move a pin, run the old and
 the new version over a few consumers' docs and a few recent issue bodies. Read the new matches.
