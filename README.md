@@ -12,7 +12,7 @@ There are three layers. A project imports only the layers that apply to it:
 
 | Layer | Path | Applies to |
 |---|---|---|
-| Universal | `CLAUDE.md`, `docs/Topics/*.md`, `commands/*.md`, `skills/*/SKILL.md`, `tools/vale/`, `actions/` | Every project, any language |
+| Universal | `CLAUDE.md`, `docs/Topics/*.md`, `commands/*.md`, `skills/*/SKILL.md`, `tools/vale/`, `tools/git/`, `actions/` | Every project, any language |
 | Language | `languages/<lang>/CLAUDE.md` (+ topic docs) | Every project in that language |
 | Framework | `frameworks/<name>/CLAUDE.md` (+ topic docs) | Every project on that framework |
 
@@ -44,6 +44,7 @@ across **two or more repos**. A single project's quirk belongs in that project's
 | `commands/ci-local.md` | `/ci-local`: reproduces the project's CI/CD pipeline locally through `act` (Forgejo Actions semantics, not GitHub's). Generic by design, with the same requirement. |
 | `commands/file-an-issue.md` | `/file-an-issue`: a thin pointer to the `file-an-issue` skill. This project's client resolves typed `/name` invocations in `commands/`, not `skills/`, so the pointer exists. |
 | `tools/vale/` | Enforces the writing standard from [docs/Topics/ASD-STE100.md](docs/Topics/ASD-STE100.md) with [Vale](https://vale.sh). It has `lint-prose-quality.php` and `lint-prose.sh` (both symlink into the project's `bin/`) and `vale.ini` (symlink into the project root as `.vale.ini`). See [Prose-style linting with Vale](#prose-style-linting-with-vale-optional). `lint-prose-quality.php` checks tracked files (`--code` widens it to source-code comments). `lint-prose.sh` checks text with no file yet, such as a draft issue body, a PR body, or a comment. A project symlinks all three and keeps no copy of any of them. `styles/ASD-STE100/` holds the project's own words-to-avoid and no-semicolons rules. `styles/{Microsoft,Readability}/` vendor two unmodified, permissively licensed community packages as extra coverage. Every finding from them blocks the build, the same as `Microsoft.Dashes` (which bans the em dash and the en dash). Read `lint-prose-quality.php`'s own docblock and [Prose-Quality.md](docs/Topics/Prose-Quality.md) for why. Nothing under `styles/` needs copying or symlinking, because `vale.ini` points straight into this submodule. |
+| `tools/git/lint-tree-sync.sh` | Fails when a submodule's checkout isn't the gitlink in the index, or when a tracked symlink dangles. It names the fix for each path. Symlink it into the project's `bin/` and run it from the git hooks and CI. See [Tree-sync check](#tree-sync-check-recommended). Fully generic. Needs only `git`. |
 | `tools/svg/` | `lint-svg.sh` checks that each tracked SVG file is an image a browser can show: well-formed XML, an `<svg>` root in the SVG namespace, and a `viewBox`. Symlink it into the project's `bin/`. `lint-svg.test.sh` is its test table. See [Vector image lint](#vector-image-lint-recommended). |
 | `tools/forgejo/` | `watch-pr.sh` watches a Forgejo pull request until its CI and its merge state both settle. It exits with a code for green, a failed check, a conflict, or a closed pull request. Symlink it into the project's `bin/`. `watch-pr.test.sh` is its test table. See [VCS.md](docs/Topics/VCS.md#watch-it-with-the-script). `notify-on-failure.sh` opens, updates, or closes a workflow's failure issue. `notify-on-failure.test.sh` is its test table. |
 | `actions/` | Composite actions a workflow calls from the submodule path, such as `uses: ./.claude/agent-standards/actions/notify-on-failure`. The checkout needs `submodules: true`. See [Workflow-Failure-Issues.md](docs/Topics/Workflow-Failure-Issues.md). |
@@ -153,6 +154,7 @@ the pipeline itself:
 | No AI-attribution trailers | No commit in the range carries `Co-Authored-By: Claude` or similar | `scripts/check-commit-attribution.sh` |
 | Submodule pins move forward | Any touched gitlink is a descendant of its old commit | `scripts/check-submodule-pin-direction.sh`. This is a no-op here, since agent-standards has no submodules, kept as the reference implementation. |
 | Secret scan | No credential-shaped string in the scanned history | `gitleaks` |
+| Tree in sync | Every tracked symlink resolves. This repo has no submodules, so only the symlink check does anything here | `tools/git/lint-tree-sync.sh` |
 
 **`tools/vale/lint-prose.sh` has two ways in, not one.** A person or a skill runs it by hand
 before posting a PR or issue body or a comment, the same as always.
@@ -509,6 +511,49 @@ cd .claude/skills
 ln -s ../agent-standards/skills/resolve-pr-conflicts resolve-pr-conflicts
 ln -s ../agent-standards/skills/issue-triage issue-triage
 ```
+
+### Tree-sync check (recommended)
+
+`tools/git/lint-tree-sync.sh` fails when the working tree and the index disagree about a
+submodule or a symlink. It does two checks:
+
+| Check | Fails when | Fix it prints |
+|---|---|---|
+| Submodule checkout | A submodule's `HEAD` isn't the gitlink in the index. Or a submodule isn't initialised. Or a gitlink has a merge conflict | `git submodule update --init <path>`, or `git add <path>` for a pin you mean to ship |
+| Tracked symlinks | A tracked symlink points at a path that doesn't exist | The submodule update, when the target is inside a submodule |
+
+A staged pin bump passes. After `git add <path>`, the index and the checkout agree.
+
+Run it at commit time, not only at session start. `hooks/check-wiring.sh` runs once per
+session, and it only looks under `.claude/`. A merge that stages a newer pin for this
+submodule keeps the old checkout. Each link to a file that the new pin added then dangles. The
+first hook step that opens one fails with an error that doesn't name the cause. This happened
+on 2026-09-23 with `bin/lint-prose-quality.php`.
+
+Symlink it into the project's `bin/`:
+
+```bash
+ln -s ../.claude/agent-standards/tools/git/lint-tree-sync.sh bin/lint-tree-sync.sh
+```
+
+**Guard the hook step.** The link to the script is also a link into this submodule. When the
+checkout is older than the commit that added the script, that link dangles too. The hook then
+fails with `No such file or directory`, which names no fix. Make the step look for the script
+first:
+
+```bash
+if [ -e bin/lint-tree-sync.sh ]; then
+    ./bin/lint-tree-sync.sh
+else
+    echo "bin/lint-tree-sync.sh dangles: run 'git submodule update --init .claude/agent-standards'" >&2
+    exit 1
+fi
+```
+
+**In CI**, a job can check out only some submodules. Set `TREE_SYNC_ALLOW_UNINITIALISED=1` in
+that job. Each submodule that isn't initialised then gives a note, not a failure. A checkout
+that differs from its pin still fails. A symlink into a submodule that the job skipped still
+fails too.
 
 ## Updating
 
