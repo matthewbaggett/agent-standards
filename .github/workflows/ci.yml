@@ -60,6 +60,15 @@ jobs:
       - name: Lint the tracked SVG files
         run: ./bin/lint-svg.sh
 
+  prose-baseline:
+    name: Prose lint baseline
+    runs-on: ubuntu-latest
+    # The same image as the Vale job in lint-prose.yml. It has PHP, Vale and git.
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./tools/vale/lint-prose-quality.baseline.test.sh
+
   watch-pr:
     name: Pull request watcher
     runs-on: ubuntu-latest
