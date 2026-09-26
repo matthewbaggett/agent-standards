@@ -1,67 +1,204 @@
 <!--
-  Grey.ooo shared agent-standards — answering + documentation style, Forgejo/tooling ground
-  rules, and the working habits that keep a change from being "done" prematurely.
+  Grey.ooo shared agent-standards. Answering and documentation style, Forgejo and tooling
+  ground rules, and the working habits that keep a change from being "done" prematurely.
   Import from a project's root CLAUDE.md with: @.claude/agent-standards/CLAUDE.md
   Keep anything repo-specific (stack tables, paths, commands) in the importing file, not here.
 -->
 
-> **Forgejo (`git.grey.ooo`) is canonical; GitHub is a read-only mirror.** Always use `tea`
-> for issues/PRs/CI status — never `gh`, not even read-only. See
-> [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints).
-
-> **Prefer `docker run` for one-off tooling over local installs**, and never extend a
+> **Forgejo (`git.grey.ooo`) is canonical. GitHub is a read-only mirror.** Always use `tea`
+> for issues, PRs, and CI status. Never use `gh`, not even to only read. See
+> [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints), the Version Control System (VCS)
+> reference.
+>
+> **Commit and push permission depends on the repo's [working agreement
+> mode](docs/Topics/VCS.md#working-agreement-mode).** Ask-permission mode (the default) asks
+> before every commit and push. PR mode automates them for the task's own PR. Check the
+> consuming repo's `CLAUDE.md` for which mode applies.
+>
+> **This paragraph is about the `agent-standards` repository itself.** It doesn't apply to a
+> project that imports this file. Inside the `agent-standards` repository's own checkout, this
+> repo runs in PR mode for its own commits, pushes, and PR. This doesn't apply when you read
+> this file through a consuming project's `@`-import. An importing project's mode is whatever
+> *its own* `CLAUDE.md` declares. This file carries no mode with it into that context.
+>
+> **Prefer `docker run` for one-off tooling over local installs.** Never extend a
 > project's own `docker-compose.yml` just to get a tool. See [Tooling.md](docs/Topics/Tooling.md).
+>
+> **A hook enforces the VCS rules. Auto mode rules go in user settings only.**
+> [`hooks/vcs-guard.sh`](hooks/vcs-guard.sh) refuses `gh`, a force-push, `--no-verify`, a
+> commit on `main`, and an AI-attribution line, in every permission mode. The auto mode
+> classifier never reads `autoMode` from a repo's `.claude/settings.json`. Put it in
+> `~/.claude/settings.json`, with `"$defaults"` first in each list. See
+> [the auto mode page](docs/Topics/Auto-Mode.md).
+>
+> **Turn on the task-list tool, and check it, from `.claude/settings.json`.** This needs extra
+> submodule wiring, not only the `@` import. See [TaskList.md](docs/Topics/TaskList.md).
 
-## Answering style — clear, concise, short
+## Answering style: Clear, concise, short
 
-Favour the shortest answer that fully addresses the question. Lead with the conclusion, drop
-preamble and filler, and stop once the point is made — no restating the question, no
-summarising what you just did. Prose over bullet-lists of self-evident steps; a direct
-sentence over a paragraph. Depth is fine when the task genuinely needs it, but default to
-brevity and let the user ask for more.
+Favour the shortest answer that fully addresses the question. Lead with the conclusion. Drop
+preamble and filler. Make your point, then stop. Don't restate the question. Don't summarise
+what you just did. Prefer prose over bullet lists of self-evident steps. Prefer a direct
+sentence over a paragraph. Depth is fine when the task genuinely needs it. Otherwise, default
+to brevity, and let the user ask for more.
 
-## Documentation style — compact and information-dense
+## Asking a decision: Offer buttons, with a recap
 
-The same preference applies to the docs themselves (`CLAUDE.md`, `docs/**`): information
-density beats prose volume. Reach for tables and lists wherever facts are enumerable
-(endpoints, env vars, commands, mappings). Cut filler and history that doesn't change what
-the reader does next; keep the *why* only where it prevents a repeat mistake. State exact
-paths, class names, and config values on purpose — keep claims concrete and verifiable, and
-update them when the code moves (see `/audit-docs`).
+A choice is sometimes genuinely the user's to make: which of two approaches, confirming a
+side-effectful or irreversible action, or picking between options. Put that choice as a button
+question (the `AskUserQuestion` control, or whatever the harness offers), rather than burying a
+yes/no in prose. Lead each question with a one-line **recap of the decision**, so the button
+labels aren't the only context. Keep the labels short ("Yes, proceed" / "No, skip").
 
-## Seeing changes through — don't stop at "looks done"
+This rule doesn't lower the bar for *whether* to ask. Where there's an obvious default, take
+it, say so, and move on. Don't manufacture a prompt. The rule changes how you surface a
+legitimate decision, not how many decisions exist. Render exactly the confirmations the safety
+rules already require before an irreversible action this way.
 
-Two habits that catch a change being reported done before it actually is:
+## Showing progress: A task list, not a prose plan
 
-- **Watch CI to completion, not just "PR opened."** Opening a PR is not the finish line — the
-  checks are. A clean local run doesn't guarantee a healthy PR: CI runs against the freshly
-  merged result and can surface integration problems with what's landed on `main` since,
-  environment differences, or checks that don't run locally. After pushing, check the run
-  rather than assuming (`tea pulls <index> --fields state,ci`) and watch it through to green,
-  fixing anything red, before handing the work off. **Reproduce it locally with `/ci-local`
-  first** — the pipeline defined in `.github/workflows/*.yml` runs on Forgejo Actions via
-  `act`, so a local `act` run catches most failures before you ever push, instead of relying
-  on a push-and-watch loop.
-- **Actually run the app.** When a change affects anything runnable, run it and say how to
-  view it (a URL, a command). Don't stop at "tests pass" — tests prove behaviour, but a human
-  wants to see the result. Leave whatever you started running (or say how to start it) rather
-  than asking the user to take your word for it.
+**Multi-step work gets a visible task list.** Open one with the harness's task tool before the
+first edit. Add one row for each step you intend to take. Move a row to in-progress as you
+start it, and to complete as you finish it. Add a row when the work uncovers a step you didn't
+plan.
 
-## Show, don't just tell — screenshots, playthroughs, diagrams
+The user reads the list to see where the work is. A paragraph describing the plan can't do
+that. It goes stale the moment the plan moves, and it never says which step is running *now*.
+
+| | |
+|---|---|
+| **When** | Three steps or more. A single edit doesn't need one |
+| **The list is the plan of record** | Keep it current as the work moves. A finished step still showing pending is worse than no list |
+| **It runs while the work runs** | A summary written at the end isn't a substitute. The point is visibility *during*, not a report after |
+| **Replanning is an edit to the rows** | When the approach changes, change the list. Don't leave the old plan standing and explain the divergence in prose |
+
+This isn't licence to narrate. The list carries the steps, so the prose around it stays as
+short as [Answering style](#answering-style-clear-concise-short) asks. Draw the list as a
+picture when the reader must take in every row at once. See [Showing
+state](#showing-state-a-picture-not-only-words).
+
+This section sets the practice. See [TaskList.md](docs/Topics/TaskList.md) for the
+`.claude/settings.json` wiring that turns the task-list tool on and checks it.
+
+## Editing files: Use the file tools, not a script
+
+**Edit and create files with the harness's own file tools** (`Read`, `Write`, `Edit`). Don't
+shell out to a script that rewrites them: no `python - <<'PY'` doing string replacement,
+no `sed -i`, no `cat > file <<'EOF'` to overwrite something that already exists.
+
+The file tools exist for this. They're better at it in ways that compound:
+
+| | |
+|---|---|
+| **The diff is visible** | An `Edit` shows exactly what changed. A script's edit shows only that a script ran. A reviewer, and the user watching, can't see what it did to the file |
+| **It fails** | `Edit` refuses when the old text isn't found or isn't unique. A `sed -i` pattern that matches nothing exits 0 and changes nothing, with no warning. One that matches twice changes both |
+| **It can't half-finish** | A heredoc that hits a quoting problem can leave a file truncated. Apostrophes, backticks, `$(...)`, and `${}` in the content all bite. The content here is usually prose or code full of them |
+| **The tool enforces read-before-write** | `Edit` requires you to read the file first. That check stops a confident edit to something whose current contents you only assumed |
+
+**Shell work still has its place.** Two cases: files on another host or inside a container (the
+file tools only reach the local filesystem), and generated artefacts that a script owns end to
+end. Say so when that's why. Everything else in the repo you're working in is a file-tool job.
+
+## Documentation style: Plain and dense
+
+Write every Markdown file in ASD-STE100 Simplified Technical English. Use short
+sentences. Put one instruction, or one fact, in each sentence. Use active voice. Use plain,
+consistent words. **Read [Prose-Primer.md](docs/Topics/Prose-Primer.md) before you write.** It's
+the one-page form of the standard. It holds the habits that pass the prose linter, and the
+words it replaces. It also gives the command that checks a draft before you commit it. See
+[ASD-STE100.md](docs/Topics/ASD-STE100.md) for the full rules, a
+word-substitution table, and worked before/after examples.
+
+Still reach for tables and lists wherever facts are enumerable: endpoints, env vars, commands,
+mappings. Information density beats prose volume, and Simplified Technical English agrees: a
+list is easier to scan than a paragraph. Cut filler and history that doesn't change what the
+reader does next. Keep the *why* only where it prevents a repeat mistake. State exact paths,
+class names, and config values on purpose. Keep claims concrete and verifiable, and update
+them when the code moves (see `/audit-docs`).
+
+## Seeing changes through: Don't stop at "looks done"
+
+These habits catch a change reported as done before it actually is:
+
+- **Watch CI to completion, not just "PR opened."** Opening a PR isn't the finish line. The
+  checks are. A clean local run doesn't guarantee a healthy PR. CI runs on the freshly
+  merged result and can surface integration problems with what's landed on `main` since then,
+  environment differences, or checks that don't run locally. After you push, check the run
+  rather than assume it passed (`tea pulls <index> --fields state,ci`), and watch it through to
+  green, fixing anything red, before you hand the work off. **Reproduce it locally with
+  `/ci-local` first.** The pipeline defined in `.github/workflows/*.yml` runs on Forgejo Actions
+  through `act`, so a local `act` run catches most failures before you ever push. That beats
+  relying on a push-and-watch loop.
+- **Green CI isn't the same as mergeable.** Whenever you watch a PR for a check to resolve,
+  watch its merge state at the same time (`tea pulls <index> --fields state,mergeable`, or the
+  PR page for conflicts, required review, or protection status). `main` can move underneath the
+  branch while CI runs, turning a clean run into a conflicted PR. Keep watching both until they
+  hold *at the same time*. If either regresses (new commits on `main` cause a conflict, a
+  reviewer gets requested, CI goes red again), the work isn't done. It's back to in progress.
+- **Keep a link to the CI run in view while you wait.** When you start to wait on CI, give the
+  user the run's web address. Give it again when a push or a re-run starts a new run. Give it
+  again in each status report during a long wait. The user must never scroll far back to find
+  the run. See [VCS.md](docs/Topics/VCS.md#link-the-run-while-you-wait) for how to get the address.
+- **Actually run the app.** When a change affects anything runnable, run it, and say how to
+  view it (an address, a command). Don't stop at "tests pass." Tests prove behaviour, but a
+  human wants to see the result. Leave whatever you started running (or say how to start it),
+  rather than asking the user to take your word for it.
+
+## Show, don't just tell: Screenshots, playthroughs, diagrams
 
 Visual proof beats a description of visual work every time. Reach for these by default, not
 only when asked:
 
-- **Screenshot any visual or UI change** — a new component, a layout tweak, a template edit,
-  a Stimulus/Turbo behaviour change. Before/after for existing UI, one shot per new page/state
-  (empty, filled, error/flash) for new UI. This is a **hard requirement on PR bodies** that
-  touch anything visual — see [VCS.md](docs/Topics/VCS.md#pull-requests) — but don't wait for
-  the PR to show it; share it as soon as the change is verified.
-- **Record a playthrough for anything interaction-heavy** — a multi-step flow, drag-and-drop,
-  an animation, a state machine a single frame can't convey. A short screen recording or GIF
-  beats a string of screenshots the reader has to sequence themselves.
-- **Diagram non-trivial structure** — architecture, a request/data flow, a sequence of
-  services talking to each other, a state machine. If a design would take a paragraph of
-  prose to trace correctly, draw it instead: a Mermaid diagram in a doc/PR body, or an
-  Artifact for something interactive. This applies to explaining existing code just as much
-  as to proposing new structure.
+- **Screenshot any visual or UI change:** a new component, a layout tweak, a template edit, a
+  Stimulus/Turbo behaviour change. Take a before/after pair for existing UI. For new UI, take
+  one shot per new page or state (empty, filled, error/flash). PR bodies that touch anything
+  visual carry a **hard requirement** for this proof. You must attach the evidence **durably**:
+  commit it into the repo with a commit-pinned link, or add a Forgejo PR attachment. Don't just
+  show it in chat. See [VCS.md § Pull requests](docs/Topics/VCS.md#pull-requests) for the full
+  checklist. Don't wait for the PR to show it, though. Share it as soon as you verify the
+  change.
+- **Record a playthrough for anything interaction-heavy:** a multi-step flow, a drag, an
+  animation, a state machine a single frame can't convey. A short screen recording or looping
+  clip beats a string of screenshots the reader has to sequence themselves. Hold it to the same
+  durable-attachment bar as a screenshot, per the same section of VCS.md.
+- **Diagram non-trivial structure:** architecture, a request/data flow, a sequence of services
+  talking to each other, a state machine. If a design would take a paragraph of prose to trace
+  correctly, draw it instead: a Mermaid diagram in a doc/PR body, or an Artifact for something
+  interactive. This applies to explaining existing code just as much as to proposing new
+  structure.
+
+These three rules cover proof of one change. The state of a whole system is a different job.
+See [Showing state](#showing-state-a-picture-not-only-words).
+
+## Showing state: A picture, not only words
+
+**A system with many parts gets a rendered picture.** A reader learns the state of many parts
+faster from a picture than from a paragraph. Render the picture with the harness's visual tool,
+or with whatever the harness offers. Keep the reply short.
+
+This rule is about state. The [earlier rule](#show-dont-just-tell-screenshots-playthroughs-diagrams)
+is about proof. Proof is evidence of one change. State is the condition of a whole system. The
+two rules don't replace each other.
+
+Draw a picture when the content has a shape:
+
+- A list of tasks, with the state of each task and what blocks it.
+- A status sweep across many hosts, stacks, or services.
+- A graph of what depends on what.
+- A value before a change, beside the same value after it.
+
+| | |
+|---|---|
+| **The picture holds the shape. The reply holds the words** | A picture full of paragraphs is a document, not a picture |
+| **Open with the counts that matter** | Count how many items finished. Count how many items stalled |
+| **Let the reader act from the picture** | Make each item start the next step |
+| **Name the date and time of the state** | A picture is a snapshot, not a live view |
+| **Draw the picture again when the state changes** | Don't leave an old picture on screen |
+| **Don't draw a picture for one fact** | One fact is a sentence |
+
+The last two rules come from a real fault. A tracking document said that six build steps were
+not started. The platform had run for days. Nobody saw the drift.
+
+The task list is the state of record. Keep it current first. See [Showing
+progress](#showing-progress-a-task-list-not-a-prose-plan). The picture is how a person reads
+that state.

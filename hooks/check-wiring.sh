@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# SessionStart check: is the agent-standards submodule actually there, and do the symlinks
+# that depend on it resolve? It also reports a project whose .claude/settings.json doesn't
+# register the PreToolUse VCS guard, hooks/vcs-guard.sh.
+#
+# This file is COPIED into each consuming repo as .claude/check-wiring.sh, never symlinked
+# into .claude/agent-standards/hooks/ the way the other hooks are. The failure it detects is
+# "the submodule is empty", and a script living inside the submodule does not exist in that
+# state, so it could never fire. It has to survive the condition it reports on.
+#
+# Canonical copy: agent-standards/hooks/check-wiring.sh. The two are byte-identical, so
+# updating a project is a plain cp. Change the canonical one first.
+#
+# The failure mode is silent and expensive: with the submodule uninitialised, CLAUDE.md's
+# `@.claude/agent-standards/...` imports resolve to nothing and every symlink under
+# .claude/{commands,hooks,skills} dangles. Claude Code reports none of that -- the shared
+# working agreement simply is not in context, and the session proceeds as if it never existed.
+#
+# Submodules are per-worktree. `git submodule update --init` in the main checkout does not
+# populate a worktree created later by `git worktree add`, so this fires most often on a
+# fresh worktree rather than a fresh clone.
+#
+# Register in .claude/settings.json:
+#   {"hooks":{"SessionStart":[{"hooks":[{"type":"command",
+#     "command":"\"$CLAUDE_PROJECT_DIR\"/.claude/check-wiring.sh","timeout":15}]}]}}
+#
+# stdout from a SessionStart hook is injected into the session as context, so anything printed
+# here is what Claude sees. Silent on success. Always exits 0 in that mode -- a wiring check
+# must never be the reason a session fails to start.
+#
+# An uninitialised submodule is self-healing: `git submodule update --init --recursive` is
+# read-only with respect to everything except .claude/agent-standards/ itself, safe to run
+# unconditionally, and idempotent, so this attempts it once before reporting anything. Only a
+# failed recovery (offline, no local object cache, dangling symlink pointing past what the
+# pinned commit contains) surfaces as a warning.
+#
+# `--ci` mode is the exception to "always exits 0": it prints to stderr and exits 1 on any
+# problem, for a consuming project's own pipeline. It also checks the two facts
+# `skills/self-check` otherwise verifies by hand -- the CLAUDE.md import line and a documented
+# quality gate -- since both are plain greps, not judgement calls, and CI should not have to
+# wait for someone to run `/self-check` or start a fresh session to catch that kind of drift.
+# A consuming project's CI checks out the submodule itself (checkout's own `submodules: true`
+# already fails the job if that step fails), so `--ci` runs the canonical copy under
+# .claude/agent-standards/hooks/ directly -- no project-local copy needed for this mode, only
+# for the SessionStart hook's own bootstrapping problem (see above).
+#
+#   .claude/agent-standards/hooks/check-wiring.sh --ci
+set -uo pipefail
+
+ci=0
+[ "${1:-}" = "--ci" ] && ci=1
+
+root="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+cd "$root" 2>/dev/null || exit 0
+
+[ -f .gitmodules ] && grep -q 'agent-standards' .gitmodules 2>/dev/null || exit 0
+
+if [ ! -f .claude/agent-standards/CLAUDE.md ]; then
+    git submodule update --init --recursive -- .claude/agent-standards >/dev/null 2>&1
+fi
+
+problems=""
+
+if [ ! -f .claude/agent-standards/CLAUDE.md ]; then
+    problems="the submodule is not checked out (.claude/agent-standards/ is empty) -- automatic recovery via 'git submodule update --init --recursive' failed"
+else
+    broken=""
+    for link in .claude/commands/* .claude/hooks/* .claude/skills/*; do
+        [ -e "$link" ] && continue          # resolves fine
+        [ -L "$link" ] || continue          # a real missing glob, not a dangling link
+        broken="$broken ${link}"
+    done
+    [ -n "$broken" ] && problems="these symlinks dangle:$broken"
+
+    if [ "$ci" -eq 1 ] && [ -f CLAUDE.md ]; then
+        if ! grep -qF '@.claude/agent-standards/CLAUDE.md' CLAUDE.md; then
+            problems="${problems:+$problems; }root CLAUDE.md is missing the '@.claude/agent-standards/CLAUDE.md' import"
+        fi
+        if ! grep -qiE 'quality gate|docs/Topics/(Testing|CI)\.md' CLAUDE.md; then
+            problems="${problems:+$problems; }root CLAUDE.md has no 'Quality gate' table or docs/Topics/Testing.md|CI.md link"
+        fi
+    fi
+fi
+
+# The VCS guard (hooks/vcs-guard.sh) only runs when .claude/settings.json registers it. Without
+# it, the VCS and language rules live in prose alone. This is a separate finding from a broken
+# submodule: the working agreement still loads, so it gets its own, shorter warning below.
+unguarded=""
+if ! grep -qF 'vcs-guard.sh' .claude/settings.json 2>/dev/null; then
+    unguarded=".claude/settings.json doesn't register the PreToolUse hook .claude/hooks/vcs-guard.sh"
+fi
+
+if [ "$ci" -eq 1 ]; then
+    [ -n "$unguarded" ] && problems="${problems:+$problems; }$unguarded"
+    [ -z "$problems" ] && exit 0
+    echo "agent-standards wiring check failed: $problems" >&2
+    exit 1
+fi
+
+if [ -n "$unguarded" ]; then
+    cat <<EOF
+WARNING: $unguarded.
+No hook enforces the VCS rules (no gh, no force-push, no --no-verify, no commit on main, no AI
+attribution, ASD-STE100 commit messages). Tell the user. The fix is in
+.claude/agent-standards/README.md, section "Version control guard hook".
+EOF
+fi
+
+[ -z "$problems" ] && exit 0
+
+cat <<EOF
+WARNING -- the agent-standards wiring in this repo is broken and could not self-heal: $problems
+
+The shared working agreement (answering style, VCS rules, slash commands, skills) is NOT
+loaded in this session, and nothing else will tell you that. Automatic recovery via
+'git submodule update --init --recursive' was already attempted and did not fix it -- likely
+no network/no local object cache for a missing submodule, or, if the submodule is populated
+and a symlink still dangles, the link points at something the pinned commit does not contain
+(bump the pin, or repoint a typo'd link at a path that exists under .claude/agent-standards/).
+
+Diagnose and fix by hand, then confirm .claude/agent-standards/CLAUDE.md exists and re-read
+this repo's CLAUDE.md.
+EOF
+exit 0

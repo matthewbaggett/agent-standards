@@ -1,0 +1,289 @@
+// The ward round, each bead in detail (ROUND.md). Render with ../render.sh.
+// Dashed boxes are questions. Green acts. Yellow waits on a named event. Red finds nothing.
+digraph round_beads_detail {
+  graph [bgcolor="#0f172a", rankdir=TB, pad=0.4, nodesep=0.45, ranksep=0.38, newrank=true,
+         fontname="Helvetica", fontcolor="#f1f5f9", labelloc=t,
+         label=<<b><font point-size="20">The ward round, each bead in detail</font></b><br/><font point-size="12" color="#94a3b8">/triage-loop ROUND.md. Dashed boxes are questions. </font><font point-size="12" color="#86efac">Green acts. </font><font point-size="12" color="#fde68a">Yellow waits on a named event. </font><font point-size="12" color="#fca5a5">Red finds nothing.</font><br/><font point-size="12" color="#94a3b8">Each "no" on the left spine walks on to the next bead.</font><br/> >];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=13,
+         fillcolor="#1e293b", color="#94a3b8", fontcolor="#e2e8f0", penwidth=1.6, margin="0.28,0.12"];
+  edge  [color="#94a3b8", fontname="Helvetica", fontsize=11, fontcolor="#cbd5e1", penwidth=1.4, arrowsize=0.8];
+
+  // ---- Beads 0 to 3: read the ward -------------------------------------------------
+  subgraph cluster_read {
+    label=<<b>Beads 0 to 3: read the ward</b>>; style="rounded,dashed"; color="#818cf8"; fontcolor="#c7d2fe";
+    fontname="Helvetica"; fontsize=13; margin=14;
+    b0  [label=<<b>0  Re-read ROUND.md</b>>];
+    b1  [style="rounded,filled,dashed", label=<<b>1  A finish signal since the last round?</b><br/><font point-size="11" color="#cbd5e1">handover, final result, task-ended notice</font>>];
+    b1a [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>Close the obs row</b><br/><font point-size="11" color="#86efac">the bed is free now</font>>];
+    b2  [label=<<b>2  Board and recount</b><br/><font point-size="11" color="#cbd5e1">/ward-status, re-title each bed whose PR opened</font>>];
+    b3  [style="rounded,filled,dashed", label=<<b>3  An idle stack safe to reap,</b><br/><b>or a session ready to archive?</b>>];
+    b3a [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>Reap it, or offer to archive</b><br/><font point-size="11" color="#86efac">the user confirms each archive</font>>];
+    { rank=same; b1; b1a; }
+    { rank=same; b3; b3a; }
+  }
+  b0 -> b1;
+  b1 -> b1a [label="  yes"];
+  b1 -> b2  [label="  no"];
+  b1a -> b2;
+  b2 -> b3;
+  b3 -> b3a [label="  yes"];
+
+  // ---- Bead 4: admission ------------------------------------------------------------
+  subgraph cluster_admit {
+    label=<<b>Bead 4: admission</b>>; style="rounded,dashed"; color="#818cf8"; fontcolor="#c7d2fe";
+    fontname="Helvetica"; fontsize=13; margin=14;
+    a1 [style="rounded,filled,dashed", label=<<b>4  A bed free?</b><br/><font point-size="11" color="#cbd5e1">Phase 2. A CI-wait bed counts free.</font>>];
+    a1n [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
+         label=<<b>Waiting</b><br/><font point-size="11" color="#fde68a">name the ceiling that binds</font>>];
+    a2 [style="rounded,filled,dashed", label=<<b>A patient fit for admission?</b><br/><font point-size="11" color="#cbd5e1">not blocked, not needs-scoping, not claimed</font>>];
+    a2n [fillcolor="#2e1414", color="#f87171", fontcolor="#fecaca",
+         label=<<b>Nothing</b><br/><font point-size="11" color="#fca5a5">say which of the three reasons</font>>];
+    a3 [style="rounded,filled,dashed", label=<<b>Territory overlaps a Treating bed?</b>>];
+    a3y [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
+         label=<<b>Waiting room</b><br/><font point-size="11" color="#fde68a">next in line</font>>];
+    a4 [style="rounded,filled,dashed", label=<<b>Its own abandoned branch exists?</b><br/><font point-size="11" color="#cbd5e1">git branch -a, git worktree list, git log --grep</font>>];
+    a4y [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>Finish that work</b><br/><font point-size="11" color="#86efac">if it's right and not merged elsewhere</font>>];
+    a5 [style="rounded,filled,dashed", label=<<b>Mode?</b>>];
+    a5c [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>Admission card</b><br/><font point-size="11" color="#86efac">spawn_task, the nurse titles the bed</font>>];
+    a5w [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>Background worker</b><br/><font point-size="11" color="#86efac">obs row first, then Agent</font>>];
+    { rank=same; a1; a1n; }
+    { rank=same; a2; a2n; }
+    { rank=same; a3; a3y; }
+    { rank=same; a4; a4y; }
+    { rank=same; a5c; a5w; }
+  }
+  b3 -> a1 [label="  no"];
+  b3a -> a1;
+  a1 -> a1n [label="  no"];
+  a1 -> a2  [label="  yes"];
+  a2 -> a2n [label="  no"];
+  a2 -> a3  [label="  yes"];
+  a3 -> a3y [label="  yes"];
+  a3 -> a4  [label="  no"];
+  a4 -> a4y [label="  yes"];
+  a4 -> a5  [label="  no"];
+  a5 -> a5c [label="  attended"];
+  a5 -> a5w [label="  auto"];
+  a5c -> a1 [style=dashed, label="  next patient", constraint=false];
+  a5w -> a1 [style=dashed, constraint=false];
+  a3y -> a1 [style=dashed, constraint=false];
+  a4y -> a1 [style=dashed, constraint=false];
+
+  // ---- Bead 5: CI fails on main -------------------------------------------------------
+  subgraph cluster_main {
+    label=<<b>Bead 5: CI fails on main</b>>; style="rounded,dashed"; color="#fbbf24"; fontcolor="#fde68a";
+    fontname="Helvetica"; fontsize=13; margin=14;
+    m1 [style="rounded,filled,dashed", label=<<b>5  A job red on main?</b><br/><font point-size="11" color="#cbd5e1">the newest finished row per job</font>>];
+    m2 [style="rounded,filled,dashed", label=<<b>An open PR or a live claim</b><br/><b>already works it?</b>>];
+    m2y [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
+         label=<<b>Waiting</b><br/><font point-size="11" color="#fde68a">on that PR</font>>];
+    m3 [label=<<b>Read one failing log</b>>];
+    m4 [style="rounded,filled,dashed", label=<<b>The cause?</b>>];
+    m4r [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>Regression</b><br/><font point-size="11" color="#86efac">one fix PR on main, admitted first,</font><br/><font point-size="11" color="#86efac">Prioritize its run</font>>];
+    m4f [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>Flaky</b><br/><font point-size="11" color="#86efac">find or file one issue for the job</font>>];
+    m4i [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>Runner fault</b><br/><font point-size="11" color="#86efac">log line 1 gives the uuid,</font><br/><font point-size="11" color="#86efac">/admin/actions/runners gives the name</font>>];
+    { rank=same; m2; m2y; }
+    { rank=same; m4r; m4f; m4i; }
+  }
+  a1n -> m1;
+  a2n -> m1;
+  a3y -> m1 [style=invis];
+  a4y -> m1 [style=invis];
+  a5c -> m1 [style=invis];
+  m1 -> m2  [label="  yes"];
+  m2 -> m2y [label="  yes"];
+  m2 -> m3  [label="  no"];
+  m3 -> m4;
+  m4 -> m4r [label="  regression"];
+  m4 -> m4f [label="  flaky"];
+  m4 -> m4i [label="  infra"];
+
+  // ---- Bead 6: a shared cause ---------------------------------------------------------
+  subgraph cluster_shared {
+    label=<<b>Bead 6: a shared cause</b>>; style="rounded,dashed"; color="#fbbf24"; fontcolor="#fde68a";
+    fontname="Helvetica"; fontsize=13; margin=14;
+    s1 [style="rounded,filled,dashed", label=<<b>6  The same job, or the same runner,</b><br/><b>fails unrelated PRs?</b>>];
+    s3 [style="rounded,filled,dashed", label=<<b>An open issue for it?</b>>];
+    s3y [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>Update it</b><br/><font point-size="11" color="#86efac">run links, runner name and uuid</font>>];
+    s3n [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>File one issue</b><br/><font point-size="11" color="#86efac">run links, runner name and uuid</font>>];
+    s5 [style="rounded,filled,dashed", label=<<b>Does every re-run fail the same way,</b><br/><b>on any runner?</b><br/><font point-size="11" color="#cbd5e1">for example, each disk is full</font>>];
+    s4 [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
+        label=<<b>Hold the re-runs</b><br/><font point-size="11" color="#fde68a">the PRs wait on that issue</font>>];
+    s6 [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+        label=<<b>Keep re-running, one job at a time</b><br/><font point-size="11" color="#86efac">bead 8. A re-run usually lands on another runner.</font><br/><font point-size="11" color="#86efac">The runner stays. That's the user's call.</font>>];
+    { rank=same; s3y; s3n; }
+    { rank=same; s4; s6; }
+  }
+  m1 -> s1  [label="  no"];
+  m2y -> s1;
+  m4r -> s1;
+  m4f -> s1;
+  m4i -> s1;
+  s1 -> s3 [label="  yes"];
+  s3 -> s3y [label="  yes"];
+  s3 -> s3n [label="  no"];
+  s3y -> s5;
+  s3n -> s5;
+  s5 -> s4 [label="  yes"];
+  s5 -> s6 [label="  no: one runner"];
+
+  // ---- Bead 7: a sick PR with no live claim -------------------------------------------
+  subgraph cluster_sick {
+    label=<<b>Bead 7: a sick PR with no live claim</b>>; style="rounded,dashed"; color="#fbbf24"; fontcolor="#fde68a";
+    fontname="Helvetica"; fontsize=13; margin=14;
+    k1 [style="rounded,filled,dashed", label=<<b>7  A PR conflicted, or red from its own diff?</b><br/><font point-size="11" color="#cbd5e1">git merge-tree, the statuses API, one log</font>>];
+    k2 [style="rounded,filled,dashed", label=<<b>A live claim on it?</b><br/><font point-size="11" color="#cbd5e1">label, claim line, git worktree list</font>>];
+    k2y [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
+         label=<<b>Waiting</b><br/><font point-size="11" color="#fde68a">it's someone else's</font>>];
+    k3 [style="rounded,filled,dashed", label=<<b>A standing PR-queue bed?</b><br/><font point-size="11" color="#cbd5e1">a /pr-patrol loop, for example</font>>];
+    k3y [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0", label=<<b>Hand the PR to it</b>>];
+    k4 [style="rounded,filled,dashed", label=<<b>A bed free?</b>>];
+    k4n [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
+         label=<<b>First in the waiting room</b><br/><font point-size="11" color="#fde68a">ahead of every new issue, named in the report</font>>];
+    k5 [style="rounded,filled,dashed", label=<<b>Conflict or red diff?</b>>];
+    k5c [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>Admit with /resolve-pr-conflicts</b><br/><font point-size="11" color="#86efac">card or worker</font>>];
+    k5r [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>Admit with /babysit-ci</b><br/><font point-size="11" color="#86efac">card or worker</font>>];
+    { rank=same; k2; k2y; }
+    { rank=same; k3; k3y; }
+    { rank=same; k4; k4n; }
+    { rank=same; k5c; k5r; }
+  }
+  s1 -> k1 [label="  no"];
+  s4 -> k1;
+  s6 -> k1;
+  k1 -> k2  [label="  yes"];
+  k2 -> k2y [label="  yes"];
+  k2 -> k3  [label="  no"];
+  k3 -> k3y [label="  yes"];
+  k3 -> k4  [label="  no"];
+  k4 -> k4n [label="  no"];
+  k4 -> k5  [label="  yes"];
+  k5 -> k5c [label="  conflict"];
+  k5 -> k5r [label="  red diff"];
+
+  // ---- Bead 8: infra re-runs ----------------------------------------------------------
+  subgraph cluster_infra {
+    label=<<b>Bead 8: red, or stuck, only from infra</b>>; style="rounded,dashed"; color="#fbbf24"; fontcolor="#fde68a";
+    fontname="Helvetica"; fontsize=13; margin=14;
+    i1 [style="rounded,filled,dashed", label=<<b>8  A job red only from infra, or stuck for</b><br/><b>10 min in checkout or "Merge the base branch"?</b><br/><font point-size="11" color="#cbd5e1">full disk, fetch that stopped responding, runner crash</font>>];
+    i2 [style="rounded,filled,dashed", label=<<b>Does bead 6 hold its re-runs?</b>>];
+    i2n [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
+         label=<<b>Waiting</b><br/><font point-size="11" color="#fde68a">on the fault issue</font>>];
+    i0 [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+        label=<<b>Cancel a stuck run</b>>];
+    i3 [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+        label=<<b>Re-run one job</b><br/><font point-size="11" color="#86efac">/babysit-ci's re-run steps. If the job icon</font><br/><font point-size="11" color="#86efac">starts nothing, use "Re-run all jobs".</font>>];
+    i4 [style="rounded,filled,dashed", label=<<b>It started on a healthy runner,</b><br/><b>and more jobs wait?</b>>];
+    { rank=same; i2; i2n; }
+  }
+  k1 -> i1 [label="  no"];
+  k2y -> i1;
+  k3y -> i1;
+  k4n -> i1;
+  k5c -> i1;
+  k5r -> i1;
+  i1 -> i2  [label="  yes"];
+  i2 -> i2n [label="  yes"];
+  i2 -> i0  [label="  no"];
+  i0 -> i3;
+  i3 -> i4;
+  i4 -> i3  [label="  yes", constraint=false];
+
+  // ---- Bead 9: an idle bed ------------------------------------------------------------
+  subgraph cluster_idle {
+    label=<<b>Bead 9: an idle bed</b>>; style="rounded,dashed"; color="#fbbf24"; fontcolor="#fde68a";
+    fontname="Helvetica"; fontsize=13; margin=14;
+    d1 [style="rounded,filled,dashed", label=<<b>9  A bed with a red PR or an open question,</b><br/><b>silent for 60 minutes?</b>>];
+    d2 [style="rounded,filled,dashed", label=<<b>Mode?</b>>];
+    d2c [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>send_message a status request</b><br/><font point-size="11" color="#86efac">state, PR, what blocks it</font>>];
+    d2w [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>SendMessage a status request</b><br/><font point-size="11" color="#86efac">state, PR, what blocks it</font>>];
+    { rank=same; d2c; d2w; }
+  }
+  i1 -> d1  [label="  no"];
+  i2n -> d1;
+  i4 -> d1  [label="  no"];
+  d1 -> d2  [label="  yes"];
+  d2 -> d2c [label="  attended"];
+  d2 -> d2w [label="  auto"];
+
+  // ---- Bead 10: an orphan claim -------------------------------------------------------
+  subgraph cluster_orphan {
+    label=<<b>Bead 10: an orphan claim</b>>; style="rounded,dashed"; color="#fbbf24"; fontcolor="#fde68a";
+    fontname="Helvetica"; fontsize=13; margin=14;
+    o1 [style="rounded,filled,dashed", label=<<b>10  A claim whose session closed,</b><br/><b>or a bed with no live session?</b>>];
+    o2 [label=<<b>Run the liveness check</b><br/><font point-size="11" color="#cbd5e1">VCS.md: the transcript, then the pid</font>>];
+    o3 [style="rounded,filled,dashed", label=<<b>The session is alive?</b>>];
+    o3y [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a", label=<<b>Leave the claim</b>>];
+    o3n [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>Release it</b><br/><font point-size="11" color="#86efac">drop the label, delete the claim line,</font><br/><font point-size="11" color="#86efac">say so on the issue</font>>];
+    { rank=same; o3y; o3n; }
+  }
+  d1 -> o1  [label="  no"];
+  d2c -> o1;
+  d2w -> o1;
+  o1 -> o2  [label="  yes"];
+  o2 -> o3;
+  o3 -> o3y [label="  yes"];
+  o3 -> o3n [label="  no"];
+
+  // ---- Bead 11 and the end of the walk ------------------------------------------------
+  subgraph cluster_human {
+    label=<<b>Bead 11: waiting on a human</b>>; style="rounded,dashed"; color="#fbbf24"; fontcolor="#fde68a";
+    fontname="Helvetica"; fontsize=13; margin=14;
+    h1 [style="rounded,filled,dashed", label=<<b>11  A PR green, mergeable,</b><br/><b>and with no open question?</b>>];
+    h1y [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
+         label=<<b>List it in the report</b><br/><font point-size="11" color="#fde68a">once per round, waiting on a human</font>>];
+    { rank=same; h1; h1y; }
+  }
+  o1 -> h1  [label="  no"];
+  o3y -> h1;
+  o3n -> h1;
+  h1 -> h1y [label="  yes"];
+
+  acted [style="rounded,filled,dashed", fillcolor="#1e293b", color="#e2e8f0", fontcolor="#f1f5f9",
+         label=<<b>Did any bead act in this walk?</b><br/><font point-size="11" color="#cbd5e1">an item acted on earlier this round now waits</font>>];
+  h1 -> acted  [label="  no"];
+  h1y -> acted;
+  b1 -> acted  [dir=back, tailport=w, headport=w, label="  yes: walk again from bead 1  "];
+
+  subgraph cluster_timer {
+    label=<<b>Bead 12: the timer</b>>; style="rounded,dashed"; color="#4ade80"; fontcolor="#bbf7d0";
+    fontname="Helvetica"; fontsize=13; margin=14;
+    t1 [style="rounded,filled,dashed", label=<<b>12  Does any bead wait on a machine event?</b><br/><font point-size="11" color="#cbd5e1">a CI run, a runner fix</font>>];
+    t1y [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>Keep the base interval</b><br/><font point-size="11" color="#86efac">30 minutes</font>>];
+    t1n [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
+         label=<<b>Back off one step</b><br/><font point-size="11" color="#fde68a">30 min, 1 h, 2 h, then 4 h at most.</font><br/><font point-size="11" color="#fde68a">Never stop the loop.</font>>];
+    rep [label=<<b>Print the report</b><br/><font point-size="11" color="#cbd5e1">the beads, and the PRs waiting on a human</font>>];
+    tm  [style="rounded,filled,dashed", label=<<b>Before the turn ends: a timer runs?</b><br/><font point-size="11" color="#cbd5e1">CronList shows the job, or ScheduleWakeup was called</font>>];
+    tmn [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>Start it again</b><br/><font point-size="11" color="#86efac">/loop 30m /triage-loop</font>>];
+    end [label=<<b>End the turn</b><br/><font point-size="11" color="#cbd5e1">only the user, in chat, stops the loop</font>>];
+    { rank=same; t1y; t1n; }
+    { rank=same; tm; tmn; }
+  }
+  acted -> t1 [label="  no"];
+  t1 -> t1y  [label="  yes"];
+  t1 -> t1n  [label="  no: only nothing, or a human"];
+  t1y -> rep;
+  t1n -> rep;
+  rep -> tm;
+  tm -> tmn  [label="  no"];
+  tm -> end  [label="  yes"];
+  tmn -> end;
+  b0 -> end  [dir=back, tailport=e, headport=e, style=dashed, label="  next tick, or a handover  "];
+}

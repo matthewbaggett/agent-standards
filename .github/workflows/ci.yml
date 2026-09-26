@@ -1,0 +1,164 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  vale-ste100:
+    name: ASD-STE100 (Vale)
+    uses: ./.github/workflows/lint-prose.yml
+    with:
+      mode: full
+
+  markdownlint:
+    name: Markdown structure
+    runs-on: ubuntu-latest
+    # The image has Node. It has markdownlint-cli, not markdownlint-cli2, and this repo's
+    # config is for cli2, so npx still gets cli2.
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx --yes markdownlint-cli2
+
+  shell-lint:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck --version
+      - name: Lint each tracked shell script
+        run: git ls-files -z 'hooks/*.sh' 'scripts/*.sh' 'tools/*.sh' 'languages/*.sh' | xargs -0 shellcheck
+
+  vcs-guard:
+    name: VCS guard test table
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The table's prose rows need Vale. Same release as lint-prose.yml's default.
+      - name: Install Vale
+        run: |
+          curl -sSfL "https://github.com/errata-ai/vale/releases/download/v3.21.0/vale_3.21.0_Linux_64-bit.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin vale
+      - run: hooks/vcs-guard.test.sh
+
+  actionlint:
+    name: actionlint
+    runs-on: ubuntu-latest
+    # The image has actionlint and shellcheck. actionlint uses shellcheck to lint `run:` blocks.
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    steps:
+      - uses: actions/checkout@v4
+      - run: actionlint -version
+      - run: actionlint -color
+
+  frontmatter:
+    name: Skill/command frontmatter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/check-frontmatter.sh
+
+  svg:
+    name: SVG files are valid images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the SVG lint
+        run: ./tools/svg/lint-svg.test.sh
+      - name: Lint the tracked SVG files
+        run: ./bin/lint-svg.sh
+
+  prose-baseline:
+    name: Prose lint baseline
+    runs-on: ubuntu-latest
+    # The same image as the Vale job in lint-prose.yml. It has PHP, Vale and git.
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./tools/vale/lint-prose-quality.baseline.test.sh
+
+  watch-pr:
+    name: Pull request watcher
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The watcher needs `git merge-tree --write-tree`, from git 2.38.
+      - run: git --version && jq --version
+      - run: ./tools/forgejo/watch-pr.test.sh
+
+  notify-on-failure:
+    name: Failure issue reporter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash --version | head -n1 && jq --version
+      - run: ./tools/forgejo/notify-on-failure.test.sh
+
+  doc-paths:
+    name: Doc link targets resolve
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/check-doc-paths.sh
+
+  tree-sync:
+    name: Tree in sync
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./tools/git/lint-tree-sync.sh
+
+  commit-attribution:
+    name: No AI-attribution trailers
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Fetch main
+        run: git fetch --no-tags --prune origin +refs/heads/main:refs/remotes/origin/main
+      - run: ./scripts/check-commit-attribution.sh origin/main HEAD
+
+  submodule-pin-direction:
+    name: Submodule pins move forward
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+      - name: Fetch main
+        run: git fetch --no-tags --prune origin +refs/heads/main:refs/remotes/origin/main
+      - run: ./scripts/check-submodule-pin-direction.sh origin/main HEAD
+
+  secrets-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    # Run the gitleaks binary in the job. A nested `docker run -v "$PWD:/repo"` mounts a
+    # path from the host daemon, not the job's checkout, so gitleaks saw no repository.
+    env:
+      GITLEAKS_VERSION: 8.30.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks
+        run: |
+          case "$(uname -m)" in
+            x86_64) arch=x64 ;;
+            aarch64 | arm64) arch=arm64 ;;
+            *) echo "No gitleaks build for $(uname -m)"; exit 1 ;;
+          esac
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_${arch}.tar.gz"
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "${base}/${tarball}"
+          curl -fsSLO "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " ${tarball}\$" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "$tarball" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - run: ./scripts/check-secrets.sh

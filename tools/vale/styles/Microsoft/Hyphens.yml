@@ -1,0 +1,19 @@
+extends: existence
+message: "'%s' doesn't need a hyphen."
+link: https://learn.microsoft.com/en-us/style-guide/punctuation/dashes-hyphens/hyphens
+level: warning
+ignorecase: false
+nonword: true
+action:
+  name: edit
+  params:
+    - regex
+    - "-"
+    - " "
+tokens:
+  - '\b[^\s-]+ly-\w+\b'
+# ... with the exception of these. weekly-qc is this project's own addition (see
+# tools/vale/vale.ini's comment): a skill's `name:` frontmatter value, a machine identifier,
+# not the adverb-hyphen construction this rule exists to catch.
+exceptions:
+  - weekly-qc
