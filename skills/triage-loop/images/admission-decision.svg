@@ -1,84 +1,127 @@
-<svg viewBox="0 0 780 640" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
-  <defs>
-    <marker id="arrow3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#94a3b8"/>
-    </marker>
-  </defs>
-  <style>
-    .box-title { font-size: 14.5px; font-weight: 600; }
-    .decision-title { font-size: 14px; font-weight: 600; }
-    .edge { fill: none; stroke: #94a3b8; stroke-width: 2; marker-end: url(#arrow3); }
-    .edge-label { font-size: 12px; font-weight: 700; fill: #cbd5e1; }
-    .edge-label-bg { fill: #0f172a; }
-    .diagram-title { font-size: 22px; font-weight: 700; fill: #f1f5f9; }
-    .diagram-sub { font-size: 13px; fill: #94a3b8; }
-  </style>
-
-  <rect x="0" y="0" width="780" height="640" fill="#0f172a"/>
-  <text x="390" y="34" text-anchor="middle" class="diagram-title">Admission decision</text>
-  <text x="390" y="54" text-anchor="middle" class="diagram-sub">/triage-loop Phase 3–4 — per candidate patient, in wave order</text>
-
-  <!-- start -->
-  <rect x="70" y="80" width="300" height="44" rx="22" fill="#1e293b" stroke="#94a3b8" stroke-width="2"/>
-  <text x="220" y="107" text-anchor="middle" class="box-title" fill="#e2e8f0">Candidate patient (wave order)</text>
-
-  <!-- decision A -->
-  <rect x="70" y="164" width="300" height="70" rx="10" fill="#1e293b" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5,4"/>
-  <text x="220" y="193" text-anchor="middle" class="decision-title" fill="#e2e8f0">blocked, needs-scoping, or</text>
-  <text x="220" y="211" text-anchor="middle" class="decision-title" fill="#e2e8f0">already claimed elsewhere?</text>
-
-  <!-- decision B -->
-  <rect x="70" y="284" width="300" height="70" rx="10" fill="#1e293b" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5,4"/>
-  <text x="220" y="313" text-anchor="middle" class="decision-title" fill="#e2e8f0">territory overlaps a bed</text>
-  <text x="220" y="331" text-anchor="middle" class="decision-title" fill="#e2e8f0">already Treating?</text>
-
-  <!-- decision C -->
-  <rect x="70" y="404" width="300" height="70" rx="10" fill="#1e293b" stroke="#94a3b8" stroke-width="2" stroke-dasharray="5,4"/>
-  <text x="220" y="433" text-anchor="middle" class="decision-title" fill="#e2e8f0">a bed free? (Treating-only</text>
-  <text x="220" y="451" text-anchor="middle" class="decision-title" fill="#e2e8f0">count, Phase 2)</text>
-
-  <!-- Admit terminal -->
-  <rect x="70" y="524" width="300" height="60" rx="12" fill="#0f2e1e" stroke="#4ade80" stroke-width="2"/>
-  <text x="220" y="550" text-anchor="middle" class="box-title" fill="#bbf7d0">Admit</text>
-  <text x="220" y="568" text-anchor="middle" class="box-sub" fill="#86efac" font-size="12">claim + branch + hand to a worker → Treating</text>
-
-  <!-- Not fit terminal -->
-  <rect x="500" y="169" width="230" height="60" rx="12" fill="#2e1414" stroke="#f87171" stroke-width="2"/>
-  <text x="615" y="195" text-anchor="middle" class="box-title" fill="#fecaca">Not fit for admission</text>
-  <text x="615" y="213" text-anchor="middle" class="box-sub" fill="#fca5a5" font-size="12">stays on the tracker as-is</text>
-
-  <!-- Waiting room terminal -->
-  <rect x="500" y="289" width="230" height="60" rx="12" fill="#26210f" stroke="#fbbf24" stroke-width="2"/>
-  <text x="615" y="315" text-anchor="middle" class="box-title" fill="#fde68a">Waiting room</text>
-  <text x="615" y="333" text-anchor="middle" class="box-sub" fill="#fcd34d" font-size="12">next in line, re-checked each round</text>
-
-  <!-- main flow arrows -->
-  <path class="edge" d="M220,124 L220,162"/>
-  <path class="edge" d="M220,234 L220,282"/>
-  <path class="edge" d="M220,354 L220,402"/>
-  <path class="edge" d="M220,474 L220,522"/>
-
-  <rect class="edge-label-bg" x="200" y="242" width="30" height="16"/>
-  <text x="215" y="254" text-anchor="middle" class="edge-label">no</text>
-  <rect class="edge-label-bg" x="200" y="362" width="30" height="16"/>
-  <text x="215" y="374" text-anchor="middle" class="edge-label">no</text>
-  <rect class="edge-label-bg" x="200" y="482" width="30" height="16"/>
-  <text x="215" y="494" text-anchor="middle" class="edge-label">yes</text>
-
-  <!-- A -> Not fit (yes) -->
-  <path class="edge" d="M370,199 L498,199"/>
-  <rect class="edge-label-bg" x="405" y="184" width="30" height="16"/>
-  <text x="420" y="196" text-anchor="middle" class="edge-label">yes</text>
-
-  <!-- B -> Waiting room (yes) -->
-  <path class="edge" d="M370,319 L498,319"/>
-  <rect class="edge-label-bg" x="405" y="304" width="30" height="16"/>
-  <text x="420" y="316" text-anchor="middle" class="edge-label">yes</text>
-
-  <!-- C -> Waiting room (no), routed up and right -->
-  <path class="edge" d="M370,439 L440,439 L440,319 L498,319"/>
-  <rect class="edge-label-bg" x="380" y="431" width="30" height="16"/>
-  <text x="395" y="443" text-anchor="middle" class="edge-label">no</text>
-
-  <text x="20" y="612" class="diagram-sub" font-size="12">"Bed free" counts Treating beds only — a CI-wait bed is free to admit over (see the bed-lifecycle diagram).</text>
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+ "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- Generated by graphviz version 16.1.0 (20260904.0139)
+ -->
+<!-- Title: admit Pages: 1 -->
+<svg width="719pt" height="498pt"
+ viewBox="0.00 0.00 719.00 498.00" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
+<g id="graph0" class="graph" transform="scale(1 1) rotate(0) translate(28.8 469.2)">
+<title>admit</title>
+<polygon fill="#0f172a" stroke="none" points="-28.8,28.8 -28.8,-469.2 689.74,-469.2 689.74,28.8 -28.8,28.8"/>
+<text xml:space="preserve" text-anchor="start" x="237.1" y="-418.4" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="20.00" fill="#f1f5f9">Admission decision</text>
+<text xml:space="preserve" text-anchor="start" x="131.35" y="-406" font-family="Helvetica,sans-Serif" font-size="12.00" fill="#94a3b8">/triage&#45;loop Phases 3 and 4. One candidate patient at a time, in wave order.</text>
+<text xml:space="preserve" text-anchor="start" x="328.6" y="-392.1" font-family="Helvetica,sans-Serif" font-size="14.00" fill="#f1f5f9"> </text>
+<!-- candidate -->
+<g id="node1" class="node">
+<title>candidate</title>
+<path fill="#1e293b" stroke="#94a3b8" stroke-width="1.6" d="M315.82,-386.4C315.82,-386.4 162.25,-386.4 162.25,-386.4 156.25,-386.4 150.25,-380.4 150.25,-374.4 150.25,-374.4 150.25,-357.12 150.25,-357.12 150.25,-351.12 156.25,-345.12 162.25,-345.12 162.25,-345.12 315.82,-345.12 315.82,-345.12 321.82,-345.12 327.82,-351.12 327.82,-357.12 327.82,-357.12 327.82,-374.4 327.82,-374.4 327.82,-380.4 321.82,-386.4 315.82,-386.4"/>
+<text xml:space="preserve" text-anchor="start" x="182.41" y="-366.41" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#e2e8f0">Candidate patient</text>
+<text xml:space="preserve" text-anchor="start" x="170.41" y="-355.31" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1">the next group in wave order</text>
+</g>
+<!-- fit -->
+<g id="node2" class="node">
+<title>fit</title>
+<path fill="#1e293b" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5,2" d="M325.94,-312.12C325.94,-312.12 152.12,-312.12 152.12,-312.12 146.12,-312.12 140.12,-306.12 140.12,-300.12 140.12,-300.12 140.12,-280.84 140.12,-280.84 140.12,-274.84 146.12,-268.84 152.12,-268.84 152.12,-268.84 325.94,-268.84 325.94,-268.84 331.94,-268.84 337.94,-274.84 337.94,-280.84 337.94,-280.84 337.94,-300.12 337.94,-300.12 337.94,-306.12 331.94,-312.12 325.94,-312.12"/>
+<text xml:space="preserve" text-anchor="start" x="160.28" y="-292.13" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#e2e8f0">blocked, needs&#45;scoping,</text>
+<text xml:space="preserve" text-anchor="start" x="167.41" y="-279.13" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#e2e8f0">or claimed elsewhere?</text>
+</g>
+<!-- candidate&#45;&gt;fit -->
+<g id="edge1" class="edge">
+<title>candidate&#45;&gt;fit</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M239.03,-344.35C239.03,-337.67 239.03,-330.09 239.03,-322.8"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="241.84,-322.92 239.04,-314.92 236.24,-322.92 241.84,-322.92"/>
+</g>
+<!-- overlap -->
+<g id="node3" class="node">
+<title>overlap</title>
+<path fill="#1e293b" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5,2" d="M188.07,-224.84C188.07,-224.84 12,-224.84 12,-224.84 6,-224.84 0,-218.84 0,-212.84 0,-212.84 0,-193.56 0,-193.56 0,-187.56 6,-181.56 12,-181.56 12,-181.56 188.07,-181.56 188.07,-181.56 194.07,-181.56 200.07,-187.56 200.07,-193.56 200.07,-193.56 200.07,-212.84 200.07,-212.84 200.07,-218.84 194.07,-224.84 188.07,-224.84"/>
+<text xml:space="preserve" text-anchor="start" x="20.16" y="-204.85" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#e2e8f0">Does its territory overlap</text>
+<text xml:space="preserve" text-anchor="start" x="28.78" y="-191.85" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#e2e8f0">a bed that is Treating?</text>
+</g>
+<!-- fit&#45;&gt;overlap -->
+<g id="edge3" class="edge">
+<title>fit&#45;&gt;overlap</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M204.32,-268.18C185.83,-256.83 162.91,-242.77 143.27,-230.73"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="144.88,-228.43 136.6,-226.63 141.95,-233.2 144.88,-228.43"/>
+<text xml:space="preserve" text-anchor="middle" x="186.86" y="-242.39" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;no</text>
+</g>
+<!-- unfit -->
+<g id="node5" class="node">
+<title>unfit</title>
+<path fill="#2e1414" stroke="#f87171" stroke-width="1.6" d="M637.44,-311.12C637.44,-311.12 490.62,-311.12 490.62,-311.12 484.62,-311.12 478.62,-305.12 478.62,-299.12 478.62,-299.12 478.62,-281.84 478.62,-281.84 478.62,-275.84 484.62,-269.84 490.62,-269.84 490.62,-269.84 637.44,-269.84 637.44,-269.84 643.44,-269.84 649.44,-275.84 649.44,-281.84 649.44,-281.84 649.44,-299.12 649.44,-299.12 649.44,-305.12 643.44,-311.12 637.44,-311.12"/>
+<text xml:space="preserve" text-anchor="start" x="498.78" y="-291.13" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#fecaca">Not fit for admission</text>
+<text xml:space="preserve" text-anchor="start" x="500.66" y="-280.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#fca5a5">stays on the tracker as it is</text>
+</g>
+<!-- fit&#45;&gt;unfit -->
+<g id="edge2" class="edge">
+<title>fit&#45;&gt;unfit</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M338.31,-290.48C379.53,-290.48 427.17,-290.48 468.04,-290.48"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="467.88,-293.28 475.88,-290.48 467.88,-287.68 467.88,-293.28"/>
+<text xml:space="preserve" text-anchor="middle" x="408.28" y="-295.03" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;yes</text>
+</g>
+<!-- free -->
+<g id="node4" class="node">
+<title>free</title>
+<path fill="#1e293b" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5,2" d="M333.19,-137.56C333.19,-137.56 148.87,-137.56 148.87,-137.56 142.87,-137.56 136.87,-131.56 136.87,-125.56 136.87,-125.56 136.87,-108.28 136.87,-108.28 136.87,-102.28 142.87,-96.28 148.87,-96.28 148.87,-96.28 333.19,-96.28 333.19,-96.28 339.19,-96.28 345.19,-102.28 345.19,-108.28 345.19,-108.28 345.19,-125.56 345.19,-125.56 345.19,-131.56 339.19,-137.56 333.19,-137.56"/>
+<text xml:space="preserve" text-anchor="start" x="204.66" y="-117.57" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#e2e8f0">A bed free?</text>
+<text xml:space="preserve" text-anchor="start" x="157.03" y="-106.47" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1">count Treating beds only (Phase 2)</text>
+</g>
+<!-- overlap&#45;&gt;free -->
+<g id="edge6" class="edge">
+<title>overlap&#45;&gt;free</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M135.62,-180.93C154.66,-169.55 178.26,-155.45 198.29,-143.47"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="199.68,-145.9 205.11,-139.4 196.8,-141.1 199.68,-145.9"/>
+<text xml:space="preserve" text-anchor="middle" x="187.98" y="-155.11" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;no</text>
+</g>
+<!-- waiting -->
+<g id="node7" class="node">
+<title>waiting</title>
+<path fill="#2a230a" stroke="#facc15" stroke-width="1.6" d="M468.07,-223.84C468.07,-223.84 298,-223.84 298,-223.84 292,-223.84 286,-217.84 286,-211.84 286,-211.84 286,-194.56 286,-194.56 286,-188.56 292,-182.56 298,-182.56 298,-182.56 468.07,-182.56 468.07,-182.56 474.07,-182.56 480.07,-188.56 480.07,-194.56 480.07,-194.56 480.07,-211.84 480.07,-211.84 480.07,-217.84 474.07,-223.84 468.07,-223.84"/>
+<text xml:space="preserve" text-anchor="start" x="341.03" y="-203.85" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#fef08a">Waiting room</text>
+<text xml:space="preserve" text-anchor="start" x="306.16" y="-192.75" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#fde68a">next in line, checked each round</text>
+</g>
+<!-- overlap&#45;&gt;waiting -->
+<g id="edge5" class="edge">
+<title>overlap&#45;&gt;waiting</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M200.61,-203.2C224.9,-203.2 250.96,-203.2 275.56,-203.2"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="275.52,-206 283.52,-203.2 275.52,-200.4 275.52,-206"/>
+<text xml:space="preserve" text-anchor="middle" x="243.03" y="-207.75" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;yes</text>
+</g>
+<!-- free&#45;&gt;waiting -->
+<g id="edge7" class="edge">
+<title>free&#45;&gt;waiting</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M275.09,-138.13C294.57,-149.7 319.19,-164.31 340,-176.66"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="338.53,-179.04 346.84,-180.72 341.39,-174.23 338.53,-179.04"/>
+<text xml:space="preserve" text-anchor="middle" x="329.54" y="-155.11" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;no</text>
+</g>
+<!-- admitted -->
+<g id="node8" class="node">
+<title>admitted</title>
+<path fill="#0f2e1e" stroke="#4ade80" stroke-width="1.6" d="M356.82,-52.28C356.82,-52.28 125.25,-52.28 125.25,-52.28 119.25,-52.28 113.25,-46.28 113.25,-40.28 113.25,-40.28 113.25,-12 113.25,-12 113.25,-6 119.25,0 125.25,0 125.25,0 356.82,0 356.82,0 362.82,0 368.82,-6 368.82,-12 368.82,-12 368.82,-40.28 368.82,-40.28 368.82,-46.28 362.82,-52.28 356.82,-52.28"/>
+<text xml:space="preserve" text-anchor="start" x="222.28" y="-32.29" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#bbf7d0">Admit</text>
+<text xml:space="preserve" text-anchor="start" x="133.41" y="-21.19" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#86efac">name the branch, hand the notes to a worker</text>
+<text xml:space="preserve" text-anchor="start" x="179.53" y="-10.19" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#86efac">the worker claims on start</text>
+</g>
+<!-- free&#45;&gt;admitted -->
+<g id="edge8" class="edge">
+<title>free&#45;&gt;admitted</title>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M241.03,-95.77C241.03,-86.06 241.03,-74.11 241.03,-62.92"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="243.84,-63.06 241.04,-55.06 238.24,-63.06 243.84,-63.06"/>
+<text xml:space="preserve" text-anchor="middle" x="252.28" y="-69.83" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;yes</text>
+</g>
+<!-- consult -->
+<g id="node6" class="node">
+<title>consult</title>
+<path fill="#332008" stroke="#fb923c" stroke-width="1.6" stroke-dasharray="5,2" d="M648.94,-223.84C648.94,-223.84 535.12,-223.84 535.12,-223.84 529.12,-223.84 523.12,-217.84 523.12,-211.84 523.12,-211.84 523.12,-194.56 523.12,-194.56 523.12,-188.56 529.12,-182.56 535.12,-182.56 535.12,-182.56 648.94,-182.56 648.94,-182.56 654.94,-182.56 660.94,-188.56 660.94,-194.56 660.94,-194.56 660.94,-211.84 660.94,-211.84 660.94,-217.84 654.94,-223.84 648.94,-223.84"/>
+<text xml:space="preserve" text-anchor="start" x="551.16" y="-203.85" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#fed7aa">Consult chip</text>
+<text xml:space="preserve" text-anchor="start" x="543.28" y="-192.75" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#fdba74">if a decision blocks it</text>
+</g>
+<!-- unfit&#45;&gt;consult -->
+<g id="edge4" class="edge">
+<title>unfit&#45;&gt;consult</title>
+<path fill="none" stroke="#fb923c" stroke-width="1.4" stroke-dasharray="5,2" d="M570.67,-269.27C574.13,-258.73 578.43,-245.62 582.27,-233.95"/>
+<polygon fill="#fb923c" stroke="#fb923c" stroke-width="1.4" points="584.85,-235.05 584.69,-226.57 579.53,-233.3 584.85,-235.05"/>
+</g>
+</g>
 </svg>

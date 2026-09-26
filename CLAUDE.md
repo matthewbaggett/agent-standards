@@ -94,7 +94,7 @@ end. Say so when that's why. Everything else in the repo you're working in is a 
 
 ## Documentation style: Plain and dense
 
-Write `CLAUDE.md` and `docs/**` in ASD-STE100 Simplified Technical English. Use short
+Write every Markdown file in ASD-STE100 Simplified Technical English. Use short
 sentences. Put one instruction, or one fact, in each sentence. Use active voice. Use plain,
 consistent words. **Read [Prose-Primer.md](docs/Topics/Prose-Primer.md) before you write.** It's
 the one-page form of the standard. It holds the habits that pass the prose linter, and the
@@ -111,7 +111,7 @@ them when the code moves (see `/audit-docs`).
 
 ## Seeing changes through: Don't stop at "looks done"
 
-Two habits catch a change reported as done before it actually is:
+These habits catch a change reported as done before it actually is:
 
 - **Watch CI to completion, not just "PR opened."** Opening a PR isn't the finish line. The
   checks are. A clean local run doesn't guarantee a healthy PR. CI runs on the freshly
@@ -128,6 +128,10 @@ Two habits catch a change reported as done before it actually is:
   branch while CI runs, turning a clean run into a conflicted PR. Keep watching both until they
   hold *at the same time*. If either regresses (new commits on `main` cause a conflict, a
   reviewer gets requested, CI goes red again), the work isn't done. It's back to in progress.
+- **Keep a link to the CI run in view while you wait.** When you start to wait on CI, give the
+  user the run's web address. Give it again when a push or a re-run starts a new run. Give it
+  again in each status report during a long wait. The user must never scroll far back to find
+  the run. See [VCS.md](docs/Topics/VCS.md#link-the-run-while-you-wait) for how to get the address.
 - **Actually run the app.** When a change affects anything runnable, run it, and say how to
   view it (an address, a command). Don't stop at "tests pass." Tests prove behaviour, but a
   human wants to see the result. Leave whatever you started running (or say how to start it),

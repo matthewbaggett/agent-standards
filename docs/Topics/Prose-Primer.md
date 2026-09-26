@@ -8,7 +8,7 @@ The checks are strict. Every finding blocks the build. There's no advisory tier,
 for old text. A draft that reads like ordinary model output fails on the first run. Most of the
 fixes are small. Make them while you write, not after CI marks the branch red.
 
-**In scope:** `CLAUDE.md`, `README.md`, `docs/**`, `skills/*/SKILL.md`, `commands/*.md`, and
+**In scope:** every Markdown file (`**/*.md`), and
 tracker prose (an issue body, a PR body, a comment). See
 [ASD-STE100.md](ASD-STE100.md#scope) for the full scope.
 
@@ -105,6 +105,10 @@ becomes a tracked file, so no other mode reaches it.
 ```bash
 npm --prefix tools/alex ci
 ```
+
+To use alex from a different directory, set `ALEX_ROOT` to the directory that holds its
+`node_modules/`. The `php8.5-tools` runner image holds alex at `/opt/alex`. A job in that
+image sets `ALEX_ROOT=/opt/alex` and needs no install.
 
 The script skips the inclusive-language check, with a note, when that install is absent. CI
 always runs it. A local run that skips it can still fail in CI.
