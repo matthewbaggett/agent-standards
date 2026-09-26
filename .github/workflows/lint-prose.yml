@@ -47,6 +47,15 @@ on:
         required: false
         type: string
         default: ""
+      baseline:
+        description: >-
+          Full mode only. A repo-relative path to a baseline file that
+          `lint-prose-quality.php --write-baseline` wrote. Findings it lists don't block, so a
+          repo can run the whole-tree check before its old prose is clean. Empty (the default)
+          blocks on every finding.
+        required: false
+        type: string
+        default: ""
 
 jobs:
   lint-prose:
@@ -85,4 +94,11 @@ jobs:
           fi
       - name: Lint every doc and source-code comment (whole-tree, noisy)
         if: inputs.mode == 'full'
-        run: php bin/lint-prose-quality.php --all --code --annotate
+        env:
+          BASELINE: ${{ inputs.baseline }}
+        run: |
+          if [ -n "$BASELINE" ]; then
+            php bin/lint-prose-quality.php --all --code --annotate --baseline "$BASELINE"
+          else
+            php bin/lint-prose-quality.php --all --code --annotate
+          fi
