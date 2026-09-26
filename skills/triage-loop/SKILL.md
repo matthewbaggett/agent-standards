@@ -87,6 +87,7 @@ literal everywhere in this file.
 | **Obs chart** | The harness task list. One task per bed, `activeForm` carrying that bed's latest heartbeat. |
 | **Heartbeat** | A background worker's five-word synopsis of what it's doing right now |
 | **Handover** | The worker's report back to this triage nurse when it finishes |
+| **Consult** | A `spawn_task` chip that runs `/ask-me-questions` on the questions that block patients. It treats nobody and takes no bed. It updates the issues, then tells the nurse. See *The consult chip*. |
 | **Ready to archive** | A treating session's own statement that it has nothing left to do or to say. The bed is empty. Only the session's window is still open. |
 | **Ward board** | The board (`/issue-triage`, *The board*): build, work, progress |
 | **Waiting room** | Patients assessed but not admitted: no free bed, or cross-contamination |
@@ -114,6 +115,10 @@ patients end up cross-contaminating the same files.
       and opening a PR all belong to the worker treating the patient, never to the triage nurse.
 - [ ] **The nurse opens no claim or ledger row.** Each worker claims and times its own
       indexes. A ward assessment sweeps many indexes and treats none of them.
+- [ ] **The nurse doesn't ask the questions that block patients.** They go to a consult chip.
+      The user's selection of that chip is the only test that the user is available.
+- [ ] **Edit a diagram's `.dot` source in `images/src/`, never its `.svg` file.** Then run
+      `images/render.sh`. Graphviz sizes each box to fit its text.
 - [ ] **Measure the bed count. Don't assume it.** Run `/ward-cleanup` first, every pass,
       before trusting Phase 2's arithmetic.
 - [ ] **Admit together only patients whose treatment can't touch the same files.** The
@@ -150,8 +155,9 @@ matches. Both fields are in every listing, so the worker needs nothing else.
 comments, and open PRs with mergeability. Verify each claim by reading the code. Order into
 waves. Group the issues that belong together. Apply milestones and labels. Write back what you
 learned. Every rule there applies as written. Trust a current chart instead of rewriting it.
-Stamp new comments with their commit. Use `-L` to add, and never to replace. Ask the dialog
-rather than guessing.
+Stamp new comments with their commit. Use `-L` to add, and never to replace. Don't guess.
+**One rule changes: the nurse doesn't open the dialog itself.** It banks each question that
+the code can't settle, and puts the banked questions in the consult chip (next section).
 
 Three outputs of that pass are this skill's inputs. No admission is possible without them.
 
@@ -170,19 +176,96 @@ Phase 5 already asked the four `needs-scoping` questions that most change the ap
 the rest under `## What is *not* established`. A ward has more reason to clear that backlog than
 a single-lane pass does. Every answer can make a whole extra patient fit for admission, not just
 move the one group the round already started. If `needs-scoping` or an open question is the
-reason
-fewer patients are admissible than there are beds, run `/ask-me-questions needs-scoping`
-(`.claude/skills/ask-me-questions/SKILL.md`) before giving up on this pass. If invoking it
-mid-phase isn't practical, approximate it inline. Ask the same popup questions through
-`AskUserQuestion`, write them back into the issue the way that skill does, and remove
-`needs-scoping` once answered. Then re-run this phase's grouping over what just got answered.
+reason fewer patients are admissible than there are beds, **offer a consult chip** (next
+section). Don't ask the questions from inside the round.
 
 **Stop here and say so if nobody is admissible even after that.** A tracker whose every open
 issue is `blocked`, or still `needs-scoping` with nobody able to answer right now, has no ward
 round in it. Admitting over it would spend real worktrees on re-reading. That's a result.
-Report it.
+Report it, and say that the consult chip waits for the user.
+
+### The consult chip: Blocking questions get their own thread
+
+**The nurse doesn't ask. It sends the questions to a consult, and keeps working.** An
+`AskUserQuestion` popup inside a timed round stops the round until somebody answers it. When
+nobody is at the keyboard, the loop stalls. When the round runs unattended, the popup can't
+open at all. A consult chip removes both faults. It waits at the nurses' station and does
+nothing until the user selects it.
+
+**The selection is the test that the user is available.** The nurse can't see whether the user
+is present. It doesn't need to. A user who selects the chip is present, and has time for
+questions. A chip that nobody selects costs nothing, and the round goes on without it. This is
+true in both modes. In `auto` mode, the chip is the one part of the ward that waits for a person.
+
+**Offer a consult on each round that has blocking questions.** A question blocks when its
+answer can make a patient fit for admission. Harvest these from Phase 1:
+
+| Source | Blocks |
+|---|---|
+| A `needs-scoping` issue in an ordered group | The whole group |
+| A bullet under `## What is *not* established` that the group's plan depends on | The group, or one of its presenting complaints |
+| A `blocked` issue whose comment names a decision, not an external wait | That issue, and each group that needs it |
+| A hand-back that states a question (Phase 5) | That patient's re-admission |
+
+**Keep one consult at a time.** Use this table on each round:
+
+| State of the last consult | What the nurse does |
+|---|---|
+| None, and blocking questions exist | Spawn a consult chip |
+| A chip waits unselected, with the same questions | Leave it. Don't offer it again. |
+| A chip waits unselected, and the questions changed | `spawn_task` the new chip first, then `dismiss_task` the old one. Never the reverse. |
+| The user selected it, and no report came back yet | Leave it. The questions are with the user now. Don't spawn a second consult on the same questions. |
+| It reported back | Act on the report (Phase 5). Spawn a new chip only for questions it didn't answer. |
+| No blocking questions remain | `dismiss_task` a chip that still waits |
+
+**A consult takes no bed.** It writes to the tracker only. It starts no dev stack and runs no
+gate. Don't count it in Phase 2, and don't put it on the obs chart.
+
+The chip's fields:
+
+| Field | Content |
+|---|---|
+| `title` | Imperative, 60 characters or fewer, naming what the answers unblock: `Answer 5 questions that block 3 patients` |
+| `tldr` | One or two plain sentences on what the session will ask, and what the answers let the ward start. No paths, no indexes. |
+| `prompt` | Self-contained, because the session runs with none of this conversation. It carries the items below. |
+
+The consult's `prompt` carries these:
+
+- **The repo, and the instruction to run `/ask-me-questions`** on these questions only.
+- **Each question, with its source and what it blocks.** Give the issue as a full web address.
+  Name the patient it blocks. The consult then skips that skill's Phase 1 harvest for them.
+- **The rules of that skill that apply here.** It writes to the tracker only: no commit, no
+  push, no branch. It asks through `AskUserQuestion` popups, never in prose. It writes each
+  answer back into the issue body, and removes `needs-scoping` or `blocked` when the answer
+  clears it. It lints each body in ASD-STE100 style before it reaches `tea`.
+- **The handover address, as the nurse's worktree path** (Phase 1 says why).
+- **The report, after the consult updates the issues, and never before.** The consult runs
+  `list_sessions`, picks the entry whose `cwd` is the nurse's worktree, and sends it one message
+  with `mcp__ccd_session_mgmt__send_message`. The message names the updated issues and nothing
+  more:
+
+  ```text
+  Consult done. Updated issues: <URL>, <URL>.
+  Now fit for admission: <URL>.
+  Still open: <URL> (<one line on why>).
+  ```
+
+  Send links and states only, never the answers themselves. The nurse reads the tracker. A
+  second copy of a decision in a chat message goes stale when the issue changes. If the consult
+  can't resolve the address, it falls back to the most recently active session that runs this
+  skill, and says in the message that it fell back.
+- **Hand forward the questions it didn't reach, to the nurse, not to a new chip.** The
+  `/ask-me-questions` Phase 6 chip would start a second consult that the nurse can't see. Put
+  those questions under *Still open* in the report. The nurse offers the next consult.
+
+**No `spawn_task` tool this session?** Then approximate the consult inline, but only in a
+round that the user started by hand and watches. Ask through `AskUserQuestion`, write the
+answers back the way `/ask-me-questions` Phase 5 does, and re-run this phase's grouping. A timed
+round never asks inline. It reports the blocking questions and goes on.
 
 ## Phase 2: Count the beds
+
+![Phase 2: Count the beds](images/count-beds.svg)
 
 **Measure the bed count. Never assume it.** It's the smallest of three ceilings. Two of them are
 about the ward, and one is about the patients. In practice, the patients bind first.
@@ -556,8 +639,8 @@ subagent has none of them. It gets `SendMessage` instead:
   separate message to send, and no session to archive. A worker that finishes exits for good, and
   the harness cleans up its isolation worktree if it left the tree unchanged.
 - **Ask nobody.** A background worker has no user in front of it. A decision it can't make alone
-  is a hand-back with the question stated, not a stall. The nurse puts it to the user on the next
-  round.
+  is a hand-back with the question stated, not a stall. The nurse puts it in the next consult
+  chip (Phase 1, *The consult chip*).
 - **Never end a turn with nothing watching.** A worker that ends its turn saying it will wait and
   report back, with no live watcher, hasn't paused. It has stopped. Observed directly across one
   ward round: three separate background workers did exactly this despite the notes telling them
@@ -682,6 +765,8 @@ Three rules keep the chart honest:
 
 ## Phase 5: The ward round
 
+![Phase 5: The ward round](images/ward-round-steps.svg)
+
 The name is the point: one pass fills the ward, and the ward empties as PRs land. Each round runs
 Phases 1 to 4 again on a tracker that has moved.
 
@@ -692,8 +777,9 @@ a misconfigured loop, not a thorough one.
 
 **A handover is a trigger, not just a For Your Information (FYI) note, and so is the harness's
 own "background task has ended" notification.** Several signals arrive from the beds. The first
-thing to read off any of them is whether a bed just became free. Only one kind doesn't mean that:
-a heartbeat.
+thing to read off any of them is whether a bed just became free. Three kinds don't mean that: a
+heartbeat, a consult's report, and a new-issue message. The last two are still triggers, because
+each one can make a waiting patient fit for admission.
 
 | Signal | What it means | What to do |
 |---|---|---|
@@ -702,6 +788,7 @@ a heartbeat.
 | A handover that says **ready to archive** | That session has nothing left to do *or to say*. It passed all four tests in Phase 4. | The bed is free now, not once the PR merges. Run the steps below, and see *Archiving a finished session*. |
 | A background worker's **heartbeat** (`SendMessage`) | That bed's state changed. It isn't finished. | Record it on the obs chart and carry on. See *The obs chart*. **Don't run the steps below.** No bed has freed up, and a re-count per heartbeat makes a ward round every thirty seconds. |
 | A background worker's **final result** | The bed's work has ended: landed, blocked, or handed back | Close its obs row (`completed` only if the PR is open), then run the steps below |
+| A **consult's report** (`Consult done. Updated issues: …`) | The user answered questions, and the named issues changed. No bed freed. The answers can make a waiting patient fit for admission. | Re-read each named issue. Re-run Phase 1's grouping for those issues only, and trust every other chart. Then run the steps below. Offer a new consult only for the questions under *Still open*. |
 | A **new-issue message** from `/file-an-issue` | Somebody filed an issue, maybe in this repo | Check the repo first. See *A new-issue message*. Run the steps below only if the repo is this ward's |
 
 **Don't just acknowledge a finishing signal and stop. Run the steps below before ending your
@@ -786,6 +873,9 @@ Per round:
 5. **Top up to the new figure.** Compare it with *cards still waiting unselected*, and *beds
    still `in_progress` on the obs chart*, **excluding CI-wait ones**. Skip that, and each round
    admits the same patient again under a new id.
+5a. **Keep the consult current.** If blocking questions hold patients in the waiting room, apply
+    Phase 1's one-consult table: spawn, leave, or supersede the chip. Hand-backs from this round
+    add their questions to it.
 6. **Stop when there's nobody to admit**, and say which: no patient left the ward can isolate, no
    bed free, or no open patient fit for admission. Those are three different problems with three
    different fixes, and "no cards this time" tells the user none of them.
@@ -888,7 +978,8 @@ repo itself, for example). "It has been quiet for a while" is never one of the t
 | Read the whole ward's obs at once | `TaskList` |
 | Find a bed's session by title, branch or PR | `mcp__ccd_session_mgmt__list_sessions` |
 | Discharge a session that said it's ready | `mcp__ccd_session_mgmt__archive_session`, after the user agrees. Use `"self"` from the treating session. |
-| Make a `needs-scoping` backlog fit for admission | `/ask-me-questions needs-scoping` |
+| Make a `needs-scoping` backlog fit for admission | A consult chip: `mcp__ccd_session__spawn_task`. It runs `/ask-me-questions`. |
+| A consult: tell the nurse which issues changed | The same as a handover. Send the updated issue links. |
 
 ## Output
 
@@ -907,6 +998,7 @@ arithmetic, not the answer). Then:
 4. **The ward.** What's running, what's reapable, which sessions have declared themselves ready
    to archive, and whether a leaked-network ceiling is in play.
 5. **Not fit for admission.** `blocked`, `needs-scoping`, or claimed elsewhere, with the counts.
+   Say whether a consult chip waits for these, and how many questions it carries.
 6. **Next round.** What has to change before another round would admit anybody new.
 
 Every index, PR, branch, run and path is a link (`/issue-triage`, *Link everything you name*).
