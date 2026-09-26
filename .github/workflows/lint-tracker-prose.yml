@@ -36,12 +36,16 @@ name: Lint tracker prose
 # webhook yet — watch the first real run (`tea pulls <index> --fields ci`, or this workflow's
 # own runs) rather than assuming it fires exactly like GitHub's.
 #
+# Each linted text gets at most one flag comment. scripts/tracker-prose-flag.sh finds it by a
+# hidden marker line that names the target (the PR body, or one comment by id). A new failure
+# edits that flag in place. A pass deletes it. Before this, each failed run posted a new flag,
+# and PR #131 collected 87 of them from body edits.
+#
 # This workflow's own flag comment is itself an `issue_comment`, so it re-triggers this same
-# workflow. Without the "Skip self-authored comments" step below, a flag comment that itself
-# failed the check (this happened live on PR #95 — the old template text used "does not"
-# instead of "doesn't") would flag itself, forever. That step compares the comment author
-# against the login the posting token itself resolves to, so it needs no hardcoded bot
-# username and keeps working if the token is ever swapped for a different account.
+# workflow. Without the "Skip flag comments" step below, a flag comment that itself failed the
+# check (this happened live on PR #95) would flag itself, forever. That step skips any comment
+# that holds the marker. An earlier version skipped the posting token's own login instead. That
+# token belongs to a person, so it skipped every comment that person wrote.
 #
 # Branch protection on main requires this check. Two rules follow from that:
 #
@@ -50,8 +54,8 @@ name: Lint tracker prose
 #   it" step doesn't lint the event payload. It reads the current body from the API. It reads
 #   the body again after the lint. If the body changed, it lints the new text. The last run to
 #   finish then always reports on the current text.
-# - Each new commit needs its own status, so `synchronize` starts a run too. A `synchronize` run
-#   doesn't post a flag comment. The body didn't change, so the first run already flagged it.
+# - Each new commit needs its own status, so `synchronize` starts a run too. The body didn't
+#   change, so the flag script finds the same findings and leaves the flag as it is.
 on:
   pull_request_target:
     types: [opened, edited, reopened, synchronize]
@@ -87,30 +91,26 @@ jobs:
           comment_id=$(jq -r '.comment.id // empty' "$EVENT_PATH")
           if [ -n "$comment_id" ]; then
             body_url="$api/issues/comments/$comment_id"
+            target="comment-$comment_id"
           else
             body_url="$api/pulls/$issue_number"
+            target="pr"
           fi
           {
             echo "has_body=true"
             echo "issue_number=$issue_number"
             echo "body_url=$body_url"
+            echo "target=$target"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Skip self-authored comments
+      - name: Skip flag comments
         id: identity
         if: steps.extract.outputs.has_body == 'true' && github.event_name == 'issue_comment'
         env:
-          FORGEJO_TOKEN: ${{ secrets.GREYOOO_WRITE_PAT }}
-          COMMENT_AUTHOR: ${{ github.event.comment.user.login }}
+          EVENT_PATH: ${{ github.event_path }}
         run: |
-          if [ -z "${FORGEJO_TOKEN:-}" ]; then
-            echo "is_self=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          bot_login=$(curl -sS -H "Authorization: token ${FORGEJO_TOKEN}" \
-            "${{ github.server_url }}/api/v1/user" | jq -r '.login // empty')
-          if [ -n "$bot_login" ] && [ "$bot_login" = "$COMMENT_AUTHOR" ]; then
-            echo "lint-tracker-prose: comment author '$COMMENT_AUTHOR' matches the flag-posting identity — skipping, so this workflow doesn't lint its own flag comments"
+          if jq -e '.comment.body | contains("<!-- lint-tracker-prose:")' "$EVENT_PATH" > /dev/null; then
+            echo "lint-tracker-prose: this is a flag comment from this workflow. Skipping it."
             echo "is_self=true" >> "$GITHUB_OUTPUT"
           else
             echo "is_self=false" >> "$GITHUB_OUTPUT"
@@ -150,30 +150,39 @@ jobs:
             echo "attribution_blocking=$([ "$attribution_status" = "1" ] && echo true || echo false)"
           } >> "$GITHUB_OUTPUT"
 
+      # Posts, edits, or deletes the one flag comment for this text. See the header comment.
       - name: Flag violations on the PR/comment
-        if: >-
-          github.event.action != 'synchronize' &&
-          (steps.lint.outputs.blocking == 'true' || steps.lint.outputs.attribution_blocking == 'true')
+        if: steps.lint.outcome == 'success'
         env:
           FORGEJO_TOKEN: ${{ secrets.GREYOOO_WRITE_PAT }}
+          API_URL: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}
           ISSUE_NUMBER: ${{ steps.extract.outputs.issue_number }}
+          TARGET: ${{ steps.extract.outputs.target }}
+          BLOCKING: ${{ steps.lint.outputs.blocking }}
+          ATTRIBUTION_BLOCKING: ${{ steps.lint.outputs.attribution_blocking }}
         run: |
           if [ -z "${FORGEJO_TOKEN:-}" ]; then
-            echo "lint-tracker-prose: GREYOOO_WRITE_PAT is not set — found violations (see the" >&2
-            echo "'Lint it' step above) but cannot post a flag comment." >&2
+            echo "lint-tracker-prose: GREYOOO_WRITE_PAT is not set. The 'Lint it' step above" >&2
+            echo "shows the result, but this step can't post or clear a flag comment." >&2
+            exit 0
+          fi
+
+          if [ "$BLOCKING" != "true" ] && [ "$ATTRIBUTION_BLOCKING" != "true" ]; then
+            ./scripts/tracker-prose-flag.sh clear "$TARGET"
             exit 0
           fi
 
           {
-            if [ "${{ steps.lint.outputs.blocking }}" = "true" ]; then
-              echo 'This text doesn'"'"'t pass the [ASD-STE100](docs/Topics/ASD-STE100.md) check this repo runs on tracker prose:'
+            if [ "$BLOCKING" = "true" ]; then
+              # A relative link in a comment resolves under /pulls/, so the link is absolute.
+              echo "This text doesn't pass the [ASD-STE100](${{ github.server_url }}/${{ github.repository }}/src/branch/main/docs/Topics/ASD-STE100.md) check this repo runs on tracker prose:"
               echo
               echo '```'
               cat /tmp/lint-out.txt
               echo '```'
               echo
             fi
-            if [ "${{ steps.lint.outputs.attribution_blocking }}" = "true" ]; then
+            if [ "$ATTRIBUTION_BLOCKING" = "true" ]; then
               echo 'This text has an AI-attribution trailer. The repo bans that:'
               echo
               echo '```'
@@ -181,17 +190,10 @@ jobs:
               echo '```'
             fi
           } > /tmp/flag-body.md
-          body=$(jq -Rs . < /tmp/flag-body.md)
-          http_code=$(curl -sS -o /tmp/comment-response.json -w '%{http_code}' -X POST \
-            "${{ github.server_url }}/api/v1/repos/${{ github.repository }}/issues/${ISSUE_NUMBER}/comments" \
-            -H "Authorization: token ${FORGEJO_TOKEN}" \
-            -H "Content-Type: application/json" \
-            -d "{\"body\": ${body}}")
-          if [ "$http_code" != "201" ]; then
-            echo "lint-tracker-prose: comment POST failed (HTTP $http_code) — if this is a" >&2
-            echo "401/403, GREYOOO_WRITE_PAT doesn't have comment permission here; switch to" >&2
-            echo "a repo-level FORGEJO_TOKEN instead (see this file's own header comment)." >&2
-            cat /tmp/comment-response.json >&2
+          if ! ./scripts/tracker-prose-flag.sh upsert "$TARGET" /tmp/flag-body.md; then
+            echo "lint-tracker-prose: the flag comment call failed. If the API said 401 or 403," >&2
+            echo "GREYOOO_WRITE_PAT has no comment permission here. Switch to a repo-level" >&2
+            echo "FORGEJO_TOKEN instead (see this file's own header comment)." >&2
             exit 1
           fi
 
