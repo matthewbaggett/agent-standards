@@ -69,16 +69,16 @@ mkdir "$work/diff"
 cd "$work/diff"
 git init -q -b main
 printf 'StylesPath = %s/styles\n\n[*.md]\nBasedOnStyles = ASD-STE100\n\n[*.php]\nBasedOnStyles = ASD-STE100\n' "$here" >.vale.ini
-printf '<?php\n\n// The old comment keeps its fault; it has a semicolon.\n$a = 1;\n' >code.php
+printf '<?php\n\n// The old comment keeps its fault; it has a semicolon.\necho 1;\n' >code.php
 commit fixture
 
 git switch -q -c code-only
-printf '<?php\n\n// The old comment keeps its fault; it has a semicolon.\n$a = 2;\n' >code.php
+printf '<?php\n\n// The old comment keeps its fault; it has a semicolon.\necho 2;\n' >code.php
 commit "change code only"
 check "diff: a code change passes" 0 "no ASD-STE100 word or semicolon violations" php "$lint" --base main --code
 
 git switch -q -c new-comment main
-printf '<?php\n\n// The old comment keeps its fault; it has a semicolon.\n$a = 1;\n\n// A new comment brings a new fault; it blocks.\n$b = 2;\n' >code.php
+printf '<?php\n\n// The old comment keeps its fault; it has a semicolon.\necho 1;\n\n// A new comment brings a new fault; it blocks.\necho 2;\n' >code.php
 commit "add a comment"
 check "diff: a new comment fault blocks" 1 "code.php:6:" php "$lint" --base main --code
 check "diff: no --code, no comments read" 0 "no ASD-STE100 word or semicolon violations" php "$lint" --base main
