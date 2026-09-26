@@ -1,32 +1,33 @@
 ---
 name: weekly-qc
-description: Run a QC pass on a fixed schedule that a per-push check does not cover — full test suite on main, a docs audit, a live-build check, a dependency scan, and a flaky-test scan — and file each regression it finds as a new Forgejo issue
+description: Run a QC pass on a fixed schedule that a per-push check doesn't cover (full test suite on main, a docs audit, a live-build check, a dependency scan, a flaky-test scan, and a dead-code sweep), and file each regression it finds as a new Forgejo issue
 argument-hint: "(no arguments, runs the full pass on main)"
 allowed-tools: Bash(git *), Bash(tea *), Bash(composer *), Bash(npm *), Read, Grep, Glob
 ---
 
-Run a QC pass that a check on each push does not cover. A per-push check only tests the change
-in that push. Some regressions don't come from a push at all — a dependency gets a new known
+Run a QC pass that a check on each push doesn't cover. A per-push check only tests the change
+in that push. Some regressions don't come from a push at all. A dependency gets a new known
 security problem, or a slow problem only shows up after many runs. This skill runs a check for
 those, on a fixed schedule, driven by a Forgejo Actions cron trigger or an equivalent scheduled
 call into this skill.
 
 **This skill only finds problems. It doesn't fix them.** Fixing one is its own task, on its own
-branch, through [VCS.md's pull request
-checklist](../../docs/Topics/VCS.md#the-pull-request-checklist). Filing the problem, so it isn't
+branch, through the pull request checklist in [Version Control System (VCS)
+docs](../../docs/Topics/VCS.md#the-pull-request-checklist). Filing the problem, so it isn't
 lost, is the deliverable here.
 
-**This skill needs the project's own quality gate** to run the test suite — see
-[README.md § Requirements on the consuming
+**This skill needs the project's own quality gate** to run the test suite. See [README.md §
+Requirements on the consuming
 project](https://git.grey.ooo/Grey.ooo/agent-standards#requirements-on-the-consuming-project)
-for the table it reads. Add whatever running that gate needs to `allowed-tools` above.
+for the table it reads. Add whatever running that gate needs to the `allowed-tools` line at the
+top of this file.
 
 **This pass writes to the tracker only. It touches no code, and no branch.** No `git commit`,
 no `git push`. Its whole output is a set of filed issues.
 
 ---
 
-## Phase 1: run the full test suite on `main`
+## Phase 1: Run the full test suite on `main`
 
 ```bash
 git switch main
@@ -34,37 +35,37 @@ git pull --ff-only origin main
 ```
 
 Run every check in the project's quality gate table, on the whole suite, not scoped to any one
-diff. A check that fails here is a regression a per-push check should have caught but didn't —
-a flaky test that happened to pass on its last push, say.
+diff. A check that fails here is a regression a per-push check should have caught but didn't.
+An example: a flaky test that happened to pass on its last push.
 
-## Phase 2: audit the docs
+## Phase 2: Audit the docs
 
 Run `/audit-docs`, with no argument, so it checks every doc. It reports drift. It doesn't fix
-it. Carry its drifted-fact list into Phase 6 unchanged.
+it. Carry its drifted-fact list into Phase 7 unchanged.
 
-## Phase 3: check the live build matches `main`
+## Phase 3: Check the live build matches `main`
 
 ```bash
 tea api "/repos/{owner}/{repo}/actions/runs?branch=main&limit=1" | jq '.workflow_runs[0] | {head_sha,status,conclusion}'
 git rev-parse origin/main
 ```
 
-Check the commit the last successful deploy or release run used, against `origin/main`'s
-current commit. A mismatch, with no open PR or known reason for it, is worth a filed issue — it
-means what a user sees doesn't match what the repo says should ship.
+Compare the commit the last successful deploy or release run used with `origin/main`'s current
+commit. A mismatch, with no open PR or known reason for it, is worth a filed issue. It means
+what a user sees doesn't match what the repo says should ship.
 
-## Phase 4: check for a new dependency advisory
+## Phase 4: Check for a new dependency advisory
 
 ```bash
 composer audit --format=json   # or the project's own dependency-scan command
 ```
 
-Read the project's quality gate table first. Some projects name their own scan command there —
-use that one when it exists, since it's the one CI already runs.
+Read the project's quality gate table first. Some projects name their own scan command there.
+Use that one when it exists, because it's the one CI already runs.
 
-## Phase 5: look for a flaky test
+## Phase 5: Look for a flaky test
 
-A flaky test fails once, then passes on a retry, with no code change in between. Check the last
+A flaky test fails once, then passes on a retry, with no code change between the two runs. Check the last
 few CI runs on `main` for a test that failed on one run and passed on the next:
 
 ```bash
@@ -76,7 +77,16 @@ Read the failed run's log for the test name (`tea api
 same commit, passed. A test that fails and passes with no code change between the two runs is
 flaky.
 
-## Phase 6: file what this pass found
+## Phase 6: Sweep for dead code
+
+Run `/dead-code report`. It lists the dead code that the baseline hides, and it sorts each
+finding into a group. Carry its "Delete" group into Phase 7 as one issue for each package or
+directory, not one issue for each finding. Skip this phase on a project with no PHP or Go code.
+
+Note the baseline size in the output line, so that the next pass can compare. A baseline that
+got bigger since the last pass is a regression. File it.
+
+## Phase 7: File what this pass found
 
 File one new issue per regression, not one issue for the whole pass. A pass that finds three
 unrelated problems and files them as one issue makes each one harder to close on its own.

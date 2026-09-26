@@ -12,10 +12,11 @@ declare(strict_types=1);
  * into this submodule.
  *
  * Enforces the mechanical half of ASD-STE100 (docs/Topics/ASD-STE100.md, in this same
- * submodule): the "words to avoid" substitution table, and "no semicolons" — over
- * docs/**\/*.md, CLAUDE.md, README.md, skills/*\/SKILL.md and commands/*.md, the scope
- * ASD-STE100.md's own "Scope" section names. It also surfaces two vendored community Vale
- * packages, Microsoft and Readability, as extra coverage.
+ * submodule): the "words to avoid" substitution table, and "no semicolons" — over every
+ * Markdown file in the repo (see inScope()), the scope ASD-STE100.md's own "Scope" section
+ * names. Content reached through a symlink is left out, because the repo the link points
+ * into owns it and lints it already (see isSymlinkedIn()). It also surfaces two vendored
+ * community Vale packages, Microsoft and Readability, as extra coverage.
  *
  * It also runs alex (github.com/get-alex/alex — retext-equality, retext-profanities) as a
  * third check for insensitive or inconsiderate language — race, gender, ableism, orientation.
@@ -36,7 +37,7 @@ declare(strict_types=1);
  * have them suddenly gate CI the first time someone adds `--code` to a diff-scoped run
  * elsewhere.
  *
- * The word matching itself is Vale (github.com/errata-ai/vale), not a hand-rolled regex,
+ * The word matching itself is Vale (github.com/vale-cli/vale), not a hand-rolled regex,
  * configured by the shared .vale.ini, with the actual rules in tools/vale/styles/ASD-STE100/.
  * Vale is Markdown-aware on its own: fenced code, inline code spans, link destinations, and —
  * importantly — table *cells* are parsed as what they are, not skipped wholesale the way a
@@ -60,10 +61,11 @@ declare(strict_types=1);
  *     replace with "stop"/"end" — TLS termination, container/process termination — in enough of
  *     the projects this style was measured against that it would be mostly noise.
  *
- * "New and edited prose follows these rules now. A full rewrite of existing docs isn't required
- * today" (ASD-STE100.md's Scope section) is why this is diff-scoped by default: it checks only
- * the lines a change *adds*, not a touched file's pre-existing prose. `--all` is the whole-tree
- * audit, for a manual sweep (`/audit-docs`) — not run by CI or by a git hook.
+ * `--base` stays diff-scoped for a consuming project that wants a cheap PR check, or for a
+ * manual look at just what a branch adds. This repo's own CI (`.github/workflows/ci.yml`) does
+ * not use it: `ci.yml` runs `--all --code` on every PR and every push to `main`, so a file's
+ * pre-existing prose is never exempt once it's tracked here. See ASD-STE100.md's Scope section
+ * for the policy this enforces.
  *
  * `--file <path>` is a third mode, for a skill that drafts tracker prose (an issue body, a PR
  * body, a comment) into a scratch file before handing it to `tea`. That file is never part of
@@ -85,8 +87,8 @@ declare(strict_types=1);
  *                  extract comments from it), on top of whichever of
  *                  --base/--all is in effect. Tracked files are found with `git ls-files`, so
  *                  this respects .gitignore the same way the rest of the repo does. Off by
- *                  default: ASD-STE100.md's own "Scope" section names docs/CLAUDE.md/README/
- *                  skills/commands as what this standard covers day to day, and most repos'
+ *                  default: ASD-STE100.md's own "Scope" section names Markdown files as
+ *                  what this standard covers day to day, and most repos'
  *                  source comments were never written to it — this flag is for a repo that
  *                  has opted in, not a silent scope change for everyone already using --all.
  *   --annotate     Also print each blocking violation as a `::error file=…,line=…::…` line
@@ -153,62 +155,71 @@ function resolveBase(?string $explicit): ?string
 }
 
 /**
- * Whether $path is in ASD-STE100's scope for this repo: CLAUDE.md, README.md, docs/**\/*.md,
- * skills/*\/SKILL.md, commands/*.md — exactly what ASD-STE100.md's own "Scope" section names.
+ * Whether $path is in ASD-STE100's scope for this repo: every Markdown file, at any depth.
+ *
+ * An earlier version listed paths instead: root CLAUDE.md and README.md, docs/**, and
+ * skills/commands at the root or under .claude/. Each list missed something real. First it
+ * skipped a consuming project's .claude/ skills and commands (FilingCabinet #89). Later it
+ * skipped languages/<lang>/CLAUDE.md and frameworks/<name>/CLAUDE.md, which consuming projects
+ * `@`-import as rules. A Markdown file in the repo is prose a person or an agent reads, so the
+ * scope is now the file type, not a list of places.
  */
 function inScope(string $path): bool
 {
-    if ('CLAUDE.md' === $path || 'README.md' === $path) {
-        return true;
-    }
-    if (str_starts_with($path, 'docs/') && str_ends_with($path, '.md')) {
-        return true;
-    }
-    if (1 === preg_match('#^skills/[^/]+/SKILL\.md$#', $path)) {
-        return true;
-    }
-
-    return str_starts_with($path, 'commands/') && str_ends_with($path, '.md');
+    return str_ends_with($path, '.md');
 }
 
-/** @return list<string> every in-scope path that exists in the working tree, for --all. */
+/**
+ * @return list<string> every in-scope path for --all: each Markdown file git tracks, plus each
+ * untracked one that .gitignore doesn't exclude, so a new doc is checked before its first `git
+ * add`. Git lists neither the files inside a submodule nor the files below a symlinked
+ * directory. A tracked symlink to a Markdown file is still listed, so isSymlinkedIn() drops it.
+ */
 function everyInScopeFile(string $root): array
 {
+    $output = ste100Run(['git', '-C', $root, 'ls-files', '--cached', '--others', '--exclude-standard', '--', '*.md']);
     $files = [];
-    foreach (['CLAUDE.md', 'README.md'] as $candidate) {
-        if (is_file($root . '/' . $candidate)) {
-            $files[] = $candidate;
+    foreach (explode("\n", trim($output)) as $path) {
+        if ('' === $path || !is_file($root . '/' . $path) || isSymlinkedIn($root . '/' . $path, $root)) {
+            continue;
         }
-    }
-
-    $docsRoot = $root . '/docs';
-    if (is_dir($docsRoot)) {
-        $walker = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($docsRoot, FilesystemIterator::SKIP_DOTS));
-        /** @var SplFileInfo $file */
-        foreach ($walker as $file) {
-            if ($file->isFile() && str_ends_with($file->getFilename(), '.md')) {
-                $files[] = 'docs' . substr($file->getPathname(), \strlen($docsRoot));
-            }
-        }
-    }
-
-    $skillsRoot = $root . '/skills';
-    if (is_dir($skillsRoot)) {
-        foreach (glob($skillsRoot . '/*/SKILL.md') ?: [] as $path) {
-            $files[] = 'skills' . substr($path, \strlen($skillsRoot));
-        }
-    }
-
-    $commandsRoot = $root . '/commands';
-    if (is_dir($commandsRoot)) {
-        foreach (glob($commandsRoot . '/*.md') ?: [] as $path) {
-            $files[] = 'commands' . substr($path, \strlen($commandsRoot));
-        }
+        $files[] = $path;
     }
 
     sort($files);
 
-    return $files;
+    return array_values(array_unique($files));
+}
+
+/**
+ * Whether $path is reached through a symlink at or below $root — the file itself being a symlink,
+ * or sitting in a symlinked directory (`.claude/skills/triage-loop -> ../agent-standards/skills/
+ * triage-loop`).
+ *
+ * Such a file belongs to whichever repo the link points into, normally this one, symlinked into a
+ * consuming project so the two share one canonical copy. **A consuming project must not lint it.**
+ * The owning repo lints it already, so a second pass reports the same findings twice, and it
+ * reports them somewhere they cannot be fixed: the file is read-only from the consumer's side, and
+ * a `--all` audit would fail on prose that project never wrote and cannot edit. `--all` is the
+ * only mode that can reach one at all — git records a symlink as the link itself, so a diff never
+ * names a path underneath one.
+ *
+ * `is_dir()` and `glob()` both follow symlinks and so cannot make this distinction on their own.
+ * That is the point of checking here rather than relying on either.
+ */
+function isSymlinkedIn(string $path, string $root): bool
+{
+    if (is_link($path)) {
+        return true;
+    }
+
+    for ($dir = \dirname($path); \strlen($dir) > \strlen($root); $dir = \dirname($dir)) {
+        if (is_link($dir)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 /**
@@ -428,6 +439,11 @@ function drainPipes(array $pipes): array
  * `npm --prefix .../tools/alex ci` gets a note on STDERR and every other check still runs,
  * rather than the whole script exiting 2 the way a missing Vale install does.
  *
+ * The ALEX_ROOT env var names a different directory that holds alex's node_modules/. The
+ * php8.5-tools runner image holds alex at /opt/alex, because an image cannot install into a
+ * job's checkout. A job in that image sets ALEX_ROOT=/opt/alex. When ALEX_ROOT is unset or
+ * empty, alex comes from tools/alex/.
+ *
  * @param list<string> $files
  *
  * @return array<string, list<array{Line: int, Check: string, Message: string, Match: string}>>
@@ -440,8 +456,8 @@ function runAlex(string $root, array $files): array
 
     // __DIR__ is the resolved, real path (tools/vale/), not the consuming project's bin/ —
     // see the $root comment below for why that distinction matters here, in reverse: this
-    // needs the submodule's own real location, not the caller's.
-    $alexRoot = \dirname(__DIR__) . '/alex';
+    // needs the submodule's own real location, not the caller's. ALEX_ROOT overrides it.
+    $alexRoot = getenv('ALEX_ROOT') ?: \dirname(__DIR__) . '/alex';
     $alexBin = $alexRoot . '/node_modules/.bin/alex';
     // alex's own reporter loader resolves a bare `--reporter=vfile-reporter-json` specifier
     // relative to the CURRENT WORKING DIRECTORY (proc_open below runs with $root as cwd, the
@@ -454,7 +470,8 @@ function runAlex(string $root, array $files): array
     if (!is_file($alexBin) || !is_file($reporter)) {
         fwrite(
             STDERR,
-            "lint-prose-quality: alex not installed (npm --prefix {$alexRoot} ci) — skipping the "
+            "lint-prose-quality: alex not installed (npm --prefix {$alexRoot} ci, or set "
+                . "ALEX_ROOT to a directory that has it) — skipping the "
                 . "inclusive-language check\n",
         );
 
@@ -631,7 +648,7 @@ $filesChecked = 0;
 if ('all' === $mode) {
     $mdFiles = everyInScopeFile($root);
     $files = $mdFiles;
-    $scopeMsg = 'docs/**/*.md, CLAUDE.md, README.md, skills/*/SKILL.md, commands/*.md';
+    $scopeMsg = '**/*.md';
     if ($code) {
         $files = array_merge($files, everyCodeFile($root));
         $scopeMsg .= ', plus source-code comments (' . implode(', ', array_map(

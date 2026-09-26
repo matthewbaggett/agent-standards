@@ -3,22 +3,24 @@ name: Lint prose (ASD-STE100)
 # Reusable workflow wrapping bin/lint-prose-quality.php (tools/vale/lint-prose-quality.php's canonical
 # copy — see README.md's "Requirements on the consuming project"). A consuming project calls
 # it instead of hand-copying the steps below, the same way it symlinks the script itself rather
-# than pasting a copy: `uses: Grey.ooo/agent-standards/.github/workflows/lint-prose.yml@main`.
+# than pasting a copy:
+#   uses: https://git.grey.ooo/Grey.ooo/agent-standards/.github/workflows/lint-prose.yml@<sha>
+#   with: { submodule-path: .claude/agent-standards }
 # It needs `bin/lint-prose-quality.php` and `.vale.ini` symlinked in first — see README.md's
 # "Vale-based ASD-STE100 linting" section — this workflow does not do that wiring itself.
+# `submodule-path` is the one input a consumer sets that this repo's own callers never do — see
+# its own description below for why leaving it out dangles both symlinks.
 #
 # Two modes, matching the script's own two everyday uses:
 #   diff (default) — only the lines a PR adds, against `inputs.base` (falls back to the
 #                     script's own default resolution: BASE_SHA/BASE_REF/origin/main/main).
-#                     Cheap enough to gate every PR on.
 #   full            — the whole tree, `--all --code`: every in-scope doc plus every
-#                      source-code comment Vale's `.vale.ini` config covers. This is the "use it
-#                      on ourselves, and fail noisily" mode — it is not diff-scoped, so it
-#                      re-surfaces every pre-existing violation on every run, not only new ones.
-#                      A repo adopting this for the first time is expected to have a backlog;
-#                      wire `full` to something that does not gate every PR (a push-to-main job,
-#                      a scheduled run, `workflow_dispatch`) until that backlog is clear — see
-#                      this repo's own `.github/workflows/ci.yml` for the pattern.
+#                      source-code comment Vale's `.vale.ini` config covers.
+#
+# The job runs in the `php8.5-tools` image from Grey.ooo/actions-runner. The image holds PHP,
+# Vale, and alex, so the job installs nothing. alex is at /opt/alex, and ALEX_ROOT below points
+# the script at it. Without ALEX_ROOT, the script skips alex with only a warning, and CI loses
+# the inclusive-language check.
 on:
   workflow_call:
     inputs:
@@ -32,27 +34,44 @@ on:
         required: false
         type: string
         default: ""
-      vale-version:
-        description: "Vale release to install (github.com/errata-ai/vale/releases)."
+      submodule-path:
+        description: >-
+          A consuming project's own path for this submodule (e.g. ".claude/agent-standards"),
+          initialized right after checkout. Empty (the default, and what this repo's own callers
+          pass) skips it — `bin/lint-prose-quality.php` and `.vale.ini` are the real files here,
+          not symlinks, so this repo's own checkout needs nothing extra. A consuming project's
+          copies are symlinks into that path (README.md's "Requirements on the consuming
+          project"), and `actions/checkout` does not initialize submodules on its own — leaving
+          this empty for such a caller dangles both symlinks and every step below fails with
+          "Could not open input file".
         required: false
         type: string
-        default: "3.9.5"
+        default: ""
 
 jobs:
   lint-prose:
     name: ASD-STE100 (Vale)
     runs-on: ubuntu-latest
+    # The image pins Vale. docs/Topics/Tooling.md says how to move that pin.
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    env:
+      ALEX_ROOT: /opt/alex
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.3"
-      - name: Install Vale
+      # Scoped to exactly the one path a caller names, never `submodules: true`/`recursive` on
+      # the checkout above — a consuming project can have other submodules that are private
+      # (this repo's own consumers do), and initializing all of them here with no credential
+      # wired in would fail the checkout for every one of them.
+      - name: Initialize the consuming project's own submodule copy of this repo
+        if: inputs.submodule-path != ''
+        run: git submodule update --init "${{ inputs.submodule-path }}"
+      - name: Show the tool versions
         run: |
-          curl -sSfL "https://github.com/errata-ai/vale/releases/download/v${{ inputs.vale-version }}/vale_${{ inputs.vale-version }}_Linux_64-bit.tar.gz" \
-            | tar -xz -C /usr/local/bin vale
+          php --version
+          vale --version
+          "${ALEX_ROOT}/node_modules/.bin/alex" --version
       - name: Fetch base for diff-scoping
         if: inputs.mode == 'diff'
         run: git fetch --no-tags --prune origin +refs/heads/main:refs/remotes/origin/main

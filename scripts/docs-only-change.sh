@@ -4,7 +4,7 @@
 # "Docs-only means *.md, *.markdown and docs/**, and nothing else. config/, templates/,
 # .github/, a Makefile, a lockfile are all code. A workflow file never qualifies however
 # docs-like it looks, and neither does .markdownlint.yaml or bin/lint-markdown.sh — changing
-# how the docs are linted is a pipeline change." — VCS.md#skipping-ci-on-docs-only-changes
+# how the docs are linted is a pipeline change." — VCS.md#skipping-automated-checks-on-docs-only-changes
 #
 # In this repo that also means: hooks/**, tools/**, scripts/**, and .markdownlint-cli2.jsonc
 # are code, even though most of what they touch is prose — they are the tooling that checks

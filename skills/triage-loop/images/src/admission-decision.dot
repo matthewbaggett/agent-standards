@@ -1,0 +1,35 @@
+// Phases 3 and 4: The admission decision. Render with ../render.sh.
+digraph admit {
+  graph [bgcolor="#0f172a", rankdir=TB, pad=0.4, nodesep=0.6, ranksep=0.45,
+         fontname="Helvetica", fontcolor="#f1f5f9", labelloc=t,
+         label=<<b><font point-size="20">Admission decision</font></b><br/><font point-size="12" color="#94a3b8">/triage-loop Phases 3 and 4. One candidate patient at a time, in wave order.</font><br/> >];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=13,
+         fillcolor="#1e293b", color="#94a3b8", fontcolor="#e2e8f0", penwidth=1.6, margin="0.28,0.12"];
+  edge  [color="#94a3b8", fontname="Helvetica", fontsize=11, fontcolor="#cbd5e1", penwidth=1.4, arrowsize=0.8];
+
+  candidate [label=<<b>Candidate patient</b><br/><font point-size="11" color="#cbd5e1">the next group in wave order</font>>];
+  fit       [style="rounded,filled,dashed", label=<<b>blocked, needs-scoping,</b><br/><b>or claimed elsewhere?</b>>];
+  overlap   [style="rounded,filled,dashed", label=<<b>Does its territory overlap</b><br/><b>a bed that is Treating?</b>>];
+  free      [style="rounded,filled,dashed", label=<<b>A bed free?</b><br/><font point-size="11" color="#cbd5e1">count Treating beds only (Phase 2)</font>>];
+
+  unfit   [fillcolor="#2e1414", color="#f87171", fontcolor="#fecaca",
+           label=<<b>Not fit for admission</b><br/><font point-size="11" color="#fca5a5">stays on the tracker as it is</font>>];
+  consult [fillcolor="#332008", color="#fb923c", fontcolor="#fed7aa", style="rounded,filled,dashed",
+           label=<<b>Consult chip</b><br/><font point-size="11" color="#fdba74">if a decision blocks it</font>>];
+  waiting [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
+           label=<<b>Waiting room</b><br/><font point-size="11" color="#fde68a">next in line, checked each round</font>>];
+  admitted [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+            label=<<b>Admit</b><br/><font point-size="11" color="#86efac">name the branch, hand the notes to a worker</font><br/><font point-size="11" color="#86efac">the worker claims on start</font>>];
+
+  { rank=same; fit; unfit; }
+  { rank=same; overlap; waiting; }
+
+  candidate -> fit;
+  fit -> unfit       [label="  yes"];
+  fit -> overlap     [label="  no"];
+  unfit -> consult   [style=dashed, color="#fb923c"];
+  overlap -> waiting [label="  yes"];
+  overlap -> free    [label="  no"];
+  free -> waiting    [label="  no"];
+  free -> admitted   [label="  yes"];
+}

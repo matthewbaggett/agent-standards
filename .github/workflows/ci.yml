@@ -11,44 +11,37 @@ jobs:
     name: ASD-STE100 (Vale)
     uses: ./.github/workflows/lint-prose.yml
     with:
-      mode: diff
-      base: origin/main
+      mode: full
 
   markdownlint:
     name: Markdown structure
     runs-on: ubuntu-latest
+    # The image has Node. It has markdownlint-cli, not markdownlint-cli2, and this repo's
+    # config is for cli2, so npx still gets cli2.
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
       - run: npx --yes markdownlint-cli2
 
   shell-lint:
     name: ShellCheck
     runs-on: ubuntu-latest
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
     steps:
       - uses: actions/checkout@v4
-      - uses: ludeeus/action-shellcheck@2.0.0
-        with:
-          scandir: "./hooks"
-      - uses: ludeeus/action-shellcheck@2.0.0
-        with:
-          scandir: "./scripts"
-      - uses: ludeeus/action-shellcheck@2.0.0
-        with:
-          scandir: "./tools"
+      - run: shellcheck --version
+      - name: Lint each tracked shell script
+        run: git ls-files -z 'hooks/*.sh' 'scripts/*.sh' 'tools/*.sh' 'languages/*.sh' | xargs -0 shellcheck
 
   actionlint:
     name: actionlint
     runs-on: ubuntu-latest
+    # The image has actionlint and shellcheck. actionlint uses shellcheck to lint `run:` blocks.
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
     steps:
       - uses: actions/checkout@v4
-      - name: Install actionlint + shellcheck
-        run: |
-          bash <(curl -sSfL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash)
-          sudo apt-get update -y && sudo apt-get install -y shellcheck
-      - run: ./actionlint -color
+      - run: actionlint -version
+      - run: actionlint -color
 
   frontmatter:
     name: Skill/command frontmatter
@@ -56,6 +49,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: ./scripts/check-frontmatter.sh
+
+  svg:
+    name: SVG files are valid images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test the SVG lint
+        run: ./tools/svg/lint-svg.test.sh
+      - name: Lint the tracked SVG files
+        run: ./bin/lint-svg.sh
+
+  watch-pr:
+    name: Pull request watcher
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The watcher needs `git merge-tree --write-tree`, from git 2.38.
+      - run: git --version && jq --version
+      - run: ./tools/forgejo/watch-pr.test.sh
 
   doc-paths:
     name: Doc link targets resolve
@@ -90,10 +102,27 @@ jobs:
   secrets-scan:
     name: Secret scan (gitleaks)
     runs-on: ubuntu-latest
+    # Run the gitleaks binary in the job. A nested `docker run -v "$PWD:/repo"` mounts a
+    # path from the host daemon, not the job's checkout, so gitleaks saw no repository.
+    env:
+      GITLEAKS_VERSION: 8.30.1
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - run: |
-          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:latest \
-            detect --source=/repo --redact -v
+      - name: Install gitleaks
+        run: |
+          case "$(uname -m)" in
+            x86_64) arch=x64 ;;
+            aarch64 | arm64) arch=arm64 ;;
+            *) echo "No gitleaks build for $(uname -m)"; exit 1 ;;
+          esac
+          tarball="gitleaks_${GITLEAKS_VERSION}_linux_${arch}.tar.gz"
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          cd "$RUNNER_TEMP"
+          curl -fsSLO "${base}/${tarball}"
+          curl -fsSLO "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " ${tarball}\$" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum -c -
+          tar -xzf "$tarball" gitleaks
+          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+      - run: ./scripts/check-secrets.sh
