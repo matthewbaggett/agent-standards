@@ -87,9 +87,9 @@ run won't queue.
   config, or CI change, let CI run.
 - **It's checked on the pushed head commit** — put the tag on the tip of the push, not an
   earlier commit.
-- **It won't leak into history.** PRs are squash-merged and the *PR title* becomes the
-  permanent subject (see [Pull requests](#pull-requests)), so a `[skip ci]` in a branch
-  commit disappears on merge.
+- **It stays in history.** PRs are merged with a merge commit, so branch commits — and
+  their `[skip ci]` tags — are preserved (see [Pull requests](#pull-requests)). Harmless on
+  a docs-only commit; another reason not to put it on anything else.
 - **A skipped run is not a green run.** If branch protection requires the CI checks, skipping
   leaves them pending rather than passing; only skip where that won't block the merge.
 
@@ -160,9 +160,10 @@ Expectations:
 - **CI must pass.** `.github/workflows/ci.yml` builds the production image, validates
   `composer.json`, lints YAML and Twig, and runs `composer test:coverage` (100% gate) before
   it will push an image or deploy. A red PR won't merge.
-- **Merge style:** PRs are squash-merged and Forgejo appends the PR number to the resulting
-  commit subject (e.g. `Add Traefik ingress planner ... (#20)`). Because history is squashed,
-  the *PR title* becomes the permanent commit subject — make it good.
+- **Merge style:** PRs are merged with a merge commit (Forgejo `default_merge_style: merge`),
+  subject `Merge pull request '<PR title>' (#20) from <branch> into main`. Branch commits are
+  kept, so both the *PR title* and every *commit message* on the branch are permanent history
+  — make them all good.
 - **One compact PR per distinct task.** Aim for the smallest change that fully delivers a
   single task, so review stays small and revertable. Split unrelated changes into separate
   branches/PRs. Before you stage, check `git status` and leave anything that doesn't belong
@@ -175,8 +176,8 @@ for review, and the PR must advertise that it is unfinished.
 
 - **Open unfinished work as a draft.** `tea pulls create --draft` prepends `WIP:` to the
   title, and Forgejo treats a `WIP:`-prefixed PR as a draft that cannot be merged.
-- **Take the `WIP:` off before merge.** Because the PR title becomes the squash-merge subject
-  here, a leftover `WIP:` prefix would leak into permanent history. Once the branch is
+- **Take the `WIP:` off before merge.** Because the PR title is embedded in the merge-commit
+  subject, a leftover `WIP:` prefix would leak into permanent history. Once the branch is
   all-green, edit the title to drop it (`tea pulls edit <index> --title '<final title>'` or
   the PR page) — that is what marks the draft ready.
 - **All-green means both sides pass, not just one.** A local run can be green while CI is red,
