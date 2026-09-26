@@ -109,8 +109,8 @@ run_case other-workflow-issue 0 "$other_issue" '[]' \
   'grep -qx "POST issues" calls && [ "$(jq "length" issues.json)" = 2 ]' \
   -- --result failure
 run_case success-closes 0 "$open_issue" '[]' \
-  'grep -qx "PATCH issues/5" calls && grep -q "passed" comments && [ "$(jq -r ".[0].state" issues.json)" = closed ]' \
-  -- --result success
+  'grep -qx "PATCH issues/5" calls && grep -q "passed" comments && ! grep -q CVE comments && [ "$(jq -r ".[0].state" issues.json)" = closed ]' \
+  -- --result success --summary-file "$work/summary.txt"
 run_case success-no-issue 0 '[]' '[]' \
   '! grep -q "^POST\|^PATCH" calls' \
   -- --result success

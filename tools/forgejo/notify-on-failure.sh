@@ -104,7 +104,9 @@ issue="$(api GET "issues?state=open&type=issues&labels=$labels_q&limit=50" \
 
 report() {
   local verb="$1" summary=""
-  if [ -n "$summary_file" ] && [ -s "$summary_file" ]; then
+  # A passing run's summary file can still hold text, such as findings under the threshold.
+  # Leave it out, or the closing comment reads like a failure.
+  if [ "$result" = failure ] && [ -n "$summary_file" ] && [ -s "$summary_file" ]; then
     summary="$(head -c "$max_summary" "$summary_file")"
     [ "$(wc -c < "$summary_file")" -le "$max_summary" ] || summary+=$'\n[cut: the run log holds the rest]'
   fi
