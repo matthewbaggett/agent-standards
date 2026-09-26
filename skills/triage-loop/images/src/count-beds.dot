@@ -1,0 +1,44 @@
+// Phase 2: Count the beds. Render with ../render.sh.
+digraph beds {
+  graph [bgcolor="#0f172a", rankdir=TB, pad=0.4, nodesep=0.4, ranksep=0.5,
+         fontname="Helvetica", fontcolor="#f1f5f9", labelloc=t,
+         label=<<b><font point-size="20">Phase 2: Count the beds</font></b><br/><font point-size="12" color="#94a3b8">/triage-loop. Measure each ceiling. Never assume one.</font><br/> >];
+  node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=13,
+         fillcolor="#1e293b", color="#94a3b8", fontcolor="#e2e8f0", penwidth=1.6, margin="0.28,0.12"];
+  edge  [color="#94a3b8", fontname="Helvetica", fontsize=11, fontcolor="#cbd5e1", penwidth=1.4, arrowsize=0.8];
+
+  cleanup [label=<<b>Run /ward-cleanup</b><br/><font point-size="11" color="#cbd5e1">reap merged and idle worktrees first</font>>];
+  disk    [style="rounded,filled,dashed", label=<<b>Disk free for a checkout?</b><br/><font point-size="11" color="#cbd5e1">df -h on the worktree filesystem</font>>];
+
+  ward     [fillcolor="#241b3a", color="#a78bfa", fontcolor="#ddd6fe",
+            label=<<b>Ward</b><br/><font point-size="11" color="#c4b5fd">container-runtime memory</font><br/><font point-size="11" color="#c4b5fd">÷ working footprint of one bed</font>>];
+  occupied [fillcolor="#241b3a", color="#a78bfa", fontcolor="#ddd6fe",
+            label=<<b>Beds occupied</b><br/><font point-size="11" color="#c4b5fd">Treating beds only.</font><br/><font point-size="11" color="#c4b5fd">A CI-wait bed counts free.</font>>];
+  isolated [fillcolor="#241b3a", color="#a78bfa", fontcolor="#ddd6fe",
+            label=<<b>Patients in isolation</b><br/><font point-size="11" color="#c4b5fd">from Phase 3.</font><br/><font point-size="11" color="#c4b5fd">Usually the smallest.</font>>];
+  cap      [style="rounded,filled,dashed", fillcolor="#241b3a", color="#a78bfa", fontcolor="#ddd6fe",
+            label=<<b>The argument n</b><br/><font point-size="11" color="#c4b5fd">if given. It only lowers the count.</font>>];
+
+  beds  [label=<<b>beds = min(ward − occupied, isolated, n)</b><br/><font point-size="11" color="#cbd5e1">report it as a table, not a number</font>>];
+  apart [style="rounded,filled,dashed", label=<<b>Do the ceilings disagree by a lot?</b>>];
+  askit [fillcolor="#332008", color="#fb923c", fontcolor="#fed7aa",
+         label=<<b>Put it to the user</b><br/><font point-size="11" color="#fdba74">widen the grouping, or free the ward,</font><br/><font point-size="11" color="#fdba74">with a recommendation</font>>];
+  zero  [style="rounded,filled,dashed", label=<<b>beds = 0?</b>>];
+  still [fillcolor="#2e1414", color="#f87171", fontcolor="#fecaca",
+         label=<<b>No new admission this round</b><br/><font point-size="11" color="#fca5a5">name the blocker. Phase 1, Phase 5, open PRs,</font><br/><font point-size="11" color="#fca5a5">and the consult chip still run.</font>>];
+  exit  [fillcolor="#0e2c33", color="#22d3ee", fontcolor="#a5f3fc", label=<<b>Phase 3: Admit only isolated patients</b>>];
+
+  cleanup -> disk;
+  disk -> ward     [label="  yes"];
+  disk -> occupied [label="  yes"];
+  disk -> isolated [label="  yes"];
+  disk -> cap      [label="  yes"];
+  disk -> still    [label="  no"];
+  ward -> beds; occupied -> beds; isolated -> beds; cap -> beds;
+  beds -> apart;
+  apart -> askit   [label="  yes"];
+  apart -> zero    [label="  no"];
+  askit -> zero;
+  zero -> still    [label="  yes"];
+  zero -> exit     [label="  no"];
+}
