@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Suggested pre-push hook. Advisory only — every path below exits 0, so this never blocks a
+# push on its own. See docs/Topics/VCS.md's "Suggested git hooks (opt-in)" for what that means
+# and how to graduate one check to a hard gate once it has proven itself.
+#
+# git calls a pre-push hook with each ref being pushed on stdin as four fields:
+#   <local ref> <local sha1> <remote ref> <remote sha1>
+# That remote sha1 is exactly the base lint-prose-quality.php's diff mode wants — the tip
+# already on the far end — so this hook can scope the prose lint correctly, which pre-commit
+# cannot (see that hook's own comment).
+set -uo pipefail
+
+root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+cd "$root" || exit 0
+
+note() { printf '%s\n' "  pre-push (suggested): $*"; }
+
+zero="0000000000000000000000000000000000000000"
+
+while read -r local_ref local_sha _remote_ref remote_sha; do
+    [ "$local_sha" != "$zero" ] || continue  # a delete — nothing to lint
+
+    base=$remote_sha
+    if [ "$remote_sha" = "$zero" ]; then
+        # A new remote branch has no remote tip to diff against. Fall back to
+        # origin/main, the same default lint-prose-quality.php itself resolves to.
+        base=$(git rev-parse --verify --quiet origin/main 2>/dev/null || printf '%s' "$local_sha")
+    fi
+
+    if [ -x "$root/bin/lint-prose-quality.php" ] && command -v php >/dev/null 2>&1; then
+        out=$(php "$root/bin/lint-prose-quality.php" --base "$base" 2>&1)
+        status=$?
+        if [ "$status" -eq 1 ]; then
+            note "prose lint found blocking findings on $local_ref (informational — push still proceeds):"
+            printf '%s\n' "$out" | sed 's/^/    /'
+        fi
+    fi
+
+    # VCS.md's branch-naming convention: <type>/<short-description>. A reminder only —
+    # some projects deliberately push from other shapes (a bot, a release branch).
+    branch=${local_ref#refs/heads/}
+    case $branch in
+        feature/*|fix/*|docs/*|chore/*|refactor/*|test/*) ;;
+        "$local_ref") ;;  # not a plain branch ref (a tag, HEAD, ...) — nothing to say
+        *) note "'$branch' doesn't match <type>/<short-description> — see docs/Topics/VCS.md" ;;
+    esac
+done
+
+note "reproduce CI locally first with /ci-local, and watch the pushed run to completion"
+exit 0
