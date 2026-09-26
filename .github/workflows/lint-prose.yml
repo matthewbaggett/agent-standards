@@ -14,6 +14,9 @@ name: Lint prose (ASD-STE100)
 # Two modes, matching the script's own two everyday uses:
 #   diff (default) — only the lines a PR adds, against `inputs.base` (falls back to the
 #                     script's own default resolution: BASE_SHA/BASE_REF/origin/main/main).
+#                     It runs with `--code`, so it reads the comment lines a PR adds too.
+#                     Without it, a PR passes with a comment fault that the full mode on
+#                     main then finds.
 #   full            — the whole tree, `--all --code`: every in-scope doc plus every
 #                      source-code comment Vale's `.vale.ini` config covers.
 #
@@ -88,9 +91,9 @@ jobs:
         if: inputs.mode == 'diff'
         run: |
           if [ -n "${{ inputs.base }}" ]; then
-            php bin/lint-prose-quality.php --base "${{ inputs.base }}" --annotate
+            php bin/lint-prose-quality.php --base "${{ inputs.base }}" --code --annotate
           else
-            php bin/lint-prose-quality.php --annotate
+            php bin/lint-prose-quality.php --code --annotate
           fi
       - name: Lint every doc and source-code comment (whole-tree, noisy)
         if: inputs.mode == 'full'
