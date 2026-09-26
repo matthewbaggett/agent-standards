@@ -2,7 +2,7 @@
 name: ask-me-questions
 description: Harvest the open decisions out of the Forgejo tracker and the codebase, put them to the user as multiple-choice questions, and write the answers back so the issues become buildable
 argument-hint: "[scope]  optional: an issue/PR index, label, or milestone to search instead of the whole tracker"
-allowed-tools: AskUserQuestion, Bash(tea *), Bash(git *), Bash(rg *), Bash(date *), Read, Grep, Glob, Edit, Write, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task
+allowed-tools: AskUserQuestion, Bash(tea *), Bash(git *), Bash(rg *), Bash(date *), Read, Grep, Glob, Edit, Write, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message
 ---
 
 Find the decisions nobody has made yet and get them made. The tracker is full of work that
@@ -257,6 +257,11 @@ forward as a background-task chip rather than a sentence nobody can select:
 
 Don't spawn a chip when nothing survived unasked, or when everything left is on issues another
 session holds with `⏳in-progress`. Say that instead. It's the more useful signal.
+
+**A pass that a `/triage-loop` consult chip started spawns no chip.** Its prompt names the
+nurse's worktree. After the write-back, send that session the report the prompt specifies:
+the updated issue links, the issues now fit for admission, and the questions still open. The
+nurse offers the next consult. A second chip from here is a consult the nurse can't see.
 `spawn_task` before `dismiss_task` when superseding an earlier chip, never the reverse.
 
 ## `tea` cookbook

@@ -103,6 +103,11 @@ if something is watching. A background worker with no `Monitor` in its tool set 
 cleanly instead: "pushed, CI running, not yet green." It lets whoever admitted it take the
 watch. See `/triage-loop`'s *Auto* section, on the background workers.
 
+**Keep a link to the run in view while you wait.** Give the run's web address when the wait
+starts, when a push or a re-run starts a new run, and in each status report. The Version
+Control System (VCS) doc gives the command that gets it. See
+[VCS.md](../../docs/Topics/VCS.md#link-the-run-while-you-wait).
+
 ```bash
 # Poll loop, reads the live head sha every iteration — not one captured at the start
 while true; do

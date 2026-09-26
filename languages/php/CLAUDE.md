@@ -1,23 +1,108 @@
 <!--
-  Grey.ooo shared agent-standards — PHP-specific conventions and gotchas, independent of
-  any framework. Import only from PHP projects: @.claude/agent-standards/languages/php/CLAUDE.md
-  Only add facts confirmed across two or more repos — a single project's quirk belongs in
-  that project's own docs/Topics/, not here.
+  Grey.ooo shared agent-standards: PHP rules and known traps, for any framework.
+  Import only from PHP projects: @.claude/agent-standards/languages/php/CLAUDE.md
+  Add only facts you confirmed in two or more repos. A quirk of one project belongs in that
+  project's own docs/Topics/, not here.
 -->
 
-## Quality gate: ParaTest + 100% coverage
+## Standing priorities for agents on this language
 
-The target for PHP projects on this stack is the test suite run under
-[ParaTest](https://github.com/paratestphp/paratest) with a 100% coverage gate — treat a
-coverage drop as a bug in the change, not a number to relax down. `composer test:coverage`
-(ParaTest, under coverage) is the worked example; `composer test` is the faster no-coverage
-run for the inner loop.
+- **The latest stable versions.** Use the current stable PHP version, and the current stable
+  version of each dependency. Don't stop at the lowest version that `composer.json` lets
+  through. When you touch a file, name any old PHP version, deprecated extension, deprecated
+  call, or stale version rule in it.
+- **Tests, as a strong default.** Each change comes with tests for the new or changed
+  behaviour. Use PHPUnit, or the test tool the project already has. Name any code path that has
+  no test. Don't let it slide.
+- **PHPStan.** Static checks catch bugs early. Run PHPStan at the highest level the code can
+  pass. A new PHPStan error from a change blocks that change.
+- **No new dead code.** A change that leaves a method, constant, or property with no caller
+  blocks that change. See [Quality gate: Dead code](#quality-gate-dead-code).
 
-**The gate script is vendored here, not project-specific:** [`bin/coverage-gate.php`](bin/coverage-gate.php).
-It reads a PHPUnit/ParaTest Clover XML report and fails if line coverage drops below a
-threshold (100% by default; override with a second CLI arg or `$COVERAGE_GATE_MIN`). Wire it
-into a project the same way as the shared slash commands — symlink it in, then point
-`composer.json` at it:
+## Quality gate: Dead code
+
+[`shipmonk/dead-code-detector`](https://github.com/shipmonk-rnd/dead-code-detector) is a PHPStan
+extension. It finds each class member that nothing uses: a method, a constant, a property, or
+an enum case. It runs inside the PHPStan gate, so it needs no new CI job. It knows the entry
+points of Symfony, Doctrine, Twig, PHPUnit, and Laravel, so a controller or an event listener
+isn't reported as dead.
+
+```bash
+composer require --dev shipmonk/dead-code-detector
+```
+
+```neon
+includes:
+    - vendor/shipmonk/dead-code-detector/rules.neon
+
+parameters:
+    shipmonkDeadCode:
+        usageExcluders:
+            tests:
+                enabled: true
+                devPaths:
+                    - %currentWorkingDirectory%/tests
+```
+
+Turn on the `tests` excluder. With it, the detector reports a method that only a test calls. A
+test that calls it doesn't make it live code.
+
+**An existing project starts from a baseline.** The first run on old code finds much dead
+code. Put it in the PHPStan baseline, so the gate blocks new dead code only:
+
+```bash
+vendor/bin/phpstan analyse --generate-baseline
+```
+
+Then make the baseline smaller over time. The `/dead-code` skill does this. Don't add a new
+finding to the baseline to make a change pass. Delete the code, or state why it stays.
+
+| Identifier | What it reports |
+|---|---|
+| `shipmonk.deadMethod` | A method that nothing calls |
+| `shipmonk.deadConstant` | A constant that nothing reads |
+| `shipmonk.deadProperty` | A property that nothing reads, or that nothing writes |
+| `shipmonk.deadEnumCase` | An enum case that nothing uses |
+
+### When the detector is wrong
+
+PHP can call code in ways that static analysis can't see. These cases look dead, but aren't:
+
+| Case | Fix |
+|---|---|
+| A public API that another package calls | Add `@api` to the method or the class |
+| A call through a string, `__call`, or a callable in config | Write a usage provider. Tag it `shipmonk.deadCode.memberUsageProvider` |
+| A framework entry point that the detector doesn't know | Write a usage provider for it. Don't add each member to the baseline |
+| A template or a serializer that reads a property by name | Search the templates for the name first. Then write a usage provider |
+
+The detector can delete dead code itself. Run `vendor/bin/phpstan analyse --error-format
+removeDeadCode`, then read the diff before you commit it. Use it on one finding type at a time,
+so the review stays small.
+
+### Unused packages
+
+[`shipmonk/composer-dependency-analyser`](https://github.com/shipmonk-rnd/composer-dependency-analyser)
+finds a package in `composer.json` that no code uses. It also finds a class that the code uses
+from a package that `composer.json` doesn't list. Add it to the gate:
+
+```bash
+composer require --dev shipmonk/composer-dependency-analyser
+vendor/bin/composer-dependency-analyser
+```
+
+## Quality gate: ParaTest and full coverage
+
+On this stack, the target is the test suite under
+[ParaTest](https://github.com/paratestphp/paratest), with a gate at 100% coverage. A drop in
+coverage is a bug in the change. It isn't a number to lower. `composer test:coverage` runs
+ParaTest with coverage, and it's the worked example. `composer test` skips coverage, so it's
+faster while you work.
+
+**This repo holds the gate script, so a project doesn't write its own:**
+[`bin/coverage-gate.php`](bin/coverage-gate.php). It reads a Clover XML report from PHPUnit or
+ParaTest. It fails when line coverage drops below a limit. The limit is 100% by default. To
+change it, pass a second argument or set `$COVERAGE_GATE_MIN`. Wire it in the same way as the
+shared slash commands. Make a symlink, then point `composer.json` at it:
 
 ```bash
 mkdir -p bin
@@ -31,30 +116,76 @@ ln -s ../.claude/agent-standards/languages/php/bin/coverage-gate.php bin/coverag
 }
 ```
 
-A project without ParaTest/Clover output isn't held to this — it states its own gate in its
-root `CLAUDE.md` (see `docs/Topics/VCS.md`, *Before you commit*).
+A project with no ParaTest or Clover output doesn't have to meet this gate. It states its own
+gate in its root `CLAUDE.md`. See *Before you commit* in `docs/Topics/VCS.md`.
 
-## Our PHP base images: opcache is prod-tuned by default
+## Base images from `git.grey.ooo/grey.ooo/docker`
 
-`matthewbaggett/php*` (and `matthewbaggett/php-node*`) ship **prod-tuned opcache**:
-`opcache.validate_timestamps=0` (bytecode cached permanently, never revalidated) plus
-`opcache.file_cache=/tmp` (a second, on-disk bytecode cache). Every project built on this base
-image family has independently hit some variant of the same failure class: **stale bytecode
-survives a change that should have invalidated it**, most often after a host-side `composer
-require`/`update` rewrites `vendor/composer/autoload_*.php`, or after a plain container
-restart. Symptoms: `class_exists()` false for a freshly-installed package, a kernel missing a
-new bundle, a "failing test" that's actually running old code, or (rarer) property-hook
-`TypeError`s with wrong line numbers.
+The source is [git.grey.ooo/Grey.ooo/docker](https://git.grey.ooo/Grey.ooo/docker). It builds
+`git.grey.ooo/grey.ooo/docker/php*`, `php-node*`, `php-ubuntu*`, `magento*`, and
+`frankenphp*`. Docker Hub has a copy of each as `matthewbaggett/*`. The images build on
+Alpine, and an Ubuntu type exists too. runit runs the services in each one. Each image builds
+for `linux/amd64` and `linux/arm64`. `:latest` tracks PHP 8.5 now. Tags for 8.4, 8.3, 8.2,
+8.1, and 7.4 exist too. The README table in that repo gives the Alpine version for each tag.
 
-If you hit an inexplicable failure right after a dependency change or container
-restart/redeploy on this base image, **suspect stale opcache before the code**:
+Each image runs nginx and the PHP FastCGI Process Manager (FPM). `frankenphp` is the one change.
+It runs FrankenPHP on its own, with no nginx. Its PHP comes from the static-PHP apk repo at
+`pkg.henderkes.com`. It leaves out `redis` and `igbinary` on purpose, because they crash on
+native `arm64`. The repo README gives each of these environment variables:
 
-| Symptom | Try |
+| Variable | What it sets |
 |---|---|
-| CLI/tests behave stale after a host `composer` run | `rm -rf /tmp/*` (or the specific opcache dir) inside the container, or restart it |
-| Prod container restart doesn't pick up a new deploy | A restart is not enough with `validate_timestamps=0` + `file_cache=/tmp` — rebuild the image / recreate the container, or call `opcache_reset()` |
-| Dev bind-mounted source edits aren't live | Check for (or add) a dev-only ini override setting `validate_timestamps=1`, `revalidate_freq=0` — the base image doesn't do this by default |
+| `PHP_MEMORY_LIMIT` | The memory limit for web requests. Default `256M` |
+| `PHP_CLI_MEMORY_LIMIT` | The memory limit for the command line. Default `4G` |
+| `PHP_DEBUG_MODE` | Debug mode. See the opcache notes below |
+| `PHP_ERROR_REPORTING`, `PHP_DISPLAY_ERRORS` | Error output |
+| `PHP_ENABLE_XDEBUG` | Loads Xdebug |
+| `PHP_FPM_*` | The matching `pm.*` setting in `php-fpm.d/www.conf` |
 
-Each project has landed on its own concrete fix (a dev opcache ini override, a Dockerfile sed,
-a documented `rm -rf /tmp/*` recipe) — check that project's `docs/Topics/Errata.md` for the
-specific mechanism in play there before changing anything opcache-related.
+### Opcache: Tuned for production, and debug mode only partly changes that
+
+The image ships `00_opcache.ini` at `fs/php-nginx/etc/php/conf.d/00_opcache.ini`:
+
+```ini
+opcache.enable = On
+opcache.enable_cli = On
+opcache.file_cache = "/tmp"
+opcache.validate_timestamps = 0
+opcache.jit = tracing
+opcache.jit_buffer_size = 512M
+```
+
+With `validate_timestamps=0`, opcache keeps its bytecode for good. It never checks a source
+file's time stamp for a change. This holds for the command line too, because
+`opcache.enable_cli=On`. Every project on these images has hit the same fault. Old bytecode
+lives on after a change that should clear it. The usual cause is a `composer require` or
+`composer update` on the host, which rewrites `vendor/composer/autoload_*.php`. A plain
+container restart can cause it too. The signs:
+
+- `class_exists()` is false for a package you just installed.
+- The kernel lacks a new bundle.
+- A test fails because it runs old code.
+- Less often, a property hook throws a `TypeError` with the wrong line numbers.
+
+The image's `php` service, at `fs/php-nginx/etc/services.d/php/run`, has a built-in way to
+relax this. It's easy to trust too far. `PHP_DEBUG_MODE=on` also sets
+`PHP_DISABLE_OPCACHE_FILE_CACHE=on`, which comments out the `opcache.file_cache*` lines. It
+also sets `PHP_ENABLE_XDEBUG=on`. That forces `PHP_DISABLE_OPCACHE_JIT=on`, because the
+Just In Time (JIT) compiler and Xdebug can't run together. **But debug mode never changes
+`opcache.validate_timestamps`.** So in debug mode, opcache still keeps bytecode for good and
+never checks time stamps. Only the file cache on disk goes away. You can set
+`PHP_DISABLE_OPCACHE_FILE_CACHE`, `PHP_DISABLE_OPCACHE_JIT`, and `PHP_ENABLE_XDEBUG` on their
+own too.
+
+A failure right after a dependency change, a restart, or a new deploy on these images often
+has no clear cause. **Suspect old opcache before you suspect the code:**
+
+| Sign | Try |
+|---|---|
+| The command line or the tests run old code after `composer` runs on the host | Run `rm -rf /tmp/*` in the container to clear `opcache.file_cache`, or restart the container |
+| A container restart doesn't pick up a new deploy | A restart isn't enough with `validate_timestamps=0`. Rebuild the image, make a new container, or call `opcache_reset()` |
+| Edits to a bind-mounted source don't show in dev, even with `PHP_DEBUG_MODE=on` | Debug mode turns off the file cache and the JIT, but keeps `validate_timestamps=0`. Add a dev-only ini file that sets `opcache.validate_timestamps=1`. Add `opcache.revalidate_freq=0` for an instant effect |
+
+Each project has its own fix. It can be a dev opcache ini file, a `sed` in the Dockerfile, or a
+written `rm -rf /tmp/*` step. Read that project's `docs/Topics/Errata.md` to find which one
+it uses. Do this before you change anything about opcache.

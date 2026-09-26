@@ -38,8 +38,9 @@ The five things this skill must not skip, in order. Everything below is how to d
 - [ ] Showed the refined title + body back and got an explicit go-ahead before filing
 - [ ] Ran **every** string this will persist (title, body, and any comment) through the
       project's untracked-prose lint, if it has one, and fixed every finding it reported
-- [ ] Found this project's running triage-loop worker and messaged it the new issue by
-      title and number only. If none was running, started one in a fresh work chip
+- [ ] Found the running triage-loop worker whose checkout's `origin` is the repo the issue went
+      to, and messaged it the repo, the number, and the title only. If none was running,
+      started one in a fresh work chip
 
 ## Phase 1: Read the report, then read the tracker and the code
 
@@ -212,23 +213,40 @@ tea issues create --title "<linted title>" --description "$(cat "$SCRATCH/issue-
 **One worker treats the tracker for this project at a time. This phase makes sure the new
 issue reaches it instead of sitting until the next scheduled sweep.**
 
-1. **Compute this project's root.** A worktree session's `cwd` is
-   `<project-root>/.claude/worktrees/<name>`. Strip that suffix. If `cwd` has no
-   `.claude/worktrees/` segment, use it as-is: that's a session running in the main checkout.
-2. **List sessions and filter to this project.** `mcp__ccd_session_mgmt__list_sessions` (raise
-   `limit` if the default doesn't cover enough history), keep only entries whose `cwd` starts
-   with that project root.
-3. **Find the triage-loop worker among them.** Look for a title matching `/triage.?loop/i`
-   (attended or `auto`), or a branch matching `/triage-loop/i`. If several match, take the most
-   recently active one (`lastActivityAt`).
-4. **If you find one, message it with the index and title only, never the body.** The worker
-   re-reads the tracker itself on its next round. A second copy of the report in a chat message
-   is exactly the duplication this skill's own Phase 1 checked for.
+**Match on the repository the issue went to, not on the directory this session runs in.** The
+issue can go to a different project than the one this session runs in. A path prefix can also
+match the wrong checkout, for example a sibling directory with a longer name. The Forgejo
+`<owner>/<repo>` is the only identity that can't drift.
+
+1. **Take the target repo from the create response.** The full address from Phase 5 holds it:
+   `https://git.grey.ooo/<owner>/<repo>/issues/<idx>`. Call this the *target slug*.
+2. **List the candidate sessions.** Call `mcp__ccd_session_mgmt__list_sessions`. Raise `limit`
+   if the default doesn't cover enough history. Keep the entries whose title matches
+   `/triage.?loop/i` (attended or `auto`), or whose branch matches `/triage-loop/i`.
+3. **Prove each candidate's repo.** Compute the candidate's project root from its `cwd`. A
+   worktree session's `cwd` is `<project-root>/.claude/worktrees/<name>`. Strip that suffix. A
+   `cwd` with no `.claude/worktrees/` segment is the main checkout, so use it as it is. Then
+   read the remote:
+
+   ```bash
+   git -C "<project-root>" remote get-url origin
+   ```
+
+   Reduce the address to `<owner>/<repo>`. Drop the `ssh://`, `https://`, or `git@` prefix, the
+   host, and a trailing `.git`. Compare it to the target slug, case-insensitively. Keep only the
+   candidates that match. Drop a candidate whose root no longer exists, or whose remote isn't on
+   `git.grey.ooo`. A title that matches and a repo that doesn't is a different project's
+   worker. Never message it.
+4. **If one or more match, message the most recently active one (`lastActivityAt`).** Send the
+   target slug, the index, and the title only. Never send the body. The worker re-reads the
+   tracker itself on its next round. A second copy of the report in a chat message is exactly
+   the duplication this skill's own Phase 1 checked for. The worker uses the slug to check that
+   the message is for its own repo. See `/triage-loop`'s *A new-issue message* section.
 
    ```text
    mcp__ccd_session_mgmt__send_message
      session_id: <the matched session>
-     message: "New issue filed: #<idx> <refined title> — <full URL>. Pick it up on your next ward round."
+     message: "New issue filed in <owner>/<repo>: #<idx> <refined title>: <full URL>. Pick it up on your next ward round."
    ```
 
    A matching session that isn't currently `isRunning` is still the right target.
@@ -239,7 +257,9 @@ issue reaches it instead of sitting until the next scheduled sweep.**
    should be a standing loop the user can see and stop, not unattended treatment of the tracker
    (`/triage-loop`'s own attended-by-default rule). Skip this step entirely on a project that
    hasn't adopted `/triage-loop`. Say that you filed the issue, and that this project runs
-   nothing else to pick it up automatically.
+   nothing else to pick it up automatically. Skip it too when no local checkout of the target
+   repo exists. The project root for the chip is a checkout whose `origin` matches the target
+   slug, by the same test as step 3. Say that you found no checkout, and start nothing.
 
    ```text
    mcp__ccd_session__spawn_task
@@ -264,8 +284,9 @@ Lead with what actually happened, not the phases run to get there:
 3. **Linted:** clean, or what got fixed, or "nothing to run" if this project has no
    untracked-prose check.
 4. **Notified:** the matched triage-loop session (link it) and confirmation that you messaged
-   it index-and-title-only. **Or** the new work chip's title. **Or** that this project hasn't
-   adopted `/triage-loop`. These are three different outcomes, and the user needs to tell them
-   apart.
+   it the slug, the index, and the title only. **Or** the new work chip's title. **Or** that
+   this project hasn't adopted `/triage-loop`, or has no local checkout. These are different
+   outcomes, and the user needs to tell them apart. Name any triage-loop session you skipped
+   because its repo didn't match.
 
 Don't recap the phases themselves. The four lines here are the report.
