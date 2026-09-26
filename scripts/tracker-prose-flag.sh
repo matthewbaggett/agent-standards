@@ -30,15 +30,12 @@ api() {
   curl -sSf -H "Authorization: token ${FORGEJO_TOKEN}" -H "Content-Type: application/json" "$@"
 }
 
-# The ids of every flag comment for this target, oldest first. Reads each page of comments.
+# The ids of every flag comment for this target, oldest first. Forgejo's issue comments
+# endpoint returns all comments in one response. It ignores `page` and `limit`, so a page loop
+# never ends.
 flag_ids() {
-  local page=1 batch
-  while :; do
-    batch=$(api "${API_URL}/issues/${ISSUE_NUMBER}/comments?limit=50&page=${page}")
-    [ "$(jq 'length' <<<"$batch")" -gt 0 ] || break
-    jq -r --arg m "$marker" '.[] | select(.body | contains($m)) | .id' <<<"$batch"
-    page=$((page + 1))
-  done
+  api "${API_URL}/issues/${ISSUE_NUMBER}/comments" |
+    jq -r --arg m "$marker" '.[] | select(.body | contains($m)) | .id'
 }
 
 mapfile -t ids < <(flag_ids)
