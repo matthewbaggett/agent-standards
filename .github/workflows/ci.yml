@@ -78,6 +78,14 @@ jobs:
       - run: git --version && jq --version
       - run: ./tools/forgejo/watch-pr.test.sh
 
+  notify-on-failure:
+    name: Failure issue reporter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash --version | head -n1 && jq --version
+      - run: ./tools/forgejo/notify-on-failure.test.sh
+
   doc-paths:
     name: Doc link targets resolve
     runs-on: ubuntu-latest
