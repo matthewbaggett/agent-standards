@@ -87,24 +87,48 @@ declaration means ask-permission mode.
 |---|---|---|
 | Intermediate commits | Ask before every `git commit` | Automatic |
 | Pushing the branch | Ask before every `git push` | Automatic, once there's something to share |
-| Opening the pull request | Ask | Automatic. Opens as a **draft** (see [Work in progress](#work-in-progress-not-ready-until-all-green-and-mergeable)) |
+| Opening the pull request | Ask, at the first push | Automatic, at the first push. Opens as a **draft** (see [Work in progress](#work-in-progress-not-ready-until-all-green-and-mergeable)) |
 | Watching CI, fixing red checks | As directed | Autonomous. Watch to green, fix failures, push fixes |
-| Updating the pull request | Ask before any push | Automatic. **Update, never force-push**, over what's there |
-| Marking the pull request ready (dropping `WIP:`) | Ask | Automatic, once all-green and mergeable hold together |
+| Updating the pull request | Ask before any push | Automatic. **New commits on top**, or a guarded rebase onto `main` (see [Updating a branch from `main`](#updating-a-branch-from-main-merge-first-rebase-allowed)) |
+| Marking the pull request ready (dropping `WIP:`) | Ask | Automatic, once the work is complete and all-green and mergeable hold together |
 | Returning a ready pull request to draft for rework | Ask | Automatic, the moment rework (not a quick fix) shows up. See [Sending a pull request back to draft](#sending-a-ready-pull-request-back-to-draft-rework-isnt-a-quick-fix) |
 | Merging | Ask, or offer automerge on small, low-risk pull requests | Same as ask-permission mode. The mode doesn't automate merging |
 
 **Pull request mode relaxes exactly one thing: per-action confirmation on commit, push,
 opening the draft, updating it, and marking it ready.** Everything else in this document
 still applies in full. That includes branch naming, commit message style, the quality
-gate, screenshot and video evidence, claiming work in flight, the `--no-verify` and
-force-push prohibitions, and the automerge-offer rule. The task itself ("work this as a
+gate, screenshot and video evidence, and claiming work in flight. It also includes the
+`--no-verify` ban, the limits on a force-push, and the automerge-offer rule. The task itself ("work this as a
 pull request") stands as permission for those five steps. It grants no permission for
 anything else.
 
-**Force-push is off the table in both modes, always.** "Update the pull request" means new
-commits on top of what's already pushed. Never run `git push --force` to rewrite history a
-reviewer or CI has already seen. Pull request mode automates *that* it pushes, not *how*.
+**A bare `git push --force` is off the table in both modes, always.** "Update the pull
+request" means new commits on top of what's already pushed. The one exception is a rebase
+onto `main`, under the guards below. Pull request mode automates *that* it pushes, not *how*.
+
+### Updating a branch from `main`: Merge first, rebase allowed
+
+**Merge `origin/main` into the branch by default.** A merge rewrites nothing, needs no
+force-push, and is safe for anyone else who has the branch checked out.
+
+**You may rebase onto `origin/main` instead, when every one of these holds:**
+
+| Guard | Why |
+|---|---|
+| One person wrote every commit on the branch since `main` | A rebase rewrites every one of those commits. Rewriting someone else's work needs their say |
+| No other worktree has the branch checked out (`git worktree list`) | That checkout still points at the old commits. Its next push would bring them back, or fail |
+| It's a PR branch, never `main`, and never a branch other PRs stack on | A rebase of a shared base breaks every branch built on it |
+| The push is `git push --force-with-lease=<branch>:<sha>`, where `<sha>` is the remote head you rebased from | The lease fails if anyone pushed since you fetched. A bare `--force` overwrites their work without a word |
+
+- **Never a bare `--force`.** The lease is the whole of what makes a rebase safe to push.
+- **Never `--amend` a pushed commit.** That's a rewrite with none of a rebase's reasons.
+- **Prefer a merge when the rebase conflicts across many commits.** A merge resolves each
+  conflict once. A rebase can make you resolve the same conflict once per commit.
+- **Say you rebased**, in the PR comment or the report, and name the old head sha. A reviewer
+  who already read the branch needs to know the commits changed.
+- **On a squash-merge repo, a rebase buys little.** The merge commit disappears at merge time
+  anyway. On a `merge`-style repo (see [Merge style](#pull-requests)), a rebase keeps the
+  branch's own history linear in `main`.
 
 **Merging is never automated by the mode.** Reaching all-green and mergeable in pull
 request mode authorizes marking the pull request ready, not merging it. Merging still
@@ -305,8 +329,8 @@ and pay for it with a pull request nobody can merge.
 - **A submodule bump is code.** That holds however prose-only the change inside it is.
   The parent repo sees a gitlink rather than a `*.md` path. A submodule pointer can carry
   anything. A change to these standards lands as two pull requests as a result. Prose
-  lands in the `agent-standards` repo, which can skip the draft. The pointer bump lands
-  in the consuming repo, which can't.
+  lands in the `agent-standards` repo, which can go ready once the lint passes. The
+  pointer bump lands in the consuming repo, which must wait for the full all-green.
 
 - **It's checked on the pushed head commit.** Put the tag on the tip of the push, not an
   earlier commit.
@@ -395,13 +419,14 @@ Two corollaries worth stating outright:
 
 A Claude Code desktop session carries the title **`<ticket> <branch>`**: the branch it
 works on, prefixed by the Forgejo index it belongs to, as `#236` (issue) or `PR#241`
-(pull request).
+(pull request). Every title starts with an index. A title with no index is always wrong.
 
 | Situation | Title |
 |---|---|
 | Working an issue | `#236 fix/staging-production-collapse-guard` |
 | A pull request is open for it | `PR#241 fix/staging-production-collapse-guard` |
-| No ticket, or a sweep spanning many | `fix/prodcheck-sweep-compose-project` |
+| A sweep across many issues | `#250 fix/prodcheck-sweep-compose-project`, with `#250` as the lead or tracking issue |
+| No ticket yet | Open an issue with `tea issues create` first. Then use its index |
 
 The pull request index supersedes the issue index once a pull request exists. With a dozen
 worktree sessions open at once, the sidebar is the only view of every one of them. An automatic
@@ -505,6 +530,33 @@ requested review, a check going red again) as still in progress, not a blip to w
 A conflict found this way isn't a finding to report. It's work to do, immediately. See
 [Fix your own conflicts](#fix-your-own-conflicts-proactively-not-when-someone-points-at-them).
 
+### Watch it with the script
+
+**Start `bin/watch-pr.sh` the moment `tea pulls create` returns. Don't wait for someone to
+ask.** The desktop app's automatic CI fixer can't do this job. Its pull request monitor reads a pull
+request through `gh`, and it rejects a `git.grey.ooo` address. So nothing wakes the session
+when a check goes red or when `main` moves. The script is the replacement.
+
+```bash
+ln -s ../.claude/agent-standards/tools/forgejo/watch-pr.sh bin/watch-pr.sh   # once per project
+./bin/watch-pr.sh <index>                                                    # in the background, or under Monitor
+```
+
+The script reads the live head sha on each poll. It tests the merge with `git merge-tree`,
+not with the API. It counts a required check that has no status yet as pending. It prints one
+line each time the state changes, then one `RESULT:` line.
+
+| Exit | Means | Do next |
+|---|---|---|
+| 0 | Every check passed, every required check is present, no conflict | Report green and mergeable |
+| 1 | A check failed. The script names it and gives its link | Read the log, fix it, push, and start the script again |
+| 2 | A conflict with the base branch. The script names the files | Merge `origin/main`, resolve, push, and start the script again |
+| 3 | Someone closed or merged the pull request | Stop |
+| 4 | The timeout came first (default 3600 seconds) | Say which checks are still pending or have no status |
+
+Options: `--repo owner/name` (default: from the `origin` remote), `--interval` seconds
+(default 30), and `--timeout` seconds. The script needs `jq`, and git 2.38 or later.
+
 ### Fix your own conflicts, proactively, not when someone points at them
 
 **A conflict on a pull request you opened is yours, and it's fixed the moment you see
@@ -523,8 +575,9 @@ The loop, whenever you're watching a pull request at all:
 1. **Read conflicts on every poll, beside CI, not once at the start.** A branch that was
    clean when you armed the watcher conflicts the moment anything lands on `main`.
 2. **On a conflict, run `git fetch origin main`, then `git merge origin/main`, resolve,
-   and push.** Merge, never rebase, and never `--force`. You've already pushed the branch,
-   and CI has already seen it. In pull request mode this is automatic: it's the task's
+   and push.** Merge by default. Rebase only under the guards in [Updating a
+   branch from `main`](#updating-a-branch-from-main-merge-first-rebase-allowed). Never a
+   bare `--force`. In pull request mode this is automatic: it's the task's
    own pull request. In ask-permission mode, resolve locally and ask once to push, rather
    than leaving it conflicted while you wait.
 3. **Re-check after the push.** The API needs a moment to recompute. A resolution that
@@ -542,11 +595,22 @@ your mind. Ask the API instead of reasoning about it:
 tea api '/repos/{owner}/{repo}/pulls/<index>' | jq '{draft, mergeable, conflicted_files}'
 ```
 
+**A `conflicted_files: null` result doesn't prove the merge is clean.** This Forgejo returns `null` for a
+real conflict too. On 2026-09-26, pull request 104 read `draft: false`, `mergeable: false`,
+`conflicted_files: null`, and `git merge-tree` found a conflict in
+`tools/vale/lint-prose-quality.php`. Test the merge with git:
+
+```bash
+git fetch origin main "refs/pull/<index>/head:refs/tmp/pr"
+git merge-tree --write-tree --name-only origin/main refs/tmp/pr   # exit 1 = conflict
+git update-ref -d refs/tmp/pr
+```
+
 | Reads | Means |
 |---|---|
-| `draft: true`, `conflicted_files: null` | The `WIP:` flag, nothing more. Not conflicted. |
-| `conflicted_files: [...]` | A real conflict, in exactly those files. Act now. |
-| `draft: false`, `mergeable: false`, `conflicted_files: null` | Neither. A required review or a protection rule. Say which, don't merge-and-hope. |
+| `draft: true` | The `WIP:` flag. Test the merge with git before you call it clean. |
+| `git merge-tree` exits 1 | A real conflict, in the files it names. Act now. |
+| `draft: false`, `mergeable: false`, `git merge-tree` exits 0 | Neither. A required review or a protection rule. Say which, don't merge-and-hope. |
 
 **Watch the pull request's live head, not a sha you captured when you armed the
 watcher.** A poll loop holding `sha=$(git rev-parse HEAD)` keeps reading statuses for a
@@ -661,6 +725,33 @@ continuous log of
 what it checked and when, rather than splitting it across wakeups. Poll at a cadence that
 matches what you're actually waiting for. A build that takes about 8 minutes doesn't need
 60-second checks. Stop the monitor as soon as the run resolves.
+
+#### Link the run while you wait
+
+**Keep a link to the CI run in the recent chat history for as long as you wait on it.** The
+user reads the chat, not your monitor. A link lets them open the run, see the live log, and
+select a re-run without asking you for it.
+
+| When | Give the link |
+|---|---|
+| You start to wait on a run | The run's web address, in the same message that says you're waiting |
+| A push or a re-run starts a new run | The new address. The old one shows a run that's finished or replaced |
+| A status report during a long wait | The address again, so the user never scrolls far back to find it |
+| The run resolves | The address, beside the result, so the user can read the log |
+
+Get the address from the run's own `html_url`. Find the run whose `commit_sha` is the pull
+request's live head sha. This Forgejo leaves `head_sha` null, so a match on it finds nothing.
+One commit can start more than one run, one for each workflow. Give the user each one:
+
+```bash
+sha=$(tea api "/repos/{owner}/{repo}/pulls/<index>" | jq -r '.head.sha')
+tea api "/repos/{owner}/{repo}/actions/runs?limit=50" \
+  | jq -r --arg sha "$sha" '.workflow_runs[] | select(.commit_sha==$sha) | "\(.workflow_id)\t\(.html_url)"'
+```
+
+A commit status's `target_url` also works, for a link to one job. It's a web path, so put
+`https://git.grey.ooo` in front of it. A local `act` run from `/ci-local` has no web address.
+Give the path of its log file instead.
 
 **A background agent has no `Monitor`, and CI finishing doesn't wake it. Ending its turn
 "to wait" is a real cost, not a no-op.** A subagent spawned in the background (`Agent`
@@ -778,16 +869,37 @@ Expectations:
 
 ## Work in progress: Not ready until all-green and mergeable
 
-**A branch stays Work In Progress (WIP) until local checks, CI, and mergeability are all
-green.** Until then it isn't ready for review, and the pull request must advertise that
-it's unfinished.
+**A draft pull request parks incomplete work.** Work that will become a pull request
+starts as a draft, at the first push. Don't wait until you finish the work, or until CI
+goes green.
+
+**Ready is a signal.** It tells a reviewer that the work is complete and tested. A branch
+stays Work In Progress (WIP) until the work is complete, and local checks, CI, and
+mergeability are all green. Until then, the pull request stays a draft.
+
+| State | Means | Enter it when |
+|---|---|---|
+| Draft (`WIP:`) | The work is incomplete, or not yet tested | The first push of work that targets a pull request |
+| Ready | The work is complete and tested. Review can start | The work is complete, and all-green and mergeable hold on the same commit |
+
+An eager draft gives these results:
+
+- Work in flight is visible on the tracker, not only on a local branch.
+- CI runs on each push, so a fault shows early.
+- A parked branch has a home. Another session can find it and continue it.
+- A ready pull request always means that the work is complete. It never means only that
+  someone opened it.
 
 **In [pull request mode](#working-agreement-mode), opening the draft, watching it to
-green, and stripping `WIP:` once it's all-green and mergeable are all automatic.** The
-steps below still happen. They just don't wait for a per-step ask. Ask-permission mode
-runs the same steps on request.
+green, and stripping `WIP:` once the work is complete, all-green, and mergeable are all
+automatic.** The steps below still happen. They just don't wait for a per-step ask.
+Ask-permission mode runs the same steps on request. In that mode, ask to open the draft
+at the first push, not at the end.
 
-- **Open unfinished work as a draft.** `tea pulls create --draft` prepends `WIP:` to the
+- **Open the draft at the first push.** Push the first commit that has the task's
+  direction, then open the draft. A partial change is correct here. Park work that you
+  stop before it's complete in the draft, not on an unpushed branch.
+- **Mechanics:** `tea pulls create --draft` prepends `WIP:` to the
   title, and Forgejo treats a `WIP:`-prefixed pull request as a draft that can't be
   merged. **Needs tea 0.14.2 or later.** Older builds fail with `flag provided but not
   defined: -draft` rather than ignoring it, so no pull request gets created at all.
@@ -795,10 +907,13 @@ runs the same steps on request.
   does.
 - **Take the `WIP:` off before merge.** Because the pull request title becomes the
   squash-merge subject on repos using that style (see [Merge style](#pull-requests)), a
-  leftover `WIP:` prefix would leak into permanent history there. Once the branch is
-  all-green and mergeable, strip it with `tea pulls edit <index> --ready` (also 0.14.2 or
+  leftover `WIP:` prefix would leak into permanent history there. Once the work is
+  complete and the branch is all-green and mergeable, strip it with `tea pulls edit <index> --ready` (also 0.14.2 or
   later. Retitle in full with `--title '<final title>'` on older builds, or use the pull
   request page). That's what marks the draft ready.
+- **Green isn't the same as complete.** An early draft can go green on a partial change.
+  Keep it a draft until you complete the task's full scope. Green CI on half the work doesn't make
+  it ready.
 - **All-green means local, CI, and mergeable together, not merely a couple of them.** A
   local run can be green while CI fails. CI can be green on code you never ran locally.
   Both can be green while the pull request itself can't merge (conflict with `main`, a
@@ -839,33 +954,33 @@ pull request sitting "ready" while it's actually not.
 - **Strip it again once the rework finishes and all-green and mergeable hold**, using
   the same criteria and the same command as the first time the pull request left draft.
 
-### Pure-docs pull requests skip the draft
+### Pure-docs pull requests: Ready once the lint passes
 
-**A pull request whose diff is documentation and nothing else opens ready, not draft.**
+**A pull request whose diff is documentation and nothing else starts as a draft too.**
+Incomplete docs are incomplete work. The difference is the test. For a docs-only change,
+"tested" means `make lint-markdown` passes. That lint runs in full on your machine, and
+CI's docs-only path runs that same lint and nothing else. So mark it ready as soon as the
+text is complete and the lint passes locally. You don't need to wait for a second opinion
+from CI.
 
-```bash
-tea pulls create --base main --title '…' --description "$(cat <file>)"   # no --draft, no WIP:
-```
+- **Docs finished in one pass can open ready.** When the text is already complete and
+  linted at the first push, there's no incomplete state to park. Omit `--draft`:
 
-Draft exists to advertise that something is still *unknown*: a check that hasn't run, or
-ran red. A docs-only change has nothing unknown about it. The entire gate that applies is
-`make lint-markdown`. You can run it all locally before you push, and CI's docs-only
-path runs that same lint and nothing else. There's no second opinion still coming, so
-there's nothing for a `WIP:` prefix to warn a reader about. It would only mean "the title
-is wrong: this work already finished."
+  ```bash
+  tea pulls create --base main --title '…' --description "$(cat <file>)"   # no --draft, no WIP:
+  ```
 
-- **Run the lint before you push**, not after. `make lint-markdown`
+- **Run the lint before you mark it ready**, not after. `make lint-markdown`
   (`bin/lint-markdown.sh`) is the local half of all-green. For this kind of change, it's
   the whole of it.
-- **Still let CI run.** See [Skipping automated checks](#skipping-automated-checks-on-docs-only-changes). Opening
-  ready costs no extra pipeline. `docs_only` already gates the expensive jobs off,
-  exactly as `draft` would have. Pairing this exemption with `[skip ci]` is the one
-  combination that fails, because then there's no run to be green.
+- **Still let CI run.** See [Skipping automated checks](#skipping-automated-checks-on-docs-only-changes).
+  `docs_only` already gates the expensive jobs off. Don't pair a pull request with
+  `[skip ci]`. Then there's no run to be green.
 - **Classify the diff, don't eyeball it.** See
   [Skipping automated checks](#skipping-automated-checks-on-docs-only-changes) for what counts, and for the
-  classifier this repo ships. A mixed diff takes the ordinary draft-first path however
-  small the code half is. A one-line `Makefile` tweak alongside a page of prose is a
-  code change.
+  classifier this repo ships. A mixed diff waits for the full all-green, however small
+  the code half is. A one-line `Makefile` tweak alongside a page of prose is a code
+  change.
 
 ## Claiming work in flight
 
@@ -1098,19 +1213,19 @@ this section.
 |----------------------------------------|--------------------------------------------|
 | New branch off main                    | `git switch -c fix/thing main`             |
 | Rename a non-conforming branch         | `git branch -m fix/thing`                  |
-| Title a session                        | `#<issue>` or `PR#<idx>` plus branch. See [Session titles](#session-titles-mirror-the-branch) |
+| Title a session                        | Always `#<issue>` or `PR#<idx>`, then the branch. See [Session titles](#session-titles-mirror-the-branch) |
 | Stage a file                           | `git add path/to/file`                     |
 | Review staged diff                     | `git diff --staged`                        |
 | Check which mode is active             | Check the repo's `CLAUDE.md`. See [Working agreement mode](#working-agreement-mode) |
 | Commit (permission per [mode](#working-agreement-mode)) | `git commit` |
 | Push branch (permission per [mode](#working-agreement-mode)) | `git push -u origin fix/thing` |
 | Open a pull request                    | `tea pulls create --base main`             |
-| Open a draft pull request (not yet all-green) | `tea pulls create --base main --draft` (tea 0.14.2 or later, else `--title 'WIP: <title>'`) |
-| Open a pure-docs pull request (no draft) | `tea pulls create --base main`. See [Pure-docs pull requests](#pure-docs-pull-requests-skip-the-draft) |
+| Open a draft pull request (at the first push) | `tea pulls create --base main --draft` (tea 0.14.2 or later, else `--title 'WIP: <title>'`) |
+| Open a pure-docs pull request that's already complete and linted | `tea pulls create --base main`. See [Pure-docs pull requests](#pure-docs-pull-requests-ready-once-the-lint-passes) |
 | Check whether this diff is docs-only   | `git diff --name-only main...HEAD \| ./scripts/docs-only-change.sh` (where the repo ships one) |
 | Check whether a merge moved a submodule pin | `git diff --name-only <base> HEAD -- <submodule path>` |
 | Check whether that pin move is forward or backwards | `git -C <submodule> merge-base --is-ancestor <old> <new>`. Exit 0 means forward |
-| Mark draft ready (drop `WIP:`)         | `tea pulls edit <index> --ready` (tea 0.14.2 or later, else `--title '<title>'`) |
+| Mark draft ready (drop `WIP:`) when complete and all-green | `tea pulls edit <index> --ready` (tea 0.14.2 or later, else `--title '<title>'`) |
 | Send a ready pull request back to draft for rework | `tea pulls edit <index> --title 'WIP: <title>'`. See [Sending a pull request back to draft](#sending-a-ready-pull-request-back-to-draft-rework-isnt-a-quick-fix) |
 | Show a pull request's CI state         | `tea pulls <index> --fields state,ci`      |
 | Show a pull request's CI and merge state | `tea pulls <index> --fields state,ci,mergeable` |

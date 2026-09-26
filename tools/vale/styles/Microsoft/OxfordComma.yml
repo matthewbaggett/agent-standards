@@ -4,7 +4,7 @@ link: https://learn.microsoft.com/en-us/style-guide/punctuation/commas
 scope: sentence
 level: suggestion
 nonword: true
-# List items may be several words long, not just one (issue #30). Four guards
+# List items may be several words long, not just one (issue #30). Five guards
 # keep the false-positive rate down:
 #
 #   1. The comma can't be the one closing a fronted subordinate clause
@@ -21,5 +21,12 @@ nonword: true
 #   4. Neither item may contain an auxiliary verb, which is another compound
 #      predicate signal (', it has some downsides and is officially
 #      discouraged.').
+#   5. The item can't open with a preposition or a negation (', for linux
+#      and windows.', ', not a new bucket or daemon.', ', whether or not it
+#      fires.'). That comma starts a trailing phrase, not a list item. Vale
+#      3.22.0 applies sentence-scoped rules to table cells, and the older
+#      pin did not. On grey.ooo docs, 3.22.0 found 35 new matches, and most of them
+#      had this shape (issue #110). A list whose items each start with a
+#      preposition (', on tag and on push.') is missed. That case is rare.
 tokens:
-  - '(?<!^(?i:when|whenever|while|if|unless|until|although|though|because|since|after|before|once|whereas|whether|as)\b[^,]{0,80}),\s(?!(?:which|who|whom|whose|that|where|when|while|because|since|although|though|if|unless|so|but|and|or|however|therefore|thus|specifically|especially|namely|then|take|see|note|consider|make|use|either|neither)\b)(?!(?i:i|you|we|they|he|she|it)\s+(?!(?:and|or)\b))(?:(?!\b(?:is|are|was|were|has|have|had|be|been|being|will|would|can|could|should|may|might|must|do|does|did)\b)\w+ ){0,4}\w+ (?:and|or) (?:(?!\b(?:is|are|was|were|has|have|had|be|been|being|will|would|can|could|should|may|might|must|do|does|did)\b)\w+ ){0,4}\w+[.?!]'
+  - '(?<!^(?i:when|whenever|while|if|unless|until|although|though|because|since|after|before|once|whereas|whether|as)\b[^,]{0,80}),\s(?!(?:which|who|whom|whose|that|where|when|while|because|since|although|though|if|unless|so|but|and|or|however|therefore|thus|specifically|especially|namely|then|take|see|note|consider|make|use|either|neither)\b)(?!(?:at|as|by|for|in|like|on|plus|to|with|not|never|rather|whether)\b)(?!(?i:i|you|we|they|he|she|it)\s+(?!(?:and|or)\b))(?:(?!\b(?:is|are|was|were|has|have|had|be|been|being|will|would|can|could|should|may|might|must|do|does|did)\b)\w+ ){0,4}\w+ (?:and|or) (?:(?!\b(?:is|are|was|were|has|have|had|be|been|being|will|would|can|could|should|may|might|must|do|does|did)\b)\w+ ){0,4}\w+[.?!]'

@@ -9,10 +9,18 @@ target: writing that doesn't feel generated.
 [Prose-Primer.md](Prose-Primer.md) condenses this file and ASD-STE100.md into one page of
 habits. Read the primer before you write. Read this file for the reason behind a rule.
 
-**Applies to:** the same scope as ASD-STE100.md: `CLAUDE.md`, `docs/**`, `README.md`,
-`skills/*/SKILL.md`, `commands/*.md`, and (opt-in, via `--code`) source-code comments. Tracker
+**Applies to:** the same scope as ASD-STE100.md: every Markdown file, and (opt-in, via
+`--code`) source-code comments. Tracker
 prose is in scope too. This means an issue body, a PR body, or a comment that a skill drafts on
 the project's behalf. See ASD-STE100.md's own "Scope" section for the same rule.
+
+**One carve-out, and the tooling already makes it.** The rules on this page come from the
+`Microsoft` style, and `vale.ini` applies that style to Markdown only. A source-code comment
+gets `ASD-STE100` alone. So the dash rule and the inclusive-language rule apply to every file
+in that list, with a source-code comment as the one exception. `vale.ini`'s own comment gives
+the reason for it: `Microsoft` and `Readability` suit document prose, and a one-line code
+comment trips their heuristics constantly for no gain. So read the `--code` entry as the
+ASD-STE100 word list and the semicolon rule, and nothing more.
 
 ## No em dash or en dash
 

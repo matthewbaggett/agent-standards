@@ -66,7 +66,16 @@ keeps the check from matching its own example column as real prose.
 Run `./bin/lint-prose.sh "A short test sentence."` to prove the script works. It needs `jq` as
 well as Vale.
 
-## Step 6: Report
+## Step 6: Check the vector image lint, if adopted
+
+Check that the project's `bin/lint-svg.sh` resolves as a symlink into
+`.claude/agent-standards/tools/svg/`. A real file at that path is a failure, for the same reason
+as in Step 5.
+
+Run `./bin/lint-svg.sh`. State the number of blocking faults and advisory notes. Every blocking
+fault is an image that a browser can't show.
+
+## Step 7: Report
 
 Report each check as passed, failed, or not adopted. State the exact fact for a failed check.
 Name a broken symlink's target path, and don't only say a check failed. Fix a fact you can fix

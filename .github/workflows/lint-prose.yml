@@ -17,10 +17,10 @@ name: Lint prose (ASD-STE100)
 #   full            — the whole tree, `--all --code`: every in-scope doc plus every
 #                      source-code comment Vale's `.vale.ini` config covers.
 #
-# Installs Node and runs `npm --prefix tools/alex ci` before either mode, so alex's
-# inclusive-language check actually runs in CI instead of silently no-op'ing (the script warns
-# and skips it when the package isn't installed, so a consuming project without this step gets
-# no alex coverage at all, contradicting the "every finding blocks" zero-tolerance policy).
+# The job runs in the `php8.5-tools` image from Grey.ooo/actions-runner. The image holds PHP,
+# Vale, and alex, so the job installs nothing. alex is at /opt/alex, and ALEX_ROOT below points
+# the script at it. Without ALEX_ROOT, the script skips alex with only a warning, and CI loses
+# the inclusive-language check.
 on:
   workflow_call:
     inputs:
@@ -34,11 +34,6 @@ on:
         required: false
         type: string
         default: ""
-      vale-version:
-        description: "Vale release to install (github.com/errata-ai/vale/releases)."
-        required: false
-        type: string
-        default: "3.21.0"
       submodule-path:
         description: >-
           A consuming project's own path for this submodule (e.g. ".claude/agent-standards"),
@@ -57,6 +52,10 @@ jobs:
   lint-prose:
     name: ASD-STE100 (Vale)
     runs-on: ubuntu-latest
+    # The image pins Vale. docs/Topics/Tooling.md says how to move that pin.
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    env:
+      ALEX_ROOT: /opt/alex
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,30 +67,11 @@ jobs:
       - name: Initialize the consuming project's own submodule copy of this repo
         if: inputs.submodule-path != ''
         run: git submodule update --init "${{ inputs.submodule-path }}"
-      # setup-node runs before setup-php on purpose. setup-php's install script leaves `node`
-      # unresolvable on PATH for every step after it, so a setup-node step placed after it
-      # fails with "node: executable file not found in $PATH" (nektos/act#107). Placing
-      # setup-node first avoids the clobber entirely, verified locally with act.
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.3"
-      # tools/alex sits at this repo's own root, but at `${{ inputs.submodule-path }}/tools/alex`
-      # for a consuming project — the same repo-root-vs-submodule split `inputs.submodule-path`
-      # documents above, applied to a plain shell path rather than a symlink. Unlike
-      # `bin/lint-prose-quality.php`'s own alex lookup (`__DIR__`-relative, so self-locating
-      # through the symlink either way), this is `npm --prefix`, a literal path with no symlink
-      # to resolve through.
-      - name: Install alex (inclusive-language check)
+      - name: Show the tool versions
         run: |
-          alex_dir="${{ inputs.submodule-path }}"
-          npm --prefix "${alex_dir:-.}/tools/alex" ci
-      - name: Install Vale
-        run: |
-          curl -sSfL "https://github.com/errata-ai/vale/releases/download/v${{ inputs.vale-version }}/vale_${{ inputs.vale-version }}_Linux_64-bit.tar.gz" \
-            | tar -xz -C /usr/local/bin vale
+          php --version
+          vale --version
+          "${ALEX_ROOT}/node_modules/.bin/alex" --version
       - name: Fetch base for diff-scoping
         if: inputs.mode == 'diff'
         run: git fetch --no-tags --prune origin +refs/heads/main:refs/remotes/origin/main

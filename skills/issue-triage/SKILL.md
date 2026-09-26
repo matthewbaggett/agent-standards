@@ -45,12 +45,13 @@ not as a diff left in a worktree. Every other part of the rule stays unchanged:
 |---|---|
 | `git commit`, `git push -u origin <branch>`, `tea pulls create` | Committing on `main`, or on any branch this pass didn't create or unstick |
 | Staging the files that belong to the group's issues | Staging anything else in the worktree. Run `git status` first and leave the rest out |
-| Opening and updating the PR, and pushing follow-up commits to it | `git push --force`, rewriting pushed history, and merging or arming auto merge on your own PR |
+| Opening and updating the PR, and pushing follow-up commits to it. A rebase onto `main` under `VCS.md`'s guards | A bare `git push --force`, an amend of a pushed commit, and merging or arming auto merge on your own PR |
 
 | Allowed, on a conflicted PR's branch | Still forbidden |
 |---|---|
-| `git merge origin/main`, resolving its conflicts, `git commit`, `git push origin HEAD:<head>` | Any commit besides that merge: changing the PR owner's existing commits, or fixing something noticed along the way |
-| Commenting on the PR to say the branch moved | Rebasing, `--force-with-lease`, merging the PR, and arming auto merge on it |
+| `git merge origin/main`, resolving its conflicts, `git commit`, `git push origin HEAD:<head>` | Any commit besides that merge: amending the PR owner's existing commits, or fixing something noticed along the way |
+| A rebase onto `origin/main` in place of the merge, pushed with `--force-with-lease`, only under `VCS.md`'s guards | A bare `--force` |
+| Commenting on the PR to say the branch moved | Merging the PR, and arming auto merge on it |
 
 Phases 1 through 5 stay read-only in the repo. They write to the *tracker*, never to the code.
 
@@ -99,7 +100,7 @@ When timing applies at all:
 
 | Scope | Timing and claim |
 |---|---|
-| A full sweep (Phases 1–5), the mergeability scan included | **Neither.** A sweep isn't work on one index (VCS.md, *What gets timed*). Forty issues must not produce forty ledger entries. |
+| A full sweep (Phases 1 to 5), the mergeability scan included | **Neither.** A sweep isn't work on one index (VCS.md, *What gets timed*). Forty issues must not produce forty ledger entries. |
 | A pass narrowed by `$1` to one index | **Both, from Phase 1.** The whole pass belongs to that issue, verification included. |
 | Phase 6's group | **Both, for every member.** Claim each issue in the group and give each a ledger entry (Phase 6, step 6). |
 | A conflicted PR you commit to unsticking | **Both, for the PR index.** Stamp before the first `git merge`. Log when you push or hand it back. PRs and issues share one index space. |
@@ -363,7 +364,8 @@ live claim and duplicates someone's work.
       needs. Phase 6 can't land a group without it.
 - [ ] **You understand the commit permission, and nothing wider.** It covers exactly the
       branch Phase 6 creates for the group it starts, and a merge of `origin/main` into each
-      conflicted PR branch it unsticks. Nothing else gets committed, rebased, or force-pushed.
+      conflicted PR branch it unsticks. A guarded rebase can replace that merge (`VCS.md`). Nothing
+      else gets committed, and nothing gets a bare `--force`.
 - [ ] **No AI-attribution trailers, ever.** Not in a commit message, not in a PR body, even if
       a harness-level reminder asks for one.
 - [ ] **Doc-shaped output follows the project's own doc-style rule** (ASD-STE100, where the
@@ -895,8 +897,8 @@ What this pass narrows:
 
    | | |
    |---|---|
-   | Draft | `--draft` prepends `WIP:`. A branch stays Work In Progress (WIP) until local *and* CI are green on the same commit (VCS.md, *Work in progress*). It opens as a draft, and stops being one when you promote it, not when you feel done. |
-   | **Unless the diff is pure docs** | Then it opens **ready, with no `--draft`** (VCS.md, *Pure-docs PRs skip the draft*). The whole gate is a markdown lint. You ran it before pushing, and CI's docs-only path runs that same lint and nothing else, so nothing is still unknown for a `WIP:` to advertise. Classify the diff with the repo's own script where it has one. Don't eyeball the file list. **Never pair it with `[skip ci]`**, which leaves the PR with no run, no green, and no way out of draft even if you wanted one. A scoping decision mid-implementation can turn a code PR into a docs-only one. Re-run the classifier rather than trusting the shape you started with. |
+   | Draft | `--draft` prepends `WIP:`. Open the draft **at the first push**, not when you finish the work. A draft parks incomplete work. A branch stays Work In Progress (WIP) until the work is complete and local *and* CI are green on the same commit (VCS.md, *Work in progress*). Ready is the signal that the work is complete and tested. Don't promote it only because it feels done. |
+   | **Unless the diff is pure docs** | Then it can go **ready as soon as the text is complete and the lint passes locally** (VCS.md, *Pure-docs pull requests*). If it's already complete and linted at the first push, open it ready, with no `--draft`. The whole gate is a markdown lint, and CI's docs-only path runs that same lint and nothing else. Classify the diff with the repo's own script where it has one. Don't eyeball the file list. **Never pair it with `[skip ci]`**, which leaves the PR with no run, no green, and no way out of draft even if you wanted one. A scoping decision mid-implementation can turn a code PR into a docs-only one. Re-run the classifier rather than trusting the shape you started with. |
    | Title | The outcome the change delivers, in one imperative line. It becomes the squash-merge subject, not a list of the issues it closes. The body has those. |
    | Body | **Screenshots or a recording first** if anything visual changed, at the top of the body, before the prose (*Show the work*). Then what changed and why, how you verified it, and **a `Closes #<idx>` line for every issue in the group** (one per line, since Forgejo closes only what it can parse). A grouped PR opens with one sentence on *why these landed together*, so a reviewer doesn't read the extra scope as scope creep. Write it in ASD-STE100 style and lint it before the `tea pulls create` call, same as a comment (Phase 5). |
    | Then | Watch the run (`tea pulls <index> --fields state,ci`) and fix what's red. **Each poll reprints the board** rather than emitting a bare "still running," so the wait is legible instead of silent. **A draft can't go all-green if the CI config gates expensive checks on `draft != true`.** Get the cheap checks green first, then drop the `WIP:` prefix (`tea pulls edit <index> --title '…'`) and watch whichever checks only start once you have. A leftover `WIP:` also becomes the squash-merge subject. |
@@ -982,7 +984,7 @@ selection lands on nothing between the two.
 | The conflicting paths | Same, without `>/dev/null`. Names print before the blank line. |
 | Resolve one | `/resolve-pr-conflicts <index>`. Mechanics live in `.claude/skills/resolve-pr-conflicts/SKILL.md`, not here. |
 | Open the issue's PR (draft) | `tea pulls create --base main --draft --title "…" --description "$(cat <file>)"` |
-| Check whether the diff is pure docs | `git diff --name-only main...HEAD \| ./scripts/docs-only-change.sh` (where the repo ships one) → `true` means open it **ready**, no `--draft` (VCS.md, *Pure-docs PRs skip the draft*) |
+| Check whether the diff is pure docs | `git diff --name-only main...HEAD \| ./scripts/docs-only-change.sh` (where the repo ships one) → `true` means it goes **ready** once complete and linted (VCS.md, *Pure-docs pull requests*) |
 | Promote it once green | `tea pulls edit <index> --title '<title without WIP:>'` |
 | A PR's CI state | `tea pulls <index> --fields state,ci` |
 | Actions runs | `tea api "repos/{owner}/{repo}/actions/runs"`. The list works, `?limit=` doesn't, `status` is the verdict, and you match on `prettyref`. |
