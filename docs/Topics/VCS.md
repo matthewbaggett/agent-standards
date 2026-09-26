@@ -28,6 +28,19 @@ source of truth. Never push to it, comment on it, or open an issue or pull reque
   safe.
 - **Don't commit secrets.** `.env` carries dev defaults. Real secrets belong in
   `.env.local` or the deploy host's `prod.env`. Never put them in a tracked file.
+- **Never pick the "for all later sessions" option for a command that holds a literal
+  secret.** Claude Code then saves the whole command, secret included, in `permissions.allow` of
+  `.claude/settings.local.json`. A worktree script that copies that file spreads the secret
+  to each new worktree. Pass the secret through an environment variable instead. Read it
+  from `op read` or from a file in the same command, for example
+  `AWS_SECRET_ACCESS_KEY="$(op read 'op://<vault>/<item>/<field>')" aws s3 ls`. The saved
+  rule then holds the `op read` call, not the value.
+  [`hooks/check-local-credentials.sh`](../../hooks/check-local-credentials.sh) warns at
+  session start when a `settings.local.json` holds a credential.
+
+[`hooks/vcs-guard.sh`](../../hooks/vcs-guard.sh) enforces most of these rules before each
+`Bash` call, in every permission mode. See the [README](../../README.md#version-control-guard-hook-recommended)
+for how to register it.
 
 ## `tea` vs `fj` (forgejo-cli)
 

@@ -92,6 +92,8 @@ declare(strict_types=1);
  *   --all          Whole-tree: check every line of every in-scope file, regardless of history.
  *   --file <path>  Check this one file in full, in or out of the repo's own scope — for a
  *                  scratch file a skill drafted (an issue/PR/comment body) before submitting it.
+ *                  A `.txt`, `.text`, or extensionless file is read as Markdown. Any other
+ *                  extension that `.vale.ini` doesn't name exits 2, not a silent pass.
  *   --code         Widen scope to source-code comments too (`.vale.ini`'s code-extension
  *                  section — php/js/mjs/cjs/ts/go/py/rb by default, not `sh`, since Vale can't
  *                  extract comments from it), on top of whichever of
@@ -780,11 +782,39 @@ if ('all' === $mode) {
         exit(2);
     }
 
-    echo "lint-prose-quality: checking {$explicitFile} in full (--file mode)\n";
+    // Vale reads only the extensions `.vale.ini` names, and skips every other file with no
+    // finding and exit 0. A skill that drafts a body into `notes.txt` got a false green that way.
+    // Plain text (`.txt`, `.text`, or no extension) is read as Markdown through a scratch `.md`
+    // copy. Any other extension Vale won't read is refused, not passed.
+    $ext = strtolower(pathinfo($resolved, PATHINFO_EXTENSION));
+    $scratch = null;
+    if (\in_array($ext, ['txt', 'text', ''], true)) {
+        $scratch = sys_get_temp_dir() . '/lint-prose-quality-' . bin2hex(random_bytes(6)) . '.md';
+        if (!copy($resolved, $scratch)) {
+            fwrite(STDERR, "lint-prose-quality: could not copy {$explicitFile} to a scratch .md file\n");
+
+            exit(2);
+        }
+    } elseif ('md' !== $ext && !codeInScope($resolved)) {
+        fwrite(STDERR, "lint-prose-quality: --file {$explicitFile}: Vale doesn't read .{$ext} files, so this would pass "
+            . "with no check. Use a .md, .txt, or source-code file.\n");
+
+        exit(2);
+    }
+
+    $asNote = null === $scratch ? '' : ', read as Markdown';
+    echo "lint-prose-quality: checking {$explicitFile} in full (--file mode{$asNote})\n";
 
     $filesChecked = 1;
-    $byFile = mergeByFile(runVale($root, [$resolved]), runAlex($root, [$resolved]));
+    $target = $scratch ?? $resolved;
+    $byFile = mergeByFile(runVale($root, [$target]), runAlex($root, [$target]));
     $byFile = array_filter($byFile, static fn (array $items): bool => [] !== $items);
+    if (null !== $scratch) {
+        // Report against the file the caller named, not the scratch copy. The two hold the same
+        // lines, so the snippet printed below still reads correctly.
+        $byFile = [] === $byFile ? [] : [$resolved => array_merge(...array_values($byFile))];
+        unlink($scratch);
+    }
 } else {
     $base = resolveBase($explicitBase);
     if (null === $base) {

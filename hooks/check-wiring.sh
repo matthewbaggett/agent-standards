@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # SessionStart check: is the agent-standards submodule actually there, and do the symlinks
-# that depend on it resolve?
+# that depend on it resolve? It also reports a project whose .claude/settings.json doesn't
+# register the PreToolUse VCS guard, hooks/vcs-guard.sh.
 #
 # This file is COPIED into each consuming repo as .claude/check-wiring.sh, never symlinked
 # into .claude/agent-standards/hooks/ the way the other hooks are. The failure it detects is
@@ -81,12 +82,31 @@ else
     fi
 fi
 
-[ -z "$problems" ] && exit 0
+# The VCS guard (hooks/vcs-guard.sh) only runs when .claude/settings.json registers it. Without
+# it, the VCS and language rules live in prose alone. This is a separate finding from a broken
+# submodule: the working agreement still loads, so it gets its own, shorter warning below.
+unguarded=""
+if ! grep -qF 'vcs-guard.sh' .claude/settings.json 2>/dev/null; then
+    unguarded=".claude/settings.json doesn't register the PreToolUse hook .claude/hooks/vcs-guard.sh"
+fi
 
 if [ "$ci" -eq 1 ]; then
+    [ -n "$unguarded" ] && problems="${problems:+$problems; }$unguarded"
+    [ -z "$problems" ] && exit 0
     echo "agent-standards wiring check failed: $problems" >&2
     exit 1
 fi
+
+if [ -n "$unguarded" ]; then
+    cat <<EOF
+WARNING: $unguarded.
+No hook enforces the VCS rules (no gh, no force-push, no --no-verify, no commit on main, no AI
+attribution, ASD-STE100 commit messages). Tell the user. The fix is in
+.claude/agent-standards/README.md, section "Version control guard hook".
+EOF
+fi
+
+[ -z "$problems" ] && exit 0
 
 cat <<EOF
 WARNING -- the agent-standards wiring in this repo is broken and could not self-heal: $problems
