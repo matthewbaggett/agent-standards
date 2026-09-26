@@ -33,6 +33,18 @@ jobs:
       - name: Lint each tracked shell script
         run: git ls-files -z 'hooks/*.sh' 'scripts/*.sh' 'tools/*.sh' 'languages/*.sh' | xargs -0 shellcheck
 
+  vcs-guard:
+    name: VCS guard test table
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The table's prose rows need Vale. Same release as lint-prose.yml's default.
+      - name: Install Vale
+        run: |
+          curl -sSfL "https://github.com/errata-ai/vale/releases/download/v3.21.0/vale_3.21.0_Linux_64-bit.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin vale
+      - run: hooks/vcs-guard.test.sh
+
   actionlint:
     name: actionlint
     runs-on: ubuntu-latest
@@ -60,6 +72,15 @@ jobs:
       - name: Lint the tracked SVG files
         run: ./bin/lint-svg.sh
 
+  prose-baseline:
+    name: Prose lint baseline
+    runs-on: ubuntu-latest
+    # The same image as the Vale job in lint-prose.yml. It has PHP, Vale and git.
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./tools/vale/lint-prose-quality.baseline.test.sh
+
   watch-pr:
     name: Pull request watcher
     runs-on: ubuntu-latest
@@ -69,12 +90,27 @@ jobs:
       - run: git --version && jq --version
       - run: ./tools/forgejo/watch-pr.test.sh
 
+  notify-on-failure:
+    name: Failure issue reporter
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash --version | head -n1 && jq --version
+      - run: ./tools/forgejo/notify-on-failure.test.sh
+
   doc-paths:
     name: Doc link targets resolve
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: ./scripts/check-doc-paths.sh
+
+  tree-sync:
+    name: Tree in sync
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./tools/git/lint-tree-sync.sh
 
   commit-attribution:
     name: No AI-attribution trailers

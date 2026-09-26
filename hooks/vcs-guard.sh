@@ -1,0 +1,165 @@
+#!/usr/bin/env bash
+# PreToolUse hook (Bash). It enforces the VCS and language rules in CLAUDE.md and
+# docs/Topics/VCS.md before the command runs, in every permission mode, auto mode included.
+#
+# Canonical copy: agent-standards/hooks/vcs-guard.sh. A consuming project symlinks it into
+# .claude/hooks/ and registers it in .claude/settings.json. See README.md § Version control
+# guard hook, and templates/vcs-guard.settings.json for the fragment to merge.
+#
+# A `permissions.deny` pattern only matches the start of a command, so
+# `git -C agent push --force` or `cd x && gh pr view` slips past it. This hook
+# reads the whole command text instead. It refuses:
+#
+#   | Rule                                   | Source                         |
+#   |----------------------------------------|--------------------------------|
+#   | `gh`, anywhere in the command          | VCS.md: use tea, never gh      |
+#   | `git push --force` / `-f` / `+refspec` | VCS.md: never force-push       |
+#   | `--no-verify` (and `git commit -n`)    | VCS.md: no hook bypass         |
+#   | `git commit` on `main` or `master`     | VCS.md: work on a branch       |
+#   | `git commit` on a nonconforming branch | scripts/lint-branch-name.sh    |
+#   | An AI-attribution trailer or line      | VCS.md: no AI attribution      |
+#   | ASD-STE100 words, semicolons, dashes   | ASD-STE100.md, via Vale        |
+#
+# Two checks read files from the consuming project, at $CLAUDE_PROJECT_DIR:
+#
+#   | File                        | When the project has no such file         |
+#   |-----------------------------|-------------------------------------------|
+#   | scripts/lint-branch-name.sh | Skip the branch-name check. main still    |
+#   |                             | refuses                                   |
+#   | .vale.ini                   | Skip the prose check. The attribution     |
+#   |                             | check still runs                          |
+#
+# The prose check reads commit messages (`-m`, `-F`) and tea bodies
+# (`--title`, `--description`, and any `$(cat <file>)`). It runs Vale with the
+# project's .vale.ini, filtered to the ASD-STE100 style plus Microsoft.Dashes.
+# The other Microsoft and Readability rules stay out on purpose: measured
+# against the last 12 commits on Someones.Computer main, they refused 11. A
+# grade-level score means nothing on a one-line subject. The docs lint in CI
+# still runs all of them on docs/**.
+#
+# Fails open: no jq, unparseable input, no Vale. A guard that wedges every
+# Bash call is worse than no guard.
+#
+# Test table: hooks/vcs-guard.test.sh.
+#
+# stdin:  {"tool_name":"Bash","tool_input":{"command":"..."},"cwd":"...",...}
+# stdout: a PreToolUse "deny" decision with the reason, or nothing (exit 0).
+set -uo pipefail
+
+command -v jq >/dev/null 2>&1 || exit 0
+
+INPUT=$(cat 2>/dev/null || true)
+CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null) || exit 0
+[ -n "$CMD" ] || exit 0
+CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null)
+[ -n "$CWD" ] && [ -d "$CWD" ] || CWD=$PWD
+PROJECT=${CLAUDE_PROJECT_DIR:-$CWD}
+
+deny() {
+    jq -cn --arg r "$1" '{hookSpecificOutput: {hookEventName: "PreToolUse",
+        permissionDecision: "deny", permissionDecisionReason: $r}}'
+    exit 0
+}
+
+# A command boundary: start of a line, or after ; & | ( or a backtick.
+B='(^|[;&|(`])[[:space:]]*'
+# `git` plus any global options before the subcommand.
+GIT='git([[:space:]]+-[Cc][[:space:]]+[^[:space:]]+|[[:space:]]+--[a-z-]+(=[^[:space:]]+)?)*[[:space:]]+'
+# The rest of one simple command.
+REST='[^;&|]*'
+
+has() { printf '%s' "$CMD" | grep -Eq -- "$1"; }
+
+# --- tea, never gh ---------------------------------------------------------
+if has "${B}(sudo[[:space:]]+)?gh[[:space:]]"; then
+    deny "gh talks to the GitHub mirror. Forgejo (git.grey.ooo) is canonical: use tea (tea pulls, tea issues, tea api, tea actions runs logs). VCS.md § Ground rules."
+fi
+
+# --- no force-push, no hook bypass -----------------------------------------
+if has "${GIT}push${REST}[[:space:]](--force|--force-with-lease|--force-if-includes|-[a-zA-Z]*f[a-zA-Z]*)([[:space:]=]|$)" \
+    || has "${GIT}push${REST}[[:space:]]\+[^[:space:]]+"; then
+    deny "Force-push is off the table in both modes. Update the PR with new commits on top. To fix a conflict, merge origin/main and push. VCS.md § Working agreement mode."
+fi
+if has "${GIT}(commit|push|merge|rebase|am)${REST}[[:space:]]--no-verify" \
+    || has "${GIT}commit${REST}[[:space:]]-[a-zA-Z]*n[a-zA-Z]*([[:space:]]|$)"; then
+    deny "--no-verify skips the git hooks, which run the same steps as CI. Fix what the hook reports. VCS.md § Before you commit."
+fi
+
+# --- helpers for the message checks ----------------------------------------
+TRAILER_RE='Co-Authored-By:.*(Claude|Anthropic)|noreply@anthropic\.com|Generated with \[?Claude|🤖'
+
+# Quoted values of the given flags: -m "x", --title='y', -d 'z'.
+quoted_args() {
+    FLAGS="$1" perl -0777 -ne '
+        my $f = $ENV{FLAGS};
+        while (/(?:^|\s)(?:$f)(?:=|\s+)(?:"((?:[^"\\]|\\.)*)"|\x27([^\x27]*)\x27)/g) {
+            print((defined $1 ? $1 : $2), "\n\n");
+        }' <<<"$CMD"
+}
+
+# Files named as $(cat <f>) or $(< <f>), plus the value of the given flags.
+file_args() {
+    FLAGS="$1" perl -0777 -ne '
+        my $f = $ENV{FLAGS};
+        print "$1\n" while /\$\(\s*(?:cat\s+|<\s*)["\x27]?([^"\x27)\s]+)/g;
+        if ($f ne "") {
+            print "$1\n" while /(?:^|\s)(?:$f)(?:=|\s+)["\x27]?([^"\x27\s;&|]+)/g;
+        }' <<<"$CMD"
+}
+
+# Collects every message body into one scratch .md file. Vale reads only the
+# extensions .vale.ini names, and a .txt passes with no check at all.
+MSG=""
+trap '[ -n "$MSG" ] && rm -f "$MSG"' EXIT
+collect() {  # $1 = flags carrying inline text, $2 = flags carrying a file path
+    MSG=$(mktemp "${TMPDIR:-/tmp}/vcs-guard.XXXXXX") || exit 0
+    mv "$MSG" "$MSG.md" && MSG="$MSG.md"
+    quoted_args "$1" >>"$MSG"
+    while IFS= read -r f; do
+        [ -n "$f" ] || continue
+        case $f in /*) ;; *) f="$CWD/$f" ;; esac
+        [ -f "$f" ] && { cat "$f"; printf '\n\n'; } >>"$MSG"
+    done < <(file_args "$2")
+}
+
+check_message() {  # $1 = what the text is for, in the deny reason
+    if grep -Eiq -- "$TRAILER_RE" "$MSG" || printf '%s' "$CMD" | grep -Eiq -- "$TRAILER_RE"; then
+        deny "The $1 carries an AI-attribution line (Co-Authored-By: Claude, Generated with Claude Code, or similar). The user's rules forbid it, and they override the platform default. Remove it."
+    fi
+    [ -s "$MSG" ] || return 0
+    command -v vale >/dev/null 2>&1 || return 0
+    [ -f "$PROJECT/.vale.ini" ] || return 0
+    local found
+    found=$(cd "$PROJECT" && vale --config .vale.ini --output=line \
+        --filter='.Name matches "^ASD-STE100\\." or .Name == "Microsoft.Dashes"' \
+        "$MSG" 2>/dev/null | sed 's|^[^:]*:|line |')
+    if [ -n "$found" ]; then
+        deny "The $1 breaks ASD-STE100 (CLAUDE.md § Documentation style). Rewrite it, then run the command again:
+$found"
+    fi
+}
+
+# --- git commit ------------------------------------------------------------
+if has "${GIT}commit([[:space:]]|$)"; then
+    DIR=$(perl -ne 'print "$1\n" if /git\s+-C\s+["\x27]?([^"\x27\s]+)/' <<<"$CMD" | head -1)
+    case $DIR in "") DIR=$CWD ;; /*) ;; *) DIR="$CWD/$DIR" ;; esac
+    BRANCH=$(git -C "$DIR" symbolic-ref --quiet --short HEAD 2>/dev/null || true)
+    if [ "$BRANCH" = main ] || [ "$BRANCH" = master ]; then
+        deny "This commit would land on $BRANCH. Work on a <type>/<short-description> branch: git switch -c feature/<desc> main. VCS.md § Branching."
+    fi
+    if [ -n "$BRANCH" ] && [ -x "$PROJECT/scripts/lint-branch-name.sh" ]; then
+        if ! out=$("$PROJECT/scripts/lint-branch-name.sh" "$BRANCH" 2>&1); then
+            deny "$out"
+        fi
+    fi
+    collect '-m|--message' '-F|--file'
+    check_message "commit message"
+fi
+
+# --- tea writes: PRs, issues, comments -------------------------------------
+if has "${B}tea([[:space:]]+--?[a-z-]+([[:space:]=][^[:space:]-][^[:space:]]*)?)*[[:space:]]+((pulls?|pr|issues?|i)[[:space:]]+(create|c|edit|e)|comments?[[:space:]]+(add|create|c)|comment)([[:space:]]|$)"; then
+    collect '-t|--title|-d|--description|--body' ''
+    check_message "Forgejo text"
+fi
+
+exit 0

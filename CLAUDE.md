@@ -24,6 +24,13 @@
 > **Prefer `docker run` for one-off tooling over local installs.** Never extend a
 > project's own `docker-compose.yml` just to get a tool. See [Tooling.md](docs/Topics/Tooling.md).
 >
+> **A hook enforces the VCS rules. Auto mode rules go in user settings only.**
+> [`hooks/vcs-guard.sh`](hooks/vcs-guard.sh) refuses `gh`, a force-push, `--no-verify`, a
+> commit on `main`, and an AI-attribution line, in every permission mode. The auto mode
+> classifier never reads `autoMode` from a repo's `.claude/settings.json`. Put it in
+> `~/.claude/settings.json`, with `"$defaults"` first in each list. See
+> [the auto mode page](docs/Topics/Auto-Mode.md).
+>
 > **Turn on the task-list tool, and check it, from `.claude/settings.json`.** This needs extra
 > submodule wiring, not only the `@` import. See [TaskList.md](docs/Topics/TaskList.md).
 

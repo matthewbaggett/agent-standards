@@ -5,6 +5,11 @@ Phase 6's "unstick the PRs" step uses it. Every admitted bed's "watch it to gree
 too. Neither one repeats bespoke prose for this loop. You can also invoke this skill directly,
 on any single PR that needs this loop and isn't part of a ward round.
 
+**In a ward round, one PR is never the whole picture.** A fault that fails unrelated PRs, or
+one runner that fails them, is a shared cause. `/triage-loop`'s
+[`ROUND.md`](../triage-loop/ROUND.md) bead 6 files one issue for it. Bead 8 cancels a job
+stuck for 10 minutes in checkout, and re-runs one job at a time.
+
 **This skill isn't `/resolve-pr-conflicts`.** That skill owns the mechanics of one merge. It
 reads the intent behind the PR, resolves the merge on its merits, sweeps for markers, and shapes
 the commit. This skill owns the loop around a PR once it's pushed. It watches CI, tells a flake
