@@ -277,7 +277,7 @@ nurse offers the next consult. A second chip from here is a consult the nurse ca
 | File what an answer opened up | `tea issues create --title "…" --description "$(cat <file>)"` |
 | Open PRs and their bodies | `tea pulls list --state open --fields index,title,labels`, then `tea pulls <idx>` |
 | Today's date for provenance | `date -u +%F` |
-| Timing and claims | VCS.md, *Tracking time* and *Claiming work in flight*, with the scratchpad-timer override described earlier |
+| Timing and claims | VCS.md, *Tracking time* (a `time-ledger.md` row) and *Claiming work in flight* |
 
 ## Output
 

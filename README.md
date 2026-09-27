@@ -12,7 +12,7 @@ There are three layers. A project imports only the layers that apply to it:
 
 | Layer | Path | Applies to |
 |---|---|---|
-| Universal | `CLAUDE.md`, `docs/Topics/*.md`, `commands/*.md`, `skills/*/SKILL.md`, `tools/vale/` | Every project, any language |
+| Universal | `CLAUDE.md`, `docs/Topics/*.md`, `commands/*.md`, `skills/*/SKILL.md`, `tools/vale/`, `tools/git/`, `actions/` | Every project, any language |
 | Language | `languages/<lang>/CLAUDE.md` (+ topic docs) | Every project in that language |
 | Framework | `frameworks/<name>/CLAUDE.md` (+ topic docs) | Every project on that framework |
 
@@ -34,6 +34,7 @@ across **two or more repos**. A single project's quirk belongs in that project's
 | `docs/Topics/Documentation-Conventions.md` | The `docs/Topics/` plus `Errata.md` plus `Plans/` plus `Issues/` documentation structure. **Optional.** Adopt it only if the project organises docs this way. |
 | `docs/Topics/Claude-in-CI.md` | Principles for running Claude headlessly and unattended inside a CI pipeline: kill switches, credential scoping, evidence verification, fail-closed trust gates, and harness testing. **Optional.** It matters only if the project builds or runs that kind of automation. Interactive Claude Code use needs none of it. |
 | `docs/Topics/Tooling.md` | Prefer `docker run` for one-off tooling over local installs. Never extend a project's own `docker-compose.yml` just to get a tool. `@`-import this from a project's own `docs/Topics/Tooling.md` reference, or point straight at this copy. |
+| `docs/Topics/Workflow-Failure-Issues.md` | A scheduled or unattended workflow that fails must open an issue. It gives the snippet that adds the `notify-on-failure` action to a workflow, and the Forgejo facts the live test found. |
 | `docs/Topics/TaskList.md` | Task-list mechanics: which tool runs, and the `.claude/settings.json` `env` and `hooks` wiring that turns it on and checks it. `CLAUDE.md`'s "Showing progress" section sets the practice. See [Task-list convention](#task-list-convention-optional). |
 | `hooks/validate-tasklist.sh` | `PreToolUse` hook for `TodoWrite`. Rejects a malformed item, or more than one `in_progress` item at a time. Symlink it, the same pattern as `hooks/stop-recap.sh`. |
 | `hooks/tasklist-hooks.settings.json` | The canonical `env` and `hooks` fragment for the task-list convention. `.claude/settings.json` has no include mechanism, so `bin/install-tasklist-hook.sh` merges it into a project's own copy instead. |
@@ -43,15 +44,23 @@ across **two or more repos**. A single project's quirk belongs in that project's
 | `commands/ci-local.md` | `/ci-local`: reproduces the project's CI/CD pipeline locally through `act` (Forgejo Actions semantics, not GitHub's). Generic by design, with the same requirement. |
 | `commands/file-an-issue.md` | `/file-an-issue`: a thin pointer to the `file-an-issue` skill. This project's client resolves typed `/name` invocations in `commands/`, not `skills/`, so the pointer exists. |
 | `tools/vale/` | Enforces the writing standard from [docs/Topics/ASD-STE100.md](docs/Topics/ASD-STE100.md) with [Vale](https://vale.sh). It has `lint-prose-quality.php` and `lint-prose.sh` (both symlink into the project's `bin/`) and `vale.ini` (symlink into the project root as `.vale.ini`). See [Prose-style linting with Vale](#prose-style-linting-with-vale-optional). `lint-prose-quality.php` checks tracked files (`--code` widens it to source-code comments). `lint-prose.sh` checks text with no file yet, such as a draft issue body, a PR body, or a comment. A project symlinks all three and keeps no copy of any of them. `styles/ASD-STE100/` holds the project's own words-to-avoid and no-semicolons rules. `styles/{Microsoft,Readability}/` vendor two unmodified, permissively licensed community packages as extra coverage. Every finding from them blocks the build, the same as `Microsoft.Dashes` (which bans the em dash and the en dash). Read `lint-prose-quality.php`'s own docblock and [Prose-Quality.md](docs/Topics/Prose-Quality.md) for why. Nothing under `styles/` needs copying or symlinking, because `vale.ini` points straight into this submodule. |
+| `tools/git/lint-tree-sync.sh` | Fails when a submodule's checkout isn't the gitlink in the index, or when a tracked symlink dangles. It names the fix for each path. Symlink it into the project's `bin/` and run it from the git hooks and CI. See [Tree-sync check](#tree-sync-check-recommended). Fully generic. Needs only `git`. |
 | `tools/svg/` | `lint-svg.sh` checks that each tracked SVG file is an image a browser can show: well-formed XML, an `<svg>` root in the SVG namespace, and a `viewBox`. Symlink it into the project's `bin/`. `lint-svg.test.sh` is its test table. See [Vector image lint](#vector-image-lint-recommended). |
-| `tools/forgejo/` | `watch-pr.sh` watches a Forgejo pull request until its CI and its merge state both settle. It exits with a code for green, a failed check, a conflict, or a closed pull request. Symlink it into the project's `bin/`. `watch-pr.test.sh` is its test table. See [VCS.md](docs/Topics/VCS.md#watch-it-with-the-script). |
+| `tools/forgejo/` | `watch-pr.sh` watches a Forgejo pull request until its CI and its merge state both settle. It exits with a code for green, a failed check, a conflict, or a closed pull request. Symlink it into the project's `bin/`. `watch-pr.test.sh` is its test table. See [VCS.md](docs/Topics/VCS.md#watch-it-with-the-script). `notify-on-failure.sh` opens, updates, or closes a workflow's failure issue. `notify-on-failure.test.sh` is its test table. |
+| `actions/` | Composite actions a workflow calls from the submodule path, such as `uses: ./.claude/agent-standards/actions/notify-on-failure`. The checkout needs `submodules: true`. See [Workflow-Failure-Issues.md](docs/Topics/Workflow-Failure-Issues.md). |
 | `.github/workflows/lint-prose.yml` | A reusable (`workflow_call`) wrapper around `bin/lint-prose-quality.php`, with `mode: diff` (PR-scoped, for a consuming project that wants a cheaper check) or `mode: full` (whole tree, `--all --code`, what this repo's own `ci.yml` uses). A consuming project calls it instead of copying its steps. See [Prose-style linting with Vale](#prose-style-linting-with-vale-optional). |
-| `.github/workflows/lint-tracker-prose.yml` | Runs `bin/lint-prose.sh` and `scripts/check-text-attribution.sh` on a PR body or comment *after* it's posted (`pull_request_target`, `issue_comment`). It flags a blocking result with a reply comment. It lints the current body from the API, not the event payload, so a late run for old text can't report a wrong status. It skips a comment posted by its own flag-posting identity, so a flag comment can't trigger a second pass on itself. This is a reference implementation to copy, not a reusable workflow. It needs its own `on:` triggers per repo, and a token secret with comment permission to post the flag comment. This repo uses the org-level `GREYOOO_WRITE_PAT`. A project without an equivalent org secret needs its own repo-level one. See the workflow's own header comment. |
+| `.github/workflows/lint-tracker-prose.yml` | Runs `bin/lint-prose.sh` and `scripts/check-text-attribution.sh` on a PR body or comment *after* it's posted (`pull_request_target`, `issue_comment`). It flags a blocking result with one reply comment for each PR body or comment. `scripts/tracker-prose-flag.sh` edits that flag when the findings change, and deletes it when the text passes. It lints the current body from the API, not the event payload, so a late run for old text can't report a wrong status. It skips a comment that holds the flag marker, so a flag comment can't trigger a second pass on itself. This is a reference implementation to copy, not a reusable workflow. It needs its own `on:` triggers per repo, and a token secret with comment permission to post the flag comment. This repo uses the org-level `GREYOOO_WRITE_PAT`. A project without an equivalent org secret needs its own repo-level one. See the workflow's own header comment. |
 | `scripts/*.sh` | Small, single-purpose checks this repo's own CI runs on itself. See [This repo's own build checks](#this-repos-own-build-checks-dogfooding) below. Each script is generic enough to copy into a consuming project's own pipeline. None are agent-standards-specific. |
 | `.github/workflows/ci.yml`, `.github/actionlint.yaml` | This repo's own `act`-reproducible CI, described below. This is a reference pipeline to copy and adapt. A consuming project doesn't import it directly the way it imports `CLAUDE.md` or `commands/`. |
 | `hooks/stop-recap.sh` | `Stop` hook: enforces the "Answering style" section. It blocks the first attempt to end a turn, with an instruction to give a clean, concise recap. Fully generic. Needs only `jq`. |
 | `hooks/check-wiring.sh` | `SessionStart` hook: checks that this submodule has content and that the project's symlinks into it resolve. An empty submodule breaks both without any error message. **Copy it into the project. Don't symlink it.** See [Session-start wiring check](#session-start-wiring-check-recommended). Fully generic. No dependencies. |
 | `hooks/check-workroot-branch.sh` | `SessionStart` hook: warns when the main checkout (not a worktree) has drifted off its default branch. Every `git worktree add` in the project forks from whatever that checkout currently has checked out. Symlink it. See [Session-start workroot-branch check](#session-start-workroot-branch-check-recommended). Fully generic. No dependencies. |
+| `tools/worktree-fleet/` | `WorktreeCreate`/`WorktreeRemove`/`SessionStart`/`SessionEnd` hooks. They create, tear down, and reap a per-task worktree's own dev stack and port claim. See [Worktree-Fleet.md](docs/Topics/Worktree-Fleet.md). A reference implementation from a PHP/Symfony + Docker Compose project, not a drop-in. Copy it, then work through its own "Before you adapt this" checklist. |
+| `git-hooks/` | Suggested, **opt-in**, advisory-only real git hooks. `pre-commit` checks for conflict markers, a branch-discipline reminder, and a large-file nudge. `pre-push` runs the prose lint on the exact range it's pushing, plus a branch-naming reminder. `pre-pr` prompts for a PR title and body and lints both with `bin/lint-prose.sh`. Git has no PR event, so a person or a skill runs `pre-pr` by hand. Nothing installs on its own. Run `git-hooks/install.sh` once to set `core.hooksPath`, after it checks nothing else already owns that config. See [Version-Control.md, *Suggested git hooks (opt-in)*](docs/Topics/VCS.md#suggested-git-hooks-opt-in). |
+| `hooks/vcs-guard.sh`, `hooks/vcs-guard.test.sh` | `PreToolUse` hook for `Bash`: refuses `gh`, a force-push, `--no-verify`, a commit on `main` or a nonconforming branch, an AI-attribution line, and ASD-STE100 faults in commit and `tea` text. Symlink it. The second file is its test table. See [Version control guard hook](#version-control-guard-hook-recommended). Needs `jq` and `perl`. |
+| `hooks/check-local-credentials.sh` | `SessionStart` hook: warns when a worktree's `.claude/settings.local.json` holds a credential. It names the file and never prints the value. Symlink it. See [Session-start credential check](#session-start-credential-check-recommended). |
+| `templates/vcs-guard.settings.json` | The `permissions.deny` list and the hook registrations for the two hooks in the earlier rows. Merge it into a project's `.claude/settings.json`. |
+| `docs/Topics/Auto-Mode.md` | Where the auto mode classifier reads its rules, and a user `autoMode` template for `~/.claude/settings.json`. |
 | `commands/dead-code.md` | `/dead-code`: a thin pointer to the `dead-code` skill, for the same reason as `/file-an-issue`. |
 | `skills/*/SKILL.md` | Eight skills: five Forgejo-tracker skills taken from `someones.computer`, plus `self-check`, `weekly-qc`, and `dead-code`. See [Skills](#skills) below for what each does and what it needs. `port-to-sw-agents` is the one exception. It stays here. See [Maintaining this repo](#maintaining-this-repo). |
 | `languages/php/CLAUDE.md` | PHP-specific gotchas, plus the ParaTest and 100%-coverage quality-gate convention. It also sets the dead-code gate: `shipmonk/dead-code-detector` inside PHPStan, with a baseline. Also the shared `matthewbaggett/php*` base image's prod-tuned opcache footgun, confirmed independently in all three source repos. |
@@ -142,14 +151,17 @@ the pipeline itself:
 | ASD-STE100 (Vale) | Every in-scope doc, plus every source-code comment `.vale.ini` covers, on every PR and every push to `main`. No backlog exception | `.github/workflows/ci.yml` calls `lint-prose.yml` (`mode: full`) → `bin/lint-prose-quality.php --all --code` |
 | Markdown structure | Broken tables, missing fenced-code languages, bad link fragments | `markdownlint-cli2` (config: `.markdownlint-cli2.jsonc`) |
 | ShellCheck | `hooks/*.sh`, `scripts/*.sh`, `tools/**/*.sh` and `languages/**/*.sh` are clean shell | `ludeeus/action-shellcheck` |
+| VCS guard test table | Each row of `hooks/vcs-guard.test.sh` gets the verdict it expects | `hooks/vcs-guard.test.sh`, with Vale installed |
 | actionlint | The workflow file itself parses, per VCS.md's "lint the workflows" rule | `actionlint` (suppressions, if any: `.github/actionlint.yaml`) |
 | Skill/command frontmatter | Every `SKILL.md`/`commands/*.md` frontmatter block that exists is well-formed | `scripts/check-frontmatter.sh` |
 | SVG files are valid images | Each tracked SVG file is well-formed XML, with an `<svg>` root in the SVG namespace and a `viewBox`. The job runs the test table first | `bin/lint-svg.sh`, tested by `tools/svg/lint-svg.test.sh` |
 | Pull request watcher | `watch-pr.sh` gives the right exit code for each pull request state. The test uses a stub `tea` and a local remote | `tools/forgejo/watch-pr.test.sh` |
+| Failure issue reporter | `notify-on-failure.sh` opens, updates, and closes the right issue for each result. It sends the token only in a header. The test uses a stub `curl` | `tools/forgejo/notify-on-failure.test.sh` |
 | Doc link targets resolve | Relative links in every Markdown file point at real files. Links in code and `…` placeholders don't count | `scripts/check-doc-paths.sh` |
 | No AI-attribution trailers | No commit in the range carries `Co-Authored-By: Claude` or similar | `scripts/check-commit-attribution.sh` |
 | Submodule pins move forward | Any touched gitlink is a descendant of its old commit | `scripts/check-submodule-pin-direction.sh`. This is a no-op here, since agent-standards has no submodules, kept as the reference implementation. |
 | Secret scan | No credential-shaped string in the scanned history | `gitleaks` |
+| Tree in sync | Every tracked symlink resolves. This repo has no submodules, so only the symlink check does anything here | `tools/git/lint-tree-sync.sh` |
 
 **`tools/vale/lint-prose.sh` has two ways in, not one.** A person or a skill runs it by hand
 before posting a PR or issue body or a comment, the same as always.
@@ -357,7 +369,8 @@ The `file-an-issue` skill's Phase 4 is the worked example.
 `.github/workflows/lint-tracker-prose.yml` is the second, after-the-fact check. It re-runs the
 same script, plus `scripts/check-text-attribution.sh`, on a PR body or comment Forgejo already
 has, on `pull_request_target` and `issue_comment`, and flags a blocking result with a reply
-comment. Copy that workflow. It isn't a `workflow_call`, so a webhook-triggered workflow needs
+comment. Each text gets one flag, which later runs edit or delete. Copy that workflow and
+`scripts/tracker-prose-flag.sh`. It isn't a `workflow_call`, so a webhook-triggered workflow needs
 its own `on:` block per repo. Then point it at a token secret with comment permission. This
 repo already has one at the org level
 (`GREYOOO_WRITE_PAT`). A project without an equivalent needs its own repo-level secret instead.
@@ -496,6 +509,73 @@ ln -s ../agent-standards/hooks/check-workroot-branch.sh check-workroot-branch.sh
 }
 ```
 
+### Version control guard hook (recommended)
+
+`hooks/vcs-guard.sh` reads each `Bash` command before it runs, in every permission mode. It
+refuses the commands that break [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints):
+
+- Any `gh` call, also inside a chain such as `cd x && gh pr view`.
+- A force-push: `--force`, `-f`, `--force-with-lease`, or a `+refspec`.
+- `--no-verify`, or `git commit -n`.
+- A commit on `main` or `master`, also through `git -C <dir>`.
+- A commit on a branch that fails the project's `scripts/lint-branch-name.sh`.
+- An AI-attribution line in a commit message or in `tea` text.
+- ASD-STE100 words, semicolons, and dashes in a commit message or in `tea` text.
+
+A `permissions.deny` pattern matches only the start of a command. The hook reads the full text,
+so `git -C x push --force` can't get past it.
+
+The hook reads two files from the project. When a file is absent, the hook skips that one check
+and lets the command run:
+
+| File | Check |
+|---|---|
+| `scripts/lint-branch-name.sh` | The branch name. A commit on `main` still gets a refusal without it |
+| `.vale.ini` | The ASD-STE100 prose check. It runs only the `ASD-STE100` style and `Microsoft.Dashes` |
+
+The prose check leaves out the other Microsoft and Readability rules. A grade score means
+nothing on a one-line subject. With every rule on, the hook refused 11 of 12 recent commit
+messages in one repo. The docs lint in CI still runs every rule.
+
+The hook needs `jq` and `perl`. It fails open when `jq` or `vale` is absent. Run its test table
+with `hooks/vcs-guard.test.sh`.
+
+Symlink the hook. Then merge
+[`templates/vcs-guard.settings.json`](templates/vcs-guard.settings.json) into the project's
+`.claude/settings.json`. That file has no include mechanism, so merge each key by hand. The
+fragment holds three parts:
+
+| Key | What it adds |
+|---|---|
+| `permissions.deny` | `gh`, a force-push, and `--no-verify` at the start of a command |
+| `hooks.PreToolUse` | `vcs-guard.sh`, on the `Bash` matcher |
+| `hooks.SessionStart` | `check-local-credentials.sh`. See the next section |
+
+```bash
+mkdir -p .claude/hooks
+cd .claude/hooks
+ln -s ../agent-standards/hooks/vcs-guard.sh vcs-guard.sh
+ln -s ../agent-standards/hooks/check-local-credentials.sh check-local-credentials.sh
+```
+
+Add a project-specific deny entry, such as `Bash(tofu destroy*)`, next to the shared ones.
+`check-wiring.sh` warns at session start when `.claude/settings.json` doesn't register
+`vcs-guard.sh`. Its `--ci` mode fails the job.
+
+The auto mode classifier never reads an `autoMode` block from a project's settings files. See
+[the auto mode page](docs/Topics/Auto-Mode.md) for the user-level rules that go with this hook.
+
+### Session-start credential check (recommended)
+
+`hooks/check-local-credentials.sh` reads `.claude/settings.local.json` in each worktree of the
+repo. It warns when one of these patterns matches: `AWS_SECRET_ACCESS_KEY`,
+`AWS_ACCESS_KEY_ID`, `PVEAPIToken=`, or `pveum user token add` or `remove`. The warning names
+each file. It never prints the value. It's silent on a clean repo, and it always exits 0.
+
+A secret gets into that file when someone approves a command with a literal secret, and picks
+the "for all later sessions" option. [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints) has the rule that
+stops it. Symlink and register the hook as the earlier section shows.
+
 **Skills (optional, pick per project):** symlink the *directory*, not just `SKILL.md`. Claude
 Code discovers a skill by its containing folder. Only symlink the ones whose earlier "Needs"
 column actually matches this project. Symlinking one that doesn't fit costs nothing to try but
@@ -506,6 +586,49 @@ cd .claude/skills
 ln -s ../agent-standards/skills/resolve-pr-conflicts resolve-pr-conflicts
 ln -s ../agent-standards/skills/issue-triage issue-triage
 ```
+
+### Tree-sync check (recommended)
+
+`tools/git/lint-tree-sync.sh` fails when the working tree and the index disagree about a
+submodule or a symlink. It does two checks:
+
+| Check | Fails when | Fix it prints |
+|---|---|---|
+| Submodule checkout | A submodule's `HEAD` isn't the gitlink in the index. Or a submodule isn't initialised. Or a gitlink has a merge conflict | `git submodule update --init <path>`, or `git add <path>` for a pin you mean to ship |
+| Tracked symlinks | A tracked symlink points at a path that doesn't exist | The submodule update, when the target is inside a submodule |
+
+A staged pin bump passes. After `git add <path>`, the index and the checkout agree.
+
+Run it at commit time, not only at session start. `hooks/check-wiring.sh` runs once per
+session, and it only looks under `.claude/`. A merge that stages a newer pin for this
+submodule keeps the old checkout. Each link to a file that the new pin added then dangles. The
+first hook step that opens one fails with an error that doesn't name the cause. This happened
+on 2026-09-23 with `bin/lint-prose-quality.php`.
+
+Symlink it into the project's `bin/`:
+
+```bash
+ln -s ../.claude/agent-standards/tools/git/lint-tree-sync.sh bin/lint-tree-sync.sh
+```
+
+**Guard the hook step.** The link to the script is also a link into this submodule. When the
+checkout is older than the commit that added the script, that link dangles too. The hook then
+fails with `No such file or directory`, which names no fix. Make the step look for the script
+first:
+
+```bash
+if [ -e bin/lint-tree-sync.sh ]; then
+    ./bin/lint-tree-sync.sh
+else
+    echo "bin/lint-tree-sync.sh dangles: run 'git submodule update --init .claude/agent-standards'" >&2
+    exit 1
+fi
+```
+
+**In CI**, a job can check out only some submodules. Set `TREE_SYNC_ALLOW_UNINITIALISED=1` in
+that job. Each submodule that isn't initialised then gives a note, not a failure. A checkout
+that differs from its pin still fails. A symlink into a submodule that the job skipped still
+fails too.
 
 ## Updating
 

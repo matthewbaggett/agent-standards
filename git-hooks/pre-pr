@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# Suggested pre-PR helper. Not a git hook — git has no lifecycle event for opening a PR — so
+# this is a script you (or a skill) run by hand before `tea pulls create`, not something
+# `install.sh` wires into `.git/hooks/`. See docs/Topics/VCS.md's "Suggested git hooks
+# (opt-in)".
+#
+# Prompts for a PR title and body, lints both with bin/lint-prose.sh (the script built for
+# exactly this — text with no file yet, per README.md's own table row), shows every finding,
+# and asks whether to proceed. Advisory: a finding never forces a rewrite, but it does force a
+# decision — "fix it" or "accept it, here's why" — same standard skills/file-an-issue/SKILL.md
+# already holds tracker prose to.
+#
+# Usage:
+#   ./git-hooks/pre-pr                          interactive: prompts for title, then body
+#   ./git-hooks/pre-pr --title "T" --body-file f.md    non-interactive, for scripting
+#   ./git-hooks/pre-pr --create                 on accept, also run `tea pulls create`
+set -uo pipefail
+
+root="$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "not inside a git repo" >&2; exit 2; }
+cd "$root" || exit 2
+
+TITLE=""
+BODY_FILE=""
+CREATE=""
+while [ $# -gt 0 ]; do
+    case $1 in
+        --title) TITLE=$2; shift 2 ;;
+        --body-file) BODY_FILE=$2; shift 2 ;;
+        --create) CREATE=1; shift ;;
+        *) echo "pre-pr: unknown argument '$1'" >&2; exit 2 ;;
+    esac
+done
+
+SCRATCH=$(mktemp -d)
+trap 'rm -rf "$SCRATCH"' EXIT
+
+if [ -z "$TITLE" ]; then
+    printf 'PR title: '
+    IFS= read -r TITLE
+fi
+[ -n "$TITLE" ] || { echo "pre-pr: a PR needs a title" >&2; exit 2; }
+
+BODY_PATH="$SCRATCH/body.md"
+if [ -n "$BODY_FILE" ]; then
+    [ -f "$BODY_FILE" ] || { echo "pre-pr: --body-file '$BODY_FILE' does not exist" >&2; exit 2; }
+    cp "$BODY_FILE" "$BODY_PATH"
+else
+    echo "PR body (end with a line containing only EOF):"
+    while IFS= read -r line; do
+        [ "$line" = EOF ] && break
+        printf '%s\n' "$line" >> "$BODY_PATH"
+    done
+fi
+[ -s "$BODY_PATH" ] || { echo "pre-pr: a PR needs a body" >&2; exit 2; }
+
+TITLE_PATH="$SCRATCH/title.md"
+printf '%s\n' "$TITLE" > "$TITLE_PATH"
+
+lint_one() {
+    local label=$1 path=$2
+    if [ -x "$root/bin/lint-prose.sh" ]; then
+        if ! "$root/bin/lint-prose.sh" "$path"; then
+            echo "  ^ findings above are in the $label"
+            return 1
+        fi
+        return 0
+    fi
+    echo "pre-pr: bin/lint-prose.sh not found — skipping the $label's prose lint" >&2
+    return 0
+}
+
+echo
+echo "── linting the title ──────────────────────────────────────────"
+title_clean=1
+lint_one title "$TITLE_PATH" || title_clean=0
+
+echo
+echo "── linting the body ───────────────────────────────────────────"
+body_clean=1
+lint_one body "$BODY_PATH" || body_clean=0
+
+echo
+if [ "$title_clean" = 1 ] && [ "$body_clean" = 1 ]; then
+    echo "pre-pr: clean."
+else
+    printf 'pre-pr: findings above. Proceed anyway? [y/N] '
+    IFS= read -r answer
+    case $answer in
+        [Yy]*) ;;
+        *) echo "pre-pr: stopped — fix the prose and run this again"; exit 1 ;;
+    esac
+fi
+
+echo
+echo "── title ───────────────────────────────────────────────────────"
+cat "$TITLE_PATH"
+echo "── body ────────────────────────────────────────────────────────"
+cat "$BODY_PATH"
+echo "────────────────────────────────────────────────────────────────"
+
+if [ -n "$CREATE" ]; then
+    if ! command -v tea >/dev/null 2>&1; then
+        echo "pre-pr: --create was given but tea is not installed" >&2
+        exit 2
+    fi
+    printf 'Create this PR with tea now? [y/N] '
+    IFS= read -r answer
+    case $answer in
+        [Yy]*) tea pulls create --title "$TITLE" --description "$(cat "$BODY_PATH")" ;;
+        *) echo "pre-pr: not created — title and body are above, ready to paste" ;;
+    esac
+else
+    echo "pre-pr: not creating the PR (pass --create to do that) — title and body are above"
+fi

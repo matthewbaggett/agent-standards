@@ -7,7 +7,9 @@ across the whole tracker. This is narrower and cheaper: just the ward, as it's r
 
 **Called from inside `/triage-loop`** at every point that skill's own *The board* rule already
 requires a print. That's end of Phase 1, end of Phase 5, and after each discharge or admission.
-This skill is the mechanism, not a separate step. It's also fine to invoke directly, standalone,
+This skill is the mechanism, not a separate step. It's bead 2 of the round in
+[`ROUND.md`](../triage-loop/ROUND.md). It reports, and the later beads act. It's also fine to
+invoke directly, standalone,
 whenever a session wants a quick "what's running" without a full ward round.
 
 ## What it reads, and what it never re-derives

@@ -1,0 +1,56 @@
+# Wraps tools/forgejo/notify-on-failure.sh. See docs/Topics/Workflow-Failure-Issues.md.
+# A consuming repo calls it from its submodule, after a checkout with `submodules: true`:
+#   uses: ./.claude/agent-standards/actions/notify-on-failure
+name: Notify on failure
+description: >-
+  Open an issue when a workflow fails, add a comment while it keeps failing, and close the
+  issue when it passes again. Never more than one open issue for each workflow.
+inputs:
+  result:
+    description: "The result to report: success, failure, cancelled or skipped. Usually needs.<job>.result."
+    required: true
+  summary:
+    description: Text to put in the issue, for example the failing findings. Optional.
+    required: false
+    default: ""
+  summary-file:
+    description: A file to put in the issue instead of `summary`. Optional.
+    required: false
+    default: ""
+  key:
+    description: The name that tells one workflow's issue from another's. Defaults to the workflow name.
+    required: false
+    default: ""
+  label:
+    description: The label that marks these issues. The script creates it when it's missing.
+    required: false
+    default: ci-failure
+  token:
+    description: A token with issue write on this repo. Defaults to the workflow's own token.
+    required: false
+    default: ${{ github.token }}
+runs:
+  using: composite
+  steps:
+    - name: Report the result to the issue tracker
+      shell: bash
+      env:
+        NOTIFY_TOKEN: ${{ inputs.token }}
+        RESULT: ${{ inputs.result }}
+        SUMMARY: ${{ inputs.summary }}
+        SUMMARY_FILE: ${{ inputs.summary-file }}
+        KEY: ${{ inputs.key }}
+        LABEL: ${{ inputs.label }}
+        SCRIPT: ${{ github.action_path }}/../../tools/forgejo/notify-on-failure.sh
+      run: |
+        set -euo pipefail
+        args=(--result "$RESULT" --label "$LABEL")
+        [ -z "$KEY" ] || args+=(--key "$KEY")
+        if [ -n "$SUMMARY_FILE" ]; then
+          args+=(--summary-file "$SUMMARY_FILE")
+        elif [ -n "$SUMMARY" ]; then
+          file="$(mktemp)"
+          printf '%s\n' "$SUMMARY" > "$file"
+          args+=(--summary-file "$file")
+        fi
+        bash "$SCRIPT" "${args[@]}"

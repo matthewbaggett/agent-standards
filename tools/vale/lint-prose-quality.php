@@ -67,6 +67,12 @@ declare(strict_types=1);
  * pre-existing prose is never exempt once it's tracked here. See ASD-STE100.md's Scope section
  * for the policy this enforces.
  *
+ * `--base` diffs the merge base of <ref> and HEAD with the working tree, not `<ref>...HEAD`.
+ * On a clean tree, as in CI, the two give the same diff. A pre-commit hook is different. There,
+ * HEAD doesn't hold the new commit yet, so `<ref>...HEAD` can't see the staged prose at all. The
+ * diff reads the working tree and not the index, because Vale reads the file on disk. So the line
+ * numbers in the diff match the line numbers in Vale's findings.
+ *
  * `--file <path>` is a third mode, for a skill that drafts tracker prose (an issue body, a PR
  * body, a comment) into a scratch file before handing it to `tea`. That file is never part of
  * this repo's tracked tree, so neither `--base`'s git diff nor `--all`'s directory walk can
@@ -74,14 +80,27 @@ declare(strict_types=1);
  * A skill's own phase for writing a body to a file gains one more step this way: write it, lint
  * it with `--file`, fix every finding, then pass it to `tea`.
  *
+ * `--baseline <file>` lets a repo adopt the whole-tree mode before its old prose is clean. The
+ * file lists the findings the repo already has. A finding in the file doesn't block. A finding
+ * that isn't in the file blocks as usual. Each entry keys on the path, the rule, and a hash of
+ * the line's text, not on the line number, so an edit elsewhere in the file doesn't turn an
+ * old finding into a new one. Counts cover the same finding on two identical lines. Fixing a
+ * baselined finding never fails the build. The run only says how many entries no longer match, so the
+ * file can shrink. `--write-baseline <file>` writes the current findings in the same format.
+ * Run it with the same scope flags as the check, for example `--all --code`.
+ *
  * Usage:
  *   bin/lint-prose-quality.php [--base <ref>] [--all] [--file <path>] [--code] [--annotate]
+ *                              [--baseline <file>] [--write-baseline <file>]
  *
- *   --base <ref>   Diff with this git ref. Check only lines added since it.
+ *   --base <ref>   Diff with this git ref. Check only lines added since it, committed or
+ *                  not (staged and unstaged lines count too).
  *                  Default: origin/main (falls back to main).
  *   --all          Whole-tree: check every line of every in-scope file, regardless of history.
  *   --file <path>  Check this one file in full, in or out of the repo's own scope. It suits a
  *                  scratch file a skill drafted (an issue/PR/comment body) before submitting it.
+ *                  The linter reads a `.txt`, `.text`, or extensionless file as Markdown. Any other
+ *                  extension that `.vale.ini` doesn't name exits 2, not a silent pass.
  *   --code         Widen scope to source-code comments too (`.vale.ini`'s code-extension
  *                  section, covering php/js/mjs/cjs/ts/go/py/rb by default, but not `sh`, since
  *                  Vale can't read comments out of it), on top of whichever of
@@ -94,6 +113,8 @@ declare(strict_types=1);
  *   --annotate     Also print each blocking violation as a `::error file=…,line=…::…` line
  *                  (the GitHub/Forgejo Actions workflow-command format), so it surfaces as an
  *                  inline annotation on the file instead of only in the raw job log.
+ *   --baseline <file>        Don't block on a finding this file lists. See the `--baseline` paragraph.
+ *   --write-baseline <file>  Write every current finding to this file, then exit 0.
  *
  * Exit 0 = no finding from ASD-STE100, Microsoft, Readability, or alex. Exit 1 = at least one
  * finding, and every finding this script reports blocks. Exit 2 = couldn't run the check.
@@ -171,7 +192,7 @@ function inScope(string $path): bool
 
 /**
  * @return list<string> every in-scope path for --all: each Markdown file git tracks, plus each
- * untracked one that .gitignore doesn't exclude, so a new doc is checked before its first `git
+ * untracked one that .gitignore doesn't exclude, so the check reads a new doc before its first `git
  * add`. Git lists neither the files inside a submodule nor the files below a symlinked
  * directory. A tracked symlink to a Markdown file is still listed, so isSymlinkedIn() drops it.
  */
@@ -263,17 +284,19 @@ function everyCodeFile(string $root): array
 }
 
 /**
- * Line numbers (1-indexed, in the new file) that the diff range adds for $path.
- * The `-U0` flag reports only
- * changed lines, none of context, so every `+` line advances the running new-file line counter
+ * Line numbers (1-indexed, in the working-tree file) that the diff from commit $since to the
+ * working tree adds to $path. $since is the merge base of the base ref and HEAD, so the diff
+ * holds the branch's commits plus any staged or unstaged edit (#1803 in Someones.Computer). The
+ * working tree is the file Vale reads, so these line numbers match Vale's. The `-U0` flag
+ * reports only changed lines, none of context, so every `+` line advances the running new-file line counter
  * that each `@@ -a,b +c,d @@` hunk header seeds. Every `-` line skips without advancing it,
  * because it names a line that no longer exists in the new file.
  *
  * @return list<int>
  */
-function addedLineNumbers(string $base, string $path): array
+function addedLineNumbers(string $since, string $path): array
 {
-    $diff = ste100Run(['git', 'diff', '-U0', "{$base}...HEAD", '--', $path]);
+    $diff = ste100Run(['git', 'diff', '-U0', $since, '--', $path]);
     $added = [];
     $lineNo = null;
 
@@ -440,7 +463,7 @@ function drainPipes(array $pipes): array
  * rather than the whole script exiting 2 the way a missing Vale install does.
  *
  * The ALEX_ROOT env var names a different directory that holds alex's node_modules/. The
- * php8.5-tools runner image holds alex at /opt/alex, because an image cannot install into a
+ * php8.5-tools runner image holds alex at /opt/alex, because an image can't install into a
  * job's checkout. A job in that image sets ALEX_ROOT=/opt/alex. When ALEX_ROOT is unset or
  * empty, alex comes from tools/alex/.
  *
@@ -593,6 +616,87 @@ function mergeByFile(array $a, array $b): array
     return $a;
 }
 
+/**
+ * One finding's baseline key: `path<TAB>check<TAB>hash of the line's text`. The hash
+ * collapses whitespace first, so a line that keeps its words keeps its key.
+ *
+ * @param list<string>                                                   $lines the file's lines
+ * @param array{Line: int, Check: string, Message: string, Match: string} $it
+ */
+function baselineKey(string $path, array $lines, array $it): string
+{
+    $text = preg_replace('/\s+/', ' ', trim($lines[$it['Line'] - 1] ?? '')) ?? '';
+
+    return $path . "\t" . $it['Check'] . "\t" . substr(sha1($text), 0, 16);
+}
+
+/**
+ * @return list<string>
+ */
+function fileLines(string $root, string $path): array
+{
+    $readPath = str_starts_with($path, '/') ? $path : $root . '/' . $path;
+
+    return explode("\n", (string) file_get_contents($readPath));
+}
+
+/**
+ * Every finding's baseline key, with a count.
+ *
+ * @param array<string, list<array{Line: int, Check: string, Message: string, Match: string}>> $byFile
+ *
+ * @return array<string, int>
+ */
+function baselineKeys(string $root, array $byFile): array
+{
+    $keys = [];
+    foreach ($byFile as $path => $items) {
+        $lines = fileLines($root, $path);
+        foreach ($items as $it) {
+            $key = baselineKey($path, $lines, $it);
+            $keys[$key] = ($keys[$key] ?? 0) + 1;
+        }
+    }
+    ksort($keys);
+
+    return $keys;
+}
+
+/**
+ * @param array<string, int> $keys
+ */
+function writeBaseline(string $file, array $keys): void
+{
+    $out = "# Prose findings this repo already had. See lint-prose-quality.php's docblock.\n"
+        . "# Regenerate with the same scope flags as the check, plus --write-baseline <this file>.\n";
+    foreach ($keys as $key => $count) {
+        $out .= $count . "\t" . $key . "\n";
+    }
+    file_put_contents($file, $out);
+}
+
+/**
+ * @return array<string, int>|null null when PHP can't read the file
+ */
+function readBaseline(string $file): ?array
+{
+    if (!is_file($file)) {
+        return null;
+    }
+    $keys = [];
+    foreach (explode("\n", (string) file_get_contents($file)) as $line) {
+        if ('' === $line || str_starts_with($line, '#')) {
+            continue;
+        }
+        $parts = explode("\t", $line, 2);
+        if (2 === \count($parts) && ctype_digit($parts[0])) {
+            $keys[$parts[1]] = ($keys[$parts[1]] ?? 0) + (int) $parts[0];
+        }
+    }
+
+    return $keys;
+}
+
 // --- run ---------------------------------------------------------------------
 
 // Not `dirname(__DIR__)`: a consuming repo symlinks this script into its `bin/` (the
@@ -614,6 +718,8 @@ $explicitBase = null;
 $explicitFile = null;
 $code = false;
 $annotate = false;
+$baselineFile = null;
+$writeBaselineFile = null;
 
 $args = $_SERVER['argv'];
 array_shift($args);
@@ -635,6 +741,14 @@ while ([] !== $args) {
         $code = true;
     } elseif ('--annotate' === $arg) {
         $annotate = true;
+    } elseif ('--baseline' === $arg) {
+        $baselineFile = array_shift($args);
+    } elseif (str_starts_with($arg, '--baseline=')) {
+        $baselineFile = substr($arg, \strlen('--baseline='));
+    } elseif ('--write-baseline' === $arg) {
+        $writeBaselineFile = array_shift($args);
+    } elseif (str_starts_with($arg, '--write-baseline=')) {
+        $writeBaselineFile = substr($arg, \strlen('--write-baseline='));
     } else {
         fwrite(STDERR, "lint-prose-quality: unknown argument '{$arg}'\n");
 
@@ -678,11 +792,39 @@ if ('all' === $mode) {
         exit(2);
     }
 
-    echo "lint-prose-quality: checking {$explicitFile} in full (--file mode)\n";
+    // Vale reads only the extensions `.vale.ini` names, and skips every other file with no
+    // finding and exit 0. A skill that drafts a body into `notes.txt` got a false green that way.
+    // Vale reads plain text (`.txt`, `.text`, or no extension) as Markdown through a scratch `.md`
+    // copy. The script refuses any other extension Vale won't read. It doesn't pass it.
+    $ext = strtolower(pathinfo($resolved, PATHINFO_EXTENSION));
+    $scratch = null;
+    if (\in_array($ext, ['txt', 'text', ''], true)) {
+        $scratch = sys_get_temp_dir() . '/lint-prose-quality-' . bin2hex(random_bytes(6)) . '.md';
+        if (!copy($resolved, $scratch)) {
+            fwrite(STDERR, "lint-prose-quality: could not copy {$explicitFile} to a scratch .md file\n");
+
+            exit(2);
+        }
+    } elseif ('md' !== $ext && !codeInScope($resolved)) {
+        fwrite(STDERR, "lint-prose-quality: --file {$explicitFile}: Vale doesn't read .{$ext} files, so this would pass "
+            . "with no check. Use a .md, .txt, or source-code file.\n");
+
+        exit(2);
+    }
+
+    $asNote = null === $scratch ? '' : ', read as Markdown';
+    echo "lint-prose-quality: checking {$explicitFile} in full (--file mode{$asNote})\n";
 
     $filesChecked = 1;
-    $byFile = mergeByFile(runVale($root, [$resolved]), runAlex($root, [$resolved]));
+    $target = $scratch ?? $resolved;
+    $byFile = mergeByFile(runVale($root, [$target]), runAlex($root, [$target]));
     $byFile = array_filter($byFile, static fn (array $items): bool => [] !== $items);
+    if (null !== $scratch) {
+        // Report on the file the caller named, not the scratch copy. The two hold the same
+        // lines, so the snippet printed below still reads correctly.
+        $byFile = [] === $byFile ? [] : [$resolved => array_merge(...array_values($byFile))];
+        unlink($scratch);
+    }
 } else {
     $base = resolveBase($explicitBase);
     if (null === $base) {
@@ -696,7 +838,15 @@ if ('all' === $mode) {
     $scopeNote = $code ? ' (docs plus source-code comments)' : '';
     echo "lint-prose-quality: diff-scoped against {$base}{$scopeNote} (checking only prose this change adds)\n";
 
-    $changed = explode("\n", trim(ste100Run(['git', 'diff', '--name-only', '--diff-filter=AM', "{$base}...HEAD"])));
+    // Diff the merge base with the working tree, not `{$base}...HEAD`. See the `--base` part
+    // of the file docblock for why.
+    $since = trim(ste100Run(['git', 'merge-base', $base, 'HEAD']));
+    if ('' === $since) {
+        fwrite(STDERR, "lint-prose-quality: {$base} and HEAD share no merge base.\n");
+
+        exit(2);
+    }
+    $changed = explode("\n", trim(ste100Run(['git', 'diff', '--name-only', '--diff-filter=AM', $since])));
     $changed = array_values(array_filter(
         $changed,
         static fn (string $p): bool => '' !== $p && (inScope($p) || ($code && codeInScope($p))),
@@ -705,7 +855,7 @@ if ('all' === $mode) {
     /** @var array<string, array<int, true>> $addedByPath */
     $addedByPath = [];
     foreach ($changed as $path) {
-        $added = addedLineNumbers($base, $path);
+        $added = addedLineNumbers($since, $path);
         if ([] !== $added) {
             $addedByPath[$path] = array_fill_keys($added, true);
         }
@@ -727,6 +877,50 @@ if ('all' === $mode) {
             }
         }
     }
+}
+
+if (null !== $writeBaselineFile) {
+    $keys = baselineKeys($root, $byFile);
+    writeBaseline($writeBaselineFile, $keys);
+    printf("lint-prose-quality: wrote %d finding(s) to %s.\n", array_sum($keys), $writeBaselineFile);
+
+    exit(0);
+}
+
+if (null !== $baselineFile) {
+    $known = readBaseline($baselineFile);
+    if (null === $known) {
+        fwrite(STDERR, "lint-prose-quality: --baseline {$baselineFile} does not exist\n");
+
+        exit(2);
+    }
+    // Drop each finding the baseline still has a count for. Each finding that stays is new.
+    $remaining = $known;
+    $suppressed = 0;
+    foreach ($byFile as $path => $items) {
+        $lines = fileLines($root, $path);
+        $kept = [];
+        foreach ($items as $it) {
+            $key = baselineKey($path, $lines, $it);
+            if (($remaining[$key] ?? 0) > 0) {
+                --$remaining[$key];
+                ++$suppressed;
+            } else {
+                $kept[] = $it;
+            }
+        }
+        if ([] === $kept) {
+            unset($byFile[$path]);
+        } else {
+            $byFile[$path] = $kept;
+        }
+    }
+    $gone = array_sum($remaining);
+    printf("lint-prose-quality: %d baselined finding(s) don't block.", $suppressed);
+    if ($gone > 0) {
+        printf(" %d baseline entr%s no longer found. Regenerate %s to shrink it.", $gone, 1 === $gone ? 'y is' : 'ies are', $baselineFile);
+    }
+    echo "\n";
 }
 
 if ([] === $byFile) {

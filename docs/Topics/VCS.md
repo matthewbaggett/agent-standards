@@ -28,6 +28,19 @@ source of truth. Never push to it, comment on it, or open an issue or pull reque
   safe.
 - **Don't commit secrets.** `.env` carries dev defaults. Real secrets belong in
   `.env.local` or the deploy host's `prod.env`. Never put them in a tracked file.
+- **Never pick the "for all later sessions" option for a command that holds a literal
+  secret.** Claude Code then saves the whole command, secret included, in `permissions.allow` of
+  `.claude/settings.local.json`. A worktree script that copies that file spreads the secret
+  to each new worktree. Pass the secret through an environment variable instead. Read it
+  from `op read` or from a file in the same command, for example
+  `AWS_SECRET_ACCESS_KEY="$(op read 'op://<vault>/<item>/<field>')" aws s3 ls`. The saved
+  rule then holds the `op read` call, not the value.
+  [`hooks/check-local-credentials.sh`](../../hooks/check-local-credentials.sh) warns at
+  session start when a `settings.local.json` holds a credential.
+
+[`hooks/vcs-guard.sh`](../../hooks/vcs-guard.sh) enforces most of these rules before each
+`Bash` call, in every permission mode. See the [README](../../README.md#version-control-guard-hook-recommended)
+for how to register it.
 
 ## `tea` vs `fj` (forgejo-cli)
 
@@ -266,6 +279,20 @@ git status
 git diff              # unstaged
 git diff --staged     # staged
 ```
+
+### Suggested git hooks (opt-in)
+
+`git-hooks/pre-commit`, `git-hooks/pre-push`, and `git-hooks/pre-pr` are advisory checks. A
+person installs them by hand. A session never installs one on its own. Installing a git hook
+changes what runs on every future commit and push in the repo, for every worktree. That's a
+standing behavior change, not a single action to approve once. See
+[README.md's git-hooks entry](../../README.md) for what each script checks and how to install
+them (`git-hooks/install.sh`).
+
+**Advisory means advisory.** Every one of them exits 0 on its own. A finding prints. It never
+blocks a commit or a push. That's deliberate. A repo graduates one to a hard gate only after
+real use has proven it, not on day one. Do that by editing the script's own exit code, or by
+wiring the equivalent check into CI.
 
 ## Commit messages
 
@@ -1134,6 +1161,11 @@ dumped one session's elapsed time, in full, onto an index it had walked away fro
 api /user/stopwatches` reports only your own timers, so nothing could see the collision
 coming, and nothing could detect it afterward. A ledger you keep per session has no
 shared state to collide over.
+
+**Stop a stopwatch that's still running.** An older session, or a person, can leave one
+running. It adds time to an index that nobody works on. Before a sweep, run `tea api
+/user/stopwatches`. The result must be `[]`. If it isn't, stop each stopwatch it lists, and
+say which index it was on.
 
 ### The ledger
 

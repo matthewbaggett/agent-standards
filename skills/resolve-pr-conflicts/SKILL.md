@@ -2,7 +2,7 @@
 name: resolve-pr-conflicts
 description: Find open PRs that conflict with main or turn red because they lag it, then resolve each in its own scratch worktree via a background worker, merging main in and pushing the result back to the PR branch
 argument-hint: "[index]  optional: one PR index to resolve instead of sweeping every open PR"
-allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Bash(date *), Read, Grep, Glob, Edit, Write, Agent
+allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Bash(date *), Bash(hostname *), Bash(python3 *), Bash(cp *), Bash(./bin/lint-prose.sh *), Read, Grep, Glob, Edit, Write, Agent
 ---
 
 Sweep the open PRs for the two things **merging `main` in fixes**, and push that merge back to
@@ -16,6 +16,10 @@ The second is the one that gets missed. `mergeable ✔` alongside a red run read
 owner's test doesn't work" and gets handed back to them. The real state is that `main` turned
 red for a moment, someone fixed it there, and this branch predates the fix. Nothing in the PR's
 own diff is wrong. No amount of owner attention fixes it. Only the merge does.
+
+A `/triage-loop` ward calls this skill from bead 7 of its round, in
+[`ROUND.md`](../triage-loop/ROUND.md), for each conflicted PR with no live claim. It calls it also
+when no bed is free for a new issue.
 
 Still **not** this skill's problem: a red run whose failure still reproduces *after* you merge
 main in (that one is the branch's own bug). Also not this skill's problem: a stale review, or

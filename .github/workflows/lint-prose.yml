@@ -14,6 +14,9 @@ name: Lint prose (ASD-STE100)
 # Two modes, matching the script's own two everyday uses:
 #   diff (default) — only the lines a PR adds, against `inputs.base` (falls back to the
 #                     script's own default resolution: BASE_SHA/BASE_REF/origin/main/main).
+#                     It runs with `--code`, so it reads the comment lines a PR adds too.
+#                     Without it, a PR passes with a comment fault that the full mode on
+#                     main then finds.
 #   full            — the whole tree, `--all --code`: every in-scope doc plus every
 #                      source-code comment Vale's `.vale.ini` config covers.
 #
@@ -44,6 +47,15 @@ on:
           project"), and `actions/checkout` does not initialize submodules on its own — leaving
           this empty for such a caller dangles both symlinks and every step below fails with
           "Could not open input file".
+        required: false
+        type: string
+        default: ""
+      baseline:
+        description: >-
+          Full mode only. A repo-relative path to a baseline file that
+          `lint-prose-quality.php --write-baseline` wrote. Findings it lists don't block, so a
+          repo can run the whole-tree check before its old prose is clean. Empty (the default)
+          blocks on every finding.
         required: false
         type: string
         default: ""
@@ -79,10 +91,17 @@ jobs:
         if: inputs.mode == 'diff'
         run: |
           if [ -n "${{ inputs.base }}" ]; then
-            php bin/lint-prose-quality.php --base "${{ inputs.base }}" --annotate
+            php bin/lint-prose-quality.php --base "${{ inputs.base }}" --code --annotate
           else
-            php bin/lint-prose-quality.php --annotate
+            php bin/lint-prose-quality.php --code --annotate
           fi
       - name: Lint every doc and source-code comment (whole-tree, noisy)
         if: inputs.mode == 'full'
-        run: php bin/lint-prose-quality.php --all --code --annotate
+        env:
+          BASELINE: ${{ inputs.baseline }}
+        run: |
+          if [ -n "$BASELINE" ]; then
+            php bin/lint-prose-quality.php --all --code --annotate --baseline "$BASELINE"
+          else
+            php bin/lint-prose-quality.php --all --code --annotate
+          fi

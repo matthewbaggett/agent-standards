@@ -93,7 +93,7 @@ own `bin/` symlink. Two other modes help while you work:
 
 | Command | Use it for |
 |---|---|
-| `./bin/lint-prose-quality.php --base origin/main` | Only the lines your branch adds. Faster |
+| `./bin/lint-prose-quality.php --base origin/main` | Only the lines your branch adds. Uncommitted lines count too. Faster |
 | `./bin/lint-prose-quality.php --file <path>` | One file, in full. Use it for a scratch file |
 
 Tracker prose needs the `--file` mode. Write the issue body, the PR body, or the comment to a
