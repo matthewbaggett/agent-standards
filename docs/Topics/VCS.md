@@ -896,15 +896,17 @@ Expectations:
   protection rule stops an unfinished pull request from being mergeable at all. Automerge
   is an opt-in convenience that merges a pull request the moment it becomes mergeable,
   once armed.
-- **Merge style:** the convention here is squash. Pull requests are squash-merged, and
-  Forgejo appends the pull request number to the resulting commit subject (for example,
-  `Add Traefik ingress planner ... (#20)`). Squashing turns the *pull request title*
-  into the permanent commit subject, so make it good. **This is a
-  per-repo Forgejo setting (`default_merge_style`), not a hard rule.** Check a repo's
-  actual setting before assuming squash. `Grey.ooo/Someones.Computer` overrides it to
-  `merge` (a merge commit per pull request, no squashing) because it reads better in
-  that repo's git history viewer. There, the pull request title only labels the merge
-  commit and doesn't replace the branch's own commit history.
+- **Merge style:** the convention here is a merge commit. Each pull request merges with
+  one merge commit, and no squash. Forgejo writes its subject as
+  `Merge pull request '<title>' (#20) from <branch> into main`. The branch's own commits
+  stay in `main`'s history. So the *pull request title* and every commit message on the
+  branch are permanent. Make each one good. `Grey.ooo/agent-standards` and
+  `Grey.ooo/Someones.Computer` both use `merge`. **This is a per-repo Forgejo setting
+  (`default_merge_style`), not a hard rule.** Check a repo's actual setting before you
+  assume `merge`. A repo set to `squash` merges each pull request as one commit. There,
+  Forgejo appends the pull request number to the subject (for example,
+  `Add Traefik ingress planner ... (#20)`). The *pull request title* becomes the only
+  permanent subject, and the branch's commits disappear.
 - **One compact pull request per distinct task.** Aim for the smallest change that fully
   delivers a single task, so review stays small and easy to revert. Split unrelated
   changes into separate branches and pull requests. Before you stage, check `git status`
@@ -958,9 +960,10 @@ at the first push, not at the end.
   defined: -draft` rather than ignoring it, so no pull request gets created at all.
   There, pass `--title "WIP: <subject>"` instead, which is byte-for-byte what the flag
   does.
-- **Take the `WIP:` off before merge.** Because the pull request title becomes the
-  squash-merge subject on repos using that style (see [Merge style](#pull-requests)), a
-  leftover `WIP:` prefix would leak into permanent history there. Once the work is
+- **Take the `WIP:` off before merge.** The pull request title goes into the merge
+  commit's subject, or becomes the whole subject on a squash repo (see [Merge
+  style](#pull-requests)). Either way, a leftover `WIP:` prefix leaks into permanent
+  history. Once the work is
   complete and the branch is all-green and mergeable, strip it with `tea pulls edit <index> --ready` (also 0.14.2 or
   later. Retitle in full with `--title '<final title>'` on older builds, or use the pull
   request page). That's what marks the draft ready.
@@ -1166,8 +1169,8 @@ ps -p <pid> -o command=             # empty, or a command that isn't claude, = g
 - **`-L` adds, `--remove-labels` removes, and there's no combined form.** Claiming and
   releasing are separate commands, and `tea issues edit` prints the issue body rather
   than the label set, so its output isn't confirmation. Re-read the index to check.
-- **Never mark a claim in the title.** Pull request titles become the permanent
-  squash-merge subject (see [Pull requests](#pull-requests)), so a marker left in one
+- **Never mark a claim in the title.** Pull request titles go into the permanent
+  merge commit subject (see [Pull requests](#pull-requests)), so a marker left in one
   leaks into history exactly the way a stray `WIP:` does. The emoji lives *in the label
   name* and in a comment, both of which are just as visible in the UI and can't end up
   in a commit message.
