@@ -1062,6 +1062,9 @@ tea comments add <idx> "⏳ claim host=$(hostname -s) session=${CLAUDE_CODE_SESS
   parses them positionally. A field you genuinely can't fill is `?`, never omitted. An
   absent `pid=` and a `pid=?` are the same claim to a human and different strings to
   `grep`.
+- **Start the comment with the exact prefix: `⏳ claim` and one space.** The tracker prose
+  check skips a comment whose first line starts with it, because a claim line isn't a sentence. Change the
+  prefix and every claim draws a flag. See [README.md](../../README.md#which-comments-the-tracker-check-skips-and-which-flags-it-clears).
 - **`host` is `hostname -s`, not the pretty name.** `scutil --get ComputerName` returns
   `Matthew’s MacBook Neo`: spaces and a curly apostrophe, in a field that gets split on
   whitespace.

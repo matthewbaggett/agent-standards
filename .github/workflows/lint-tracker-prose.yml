@@ -47,6 +47,18 @@ name: Lint tracker prose
 # that holds the marker. An earlier version skipped the posting token's own login instead. That
 # token belongs to a person, so it skipped every comment that person wrote.
 #
+# The same step skips a claim line: a comment whose first line starts with the claim prefix
+# from docs/Topics/VCS.md. A claim line is four key=value fields, not a sentence, so it failed
+# the readability check every time (issue #138). The match is the exact prefix, so a comment
+# that only mentions a claim is still linted.
+#
+# Forgejo sends no event when someone deletes a comment. So the "Prune flags on deleted
+# comments" step runs on each event, and deletes each flag on the issue whose target comment
+# no longer exists. A flag for a deleted comment stays until the next comment or edit on that issue.
+#
+# A flag from before the marker line (PR #136) has no marker. No step here can find it, so it
+# never clears. Delete it by hand: `tea comments delete <id>`. README.md says how to find it.
+#
 # Branch protection on main requires this check. Two rules follow from that:
 #
 # - A late, out-of-date run must not set the status. Each body edit starts a new run, and all
@@ -103,24 +115,41 @@ jobs:
             echo "target=$target"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Skip flag comments
+      # Skips a flag comment, and a claim line. scripts/tracker-prose-skip.sh says why for each.
+      - name: Skip flag comments and claim lines
         id: identity
         if: steps.extract.outputs.has_body == 'true' && github.event_name == 'issue_comment'
         env:
           EVENT_PATH: ${{ github.event_path }}
         run: |
-          if jq -e '.comment.body | contains("<!-- lint-tracker-prose:")' "$EVENT_PATH" > /dev/null; then
-            echo "lint-tracker-prose: this is a flag comment from this workflow. Skipping it."
-            echo "is_self=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "is_self=false" >> "$GITHUB_OUTPUT"
+          skip=$(./scripts/tracker-prose-skip.sh "$EVENT_PATH")
+          case "$skip" in
+            flag) echo "lint-tracker-prose: this is a flag comment from this workflow. Skipping it." ;;
+            claim) echo "lint-tracker-prose: this is a claim line (docs/Topics/VCS.md). Skipping it." ;;
+          esac
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
+
+      # A claim line posted before the skip above existed has a flag. An edit to that claim
+      # line clears it here.
+      - name: Clear the flag on a claim line
+        if: steps.identity.outputs.skip == 'claim'
+        env:
+          FORGEJO_TOKEN: ${{ secrets.GREYOOO_WRITE_PAT }}
+          API_URL: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}
+          ISSUE_NUMBER: ${{ steps.extract.outputs.issue_number }}
+          TARGET: ${{ steps.extract.outputs.target }}
+        run: |
+          if [ -z "${FORGEJO_TOKEN:-}" ]; then
+            echo "lint-tracker-prose: GREYOOO_WRITE_PAT is not set. No flag to clear." >&2
+            exit 0
           fi
+          ./scripts/tracker-prose-flag.sh clear "$TARGET"
 
       # Runs the ASD-STE100 lint and the attribution check on the current body, not the event
       # payload. See the header comment for why it reads the body again after the lint.
       - name: Lint it
         id: lint
-        if: steps.extract.outputs.has_body == 'true' && steps.identity.outputs.is_self != 'true'
+        if: steps.extract.outputs.has_body == 'true' && steps.identity.outputs.skip != 'flag' && steps.identity.outputs.skip != 'claim'
         env:
           BODY_URL: ${{ steps.extract.outputs.body_url }}
           FORGEJO_TOKEN: ${{ github.token }}
@@ -196,6 +225,21 @@ jobs:
             echo "FORGEJO_TOKEN instead (see this file's own header comment)." >&2
             exit 1
           fi
+
+      # Forgejo sends no event when someone deletes a comment. So the flag for a deleted
+      # comment stays until the next run on the same issue, and this step deletes it then.
+      - name: Prune flags on deleted comments
+        if: steps.extract.outputs.has_body == 'true'
+        env:
+          FORGEJO_TOKEN: ${{ secrets.GREYOOO_WRITE_PAT }}
+          API_URL: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}
+          ISSUE_NUMBER: ${{ steps.extract.outputs.issue_number }}
+        run: |
+          if [ -z "${FORGEJO_TOKEN:-}" ]; then
+            echo "lint-tracker-prose: GREYOOO_WRITE_PAT is not set. No flag to prune." >&2
+            exit 0
+          fi
+          ./scripts/tracker-prose-flag.sh prune
 
       - name: Fail the run on a blocking finding
         if: steps.lint.outputs.blocking == 'true' || steps.lint.outputs.attribution_blocking == 'true'
