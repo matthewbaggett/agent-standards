@@ -1,0 +1,62 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/session/refresh-main.sh",
+            "timeout": 60,
+            "statusMessage": "Refreshing local main"
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/session/reap-stacks.sh",
+            "timeout": 300,
+            "statusMessage": "Reaping abandoned worktree stacks"
+          },
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/session/headroom.sh",
+            "timeout": 60,
+            "statusMessage": "Checking the Docker VM has room"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/session/stop-stack.sh",
+            "timeout": 120,
+            "statusMessage": "Stopping this worktree's stack"
+          }
+        ]
+      }
+    ],
+    "WorktreeCreate": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/worktree/create.sh",
+            "timeout": 900
+          }
+        ]
+      }
+    ],
+    "WorktreeRemove": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/scripts/worktree/remove.sh",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}

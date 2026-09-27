@@ -1,11 +1,19 @@
 name: Lint tracker prose
 
-# Checks a PR body or a comment against ASD-STE100 *after* it is already posted. A blocking
-# finding fails this run and gets a reply comment, zero-tolerance, same as every other prose
-# check in this repo — the "second process" ASD-STE100.md's own Scope section
-# already asks a skill to run before posting (bin/lint-prose-quality.php --file <path>, on a scratch
-# file). This workflow is a net for the text that skips that step: a human typing straight into
-# Forgejo's own PR/comment box, or a skill call that didn't go through the pre-check.
+# Checks a PR body or a comment against ASD-STE100, and against VCS.md's AI-attribution rule,
+# *after* it is already posted. A blocking finding fails this run and gets a reply comment,
+# zero-tolerance, same as every other prose check in this repo — the "second process"
+# ASD-STE100.md's own Scope section already asks a skill to run before posting
+# (bin/lint-prose-quality.php --file <path>, on a scratch file). This workflow is a net for the
+# text that skips that step: a human typing straight into Forgejo's own PR/comment box, or a
+# skill call that didn't go through the pre-check.
+#
+# The attribution half covers text a commit never touches: a stray `Co-Authored-By: Claude`
+# pasted into a PR description or a comment by hand, or by a skill that didn't strip it.
+# scripts/check-commit-attribution.sh (run by ci.yml's own "No AI-attribution trailers" job)
+# only ever reads commit messages, and only reruns when a push adds one — it can't see this.
+# scripts/check-text-attribution.sh is the same rule, applied to this workflow's own extracted
+# PR/comment body instead.
 #
 # Uses tools/vale/lint-prose.sh (not lint-prose-quality.php) — the script built for exactly this: text
 # that has no path in the repo and never will (README.md's row for it says so). This repo's own
@@ -27,27 +35,57 @@ name: Lint tracker prose
 # Actions implements the same trigger names, but has not been exercised here against a live
 # webhook yet — watch the first real run (`tea pulls <index> --fields ci`, or this workflow's
 # own runs) rather than assuming it fires exactly like GitHub's.
+#
+# Each linted text gets at most one flag comment. scripts/tracker-prose-flag.sh finds it by a
+# hidden marker line that names the target (the PR body, or one comment by id). A new failure
+# edits that flag in place. A pass deletes it. Before this, each failed run posted a new flag,
+# and PR #131 collected 87 of them from body edits.
+#
+# This workflow's own flag comment is itself an `issue_comment`, so it re-triggers this same
+# workflow. Without the "Skip flag comments" step below, a flag comment that itself failed the
+# check (this happened live on PR #95) would flag itself, forever. That step skips any comment
+# that holds the marker. An earlier version skipped the posting token's own login instead. That
+# token belongs to a person, so it skipped every comment that person wrote.
+#
+# The same step skips a claim line: a comment whose first line starts with the claim prefix
+# from docs/Topics/VCS.md. A claim line is four key=value fields, not a sentence, so it failed
+# the readability check every time (issue #138). The match is the exact prefix, so a comment
+# that only mentions a claim is still linted.
+#
+# Forgejo sends no event when someone deletes a comment. So the "Prune flags on deleted
+# comments" step runs on each event, and deletes each flag on the issue whose target comment
+# no longer exists. A flag for a deleted comment stays until the next comment or edit on that issue.
+#
+# A flag from before the marker line (PR #136) has no marker. No step here can find it, so it
+# never clears. Delete it by hand: `tea comments delete <id>`. README.md says how to find it.
+#
+# Branch protection on main requires this check. Two rules follow from that:
+#
+# - A late, out-of-date run must not set the status. Each body edit starts a new run, and all
+#   runs share one status context. A queued run for the old text can finish last. So the "Lint
+#   it" step doesn't lint the event payload. It reads the current body from the API. It reads
+#   the body again after the lint. If the body changed, it lints the new text. The last run to
+#   finish then always reports on the current text.
+# - Each new commit needs its own status, so `synchronize` starts a run too. The body didn't
+#   change, so the flag script finds the same findings and leaves the flag as it is.
 on:
   pull_request_target:
-    types: [opened, edited, reopened]
+    types: [opened, edited, reopened, synchronize]
   issue_comment:
     types: [created, edited]
 
 jobs:
   lint-tracker-prose:
-    name: Lint PR/comment prose (ASD-STE100)
+    name: Lint PR/comment prose (ASD-STE100 + attribution)
     runs-on: ubuntu-latest
+    # The image holds Vale, jq, and curl, so the job installs nothing. It pins Vale.
+    # docs/Topics/Tooling.md says how to move that pin.
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
     steps:
       - uses: actions/checkout@v4
 
-      - uses: shivammathur/setup-php@v2
-        with:
-          php-version: "8.3"
-
-      - name: Install Vale
-        run: |
-          curl -sSfL https://github.com/errata-ai/vale/releases/download/v3.9.5/vale_3.9.5_Linux_64-bit.tar.gz \
-            | tar -xz -C /usr/local/bin vale
+      - name: Show the Vale version
+        run: vale --version
 
       - name: Extract the PR/comment body
         id: extract
@@ -61,57 +99,150 @@ jobs:
             echo "has_body=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          printf '%s' "$body" > /tmp/tracker-body.md
-          echo "has_body=true" >> "$GITHUB_OUTPUT"
-          echo "issue_number=$issue_number" >> "$GITHUB_OUTPUT"
+          api="${{ github.server_url }}/api/v1/repos/${{ github.repository }}"
+          comment_id=$(jq -r '.comment.id // empty' "$EVENT_PATH")
+          if [ -n "$comment_id" ]; then
+            body_url="$api/issues/comments/$comment_id"
+            target="comment-$comment_id"
+          else
+            body_url="$api/pulls/$issue_number"
+            target="pr"
+          fi
+          {
+            echo "has_body=true"
+            echo "issue_number=$issue_number"
+            echo "body_url=$body_url"
+            echo "target=$target"
+          } >> "$GITHUB_OUTPUT"
 
-      - name: Lint it
-        id: lint
-        if: steps.extract.outputs.has_body == 'true'
+      # Skips a flag comment, and a claim line. scripts/tracker-prose-skip.sh says why for each.
+      - name: Skip flag comments and claim lines
+        id: identity
+        if: steps.extract.outputs.has_body == 'true' && github.event_name == 'issue_comment'
+        env:
+          EVENT_PATH: ${{ github.event_path }}
         run: |
-          set +e
-          ./bin/lint-prose.sh /tmp/tracker-body.md > /tmp/lint-out.txt 2>&1
-          status=$?
-          set -e
-          cat /tmp/lint-out.txt
-          echo "blocking=$([ "$status" = "1" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+          skip=$(./scripts/tracker-prose-skip.sh "$EVENT_PATH")
+          case "$skip" in
+            flag) echo "lint-tracker-prose: this is a flag comment from this workflow. Skipping it." ;;
+            claim) echo "lint-tracker-prose: this is a claim line (docs/Topics/VCS.md). Skipping it." ;;
+          esac
+          echo "skip=$skip" >> "$GITHUB_OUTPUT"
 
-      - name: Flag violations on the PR/comment
-        if: steps.lint.outputs.blocking == 'true'
+      # A claim line posted before the skip above existed has a flag. An edit to that claim
+      # line clears it here.
+      - name: Clear the flag on a claim line
+        if: steps.identity.outputs.skip == 'claim'
         env:
           FORGEJO_TOKEN: ${{ secrets.GREYOOO_WRITE_PAT }}
+          API_URL: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}
           ISSUE_NUMBER: ${{ steps.extract.outputs.issue_number }}
+          TARGET: ${{ steps.extract.outputs.target }}
         run: |
           if [ -z "${FORGEJO_TOKEN:-}" ]; then
-            echo "lint-tracker-prose: GREYOOO_WRITE_PAT is not set — found violations (see the" >&2
-            echo "'Lint it' step above) but cannot post a flag comment." >&2
+            echo "lint-tracker-prose: GREYOOO_WRITE_PAT is not set. No flag to clear." >&2
+            exit 0
+          fi
+          ./scripts/tracker-prose-flag.sh clear "$TARGET"
+
+      # Runs the ASD-STE100 lint and the attribution check on the current body, not the event
+      # payload. See the header comment for why it reads the body again after the lint.
+      - name: Lint it
+        id: lint
+        if: steps.extract.outputs.has_body == 'true' && steps.identity.outputs.skip != 'flag' && steps.identity.outputs.skip != 'claim'
+        env:
+          BODY_URL: ${{ steps.extract.outputs.body_url }}
+          FORGEJO_TOKEN: ${{ github.token }}
+        run: |
+          fetch_body() {
+            curl -sSf -H "Authorization: token ${FORGEJO_TOKEN}" "$BODY_URL" | jq -r '.body // ""'
+          }
+          body=$(fetch_body)
+          for attempt in 1 2 3 4 5; do
+            printf '%s' "$body" > /tmp/tracker-body.md
+            set +e
+            ./bin/lint-prose.sh /tmp/tracker-body.md > /tmp/lint-out.txt 2>&1
+            lint_status=$?
+            ./scripts/check-text-attribution.sh /tmp/tracker-body.md > /tmp/attribution-out.txt 2>&1
+            attribution_status=$?
+            set -e
+            latest=$(fetch_body)
+            if [ "$latest" = "$body" ]; then
+              break
+            fi
+            echo "lint-tracker-prose: the body changed during lint pass $attempt. Linting the new text."
+            body=$latest
+          done
+          cat /tmp/lint-out.txt /tmp/attribution-out.txt
+          {
+            echo "blocking=$([ "$lint_status" = "1" ] && echo true || echo false)"
+            echo "attribution_blocking=$([ "$attribution_status" = "1" ] && echo true || echo false)"
+          } >> "$GITHUB_OUTPUT"
+
+      # Posts, edits, or deletes the one flag comment for this text. See the header comment.
+      - name: Flag violations on the PR/comment
+        if: steps.lint.outcome == 'success'
+        env:
+          FORGEJO_TOKEN: ${{ secrets.GREYOOO_WRITE_PAT }}
+          API_URL: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}
+          ISSUE_NUMBER: ${{ steps.extract.outputs.issue_number }}
+          TARGET: ${{ steps.extract.outputs.target }}
+          BLOCKING: ${{ steps.lint.outputs.blocking }}
+          ATTRIBUTION_BLOCKING: ${{ steps.lint.outputs.attribution_blocking }}
+        run: |
+          if [ -z "${FORGEJO_TOKEN:-}" ]; then
+            echo "lint-tracker-prose: GREYOOO_WRITE_PAT is not set. The 'Lint it' step above" >&2
+            echo "shows the result, but this step can't post or clear a flag comment." >&2
             exit 0
           fi
 
-          body=$(
-            {
-              echo 'This text does not pass the [ASD-STE100](docs/Topics/ASD-STE100.md) check this repo runs on tracker prose:'
+          if [ "$BLOCKING" != "true" ] && [ "$ATTRIBUTION_BLOCKING" != "true" ]; then
+            ./scripts/tracker-prose-flag.sh clear "$TARGET"
+            exit 0
+          fi
+
+          {
+            if [ "$BLOCKING" = "true" ]; then
+              # A relative link in a comment resolves under /pulls/, so the link is absolute.
+              echo "This text doesn't pass the [ASD-STE100](${{ github.server_url }}/${{ github.repository }}/src/branch/main/docs/Topics/ASD-STE100.md) check this repo runs on tracker prose:"
               echo
               echo '```'
               cat /tmp/lint-out.txt
               echo '```'
-            } | jq -Rs .
-          )
-          http_code=$(curl -sS -o /tmp/comment-response.json -w '%{http_code}' -X POST \
-            "${{ github.server_url }}/api/v1/repos/${{ github.repository }}/issues/${ISSUE_NUMBER}/comments" \
-            -H "Authorization: token ${FORGEJO_TOKEN}" \
-            -H "Content-Type: application/json" \
-            -d "{\"body\": ${body}}")
-          if [ "$http_code" != "201" ]; then
-            echo "lint-tracker-prose: comment POST failed (HTTP $http_code) — if this is a" >&2
-            echo "401/403, GREYOOO_WRITE_PAT does not have comment permission here; switch to" >&2
-            echo "a repo-level FORGEJO_TOKEN instead (see this file's own header comment)." >&2
-            cat /tmp/comment-response.json >&2
+              echo
+            fi
+            if [ "$ATTRIBUTION_BLOCKING" = "true" ]; then
+              echo 'This text has an AI-attribution trailer. The repo bans that:'
+              echo
+              echo '```'
+              cat /tmp/attribution-out.txt
+              echo '```'
+            fi
+          } > /tmp/flag-body.md
+          if ! ./scripts/tracker-prose-flag.sh upsert "$TARGET" /tmp/flag-body.md; then
+            echo "lint-tracker-prose: the flag comment call failed. If the API said 401 or 403," >&2
+            echo "GREYOOO_WRITE_PAT has no comment permission here. Switch to a repo-level" >&2
+            echo "FORGEJO_TOKEN instead (see this file's own header comment)." >&2
             exit 1
           fi
 
+      # Forgejo sends no event when someone deletes a comment. So the flag for a deleted
+      # comment stays until the next run on the same issue, and this step deletes it then.
+      - name: Prune flags on deleted comments
+        if: steps.extract.outputs.has_body == 'true'
+        env:
+          FORGEJO_TOKEN: ${{ secrets.GREYOOO_WRITE_PAT }}
+          API_URL: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}
+          ISSUE_NUMBER: ${{ steps.extract.outputs.issue_number }}
+        run: |
+          if [ -z "${FORGEJO_TOKEN:-}" ]; then
+            echo "lint-tracker-prose: GREYOOO_WRITE_PAT is not set. No flag to prune." >&2
+            exit 0
+          fi
+          ./scripts/tracker-prose-flag.sh prune
+
       - name: Fail the run on a blocking finding
-        if: steps.lint.outputs.blocking == 'true'
+        if: steps.lint.outputs.blocking == 'true' || steps.lint.outputs.attribution_blocking == 'true'
         run: |
           echo "lint-tracker-prose: zero-tolerance — a blocking finding fails this run, not" >&2
           echo "just the flag comment above. See the 'Lint it' step's output." >&2

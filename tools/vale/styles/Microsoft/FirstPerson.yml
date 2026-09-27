@@ -13,6 +13,11 @@ tokens:
   - "\\bI'll\\b"
   - "\\bI'm\\b"
   - "\\bI've\\b"
-  - \bme\b
+  # 'me' uses lookaround instead of `\b` for the same reason as 'I' above, and this project's
+  # own addition on top: `\b` treats a hyphen as a boundary, so it also matched inside a
+  # hyphenated identifier like the `ask-me-questions` skill's own `name:` frontmatter value,
+  # a machine identifier, not first-person prose. Lookaround against a word character or a
+  # hyphen on either side excludes that case while still catching ordinary prose "me".
+  - '(?<![\w-])me(?![\w-])'
   - \bmy\b
   - \bmine\b

@@ -3,9 +3,16 @@ message: "Try to avoid using first-person plural like '%s'."
 link: https://learn.microsoft.com/en-us/style-guide/grammar/person#avoid-first-person-plural
 level: warning
 ignorecase: true
+# Every token uses lookaround against a word character or a hyphen, rather than relying on
+# Vale's implicit `\b`. `\b` treats a hyphen as a word boundary, so a bare `we` matched inside
+# a hyphenated machine identifier: the `what-did-we-learn` skill's own `name:` frontmatter
+# value, which is an invocation name, not first-person prose. `us` did the same inside a name
+# like `tell-us-why`. This is the fix FirstPerson.yml already carries for its own `me` token
+# (see PR #72), applied to the plural rule for the same reason. Ordinary prose "we", "us" and
+# "our" still match, because a space isn't a word character or a hyphen.
 tokens:
-  - we
-  - we'(?:ve|re)
-  - ours?
-  - us
-  - let's
+  - "(?<![\\w-])we(?![\\w-])"
+  - "(?<![\\w-])we'(?:ve|re)(?![\\w-])"
+  - "(?<![\\w-])ours?(?![\\w-])"
+  - "(?<![\\w-])us(?![\\w-])"
+  - "(?<![\\w-])let's(?![\\w-])"

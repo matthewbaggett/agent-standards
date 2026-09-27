@@ -1,15 +1,43 @@
-# Prose quality: read like a quality human-written product
+# Prose quality: Read like a quality human-written product
 
-The goal is not "pass a linter." The goal is prose that reads like a careful person wrote it,
-comfortable for the reader, not a checklist of rules applied to text. [ASD-STE100.md](ASD-STE100.md)
-is the base layer. It fixes ambiguity and keeps sentences short and literal. This file layers
-project-specific rules on top of it, each one aimed at the same target: writing that doesn't
-feel generated.
+This project's goal isn't "pass a linter." The goal is prose that reads like a careful person
+wrote it. It should feel comfortable to the reader, not like a checklist of rules applied to
+text. [ASD-STE100.md](ASD-STE100.md) is the base layer. It fixes ambiguity. It keeps sentences
+short and literal. This file adds project rules on top of it. Each rule aims at the same
+target: writing that doesn't feel generated.
 
-**Applies to:** the same scope as ASD-STE100.md. That's `CLAUDE.md`, `docs/**`, `README.md`,
-`skills/*/SKILL.md`, `commands/*.md`, and (opt-in, via `--code`) source-code comments. Tracker
-prose (an issue body, a PR body, a comment) a skill drafts on the project's behalf is in scope
-too, same as ASD-STE100.md's own "Scope" section.
+[Prose-Primer.md](Prose-Primer.md) condenses this file and ASD-STE100.md into one page of
+habits. Read the primer before you write. Read this file for the reason behind a rule.
+
+**Applies to:** the same scope as ASD-STE100.md: every Markdown file, and (opt-in, via
+`--code`) source-code comments. Tracker
+prose is in scope too. This means an issue body, a PR body, or a comment that a skill drafts on
+the project's behalf. See ASD-STE100.md's own "Scope" section for the same rule.
+
+**A code comment gets the same styles a Markdown file gets, less six rules.** `vale.ini` applies
+all three styles to both. A comment is prose a person reads, so it earns the same standard.
+
+An earlier version of this page said the opposite. It argued that `Microsoft` and `Readability`
+measure document prose, and would trip constantly on a three-line comment. Measurement didn't
+support that. Vale computes neither `Readability` nor `Microsoft.SentenceLength` over
+comment-extracted text at all, so the two rules that worry about length never fire on a comment.
+A probe with a 60-word sentence in a docblock produced no length finding and no reading score.
+What does fire is the per-sentence half: passive voice, filler words, contractions, and the word
+list. Each reads as well in a comment as in a paragraph.
+
+**Six rules stay off, because each one reads code as prose and gets it wrong.** `vale.ini` lists
+them with the reason. A rule-by-rule count over 296 source files chose the list, not taste:
+`Acronyms` and `Uppercase` flag quoted SQL such as `NOT NULL` and `CREATE TABLE`. `Ellipses`
+flags the `...` that marks elided code. `UIVerbs` rewrites `click`, the precise word for a mouse
+event. `GeneralURL` rewrites `URL`, usually an identifier. `Quotes` moves punctuation inside a
+quoted literal, which changes what the literal says.
+
+**Backticks don't protect a technical token in a code comment.** In Markdown, Vale skips an
+inline code span. A code comment reaches the styles as plain text, with no Markdown parsing, so
+the styles treat a backticked token as ordinary words. Write the phrase out instead.
+
+The inclusive-language check below is a separate case. alex reads a whole file rather than
+extracted comments, so on a source file it would read code as prose. It stays on Markdown only.
 
 ## No em dash or en dash
 
@@ -20,10 +48,10 @@ whichever actually fits the thought. Pick based on what the two halves are doing
 - A shorter aside inside a longer sentence. Use parentheses or a comma.
 - A list or an explanation that follows directly. Use a colon.
 
-**Why:** the em dash is a heavy tell of generated text. It's overused in exactly the way this
-file's own "read like a quality human-written product" goal argues against, reached for by
-default instead of picked for a reason, the way a comma or a period usually is. Removing it
-forces the same discipline ASD-STE100's semicolon rule already asks for. Pick the punctuation
+**Why:** the em dash is a heavy tell of generated text. Writers overuse it. They reach for it by
+default, instead of picking punctuation for a reason. This file's own goal, prose that reads
+like a quality human-written product, rules out that habit. Removing the em dash forces
+the same discipline that ASD-STE100's semicolon rule already asks for. Pick the punctuation
 that names the actual relationship between the two halves. Don't reach for the one connector
 that can join anything to anything.
 
@@ -52,9 +80,9 @@ context. The rule IDs and the profanity source measured to be pure noise never r
 this script drops them outright instead of reporting them for a human to judge. See the
 script's own docblock for the measured false-positive rate behind that list.
 
-## Backlog
+## No backlog exception
 
-Existing prose written before a rule here existed isn't rewritten in bulk. Clean it up when you
-touch the file anyway. That's the same policy ASD-STE100.md's "Scope" section already sets,
-rather than one disruptive pass. The em-dash rule above is new. A dedicated cleanup pass for
-pre-existing dashes across the tree is tracked separately from whichever change added this rule.
+Old prose used to get a pass. A new rule didn't apply until someone touched the file for some
+other reason. Not anymore. CI runs `bin/lint-prose-quality.php --all --code` on every PR and
+every push to `main`. Every tracked file must pass every rule, every time. See ASD-STE100.md's
+"Scope" section for the full policy.

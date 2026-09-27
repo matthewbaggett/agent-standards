@@ -5,10 +5,17 @@
 # catches a renamed or deleted file a doc still points at. It does not replace /audit-docs:
 # it only checks that a path *exists*, not that the prose describing it is still accurate.
 #
-# Scope: CLAUDE.md, README.md, docs/**/*.md — the same set /audit-docs itself audits.
-# skills/*/SKILL.md and commands/*.md are deliberately excluded: several skills document
-# illustrative worked examples (fake Forgejo URLs, a hypothetical consuming project's file
-# paths) that look like broken links to a script but aren't meant to resolve here.
+# Scope: every Markdown file git lists (tracked, plus untracked files .gitignore doesn't
+# exclude), the same scope as bin/lint-prose-quality.php. A symlink is skipped: the repo it
+# points into checks it. An earlier version checked only CLAUDE.md, README.md, and
+# docs/**/*.md, and missed a broken link in frameworks/symfony/docs/Bootstrap-Checklist.md.
+#
+# Skills hold worked examples with links that aren't meant to resolve here. Two rules keep
+# them out without a path exclusion:
+#   - Links inside a fenced code block or an inline `code span` are skipped. That's code
+#     shown as an example, not a link.
+#   - A target that starts with `…` or `...` is a placeholder (`[#12](…/issues/12)`), and is
+#     skipped.
 #
 # What counts as a checkable path: a Markdown link target — [text](target) — that is
 # relative (no scheme, doesn't start with #). A `#fragment` suffix on it is stripped before
@@ -23,8 +30,20 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 fail=0
 
-files=(CLAUDE.md README.md)
-while IFS= read -r -d '' f; do files+=("$f"); done < <(find docs -name '*.md' -print0 2>/dev/null)
+# Print each link target in $1, one per line, after dropping fenced code blocks and inline
+# code spans. The backticks are literal Markdown marks, not a command substitution.
+# shellcheck disable=SC2016
+link_targets() {
+  awk '/^[[:space:]]*(```|~~~)/ { fence = !fence; next } !fence' "$1" |
+    sed -E 's/`[^`]*`//g' |
+    grep -oE '\]\([^)]+\)' |
+    sed -E 's/^\]\((.*)\)$/\1/'
+}
+
+files=()
+while IFS= read -r -d '' f; do
+  [ -L "$f" ] || files+=("$f")
+done < <(git ls-files -z --cached --others --exclude-standard -- '*.md')
 
 for file in "${files[@]}"; do
   [ -f "$file" ] || continue
@@ -33,7 +52,7 @@ for file in "${files[@]}"; do
   while IFS= read -r target; do
     [ -n "$target" ] || continue
     case "$target" in
-      http://* | https://* | mailto:* | '#'*) continue ;;
+      http://* | https://* | mailto:* | '#'* | '…'* | '...'*) continue ;;
     esac
     target="${target%%#*}"
     [ -n "$target" ] || continue
@@ -43,7 +62,7 @@ for file in "${files[@]}"; do
       echo "BROKEN PATH '$target' — $file"
       fail=1
     fi
-  done < <(grep -oE '\]\([^)]+\)' "$file" | sed -E 's/^\]\((.*)\)$/\1/')
+  done < <(link_targets "$file")
 done
 
 if [ "$fail" -eq 0 ]; then

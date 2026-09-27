@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# Suggested pre-commit hook. Advisory only — every path below exits 0, so this never blocks a
+# commit on its own. See docs/Topics/VCS.md's "Suggested git hooks (opt-in)" for what that
+# means and how to graduate one check to a hard gate once it has proven itself.
+#
+# What runs here has to work from the *index*, before a commit exists, which
+# lint-prose-quality.php's diff mode cannot do (it diffs a ref against HEAD, and there is no HEAD
+# yet for this commit). That is why the prose lint lives in pre-push instead, where a real base
+# ref exists. This hook covers what the index alone can answer: conflict markers, a branch
+# discipline reminder, and a large-file nudge.
+set -uo pipefail
+
+root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
+cd "$root" || exit 0
+
+note() { printf '%s\n' "  pre-commit (suggested): $*"; }
+
+staged=$(git diff --cached --name-only --diff-filter=ACM 2>/dev/null || true)
+[ -n "$staged" ] || exit 0
+
+# A conflict marker left in a staged file survives `git add` silently — git only
+# refuses to commit on an *unresolved* merge, not on stray `<<<<<<<`/`=======`/`>>>>>>>`
+# text a manual resolution left behind.
+markers=$(git diff --cached 2>/dev/null \
+    | grep -nE '^\+(<<<<<<< |=======$|>>>>>>> )' || true)
+if [ -n "$markers" ]; then
+    note "a staged line looks like a leftover conflict marker:"
+    printf '%s\n' "$markers" | sed 's/^/    /'
+fi
+
+# VCS.md's branch discipline: work happens on <type>/<short-description>, not on the
+# default branch directly. A hard block here would stop a legitimate hotfix workflow
+# some projects want, so this only reminds.
+current_branch=$(git branch --show-current 2>/dev/null || true)
+default_branch=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's#^origin/##')
+[ -n "$default_branch" ] || default_branch=main
+if [ -n "$current_branch" ] && [ "$current_branch" = "$default_branch" ]; then
+    note "committing straight to '$default_branch' — see docs/Topics/VCS.md's branch-naming convention"
+fi
+
+# A large staged file is more often an accidental binary or a build artifact than a
+# deliberate addition. 5MB is a nudge, not a rule — this repo's own quality gate (if
+# any) is the place to enforce a real limit.
+big=""
+while IFS= read -r -d '' f; do
+    [ -f "$f" ] || continue
+    size=$(wc -c < "$f" 2>/dev/null || printf 0)
+    [ "$size" -gt 5242880 ] 2>/dev/null || continue
+    big="$big    $(( size / 1048576 ))MB  $f
+"
+done < <(git diff --cached --name-only --diff-filter=ACM -z 2>/dev/null)
+if [ -n "$big" ]; then
+    note "staged file(s) over 5MB — intentional?"
+    printf '%s\n' "$big"
+fi
+
+exit 0
