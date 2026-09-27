@@ -32,9 +32,27 @@ flags the `...` that marks elided code. `UIVerbs` rewrites `click`, the precise 
 event. `GeneralURL` rewrites `URL`, usually an identifier. `Quotes` moves punctuation inside a
 quoted literal, which changes what the literal says.
 
-**Backticks don't protect a technical token in a code comment.** In Markdown, Vale skips an
-inline code span. A code comment reaches the styles as plain text, with no Markdown parsing, so
-the styles treat a backticked token as ordinary words. Write the phrase out instead.
+**The scan skips code, addresses, and `@see` targets in a code comment.** Vale reads a code
+comment as plain text, with no Markdown parsing. So `lint-prose-quality.php` drops each finding
+in a source file whose match touches one of these:
+
+| Skipped | Example |
+|---|---|
+| Text inside a pair of backticks, also over two comment lines | `` `git log -1 --format=%cI` `` |
+| Each line inside a fenced block in the comment | A command example in a docblock |
+| A web address and an email address | `https://git.grey.ooo`, `someone@example.com` |
+| The target of `@see` and `@link`, with or without braces | `{@see Controller::me()}` |
+
+Vale's own `TokenIgnores` and `BlockIgnores` settings have no effect on a code comment, so the
+script does the filtering. Vale still reads the whole file, so the filter can only remove a
+finding. Put a name, a command, or an identifier in backticks. Then the scan doesn't read it as
+prose.
+
+**An exact quote stays in the baseline.** The scan doesn't skip text in double quotes. A quote
+is prose, and a skip would also hide the faults in the prose that a person wrote around it. So
+a quote that gives a finding stays as a row in the project's `--baseline` file. Don't reword the
+quote to clear the finding. Then the quote isn't exact. Don't change the line at all. A change
+gives the line a new hash, so the old row goes stale and a new row appears.
 
 The inclusive-language check below is a separate case. alex reads a whole file rather than
 extracted comments, so on a source file it would read code as prose. It stays on Markdown only.

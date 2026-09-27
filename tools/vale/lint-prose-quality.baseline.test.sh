@@ -9,6 +9,9 @@
 # Usage: tools/vale/lint-prose-quality.baseline.test.sh
 # Exit 0 = every case passed. 1 = at least one case failed.
 
+# The code-comment cases hold literal backticks in single quotes. Nothing there must expand.
+# shellcheck disable=SC2016
+
 set -euo pipefail
 
 # A git hook or a worktree session can set these. They would point the temporary repo at the
@@ -82,6 +85,106 @@ printf '<?php\n\n// The old comment keeps its fault; it has a semicolon.\necho 1
 commit "add a comment"
 check "diff: a new comment fault blocks" 1 "code.php:6:" php "$lint" --base main --code
 check "diff: no --code, no comments read" 0 "no ASD-STE100 word or semicolon violations" php "$lint" --base main
+
+# The code-comment scan skips code spans, fenced blocks, addresses, and @see targets (#142).
+# Each case gets its own repo, with the shared vale.ini, so that its result is its own. The
+# comment lines are the real lines from Someones.Computer that the issue names. Each one gave a
+# finding that no rewrite could fix without a change to a fact.
+# Not a pipe into the function: a pipe runs it in a subshell, which loses the pass and fail
+# counts and the `cd`.
+fixture="$work/fixture.php"
+
+raw_case() { # name, expected exit code, expected text. The PHP file is $fixture.
+  local name="$1" want="$2" text="$3"
+  mkdir "$work/code-$name"
+  cd "$work/code-$name"
+  git init -q
+  sed "s#^StylesPath = .*#StylesPath = $here/styles#" "$here/vale.ini" >.vale.ini
+  mv "$fixture" fixture.php
+  commit fixture
+  check "code: $name" "$want" "$text" php "$lint" --all --code
+}
+
+code_case() { # name, expected exit code, expected text, comment line...
+  local name="$1" want="$2" text="$3"
+  shift 3
+  {
+    printf '<?php\n\nfinal class Fixture\n{\n    /**\n'
+    printf '     * %s\n' "$@"
+    printf '     */\n    public function run(): void\n    {\n    }\n}\n'
+  } >"$fixture"
+  raw_case "$name" "$want" "$text"
+}
+
+clean="no ASD-STE100 word or semicolon violations"
+
+# Microsoft.AMPM read the "9AM" in a failure code, in a fenced block and in backticks.
+code_case fenced-failure-code 0 "$clean" \
+  '```bash' '# one failure by its F-code' 'app:failure:acknowledge F-9AMCVNQ9 --issue 1189' '```'
+code_case backticked-failure-code 0 "$clean" \
+  'Acknowledge `F-9AMCVNQ9` once the sweep files it.'
+# Microsoft.Negative read the -1 in a git command.
+code_case backticked-command 0 "$clean" \
+  '  `git log -1 --format=%cI` tracks local commits and branch switches live.'
+# Microsoft.FirstPerson read the .me in an email address, and in a URL.
+code_case email-address 0 "$clean" \
+  'Guarantee a platform admin account for matthew@baggett.me: create it if'
+code_case url 0 "$clean" \
+  'The page at https://baggett.me/me/about says so.'
+# Microsoft.FirstPerson read the method name in a @see target. The real line also has an em
+# dash. That is a real fault, so this copy has a comma in its place.
+code_case see-inline 0 "$clean" \
+  'on it, {@see \App\Controller\CliAccountController::me()}.'
+code_case see-tag 0 "$clean" \
+  '@see \App\Controller\CliAccountController::me()'
+code_case link-inline 0 "$clean" \
+  'Read {@link https://baggett.me/me} for the rest.'
+# Microsoft.Vocab read "author" in two identifiers.
+code_case backticked-identifiers 0 "$clean" \
+  'card reads `author.tierPin` and `author.tierPinReason` to build a form'
+
+# The mask is only for code. The prose around it still gets every rule.
+code_case prose-beside-code 1 "passive voice" \
+  'This sentence is flagged by us, next to `git log -1`.'
+# A code span can go on to the next comment line. The dash after it is prose, so it blocks.
+code_case span-over-two-lines 1 "Remove the spaces around" \
+  'so a first deploy onto it does not fail with `network someones_ingress not' \
+  'found` — the manual `app:ingress:install` step this used to require.'
+# The second half of a span on two lines is code too. Here it holds the "9AM" of a failure code.
+code_case span-second-half 0 "$clean" \
+  'Run `app:failure:acknowledge' \
+  'F-9AMCVNQ9` once the sweep files it.'
+# Three backticks inside a sentence open no span, because no run of three closes them. So the
+# dash on the next line is still prose.
+code_case unmatched-run 1 "Remove the spaces around" \
+  'client-side renderer, so a ```mermaid fence would reach the reader as a code' \
+  'block. The alternative was vendoring Mermaid into `assets/vendor/` — 3.5 MB'
+# A semicolon just after a URL is prose.
+code_case url-then-semicolon 1 "semicolon" \
+  'Every address built from the request became http://; the fix trusts the proxy.'
+# A block comment ends a fence that has no closing line. The comment after it still gets read.
+{
+  printf '<?php\n\n/**\n * ```\n * app:failure:acknowledge F-9AMCVNQ9\n */\n'
+  printf '// This line is flagged by us.\nfinal class Fixture\n{\n}\n'
+} >"$fixture"
+raw_case open-fence-ends-with-comment 1 "fixture.php:7:"
+# Vale puts the span of a finding in a one-line docblock two columns too far left. The dash
+# after a code span is still prose, so it must still block.
+printf '<?php\n\nfinal class Fixture\n{\n    /** `postgres 17`, `mysql 8.0` — the entry. */\n    public string $name = %s;\n}\n' "''" >"$fixture"
+raw_case one-line-docblock-dash 1 "Remove the spaces around"
+printf '<?php\n\nfinal class Fixture\n{\n    /** No dots, and `@` is spelled `%s` here. */\n    public string $name = %s;\n}\n' "''" "''" >"$fixture"
+raw_case one-line-docblock-passive 1 "passive voice"
+
+# An exact quote isn't masked, because its words are prose. It stays in the baseline. The quote
+# row in the issue passes this way, and only this way.
+code_case exact-quote 1 "passive voice" \
+  'Locks the behaviour of the lint, per the done-when:' \
+  '"a synthetic DROP COLUMN migration is flagged, an additive one is' \
+  'not."'
+check "code: write a baseline for the quote" 0 "wrote 1 finding(s)" \
+  php "$lint" --all --code --write-baseline baseline.txt
+check "code: a baselined exact quote passes" 0 "1 baselined finding(s) don't block" \
+  php "$lint" --all --code --baseline baseline.txt
 
 printf '%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
