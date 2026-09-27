@@ -73,6 +73,17 @@ declare(strict_types=1);
  * diff reads the working tree and not the index, because Vale reads the file on disk. So the line
  * numbers in the diff match the line numbers in Vale's findings.
  *
+ * `--staged` makes `--base` read the index instead of the working tree. Use it in a pre-commit
+ * hook. The index holds exactly what the commit records. The working tree can differ from it:
+ * a file can be only partly staged, and a hook that doesn't stash (hk's `stash = "none"`) leaves
+ * the unstaged edits on disk. Without `--staged`, a staged fault with an unstaged fix on top
+ * passes, and an unstaged fault that the commit leaves out blocks. With `--staged`, the diff is
+ * `git diff --cached`, and Vale reads a scratch copy of each file's staged blob. The copy keeps
+ * the file's path and extension, so `--code` still reads its comments. The baseline and the
+ * report read the same copy, so their line text is the staged text. The check skips a staged
+ * file that git records as a symlink, because the repo it points into owns it (see isSymlinkedIn()).
+ * A file that isn't staged isn't in the commit, so the check skips it.
+ *
  * `--file <path>` is a third mode, for a skill that drafts tracker prose (an issue body, a PR
  * body, a comment) into a scratch file before handing it to `tea`. That file is never part of
  * this repo's tracked tree, so neither `--base`'s git diff nor `--all`'s directory walk can
@@ -90,12 +101,14 @@ declare(strict_types=1);
  * Run it with the same scope flags as the check, for example `--all --code`.
  *
  * Usage:
- *   bin/lint-prose-quality.php [--base <ref>] [--all] [--file <path>] [--code] [--annotate]
- *                              [--baseline <file>] [--write-baseline <file>]
+ *   bin/lint-prose-quality.php [--base <ref>] [--staged] [--all] [--file <path>] [--code]
+ *                              [--annotate] [--baseline <file>] [--write-baseline <file>]
  *
  *   --base <ref>   Diff with this git ref. Check only lines added since it, committed or
  *                  not (staged and unstaged lines count too).
  *                  Default: origin/main (falls back to main).
+ *   --staged       With --base: read the index, not the working tree, so the check sees what
+ *                  the next commit records. For a pre-commit hook. See the `--staged` paragraph.
  *   --all          Whole-tree: check every line of every in-scope file, regardless of history.
  *   --file <path>  Check this one file in full, in or out of the repo's own scope. It suits a
  *                  scratch file a skill drafted (an issue/PR/comment body) before submitting it.
@@ -292,11 +305,14 @@ function everyCodeFile(string $root): array
  * that each `@@ -a,b +c,d @@` hunk header seeds. Every `-` line skips without advancing it,
  * because it names a line that no longer exists in the new file.
  *
+ * With $staged, the diff runs from $since to the index (`--cached`), and the line numbers are in
+ * the staged blob instead. See the `--staged` paragraph of the file docblock.
+ *
  * @return list<int>
  */
-function addedLineNumbers(string $since, string $path): array
+function addedLineNumbers(string $since, string $path, bool $staged = false): array
 {
-    $diff = ste100Run(['git', 'diff', '-U0', $since, '--', $path]);
+    $diff = ste100Run(array_merge(['git', 'diff', '-U0'], $staged ? ['--cached'] : [], [$since, '--', $path]));
     $added = [];
     $lineNo = null;
 
@@ -631,11 +647,77 @@ function baselineKey(string $path, array $lines, array $it): string
 }
 
 /**
+ * The scratch copy of each staged file, keyed by the file's path in the repo. `--staged` sets
+ * it once. fileLines() reads a path's copy when it has one, so the baseline keys and the report
+ * read the staged text, not the working tree.
+ *
+ * @param array<string, string>|null $set
+ *
+ * @return array<string, string>
+ */
+function stagedCopies(?array $set = null): array
+{
+    static $copies = [];
+    if (null !== $set) {
+        $copies = $set;
+    }
+
+    return $copies;
+}
+
+/**
+ * Writes the staged blob of each path in $paths to $scratchRoot/<path>, so the copy keeps the
+ * path's extension and Vale picks the same `.vale.ini` section for it. A path that the index
+ * records as a symlink (mode 120000) gets no copy, for the reason isSymlinkedIn() gives.
+ *
+ * @param list<string> $paths
+ *
+ * @return array<string, string> scratch copy path, keyed by repo path
+ */
+function writeStagedCopies(string $scratchRoot, array $paths): array
+{
+    $copies = [];
+    foreach ($paths as $path) {
+        $entry = trim(ste100Run(['git', 'ls-files', '--stage', '--', $path]));
+        if ('' === $entry || str_starts_with($entry, '120000 ')) {
+            continue;
+        }
+
+        $copy = $scratchRoot . '/' . $path;
+        if (!is_dir(\dirname($copy)) && !mkdir(\dirname($copy), 0o700, true)) {
+            fwrite(STDERR, "lint-prose-quality: could not make a scratch directory for {$path}\n");
+
+            exit(2);
+        }
+        file_put_contents($copy, ste100Run(['git', 'cat-file', 'blob', ':' . $path]));
+        $copies[$path] = $copy;
+    }
+
+    return $copies;
+}
+
+/** Deletes $dir and everything below it. */
+function removeTree(string $dir): void
+{
+    if (!is_dir($dir) || is_link($dir)) {
+        return;
+    }
+    foreach (scandir($dir) ?: [] as $name) {
+        if ('.' === $name || '..' === $name) {
+            continue;
+        }
+        $child = $dir . '/' . $name;
+        is_dir($child) && !is_link($child) ? removeTree($child) : unlink($child);
+    }
+    rmdir($dir);
+}
+
+/**
  * @return list<string>
  */
 function fileLines(string $root, string $path): array
 {
-    $readPath = str_starts_with($path, '/') ? $path : $root . '/' . $path;
+    $readPath = stagedCopies()[$path] ?? (str_starts_with($path, '/') ? $path : $root . '/' . $path);
 
     return explode("\n", (string) file_get_contents($readPath));
 }
@@ -717,6 +799,7 @@ $mode = 'diff';
 $explicitBase = null;
 $explicitFile = null;
 $code = false;
+$staged = false;
 $annotate = false;
 $baselineFile = null;
 $writeBaselineFile = null;
@@ -739,6 +822,8 @@ while ([] !== $args) {
         $explicitBase = substr($arg, \strlen('--base='));
     } elseif ('--code' === $arg) {
         $code = true;
+    } elseif ('--staged' === $arg) {
+        $staged = true;
     } elseif ('--annotate' === $arg) {
         $annotate = true;
     } elseif ('--baseline' === $arg) {
@@ -754,6 +839,12 @@ while ([] !== $args) {
 
         exit(2);
     }
+}
+
+if ($staged && 'diff' !== $mode) {
+    fwrite(STDERR, "lint-prose-quality: --staged works only with the diff mode (--base), not with --all or --file\n");
+
+    exit(2);
 }
 
 /** @var array<string, list<array{Line: int, Check: string, Message: string, Match: string}>> */
@@ -836,7 +927,8 @@ if ('all' === $mode) {
     }
 
     $scopeNote = $code ? ' (docs plus source-code comments)' : '';
-    echo "lint-prose-quality: diff-scoped against {$base}{$scopeNote} (checking only prose this change adds)\n";
+    $stagedNote = $staged ? ', staged content only' : '';
+    echo "lint-prose-quality: diff-scoped against {$base}{$scopeNote} (checking only prose this change adds{$stagedNote})\n";
 
     // Diff the merge base with the working tree, not `{$base}...HEAD`. See the `--base` part
     // of the file docblock for why.
@@ -846,7 +938,8 @@ if ('all' === $mode) {
 
         exit(2);
     }
-    $changed = explode("\n", trim(ste100Run(['git', 'diff', '--name-only', '--diff-filter=AM', $since])));
+    $cached = $staged ? ['--cached'] : [];
+    $changed = explode("\n", trim(ste100Run(array_merge(['git', 'diff', '--name-only', '--diff-filter=AM'], $cached, [$since]))));
     $changed = array_values(array_filter(
         $changed,
         static fn (string $p): bool => '' !== $p && (inScope($p) || ($code && codeInScope($p))),
@@ -855,21 +948,40 @@ if ('all' === $mode) {
     /** @var array<string, array<int, true>> $addedByPath */
     $addedByPath = [];
     foreach ($changed as $path) {
-        $added = addedLineNumbers($since, $path);
+        $added = addedLineNumbers($since, $path, $staged);
         if ([] !== $added) {
             $addedByPath[$path] = array_fill_keys($added, true);
         }
     }
+
+    // With --staged, Vale and alex read a scratch copy of each staged blob, not the working
+    // tree. $readAs maps each repo path to the file the checkers read. The findings come back
+    // keyed by that file, so the loop below keys them by the repo path again.
+    $readAs = array_combine(array_keys($addedByPath), array_keys($addedByPath));
+    if ($staged && [] !== $addedByPath) {
+        $scratchRoot = sys_get_temp_dir() . '/lint-prose-quality-staged-' . bin2hex(random_bytes(6));
+        register_shutdown_function(static fn () => removeTree($scratchRoot));
+        $readAs = writeStagedCopies($scratchRoot, array_keys($addedByPath));
+        $addedByPath = array_intersect_key($addedByPath, $readAs);
+        stagedCopies($readAs);
+    }
     $filesChecked = \count($addedByPath);
 
     if ([] !== $addedByPath) {
-        $paths = array_keys($addedByPath);
+        $paths = array_values($readAs);
+        $repoPathOf = array_flip($readAs);
         // alex only ever runs over the ASD-STE100-scoped subset, not the --code-widened
         // source files. See runAlex()'s own docblock for why.
         $mdPaths = array_values(array_filter($paths, 'inScope'));
-        $combined = mergeByFile(runVale($root, $paths), runAlex($root, $mdPaths));
+        $combined = [];
+        foreach (mergeByFile(runVale($root, $paths), runAlex($root, $mdPaths)) as $readPath => $items) {
+            $combined[$repoPathOf[$readPath] ?? $readPath] = $items;
+        }
 
         foreach ($combined as $path => $items) {
+            if (!isset($addedByPath[$path])) {
+                continue;
+            }
             $wanted = $addedByPath[$path];
             $filtered = array_values(array_filter($items, static fn (array $it): bool => isset($wanted[$it['Line']])));
             if ([] !== $filtered) {
@@ -937,8 +1049,7 @@ if ([] === $byFile) {
 $violationCount = 0;
 fwrite(STDOUT, "\n");
 foreach ($byFile as $path => $items) {
-    $readPath = str_starts_with($path, '/') ? $path : $root . '/' . $path;
-    $lines = explode("\n", (string) file_get_contents($readPath));
+    $lines = fileLines($root, $path);
     foreach ($items as $it) {
         ++$violationCount;
         $snippet = trim($lines[$it['Line'] - 1] ?? '');
