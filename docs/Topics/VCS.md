@@ -745,6 +745,32 @@ browser selection is the mechanism, not an implementation detail of one. The ico
 isn't hover-gated in this Forgejo version. It sits visibly right where the job's duration
 is, not revealed only on hover.
 
+**A queued run can jump the queue, from the run list.** Every row on a repo's Actions
+list carries an `Options` dropdown with two entries: `Prioritize run` and `Do not
+prioritize run`. Selecting the first shows the banner `Workflow run #N is now being
+prioritized.` and puts a `Prioritized` badge on the row. It's a toggle. The second entry
+clears it.
+
+It reorders the queue. It doesn't pre-empt. Jobs already running keep running, and the
+prioritized run's jobs take the next free runner slot. Observed on 2026-09-23: run
+`#10603` sat queued at 0s behind three runs about 20 minutes in. It started less than a
+minute after someone prioritized it, while all three kept going.
+
+| | |
+|---|---|
+| **When to use it** | A run that other work waits on sits queued behind unrelated runs. A fix that turns `main` green again is the clear case. So is a hotfix |
+| **When not to** | By habit. Every prioritized run delays everybody else's, and a flag on every run means a flag on none. Clear the flag with `Do not prioritize run` once the reason goes away |
+| **Which run number** | The run index the list and the address show (`#10603`), not the instance-wide `id` that `tea api .../actions/runs` returns |
+
+It's a web route, and a token can't reach it, the same as the per-job re-run. Selecting
+`Prioritize run` fires `POST /{owner}/{repo}/actions/runs/{run-index}/prioritize`. `tea api
+-X POST` on that path 404s (`tea` prefixes `/api/v1/`), and the full `https://` address
+gets a bare `Not found.` instead of a 401. It needs an authenticated browser, so use
+Claude-in-Chrome. The in-app Browser pane has no session, and on `git.grey.ooo` it first
+meets a `Making sure you're not a bot!` check that an agent mustn't try to get past. This
+file doesn't record the route behind `Do not prioritize run`. Capturing it would mean
+clearing a flag somebody set on purpose.
+
 **Watch CI with `Monitor`, not `ScheduleWakeup`.** Stream the wait in the same turn,
 rather than ending it and re-entering later via `/loop`. The session reads as "busy"
 while it waits. That's the accepted cost of keeping the wait in one place, with one
@@ -1267,6 +1293,7 @@ this section.
 | Find why it's unmergeable: draft, conflict, or review | `tea api '/repos/{owner}/{repo}/pulls/<index>' \| jq '{draft, mergeable, conflicted_files}'` |
 | Fix your own conflict                  | `git fetch origin main && git merge origin/main`, resolve, push. See [Fix your own conflicts](#fix-your-own-conflicts-proactively-not-when-someone-points-at-them) |
 | Reproduce CI locally                   | `/ci-local` (`act`)                        |
+| Move a queued run to the front         | Actions list, the row's `Options`, then `Prioritize run`. Browser only, no `tea` path |
 | Open a ledger row (note the clock)     | `date -u +%FT%TZ`. See [Tracking time](#tracking-time) |
 | Log an index's summed minutes          | `tea times add <idx> 1h25m`                |
 | Confirm the time landed                | `tea times list '#<idx>' --total`          |
