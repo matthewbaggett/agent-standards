@@ -15,26 +15,28 @@
 # first stop attempt gets blocked with the recap instruction, the second
 # (after Claude has written the recap) is let through.
 #
-# Two more gates sit in front of the block, so it stops nagging once it's not
-# needed, rather than firing on every single stop:
+# Two more gates come before the block. They stop the nudge when the turn
+# doesn't need it:
 #
-# - Opt-out: if the user has already pushed back on recaps this session (e.g.
-#   "stop the recap", "stop doing that"), stay quiet for the rest of it. The
-#   hook has no persistent state of its own, so this is read fresh each time
-#   by scanning transcript_path for a user message matching a "stop/enough +
-#   recap" pattern. Best-effort word matching, not real language
-#   understanding — it can miss unusual phrasing, but false negatives just
-#   mean one extra nudge, which is the safe direction to fail in.
+# - Opt-out. The user can tell the hook to stop in this session, for example
+#   with the words "stop the recap." The hook then stays quiet until the
+#   session ends. The hook keeps no state of its own. So it reads
+#   transcript_path each time, and it looks for a user message that matches
+#   a "stop + recap" pattern. The match is on words only. It can miss an
+#   unusual phrase. A miss only causes one more nudge, and that's the safe
+#   way to fail.
 #
-# - Shape check: if the last assistant message already reads like a recap —
-#   short overall, or long but tapering into a short closing paragraph —
-#   don't block. Only a long message with no short trailing summary gets the
-#   nudge. This is also read from transcript_path, since the hook is only
-#   given stdin metadata, not the message body.
+# - Shape check. The hook doesn't block when the last assistant message
+#   already looks like a recap. A short message looks like a recap. So does
+#   a long message that ends in a short paragraph. Only a long message with
+#   no short last paragraph gets the nudge. The hook gets only metadata on
+#   stdin, not the message text. So it reads this text from transcript_path
+#   too.
 #
-# Fails open throughout: no jq, unparseable stdin, a missing or unreadable
-# transcript, anything unexpected — allow the stop rather than risk wedging
-# every session that adopts this.
+# The hook fails open on all errors. Examples are no jq, bad stdin, a missing
+# transcript, or a transcript that it can't read. On an error, the hook lets
+# the stop continue. A hook that blocks on its own fault can stop every
+# session that uses it.
 #
 # stdin:  {"session_id": "...", "transcript_path": "...", "stop_hook_active": bool, ...}
 # stdout: {"decision":"block","reason":"..."} to force the recap, or nothing
@@ -50,11 +52,11 @@ ACTIVE=$(printf '%s' "$INPUT" | jq -r '.stop_hook_active // false' 2>/dev/null |
 
 TRANSCRIPT=$(printf '%s' "$INPUT" | jq -r '.transcript_path // empty' 2>/dev/null || true)
 
-# One slurp of the transcript feeds both gates below: every user message's
-# text (for the opt-out scan) and the last assistant message's text (for the
-# shape check). `.message.content` is either a bare string or an array of
-# content blocks depending on turn shape, hence the txt() helper. A missing
-# or malformed transcript just yields empty fields below, not an error.
+# One read of the transcript gives the data for the two gates below. The
+# opt-out gate gets the text of each user message. The shape check gets the
+# text of the last assistant message. The `.message.content` field is a
+# string or an array of content blocks. The txt() helper reads both forms.
+# A missing or bad transcript gives empty fields, not an error.
 SUMMARY='{}'
 if [ -n "$TRANSCRIPT" ] && [ -f "$TRANSCRIPT" ]; then
     SUMMARY=$(jq -s '
@@ -70,18 +72,17 @@ if [ -n "$TRANSCRIPT" ] && [ -f "$TRANSCRIPT" ]; then
     [ -z "$SUMMARY" ] && SUMMARY='{}'
 fi
 
-# --- opt-out: once the user has pushed back on recaps this session, go quiet ---
+# --- Opt-out. Stay quiet after the user tells the hook to stop. ---
 OPT_OUT_PATTERN='(stop|quit|enough with|no more|don.?t want|doesn.?t need)[^.!?]{0,30}recap|recap[^.!?]{0,30}(annoying|noise|nagging|stop|enough)'
 USER_TEXT=$(printf '%s' "$SUMMARY" | jq -r '.user_text // empty' 2>/dev/null || true)
 printf '%s' "$USER_TEXT" | grep -qiE "$OPT_OUT_PATTERN" && exit 0
 
-# --- shape check: does the last assistant message already look like a recap? ---
+# --- Shape check. Let the stop continue when the last message is a recap. ---
 LAST_ASSISTANT_TEXT=$(printf '%s' "$SUMMARY" | jq -r '.last_assistant_text // empty' 2>/dev/null || true)
 
-# A message this short is already terse enough to count as its own recap.
+# A message of this length or less is short enough to be its own recap.
 SHORT_MSG_CHARS=500
-# A closing paragraph this short, at the end of a longer message, reads as a
-# summary even if the message overall doesn't clear SHORT_MSG_CHARS.
+# A longer message is a recap when its last paragraph is this length or less.
 SHORT_TAIL_CHARS=350
 
 total_len=${#LAST_ASSISTANT_TEXT}
