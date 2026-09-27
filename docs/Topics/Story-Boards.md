@@ -11,7 +11,7 @@ A repo files its work on two axes. A milestone says **when**. A project board sa
 |---|---|---|
 | Holds | A wave | A story |
 | Answers | The time the work lands | The long piece of work it's part of |
-| Lifetime | Closes when the wave ships | Spans many waves. It closes when the story ends |
+| Lifetime | Closes when the wave ships | Spans many waves. It stays open after the story ends |
 | Set by | `/issue-triage` Phase 4 | `/issue-triage` Phase 4, at the same time |
 
 Each board uses the basic kanban template. It has four columns: Backlog, To Do, In Progress,
@@ -53,7 +53,7 @@ browser login. The nurse moves cards at three times:
 | No board | A one-off task, a bot's dashboard, or a log issue. Those go on the exempt list |
 | Boards for each issue | One. If an issue fits two stories, pick the story its `Done when` serves |
 | Read a board | The column counts show the state of the story. To Do is what starts next. In Progress must match the live claims |
-| Close a board | When every card is in Done. Close it in the web UI, and say so in the triage report. Reopen it when new work arrives |
+| A finished story | Boards stay open. Never close one, because it holds the story's history. A finished story keeps its board, with every card in Done. New work on the story goes on the same board. The triage report can say that the story finished |
 | The list of boards | The consuming repo's `docs/story-boards.md`. The triage session keeps it current, in the same round that changes a board |
 
 **Extend a story. Don't start a near copy of one.** A new board is right only when no story
@@ -109,7 +109,7 @@ Every write needs the Cross-Site Request Forgery (CSRF) token. Read it in the ta
 | Start a board | `POST /{owner}/{repo}/projects/new` | Form: `_csrf`, `title`, `content`, `template_type=1`, `card_type=1` |
 | Put issues on a board | `POST /{owner}/{repo}/issues/projects` | Form: `_csrf`, `id=<board id>`, `issue_ids=<internal ids, comma list>` |
 | Move cards to a column | `POST /{owner}/{repo}/projects/<board id>/<column id>/move` | Header `X-Csrf-Token`. JSON `{"issues":[{"issueID":<internal id>,"sorting":<n>}]}` |
-| Read the boards | `GET /{owner}/{repo}/projects?state=open&page=<n>` | None |
+| Read the boards | `GET /{owner}/{repo}/projects?state=<open or closed>&page=<n>` | None |
 | Read one board | `GET /{owner}/{repo}/projects/<id>` | None |
 | Read issues | `GET /{owner}/{repo}/issues/search?state=open&type=issues&limit=50&page=<n>` | None. `project=<id>` narrows it to one board |
 
@@ -125,9 +125,10 @@ Every write needs the Cross-Site Request Forgery (CSRF) token. Read it in the ta
 ## The check
 
 [`story-board-check.js`](../../skills/issue-triage/story-board-check.js) runs in a logged-in
-tab on any page of the repo. It reads every open board and every open issue. By default it
-only reads. With `apply: true`, it moves each misplaced card. It never puts an issue on a
-board, and it never starts one. Its header lists every option.
+tab on any page of the repo. It reads every board, open or closed, and every open issue. By
+default it only reads. With `apply: true`, it moves each misplaced card. It never puts an
+issue on a board, it never starts one, and it never closes one. A board where every card is
+in Done passes. Its header lists every option.
 
 | It reports | Do this |
 |---|---|
@@ -137,6 +138,7 @@ board, and it never starts one. Its header lists every option.
 | `noNextChunk` | Pick the next chunk, and move it to To Do |
 | `exemptButBoarded`, `exemptClosed` | Fix the exempt list in `docs/story-boards.md` |
 | `boardsNotInTable`, `tableRowsNoBoard` | Fix the story table in `docs/story-boards.md` |
+| `closedBoards` | Reopen each one in the web UI. Boards stay open |
 
 A run with every list empty is the only pass. `/issue-triage` runs the check in Phase 4. The
 ward runs it in every round.
