@@ -8,6 +8,9 @@
 //
 // It only reads, unless you set `apply: true`. Then it moves each card in the wrong column.
 // It never puts an issue on a board, never takes one off, and never starts a board.
+// It never closes a board either. Boards stay open, and a finished story keeps its board
+// with every card in Done. That board passes. The check reads closed boards too, so an issue
+// on a closed board still counts as on a board. It lists each closed board in closedBoards.
 // Only the triage session runs it with `apply: true`. A background worker never does: every
 // session shares one browser login. See docs/Topics/Story-Boards.md.
 //
@@ -37,15 +40,16 @@
 //   Backlog      anything else.
 //
 // The result:
-//   unboarded            open issues on no open board, minus the exempt list. Place each one.
+//   unboarded            open issues on no board, minus the exempt list. Place each one.
 //   misplaced            cards in the wrong column: { board, number, from, to, why }.
 //   moved                the moves this run made (apply only).
 //   inProgressUnproved   open cards in In Progress with no signal. Confirm a worker has them.
 //   noNextChunk          chunked boards with To Do-ready cards but none in To Do.
 //   exemptButBoarded     exempt issues a board holds anyway. Fix the list or the board.
 //   exemptClosed         exempt issues with the state `closed`. Drop them from the list.
-//   boardsNotInTable     open boards the story table doesn't name. Add a row.
-//   tableRowsNoBoard     story-table rows that name no open board. Fix the row.
+//   boardsNotInTable     boards the story table doesn't name. Add a row.
+//   tableRowsNoBoard     story-table rows that name no board. Fix the row.
+//   closedBoards         boards someone closed. Reopen each one in the web UI.
 //   boardErrors          boards that lack one of the four columns.
 
 await (async () => {
@@ -145,24 +149,27 @@ await (async () => {
     }
   }
 
-  // 4. Every open board, across every page of the project list.
+  // 4. Every board, open and closed, across every page of the project list. Boards stay
+  // open, so a closed one is a mistake to report. Its cards still count as on a board.
   const boards = new Map();
-  for (let page = 1; page < 50; page += 1) {
-    const list = parse(await (await get(`${base}/projects?state=open&page=${page}`)).text());
-    let found = 0;
-    for (const a of list.querySelectorAll(`a[href^="${base}/projects/"]`)) {
-      const m = a.getAttribute('href').match(/\/projects\/(\d+)$/);
-      if (m && !boards.has(Number(m[1]))) {
-        boards.set(Number(m[1]), { id: Number(m[1]), title: a.textContent.trim() });
-        found += 1;
+  for (const state of ['open', 'closed']) {
+    for (let page = 1; page < 50; page += 1) {
+      const list = parse(await (await get(`${base}/projects?state=${state}&page=${page}`)).text());
+      let found = 0;
+      for (const a of list.querySelectorAll(`a[href^="${base}/projects/"]`)) {
+        const m = a.getAttribute('href').match(/\/projects\/(\d+)$/);
+        if (m && !boards.has(Number(m[1]))) {
+          boards.set(Number(m[1]), { id: Number(m[1]), title: a.textContent.trim(), state });
+          found += 1;
+        }
       }
-    }
-    if (found === 0) {
-      break;
+      if (found === 0) {
+        break;
+      }
     }
   }
   if (boards.size === 0) {
-    throw new Error('No open board found. Check the login, or start the first story board.');
+    throw new Error('No board found. Check the login, or start the first story board.');
   }
 
   const want = (issue) => {
@@ -201,6 +208,8 @@ await (async () => {
     exemptClosed: [],
     boardsNotInTable: [],
     tableRowsNoBoard: [...doc.stories.keys()].filter((id) => !boards.has(id)),
+    closedBoards: [...boards.values()].filter((b) => b.state === 'closed')
+      .map((b) => ({ board: b.id, title: b.title })),
     boardErrors: [],
     boards: [],
   };

@@ -80,7 +80,8 @@ you spawned, or a status request you sent, doesn't count twice.
     | A list about `docs/story-boards.md` | Name it in the report, and fix the file in a PR | **Acted** once the PR opens |
     | No logged-in tab | Say so in the report | **Waiting** on a login |
 
-    Only the nurse moves a card, never a worker. See
+    Only the nurse moves a card, never a worker. A board with every card in Done stays open.
+    The report can say that its story finished. See
     [Story-Boards.md](../../docs/Topics/Story-Boards.md).
 12. **Green and mergeable, waiting on a human.** List each PR with green CI, no conflict, and no
     open question in the round's report. List it once per round. This bead never reports
