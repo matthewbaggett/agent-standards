@@ -192,7 +192,7 @@ An answer isn't always self-contained. Before writing it back, check what it jus
 | A decision on a bullet under `## What is *not* established` | Move the bullet up into `## What is established`, rewritten as the decision. Edit the body. Don't just comment, or the next reader still reads it as open |
 | A `needs-scoping` issue now scoped | Rewrite the body to the full shape (below), then `tea issues edit <idx> --remove-labels needs-scoping` |
 | A block that was a decision, now made | `tea issues edit <idx> --remove-labels blocked` |
-| Scope the answers opened up | A new issue, labelled and milestoned at creation |
+| Scope the answers opened up | A new issue, labelled, milestoned, and on its story board at creation. See [Story-Boards.md](../../docs/Topics/Story-Boards.md) |
 | A decision that doesn't belong to any existing issue | A new issue, so it isn't only in a chat log |
 
 Issue bodies keep the house shape. The split is the point, so the next reader knows which

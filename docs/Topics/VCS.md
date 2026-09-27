@@ -1038,6 +1038,15 @@ from CI.
   the code half is. A one-line `Makefile` tweak alongside a page of prose is a code
   change.
 
+## Story boards: A milestone says when, a board says what
+
+**On a Forgejo host, every open issue sits on one project board.** The board is the story the
+issue serves. The milestone stays the wave. Each board has the columns Backlog, To Do, In
+Progress, and Done. Only the triage session moves a card, never a background worker. Forgejo
+has no projects API, so boards change through web routes in a logged-in browser tab. The
+consuming repo lists its boards in `docs/story-boards.md`.
+[Story-Boards.md](Story-Boards.md) holds the full standard.
+
 ## Claiming work in flight
 
 **Before you start on an index, claim it. When you stop, release it.** Sessions run in

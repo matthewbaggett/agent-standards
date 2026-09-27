@@ -6,7 +6,7 @@ leads to. Walk the beads in order. Don't skip a bead because an earlier bead fou
 
 **A round ends only when every bead reports that it has nothing to do.** "No bed free" and
 "nobody admissible" end the admission bead. They never end the round. Most of the work on a quiet ward
-sits in beads 5 to 11, and none of those beads needs a free bed.
+sits in beads 5 to 12, and none of those beads needs a free bed.
 
 ## What a bead reports
 
@@ -18,7 +18,7 @@ Each bead reports one of three results. Write the result in the round's report.
 | **Waiting** | Work exists, but it waits on a named event that this round can't speed up (a CI run, a runner fix, a human) | Go to the next bead. Name the event in the report |
 | **Nothing** | The check found no work | Go to the next bead |
 
-The round ends when a full walk gives no **Acted** result. Then pick the next interval (bead 12). An
+The round ends when a full walk gives no **Acted** result. Then pick the next interval (bead 13). An
 item that a bead acted on earlier in this round reports **Waiting** on the next walk. A card
 you spawned, or a status request you sent, doesn't count twice.
 
@@ -66,10 +66,26 @@ you spawned, or a status request you sent, doesn't count twice.
 10. **An orphan claim.** A claim names a session that closed, or a bed with no live session.
     Run the liveness check in `VCS.md`, *Whether the claiming session is still alive*. If the
     session is dead, release the label and delete the claim line. Say so on the issue.
-11. **Green and mergeable, waiting on a human.** List each PR with green CI, no conflict, and no
+11. **The story boards.** Run
+    [`story-board-check.js`](../issue-triage/story-board-check.js) in a logged-in
+    Claude-in-Chrome tab on the repo. Run it every round, also on a quiet ward. Pass the
+    ward's beds as `working`. Then act on its lists:
+
+    | It reports | Do this | Result |
+    |---|---|---|
+    | `unboarded` | Put each issue on the story it moves forward, by `/issue-triage` Phase 4, *Put every issue on a story board* | **Acted** |
+    | `misplaced` | Run it again with `apply: true`. It moves each card by the stage rules | **Acted** |
+    | `noNextChunk` | Pick the next chunk, and move it to To Do | **Acted** |
+    | An issue that fits no story | Ask the human, with the button question | **Waiting** on the human |
+    | A list about `docs/story-boards.md` | Name it in the report, and fix the file in a PR | **Acted** once the PR opens |
+    | No logged-in tab | Say so in the report | **Waiting** on a login |
+
+    Only the nurse moves a card, never a worker. See
+    [Story-Boards.md](../../docs/Topics/Story-Boards.md).
+12. **Green and mergeable, waiting on a human.** List each PR with green CI, no conflict, and no
     open question in the round's report. List it once per round. This bead never reports
     **Acted**. It reports **Waiting**, on the human.
-12. **The timer.** Pick the next interval from the round's results (see [The
+13. **The timer.** Pick the next interval from the round's results (see [The
     timer](#the-timer)). Confirm that the timer runs at that interval. Then print the report
     ([Output](SKILL.md#output)), and run [Before the turn ends](#before-the-turn-ends).
 
@@ -96,11 +112,13 @@ flowchart TD
     B9 -->|yes| A9[Send a status request] --> B10
     B9 -->|no| B10{10 Claim from a closed session?}
     B10 -->|yes| A10[Liveness check, release] --> B11
-    B10 -->|no| B11[11 List green PRs waiting on a human]
-    B11 --> Q{Any bead Acted?}
+    B10 -->|no| B11{11 Issue on no board, or card in the wrong column?}
+    B11 -->|yes| A11[Place it or move it, or ask the human] --> B12
+    B11 -->|no| B12[12 List green PRs waiting on a human]
+    B12 --> Q{Any bead Acted?}
     Q -->|yes| B1
-    Q -->|no| B12[12 Pick the interval, print the report, check the timer runs]
-    B12 -.->|next tick or handover| R0
+    Q -->|no| B13[13 Pick the interval, print the report, check the timer runs]
+    B13 -.->|next tick or handover| R0
 ```
 
 ### Each bead in detail
@@ -148,7 +166,7 @@ admission and no discharge.
 |---|---|
 | Any bead reported **Acted** | Reset to the base interval |
 | A bead reports **Waiting** on a machine event (a CI run, a runner fix) | Keep the base interval |
-| Every bead reports **Nothing**, or **Waiting** on a human (bead 11) | Back off one step, up to the ceiling |
+| Every bead reports **Nothing**, or **Waiting** on a human (bead 12) | Back off one step, up to the ceiling |
 
 The steps, the ceiling, and the rule that the loop never stops are in
 [the skill file](SKILL.md#the-timer-never-stops-itself-it-backs-off-instead).
@@ -162,7 +180,7 @@ going.
 | When this happens | Do this |
 |---|---|
 | A tool fails: a `tea` 504, no network, a lapsed login, a permission you don't have | Write one line in the report. Skip only the step that needs that tool. Walk on to the next bead. Try the step again on the next walk, or on the next round |
-| A step blocks the beds: disk full, no reap, the container runtime at its limit | Admit nobody new. Walk every other bead. Beads 5 to 11 need no free bed |
+| A step blocks the beds: disk full, no reap, the container runtime at its limit | Admit nobody new. Walk every other bead. Beads 5 to 12 need no free bed |
 | The harness compacted the context, or a long side task ran | Read this page and the skill file again before the next action. Start again at bead 0 |
 | A finish signal arrives in the middle of side work | Walk the beads first. Then go back to the side work. A free bed comes before the nurse's own tasks |
 | A bead needs a decision from the user | Report it as **Waiting** on the user, with the question. Walk on. Don't hold the round on a popup that nobody answers |
@@ -177,8 +195,8 @@ Check each box before every turn ends, also a short turn that only answered one 
 
 - [ ] **Every bead reported in this round.** If a signal cut the walk short, the walk started
       again and finished.
-- [ ] **The report printed**, with one line for each bead from 5 to 11.
-- [ ] **A timer runs.** `CronList` shows this skill's job at the interval that bead 12 picked.
+- [ ] **The report printed**, with one line for each bead from 5 to 12.
+- [ ] **A timer runs.** `CronList` shows this skill's job at the interval that bead 13 picked.
       In a dynamic `/loop`, you called `ScheduleWakeup` in this turn. If neither is true, start
       the timer again at the base interval: `/loop 30m /triage-loop`.
 

@@ -2,7 +2,7 @@
 name: issue-triage
 description: Triage the Forgejo tracker. Check each issue with the code. Order the backlog into waves. Group issues that belong in one change. Apply milestones and labels. File what the tracker is missing. Unstick open PRs that conflict with main. Start the top group and open its PR. Print a linked build, work, and progress board as you go. Then offer a chip for any work still open.
 argument-hint: "[scope] optional: a milestone, label, or issue index to retriage instead of the whole tracker"
-allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(composer *), Bash(php *), Bash(make *), Bash(date *), Bash(curl *), Read, Grep, Glob, Edit, Write, Skill, AskUserQuestion, SendUserFile, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task
+allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(composer *), Bash(php *), Bash(make *), Bash(date *), Bash(curl *), Read, Grep, Glob, Edit, Write, Skill, AskUserQuestion, SendUserFile, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
 
 Triage the whole tracker, then **act on it**. A triage pass that only reads titles and sorts
@@ -373,6 +373,9 @@ live claim and duplicates someone's work.
       project's `CLAUDE.md` requires it).
 - [ ] **You have the claiming and timing convention in hand**, per the timing table earlier. A
       sweep takes neither. A narrowed pass, a started group, and an unstuck PR all take both.
+- [ ] **You have a logged-in Claude-in-Chrome tab on the repo.** Phase 4 reads and writes
+      the story boards there. There's no API for them. See
+      [Story-Boards.md](../../docs/Topics/Story-Boards.md).
 - [ ] **You're ready to put a judgement call to `AskUserQuestion` rather than guessing.** See
       *Ask rather than guess: Use the dialog*, earlier.
 - [ ] **You're primed to write every issue, comment, and PR body in ASD-STE100 style**: short
@@ -390,7 +393,7 @@ branch.
 flowchart TD
     P1["Phase 1 — Gather\n(issues, PRs, mergeability)"] --> P2["Phase 2 — Verify each\nclaim against the code"]
     P2 --> P3["Phase 3 — Order into waves,\nthen group"]
-    P3 --> P4["Phase 4 — Apply the ordering\n(milestones, labels)"]
+    P3 --> P4["Phase 4 — Apply the ordering\n(milestones, labels, story boards)"]
     P4 --> P5["Phase 5 — Write back\n(comments, new issues, scoping)"]
     P5 --> P6A["Phase 6 — Post the plan table"]
     P6A --> P6B{"Any confirmed\nconflicted PR left?"}
@@ -685,6 +688,40 @@ Don't mint a `group-<n>` label. A label set that grows one entry per grouping de
 unreadable within a month, and the grouping is a fact about *this* triage's plan. The next
 pass can redraw it.
 
+### Put every issue on a story board
+
+**A milestone says when. A story board says what.** Each open issue gets both, in this
+phase. [Story-Boards.md](../../docs/Topics/Story-Boards.md) holds the rule, the web routes,
+and the reason they run in a browser. The consuming repo keeps its story table and its exempt
+list in `docs/story-boards.md`. Read that file first.
+
+1. **Run the check.** Open a logged-in Claude-in-Chrome tab on the repo's `/projects` page.
+   Run [`story-board-check.js`](story-board-check.js) in it with `javascript_tool`. Paste the
+   whole file. Its header lists the options and each list it gives back.
+2. **Place each `unboarded` issue on the story it moves forward.** Pick from the repo's story
+   table. Extend a story. Never start a board that copies one. Group members share one board,
+   the same way they share one milestone.
+3. **Ask when no story fits.** Put it to `AskUserQuestion`, and lead with a one-line recap:
+   the issue, the story you'd start, and the nearest board that almost fits. Offer three
+   choices: start the story, use the nearest board, or add it to the exempt list. Don't start a board, and
+   don't touch the exempt list, without that answer.
+4. **Write it.** Post to the add route with the internal `.id`, never the `#N`. One call can
+   carry many issues for one board. It answers `{"ok":true}`. The new card lands in Backlog.
+5. **Put each card in its column.** Run the check again with
+   `window.STORY_BOARD_OPTIONS = { apply: true }` set first. It moves each `misplaced` card
+   by the stage rules. Pass the issues a worker has as `working`. On a chunked board, pick
+   the next chunk yourself when the check reports `noNextChunk`.
+6. **Run it once more, with no options.** Every list empty is the only pass. Fix the exempt
+   list and the story table in the repo's `docs/story-boards.md`, in the same PR as any other
+   doc change of this pass, or report them.
+
+**Only this session moves a card.** A worker you start never does, because every session
+shares one browser login. Phase 6 moves the cards of the group it starts to In Progress, with
+the same `apply` run, once the claim label is on.
+
+**No logged-in tab is a stated outcome, not a skip.** Say in the report that the check didn't
+run, and why. The ward's next round runs it again.
+
 **Reading a failing run's log needs no browser, on `tea` ≥ 0.15.1.** `tea actions runs logs
 --job <job-id> <run-id>` reads it directly (see VCS.md's *Pull requests* section for the
 id-discovery steps). Check `tea --version` before labelling an issue `blocked` for this reason.
@@ -697,7 +734,8 @@ rediscovering the boundary.
 Two outputs, both mandatory when the phase found anything:
 
 - **New issues** for problems discovered during verification that nothing tracks yet. File
-  them into the wave they belong to, labelled, at the same time you create them.
+  them into the wave they belong to, labelled, at the same time you create them. Put each one
+  on its story board in the same step (Phase 4, *Put every issue on a story board*).
 - **Comments on existing issues** carrying what Phase 2 turned up: a narrowed root cause, a
   stale premise, corrected `file:line` references, sizing that contradicts the body. One
   comment per issue, not a running commentary, and **only where this pass learned something a

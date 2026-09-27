@@ -240,18 +240,37 @@ digraph round_beads_detail {
   o3 -> o3y [label="  yes"];
   o3 -> o3n [label="  no"];
 
-  // ---- Bead 11 and the end of the walk ------------------------------------------------
-  subgraph cluster_human {
-    label=<<b>Bead 11: waiting on a human</b>>; style="rounded,dashed"; color="#fbbf24"; fontcolor="#fde68a";
+  // ---- Bead 11: the story boards ------------------------------------------------------
+  subgraph cluster_story {
+    label=<<b>Bead 11: the story boards</b>>; style="rounded,dashed"; color="#fbbf24"; fontcolor="#fde68a";
     fontname="Helvetica"; fontsize=13; margin=14;
-    h1 [style="rounded,filled,dashed", label=<<b>11  A PR green, mergeable,</b><br/><b>and with no open question?</b>>];
+    sb1 [style="rounded,filled,dashed", label=<<b>11  Run story-board-check.js.</b><br/><b>An issue on no board, or a card in the wrong column?</b><br/><font point-size="11" color="#cbd5e1">a logged-in Claude-in-Chrome tab, the beds as working</font>>];
+    sb2 [style="rounded,filled,dashed", label=<<b>A story fits?</b>>];
+    sb2y [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+          label=<<b>Place it, or move it</b><br/><font point-size="11" color="#86efac">the add route, then apply: true.</font><br/><font point-size="11" color="#86efac">Only the nurse moves a card.</font>>];
+    sb2n [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
+          label=<<b>Ask the human</b><br/><font point-size="11" color="#fde68a">a button, with a one-line recap</font>>];
+    { rank=same; sb2y; sb2n; }
+  }
+  o1 -> sb1  [label="  no"];
+  o3y -> sb1;
+  o3n -> sb1;
+  sb1 -> sb2 [label="  yes"];
+  sb2 -> sb2y [label="  yes"];
+  sb2 -> sb2n [label="  no"];
+
+  // ---- Bead 12 and the end of the walk ------------------------------------------------
+  subgraph cluster_human {
+    label=<<b>Bead 12: waiting on a human</b>>; style="rounded,dashed"; color="#fbbf24"; fontcolor="#fde68a";
+    fontname="Helvetica"; fontsize=13; margin=14;
+    h1 [style="rounded,filled,dashed", label=<<b>12  A PR green, mergeable,</b><br/><b>and with no open question?</b>>];
     h1y [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
          label=<<b>List it in the report</b><br/><font point-size="11" color="#fde68a">once per round, waiting on a human</font>>];
     { rank=same; h1; h1y; }
   }
-  o1 -> h1  [label="  no"];
-  o3y -> h1;
-  o3n -> h1;
+  sb1 -> h1  [label="  no"];
+  sb2y -> h1;
+  sb2n -> h1;
   h1 -> h1y [label="  yes"];
 
   acted [style="rounded,filled,dashed", fillcolor="#1e293b", color="#e2e8f0", fontcolor="#f1f5f9",
@@ -261,9 +280,9 @@ digraph round_beads_detail {
   b1 -> acted  [dir=back, tailport=w, headport=w, label="  yes: walk again from bead 1  "];
 
   subgraph cluster_timer {
-    label=<<b>Bead 12: the timer</b>>; style="rounded,dashed"; color="#4ade80"; fontcolor="#bbf7d0";
+    label=<<b>Bead 13: the timer</b>>; style="rounded,dashed"; color="#4ade80"; fontcolor="#bbf7d0";
     fontname="Helvetica"; fontsize=13; margin=14;
-    t1 [style="rounded,filled,dashed", label=<<b>12  Does any bead wait on a machine event?</b><br/><font point-size="11" color="#cbd5e1">a CI run, a runner fix</font>>];
+    t1 [style="rounded,filled,dashed", label=<<b>13  Does any bead wait on a machine event?</b><br/><font point-size="11" color="#cbd5e1">a CI run, a runner fix</font>>];
     t1y [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
          label=<<b>Keep the base interval</b><br/><font point-size="11" color="#86efac">30 minutes</font>>];
     t1n [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",

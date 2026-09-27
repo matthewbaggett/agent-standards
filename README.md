@@ -61,6 +61,7 @@ across **two or more repos**. A single project's quirk belongs in that project's
 | `hooks/check-local-credentials.sh` | `SessionStart` hook: warns when a worktree's `.claude/settings.local.json` holds a credential. It names the file and never prints the value. Symlink it. See [Session-start credential check](#session-start-credential-check-recommended). |
 | `templates/vcs-guard.settings.json` | The `permissions.deny` list and the hook registrations for the two hooks in the earlier rows. Merge it into a project's `.claude/settings.json`. |
 | `docs/Topics/Auto-Mode.md` | Where the auto mode classifier reads its rules, and a user `autoMode` template for `~/.claude/settings.json`. |
+| `docs/Topics/Story-Boards.md` | Project boards on a Forgejo host. A milestone is the wave (when). A board is the story (what). It gives the column rules, who moves cards, the web routes (Forgejo has no projects API), and the `docs/story-boards.md` file each project keeps. `skills/issue-triage/story-board-check.js` is its check. |
 | `commands/dead-code.md` | `/dead-code`: a thin pointer to the `dead-code` skill, for the same reason as `/file-an-issue`. |
 | `skills/*/SKILL.md` | Eight skills: five Forgejo-tracker skills taken from `someones.computer`, plus `self-check`, `weekly-qc`, and `dead-code`. See [Skills](#skills) below for what each does and what it needs. `port-to-sw-agents` is the one exception. It stays here. See [Maintaining this repo](#maintaining-this-repo). |
 | `languages/php/CLAUDE.md` | PHP-specific gotchas, plus the ParaTest and 100%-coverage quality-gate convention. It also sets the dead-code gate: `shipmonk/dead-code-detector` inside PHPStan, with a baseline. Also the shared `matthewbaggett/php*` base image's prod-tuned opcache footgun, confirmed independently in all three source repos. |
@@ -195,6 +196,12 @@ php-cs-fixer together. Instead, they read the consuming project's own root `CLAU
 the concrete checks and how to run them. Keep that table accurate locally. These commands are
 only as good as it is. `resolve-pr-conflicts` and `issue-triage` read the same table to prove a
 merge or a started group. One table serves several consumers.
+
+A project on a Forgejo host also keeps `docs/story-boards.md`. It holds the story table (each
+project board's id, story, mode, scope, and link) and the exempt list. `issue-triage`,
+`triage-loop`, `file-an-issue`, and `story-board-check.js` all read it. See
+[Story-Boards.md](docs/Topics/Story-Boards.md) for its shape. A project that lives only on
+GitHub needs no such file.
 
 ## Consuming this in a project
 

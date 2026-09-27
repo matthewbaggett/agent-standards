@@ -2,7 +2,7 @@
 name: file-an-issue
 description: Take a freetext issue report. Refine it, confirm it with the user, lint every string it will persist for ASD-STE100 compliance, file it in Forgejo, then wake a triage-loop worker already running in this project, or start one in a fresh work chip.
 argument-hint: "<freetext>  the issue, in your own words. Refine and confirm it before you file it."
-allowed-tools: AskUserQuestion, Bash(tea *), Bash(git *), Bash(./bin/lint-prose.sh *), Bash(date *), Read, Write, Grep, Glob, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task
+allowed-tools: AskUserQuestion, Bash(tea *), Bash(git *), Bash(./bin/lint-prose.sh *), Bash(date *), Read, Write, Grep, Glob, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
 
 `$ARGUMENTS` is a freetext report: a paragraph, a stack trace, or a one-line complaint. Filed
@@ -35,7 +35,8 @@ The five things this skill must not skip, in order. Everything below is how to d
 - [ ] Checked the tracker for a near-duplicate before drafting anything new
 - [ ] Asked only what the code and the tracker couldn't answer, capped to one small
       `AskUserQuestion` batch. Asked nothing when the report was already clear enough to file
-- [ ] Showed the refined title + body back and got an explicit go-ahead before filing
+- [ ] Showed the refined title + body + story board back and got an explicit go-ahead before
+      filing
 - [ ] Ran **every** string this will persist (title, body, and any comment) through the
       project's untracked-prose lint, if it has one, and fixed every finding it reported
 - [ ] Found the running triage-loop worker whose checkout's `origin` is the repo the issue went
@@ -113,6 +114,14 @@ whoever reads it next knows which half to trust:
 - [ ] <the check that proves it: a test name, a command, a URL>
 ```
 
+**Pick the story board in the draft.** Read the repo's `docs/story-boards.md`, the story table
+that [Story-Boards.md](../../docs/Topics/Story-Boards.md) asks each consuming repo to keep.
+Pick the board whose story the issue moves forward. Extend a story. Never start a near copy
+of one. When no story fits, say so in the recap, and offer "Start a new story" as a choice in
+the go-ahead question. Don't start the board yourself. The triage session asks the human, and
+starts it. A one-off operational task can go on the repo's exempt list instead. Say that too.
+A repo with no `docs/story-boards.md` has no boards yet. Skip the pick, and say so.
+
 A report that's fully concrete, with a clear repro and a small fixed scope, doesn't need the
 three-heading shape forced onto it. Plain prose is fine when there's nothing established or
 not-established to split. Keep `Done when` observable either way. "Fix the mailer" isn't a
@@ -124,7 +133,8 @@ confirms the *filled-in* result is what they meant, before it becomes a tracker 
 un-files casually. Write one line recapping what's about to happen, then show a button
 (`AskUserQuestion`, per `CLAUDE.md`'s *Asking a decision*):
 
-> About to file **"`<refined title>`"**: `<one-sentence recap of the body>`.
+> About to file **"`<refined title>`"** on the **`<story>`** board: `<one-sentence recap of
+> the body>`.
 
 | Option | Meaning |
 |---|---|
@@ -203,6 +213,11 @@ tea issues create --title "<linted title>" --description "$(cat "$SCRATCH/issue-
 - **Leave the milestone alone.** Assigning waves is `/issue-triage` Phase 3's call, made
   across the whole backlog's ordering. Picking one here risks minting a near-duplicate wave, or
   misordering the issue relative to work this pass never looked at.
+- **Put it on the story board you picked.** There's no API for boards. Use the add route in a
+  logged-in Claude-in-Chrome tab, with the issue's internal `.id` from the create response, not
+  its `#N`. [Story-Boards.md](../../docs/Topics/Story-Boards.md) has the route. The card lands
+  in Backlog. Don't move it. Only the triage session moves cards. With no logged-in tab, say
+  so in the output. The ward's next board check finds the issue and places it.
 - **Capture the index and the full address** from the create response
   (`https://git.grey.ooo/<owner>/<repo>/issues/<idx>`). Phase 6 needs both. From here on, name
   every index as a link, never as a bare `#<n>`, because nothing resolves that outside a
@@ -278,7 +293,8 @@ match the wrong checkout, for example a sibling directory with a longer name. Th
 
 Lead with what actually happened, not the phases run to get there:
 
-1. **Filed:** the issue as a link, its title, and whether it carries a label.
+1. **Filed:** the issue as a link, its title, whether it carries a label, and its story board
+   as a link. Or say why it's on no board yet.
 2. **Asked:** the questions from Phase 2 and how the user answered them, or "none: the report
    was already ready to file" when Phase 2 asked nothing.
 3. **Linted:** clean, or what got fixed, or "nothing to run" if this project has no

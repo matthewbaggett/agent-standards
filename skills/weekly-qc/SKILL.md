@@ -106,6 +106,11 @@ EOF
 )"
 ```
 
+Put each new issue on its story board, from the repo's `docs/story-boards.md`. Use the add
+route in a logged-in browser tab (see [Story-Boards.md](../../docs/Topics/Story-Boards.md)).
+Don't move the card. With no logged-in tab, say so in the output. The ward's next board check
+places the issue.
+
 If an issue already tracks the same regression from an earlier pass, add a comment with the
 date instead of filing a duplicate: `tea comment <index> "Still present as of <date>'s
 weekly-qc pass."`
