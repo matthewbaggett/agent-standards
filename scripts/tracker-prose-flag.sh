@@ -8,27 +8,53 @@
 #   upsert  Edits that flag to hold the new findings, or posts it if there's none. It doesn't
 #           edit a flag whose text is already the same. It deletes a duplicate flag, which a
 #           race between two runs can leave.
-#   clear   Deletes the flag, because the text passes now.
+#   clear   Deletes the flag, because the text passes now, or because the text is a claim line
+#           that the workflow no longer lints.
+#   prune   Deletes each flag on the issue whose target comment no longer exists. It takes no
+#           target.
 #
 # The marker names the target: the PR body, or one comment by its id. Each target gets its own
 # flag. The workflow skips any comment that holds the marker, so a flag never lints itself.
 #
+# Why prune exists: Forgejo sends no event when someone deletes a comment, so no run starts
+# then. The flag for that comment stays. Each later run on the same issue calls prune. prune
+# reads the issue's comment list once. A flag whose "comment-<id>" target isn't in that list
+# points at a deleted comment, so prune deletes it. The flag for the PR body is never pruned.
+#
 # Usage: scripts/tracker-prose-flag.sh upsert <target> <body-file>
 #        scripts/tracker-prose-flag.sh clear  <target>
+#        scripts/tracker-prose-flag.sh prune
 # <target> is "pr" or "comment-<id>".
 # Env: FORGEJO_TOKEN, API_URL (…/api/v1/repos/<owner>/<repo>), ISSUE_NUMBER.
 
 set -euo pipefail
 
-mode="${1:?usage: tracker-prose-flag.sh upsert|clear <target> [body-file]}"
-target="${2:?missing target}"
+mode="${1:?usage: tracker-prose-flag.sh upsert|clear <target> [body-file] | prune}"
 : "${FORGEJO_TOKEN:?}" "${API_URL:?}" "${ISSUE_NUMBER:?}"
-
-marker="<!-- lint-tracker-prose:${target} -->"
 
 api() {
   curl -sSf -H "Authorization: token ${FORGEJO_TOKEN}" -H "Content-Type: application/json" "$@"
 }
+
+if [ "$mode" = prune ]; then
+  # Each line: "<flag id> <target comment id>", for each flag whose target comment no longer exists.
+  api "${API_URL}/issues/${ISSUE_NUMBER}/comments" |
+    jq -r '
+      [.[].id | tostring] as $live
+      | .[]
+      | (.body | capture("<!-- lint-tracker-prose:comment-(?<t>[0-9]+) -->")?) as $m
+      | select($m != null and ($live | index($m.t) | not))
+      | "\(.id) \($m.t)"' |
+    while read -r flag target_id; do
+      api -X DELETE "${API_URL}/issues/comments/${flag}" >/dev/null
+      echo "tracker-prose-flag: deleted flag ${flag}. Comment ${target_id} no longer exists."
+    done
+  exit 0
+fi
+
+target="${2:?missing target}"
+
+marker="<!-- lint-tracker-prose:${target} -->"
 
 # The ids of every flag comment for this target, oldest first. Forgejo's issue comments
 # endpoint returns all comments in one response. It ignores `page` and `limit`, so a page loop

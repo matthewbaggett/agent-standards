@@ -49,7 +49,7 @@ across **two or more repos**. A single project's quirk belongs in that project's
 | `tools/forgejo/` | `watch-pr.sh` watches a Forgejo pull request until its CI and its merge state both settle. It exits with a code for green, a failed check, a conflict, or a closed pull request. Symlink it into the project's `bin/`. `watch-pr.test.sh` is its test table. See [VCS.md](docs/Topics/VCS.md#watch-it-with-the-script). `notify-on-failure.sh` opens, updates, or closes a workflow's failure issue. `notify-on-failure.test.sh` is its test table. |
 | `actions/` | Composite actions a workflow calls from the submodule path, such as `uses: ./.claude/agent-standards/actions/notify-on-failure`. The checkout needs `submodules: true`. See [Workflow-Failure-Issues.md](docs/Topics/Workflow-Failure-Issues.md). |
 | `.github/workflows/lint-prose.yml` | A reusable (`workflow_call`) wrapper around `bin/lint-prose-quality.php`, with `mode: diff` (PR-scoped, for a consuming project that wants a cheaper check) or `mode: full` (whole tree, `--all --code`, what this repo's own `ci.yml` uses). A consuming project calls it instead of copying its steps. See [Prose-style linting with Vale](#prose-style-linting-with-vale-optional). |
-| `.github/workflows/lint-tracker-prose.yml` | Runs `bin/lint-prose.sh` and `scripts/check-text-attribution.sh` on a PR body or comment *after* it's posted (`pull_request_target`, `issue_comment`). It flags a blocking result with one reply comment for each PR body or comment. `scripts/tracker-prose-flag.sh` edits that flag when the findings change, and deletes it when the text passes. It lints the current body from the API, not the event payload, so a late run for old text can't report a wrong status. It skips a comment that holds the flag marker, so a flag comment can't trigger a second pass on itself. This is a reference implementation to copy, not a reusable workflow. It needs its own `on:` triggers per repo, and a token secret with comment permission to post the flag comment. This repo uses the org-level `GREYOOO_WRITE_PAT`. A project without an equivalent org secret needs its own repo-level one. See the workflow's own header comment. |
+| `.github/workflows/lint-tracker-prose.yml` | Runs `bin/lint-prose.sh` and `scripts/check-text-attribution.sh` on a PR body or comment *after* it's posted (`pull_request_target`, `issue_comment`). It flags a blocking result with one reply comment for each PR body or comment. `scripts/tracker-prose-flag.sh` edits that flag when the findings change, and deletes it when the text passes. It lints the current body from the API, not the event payload, so a late run for old text can't report a wrong status. It skips a comment that holds the flag marker, so a flag comment can't trigger a second pass on itself. It skips a claim line too, and it deletes the flag of a deleted comment on the next run. See [Which comments the tracker check skips](#which-comments-the-tracker-check-skips-and-which-flags-it-clears). This is a reference implementation to copy, not a reusable workflow. It needs its own `on:` triggers per repo, and a token secret with comment permission to post the flag comment. This repo uses the org-level `GREYOOO_WRITE_PAT`. A project without an equivalent org secret needs its own repo-level one. See the workflow's own header comment. |
 | `scripts/*.sh` | Small, single-purpose checks this repo's own CI runs on itself. See [This repo's own build checks](#this-repos-own-build-checks-dogfooding) below. Each script is generic enough to copy into a consuming project's own pipeline. None are agent-standards-specific. |
 | `.github/workflows/ci.yml`, `.github/actionlint.yaml` | This repo's own `act`-reproducible CI, described below. This is a reference pipeline to copy and adapt. A consuming project doesn't import it directly the way it imports `CLAUDE.md` or `commands/`. |
 | `hooks/stop-recap.sh` | `Stop` hook: enforces the "Answering style" section. It blocks the first attempt to end a turn, with an instruction to give a clean, concise recap. Fully generic. Needs only `jq`. |
@@ -382,6 +382,29 @@ See that file's own comment for where to create one.
 | Tracked prose, diff-scoped or whole-tree | `bin/lint-prose-quality.php` | Every Markdown file, `**/*.md` |
 | One scratch file a skill just wrote | `bin/lint-prose-quality.php --file <path>` | A path on disk |
 | Text with no file at all | `bin/lint-prose.sh` | stdin, a path, or an inline string |
+
+#### Which comments the tracker check skips, and which flags it clears
+
+| Case | What happens |
+|---|---|
+| A flag comment. It holds the `<!-- lint-tracker-prose:` marker | Skipped. A flag must never lint itself |
+| A claim line. Its first line starts with `⏳ claim` and one space, the prefix from [VCS.md](docs/Topics/VCS.md#the-claim-line) | Skipped. An edit to it clears any flag it drew before this skip existed |
+| A comment someone deleted | Forgejo sends no event for a deletion. The next run on the same issue deletes the flag (`scripts/tracker-prose-flag.sh prune`) |
+| A flag from before the marker line (PR #136) | No run can find it. Delete it by hand, as the next steps say |
+
+`scripts/tracker-prose-skip.sh` makes the skip decision. `scripts/tracker-prose.test.sh` is its
+test table, and the table for `prune` and `clear`. CI runs it.
+
+To clear a flag from before the marker line, list the comments on the index. An old flag
+starts with the flag text and has no marker:
+
+```bash
+tea api '/repos/{owner}/{repo}/issues/<idx>/comments' \
+  | jq -r '.[] | select((.body | test("^This text (doesn|has an AI-attribution)")) and (.body | contains("<!-- lint-tracker-prose:") | not)) | .id'
+tea comments delete <id>
+```
+
+Anyone with write access to the repo can delete it. The session that sees it deletes it.
 
 ### Vector image lint (recommended)
 

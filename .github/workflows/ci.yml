@@ -98,6 +98,14 @@ jobs:
       - run: bash --version | head -n1 && jq --version
       - run: ./tools/forgejo/notify-on-failure.test.sh
 
+  tracker-prose:
+    name: Tracker prose scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash --version | head -n1 && jq --version
+      - run: ./scripts/tracker-prose.test.sh
+
   doc-paths:
     name: Doc link targets resolve
     runs-on: ubuntu-latest
