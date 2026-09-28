@@ -186,5 +186,72 @@ check "code: write a baseline for the quote" 0 "wrote 1 finding(s)" \
 check "code: a baselined exact quote passes" 0 "1 baselined finding(s) don't block" \
   php "$lint" --all --code --baseline baseline.txt
 
+# The diff mode with --staged, as a pre-commit hook runs it. HEAD doesn't hold the commit yet,
+# and a hook that doesn't stash leaves unstaged edits on disk. So the check must read the index.
+mkdir "$work/staged"
+cd "$work/staged"
+git init -q -b main
+printf 'StylesPath = %s/styles\n\n[*.md]\nBasedOnStyles = ASD-STE100\n\n[*.php]\nBasedOnStyles = ASD-STE100\n' "$here" >.vale.ini
+printf '# Notes\n\nNothing is wrong here.\n' >doc.md
+commit fixture
+git switch -q -c first-commit
+
+# A new file, staged, and no commit on the branch yet.
+printf '# New\n\nA staged new file has a fault; it blocks.\n' >new.md
+git add new.md
+check "staged: a new file blocks before its first commit" 1 "new.md:3:" php "$lint" --base main --staged
+
+# A partly staged file. The staged line has a fault. An unstaged edit on top removes it.
+printf '# Notes\n\nNothing is wrong here.\n\nThe staged line has a fault; it blocks.\n' >doc.md
+git add doc.md
+printf '# Notes\n\nNothing is wrong here.\n\nThe unstaged line is clean.\n' >doc.md
+check "staged: a staged fault blocks under a clean unstaged edit" 1 "doc.md:5:" php "$lint" --base main --staged
+check "staged: the report shows the staged text" 1 "The staged line has a fault" php "$lint" --base main --staged
+git restore --staged new.md
+rm new.md
+check "working tree: without --staged, the staged fault is missed" 0 "no ASD-STE100 word or semicolon violations" php "$lint" --base main
+
+# The reverse. The staged line is clean, and the fault is only on disk. The commit leaves it out.
+printf '# Notes\n\nNothing is wrong here.\n\nThe staged line is clean.\n' >doc.md
+git add doc.md
+printf '# Notes\n\nNothing is wrong here.\n\nThe unstaged line has a fault; it is not in the commit.\n' >doc.md
+check "staged: an unstaged fault does not block" 0 "1 file(s) checked" php "$lint" --base main --staged
+git checkout -q -- doc.md
+
+# A new file that nobody staged isn't in the commit.
+printf '# Loose\n\nAn untracked file has a fault; it is not in the commit.\n' >loose.md
+check "staged: an untracked file does not block" 0 "no ASD-STE100 word or semicolon violations" php "$lint" --base main --staged
+rm loose.md
+
+# --code reads the comments of the staged blob. The copy keeps the .php extension.
+printf '<?php\n\n// A staged comment has a fault; it blocks.\necho 1;\n' >code.php
+git add code.php
+printf '<?php\n\n// The unstaged comment is clean.\necho 1;\n' >code.php
+check "staged: --code reads the staged comment" 1 "code.php:3:" php "$lint" --base main --staged --code
+check "staged: no --code, no comments read" 0 "no ASD-STE100 word or semicolon violations" php "$lint" --base main --staged
+git restore --staged code.php
+rm code.php
+
+# --staged with the code-span filter (#142). The staged comment holds a semicolon inside a code
+# span, so it gives no finding. The same words on disk have no backticks, so they would block.
+# A pass shows that the filter reads the staged blob, not the working tree.
+printf '<?php\n\n// Run `make a; make b` to build it.\necho 1;\n' >code.php
+git add code.php
+printf '<?php\n\n// Run make a; make b to build it.\necho 1;\n' >code.php
+check "staged: a code span in a staged comment gives no finding" 0 "no ASD-STE100 word or semicolon violations" php "$lint" --base main --staged --code
+check "working tree: the same words with no span block" 1 "code.php:3:" php "$lint" --base main --code
+git restore --staged code.php
+rm code.php
+
+# The baseline keys on the line text. With --staged, that text comes from the staged blob.
+printf '# Notes\n\nNothing is wrong here.\n\nThe old line keeps its fault; it has a semicolon.\n' >doc.md
+git add doc.md
+php "$lint" --base main --staged --write-baseline "$work/staged-baseline.txt" >/dev/null 2>&1
+printf '# Notes\n\nNothing is wrong here.\n\nThe unstaged text differs; so its key would too.\n' >doc.md
+check "staged: the baseline matches the staged text" 0 "1 baselined finding(s) don't block" php "$lint" --base main --staged --baseline "$work/staged-baseline.txt"
+git checkout -q -- doc.md
+
+check "staged: refused with --all" 2 "--staged works only with the diff mode" php "$lint" --all --staged
+
 printf '%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
