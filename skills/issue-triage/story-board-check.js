@@ -4,7 +4,7 @@
 // https://git.grey.ooo/<owner>/<repo>/projects. Paste the whole file into the browser tool's
 // JavaScript runner (Claude-in-Chrome `javascript_tool`) or the devtools console.
 //
-// The full check can take more than 45 seconds. That is longer than `javascript_tool` waits
+// The full check can take more than 45 seconds. That's longer than `javascript_tool` waits
 // for one call. So the file doesn't wait for the check. It starts the check, returns at once,
 // and puts the state in the global `window.__sb`. Poll it with more `javascript_tool` calls:
 //
