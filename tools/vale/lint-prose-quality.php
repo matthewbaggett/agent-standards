@@ -123,6 +123,8 @@ declare(strict_types=1);
  *                  what this standard covers day to day, and most repos'
  *                  source comments were never written to it. So this flag is for a repo that
  *                  has opted in, not a silent scope change for everyone already using --all.
+ *                  A finding in a code span, a fenced block, an address, or a `@see` target
+ *                  doesn't count (see maskedCodeLines()).
  *   --annotate     Also print each blocking violation as a `::error file=…,line=…::…` line
  *                  (the GitHub/Forgejo Actions workflow-command format), so it surfaces as an
  *                  inline annotation on the file instead of only in the raw job log.
@@ -336,9 +338,168 @@ function addedLineNumbers(string $since, string $path, bool $staged = false): ar
     return $added;
 }
 
+/** Replaces each character of $text with a NUL byte, one for each character. */
+function maskSpan(string $text): string
+{
+    return preg_replace('~.~us', "\0", $text) ?? $text;
+}
+
+/**
+ * A copy of a source file's lines in which each character that isn't prose is a NUL byte. Vale
+ * reads a code comment as plain text, not as Markdown, so a code span, an address, or a `@see`
+ * target in a comment reaches every rule as if it were prose. A failure code such as
+ * `F-9AMCVNQ9` then trips Microsoft.AMPM, the `-1` in a git command trips Microsoft.Negative,
+ * and `matthew@baggett.me` trips Microsoft.FirstPerson. A fix would change a fact, so each one
+ * could only stay in a baseline (agent-standards #142).
+ *
+ * Vale's own `TokenIgnores` and `BlockIgnores` apply only to markup formats. Probed on Vale 3.21:
+ * they have no effect on a `.php` file's comments. So dropMaskedFindings() drops each finding
+ * whose match touches a masked character. Vale still reads the real file. So the mask can only
+ * remove a finding. It can't add one, and it can't change what Vale takes as a comment. The mask
+ * covers these:
+ *
+ *   - A code span, with its backticks. A span opens with a run of backticks and closes at the
+ *     next run of the same length, as in Markdown. A run with no match is plain text. On
+ *     comment lines (lines that start with `*`, `/*`, `//`, or `#`), a span can go on to the
+ *     next line of the same paragraph. A blank comment line, a fence, or the end of the comment
+ *     ends the paragraph. On any other line, a span must close on the same line.
+ *   - Each line inside a fenced block (a line that starts with ``` or ~~~ after the comment
+ *     prefix). A line with `*` + `/` closes the block. So does a line without the comment prefix
+ *     of the line that opened it.
+ *   - A URL (`scheme://...`, less a last punctuation mark) and an email address.
+ *   - The target of `@see` and `@link`, with or without the braces.
+ *
+ * An exact quote in double quotes isn't masked. Its words are prose, and a mask would hide real
+ * faults in the prose around it. A quote that gives a finding stays in the baseline. See
+ * docs/Topics/Prose-Quality.md.
+ *
+ * @return list<string>
+ */
+function maskedCodeLines(string $text): array
+{
+    $lines = explode("\n", $text);
+
+    // Fenced blocks first. A fence line, or a line in the block, is in no paragraph.
+    $fence = null; // null = not in a fence, else the comment prefix of the line that opened it
+    $inFence = [];
+    foreach ($lines as $i => $line) {
+        $isFence = 1 === preg_match('%^\s*(\*+|//+|#+)?\s*(```|~~~)%', $line, $m);
+        $inFence[$i] = $isFence || null !== $fence;
+        if (null !== $fence) {
+            $closesBlock = str_contains($line, '*/')
+                || ('' !== $fence && 1 !== preg_match('~^\s*' . preg_quote($fence, '~') . '~', $line));
+            if ($isFence || $closesBlock) {
+                $fence = null;
+            } else {
+                $lines[$i] = maskSpan($line);
+            }
+        } elseif ($isFence) {
+            $fence = $m[1] ?? '';
+        }
+    }
+
+    // Then code spans, one paragraph at a time. A line that isn't a comment line is a
+    // paragraph of its own.
+    $paragraphs = [];
+    $current = [];
+    foreach ($lines as $i => $line) {
+        $commentLine = 1 === preg_match('~^\s*(/\*+|\*|//|#)~', $line, $c);
+        $blank = $commentLine && '' === trim(substr($line, \strlen($c[0])), " \t*/");
+        if (!$commentLine || $blank || $inFence[$i] || str_starts_with(ltrim($line), '/*')) {
+            if ([] !== $current) {
+                $paragraphs[] = $current;
+            }
+            $current = [];
+        }
+        if (!$inFence[$i] && !$blank) {
+            $current[] = $i;
+        }
+        if (!$commentLine || str_contains($line, '*/')) {
+            if ([] !== $current) {
+                $paragraphs[] = $current;
+            }
+            $current = [];
+        }
+    }
+    if ([] !== $current) {
+        $paragraphs[] = $current;
+    }
+    foreach ($paragraphs as $indexes) {
+        $joined = implode("\n", array_map(static fn (int $i): string => $lines[$i], $indexes));
+        $joined = preg_replace_callback(
+            '~(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)~su',
+            static fn (array $s): string => preg_replace('~[^\n]~u', "\0", $s[0]) ?? $s[0],
+            $joined,
+        ) ?? $joined;
+        foreach (explode("\n", $joined) as $n => $maskedLine) {
+            $lines[$indexes[$n]] = $maskedLine;
+        }
+    }
+
+    $mask = static fn (array $s): string => maskSpan($s[0]);
+    $out = [];
+    foreach ($lines as $line) {
+        $line = preg_replace_callback(
+            '~\b[a-z][a-z0-9+.-]*://[^\s<>"\'`\0]*[^\s<>"\'`\0.,;:!?)\]]|[\w.+-]+@[\w-]+(?:\.[\w-]+)+~iu',
+            $mask,
+            $line,
+        ) ?? $line;
+        $line = preg_replace_callback(
+            '~(@(?:see|link)\s+)([^\s}]+)~u',
+            static fn (array $s): string => $s[1] . maskSpan($s[2]),
+            $line,
+        ) ?? $line;
+        $out[] = $line;
+    }
+
+    return $out;
+}
+
+/**
+ * Drops each finding in a source file whose match touches a character that maskedCodeLines()
+ * masks. A Markdown file keeps every finding, because Vale already skips code there.
+ *
+ * Vale's `Span` isn't exact in a code file. On a one-line docblock it's two columns too far
+ * left. So this function finds the `Match` text in the real line, at the place nearest to the
+ * `Span` start, and reads the mask there. A finding whose `Match` isn't on its line stays.
+ *
+ * @param array<string, list<array{Line: int, Span?: array{0: int, 1: int}, Check: string, Message: string, Match: string}>> $byFile
+ *
+ * @return array<string, list<array{Line: int, Span?: array{0: int, 1: int}, Check: string, Message: string, Match: string}>>
+ */
+function dropMaskedFindings(string $root, array $byFile): array
+{
+    foreach ($byFile as $path => $items) {
+        if (!codeInScope($path)) {
+            continue;
+        }
+        $lines = fileLines($root, $path);
+        $masked = maskedCodeLines(implode("\n", $lines));
+        $byFile[$path] = array_values(array_filter($items, static function (array $it) use ($lines, $masked): bool {
+            $line = $lines[$it['Line'] - 1] ?? '';
+            $match = $it['Match'];
+            $near = ($it['Span'][0] ?? 1) - 1;
+            $at = null;
+            for ($pos = mb_strpos($line, $match); false !== $pos && '' !== $match; $pos = mb_strpos($line, $match, $pos + 1)) {
+                if (null === $at || abs($pos - $near) < abs($at - $near)) {
+                    $at = $pos;
+                }
+            }
+            if (null === $at) {
+                return true;
+            }
+
+            return !str_contains(mb_substr($masked[$it['Line'] - 1] ?? '', $at, mb_strlen($match)), "\0");
+        }));
+    }
+
+    return array_filter($byFile, static fn (array $items): bool => [] !== $items);
+}
+
 /**
  * Runs Vale over $files (relative to $root, which is also where .vale.ini lives) and returns its
- * findings, keyed by the same relative path. Vale's own exit code is non-zero whenever it finds
+ * findings, keyed by the same relative path, less the ones dropMaskedFindings() drops. Vale's own
+ * exit code is non-zero whenever it finds
  * anything. That's its normal "I ran and found issues" result, not a failure to run it, so only
  * a stdout that isn't the JSON array Vale always emits (even for a clean run: `{}`) means it
  * didn't run at all.
@@ -379,8 +540,8 @@ function runVale(string $root, array $files): array
         exit(2);
     }
 
-    /** @var array<string, list<array{Line: int, Check: string, Message: string, Match: string}>> $decoded */
-    return $decoded;
+    /** @var array<string, list<array{Line: int, Span?: array{0: int, 1: int}, Check: string, Message: string, Match: string}>> $decoded */
+    return dropMaskedFindings($root, $decoded);
 }
 
 /**
