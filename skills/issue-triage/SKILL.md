@@ -697,7 +697,10 @@ list in `docs/story-boards.md`. Read that file first.
 
 1. **Run the check.** Open a logged-in Claude-in-Chrome tab on the repo's `/projects` page.
    Run [`story-board-check.js`](story-board-check.js) in it with `javascript_tool`. Paste the
-   whole file. Its header lists the options and each list it gives back.
+   whole file. Its header lists the options and each list it gives back. The check takes
+   more than 45 seconds, so the file returns at once. Poll `window.__sb.done` in more
+   `javascript_tool` calls, then read `window.__sb.result`. See *The check* in
+   [Story-Boards.md](../../docs/Topics/Story-Boards.md).
 2. **Place each `unboarded` issue on the story it moves forward.** Pick from the repo's story
    table. Extend a story. Never start a board that copies one. Group members share one board,
    the same way they share one milestone.

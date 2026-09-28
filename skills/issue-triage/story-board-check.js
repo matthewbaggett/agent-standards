@@ -2,9 +2,15 @@
 //
 // Run it in a logged-in Forgejo tab on any page of the repo you check, for example
 // https://git.grey.ooo/<owner>/<repo>/projects. Paste the whole file into the browser tool's
-// JavaScript runner (Claude-in-Chrome `javascript_tool`) or the devtools console. Both run
-// top-level `await`, and the file needs it: without the `await`, the runner returns an empty
-// promise.
+// JavaScript runner (Claude-in-Chrome `javascript_tool`) or the devtools console.
+//
+// The full check can take more than 45 seconds. That's longer than `javascript_tool` waits
+// for one call. So the file doesn't wait for the check. It starts the check, returns at once,
+// and puts the state in the global `window.__sb`. Poll it with more `javascript_tool` calls:
+//
+//   window.__sb.done     false while the check runs. true when it stops.
+//   window.__sb.result   the result, when the check finishes.
+//   window.__sb.error    the error message, when the check fails.
 //
 // It only reads, unless you set `apply: true`. Then it moves each card in the wrong column.
 // It never puts an issue on a board, never takes one off, and never starts a board.
@@ -52,7 +58,9 @@
 //   closedBoards         boards someone closed. Reopen each one in the web UI.
 //   boardErrors          boards that lack one of the four columns.
 
-await (async () => {
+window.__sb = { done: false, started: new Date().toISOString() };
+
+(async () => {
   const OPTIONS = {
     apply: false,
     working: null,
@@ -72,7 +80,10 @@ await (async () => {
     throw new Error('Open a page inside the repo first, for example /<owner>/<repo>/projects');
   }
   const base = `/${owner}/${repo}`;
+  // git.grey.ooo pages carry no CSRF token, and the move route works without one (2026-09-28).
+  // Send the header only when the page has a token.
   const csrf = document.querySelector('meta[name=_csrf]')?.content || window.config?.csrfToken;
+  const moveHeaders = { 'Content-Type': 'application/json', ...(csrf ? { 'X-Csrf-Token': csrf } : {}) };
   const parse = (html) => new DOMParser().parseFromString(html, 'text/html');
   const get = async (path) => {
     const res = await fetch(path, { credentials: 'same-origin' });
@@ -272,9 +283,6 @@ await (async () => {
     result.misplaced.push(...moves.map(({ id, ...m }) => m));
 
     if (OPTIONS.apply && moves.length) {
-      if (!csrf) {
-        throw new Error('No CSRF token on this page. Reload the tab while logged in.');
-      }
       for (const target of COLUMNS) {
         const incoming = moves.filter((m) => m.to === target).map((m) => m.id);
         if (!incoming.length) {
@@ -284,7 +292,7 @@ await (async () => {
         const res = await fetch(`${base}/projects/${board.id}/${columns.get(target).id}/move`, {
           method: 'POST',
           credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json', 'X-Csrf-Token': csrf },
+          headers: moveHeaders,
           body: JSON.stringify({ issues: order.map((issueID, sorting) => ({ issueID, sorting })) }),
         });
         if (!res.ok) {
@@ -310,4 +318,13 @@ await (async () => {
   result.exemptClosed = [...exempt].filter((n) => !openNumbers.has(n));
   result.openIssues = open.length;
   return result;
-})();
+})().then(
+  (result) => {
+    window.__sb = { ...window.__sb, done: true, result };
+  },
+  (error) => {
+    window.__sb = { ...window.__sb, done: true, error: String(error?.message || error) };
+  },
+);
+
+'Started. Poll window.__sb until done is true.';
