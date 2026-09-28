@@ -101,14 +101,19 @@ Browser pane has no Forgejo session.
 
 ## The web routes
 
-Every write needs the Cross-Site Request Forgery (CSRF) token. Read it in the tab from
-`document.querySelector('meta[name=_csrf]').content`, or from `window.config.csrfToken`.
+**A page can have no Cross-Site Request Forgery (CSRF) token.** On git.grey.ooo, the
+`/projects` list and each board page have no `meta[name=_csrf]` and no
+`window.config.csrfToken` (2026-09-28). A move with only the session cookie and
+`Content-Type: application/json` answered HTTP 200 `{"ok":true}`, and the card moved. So
+send the token only when the page has one. Read it from
+`document.querySelector('meta[name=_csrf]')?.content`, or from `window.config?.csrfToken`.
+Nobody has tested the two form routes with no token.
 
 | Task | Route | Payload |
 |---|---|---|
 | Start a board | `POST /{owner}/{repo}/projects/new` | Form: `_csrf`, `title`, `content`, `template_type=1`, `card_type=1` |
 | Put issues on a board | `POST /{owner}/{repo}/issues/projects` | Form: `_csrf`, `id=<board id>`, `issue_ids=<internal ids, comma list>` |
-| Move cards to a column | `POST /{owner}/{repo}/projects/<board id>/<column id>/move` | Header `X-Csrf-Token`. JSON `{"issues":[{"issueID":<internal id>,"sorting":<n>}]}` |
+| Move cards to a column | `POST /{owner}/{repo}/projects/<board id>/<column id>/move` | Header `X-Csrf-Token`, only when the page has a token. JSON `{"issues":[{"issueID":<internal id>,"sorting":<n>}]}` |
 | Read the boards | `GET /{owner}/{repo}/projects?state=<open or closed>&page=<n>` | None |
 | Read one board | `GET /{owner}/{repo}/projects/<id>` | None |
 | Read issues | `GET /{owner}/{repo}/issues/search?state=open&type=issues&limit=50&page=<n>` | None. `project=<id>` narrows it to one board |
@@ -129,6 +134,16 @@ tab on any page of the repo. It reads every board, open or closed, and every ope
 default it only reads. With `apply: true`, it moves each misplaced card. It never puts an
 issue on a board, it never starts one, and it never closes one. A board where every card is
 in Done passes. Its header lists every option.
+
+**Don't wait for the check in one call. Poll it.** A full check takes more than 45 seconds
+on git.grey.ooo. Claude-in-Chrome's `javascript_tool` stops waiting before that. So the file
+starts the check and returns at once. It keeps the state in `window.__sb`:
+
+1. Paste the whole file into `javascript_tool`. It returns a "Started" line.
+2. Poll with `window.__sb.done` in a new `javascript_tool` call, until it's `true`.
+3. Read `window.__sb.result`. When the check fails, `window.__sb.error` holds the message.
+
+Don't put `await` in front of the file. Then the tool waits for the whole check, and times out.
 
 | It reports | Do this |
 |---|---|
