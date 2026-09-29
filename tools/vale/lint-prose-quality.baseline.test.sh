@@ -253,5 +253,36 @@ git checkout -q -- doc.md
 
 check "staged: refused with --all" 2 "--staged works only with the diff mode" php "$lint" --all --staged
 
+# A merge commit. The branch merges main into itself, and main moved on after the fork. HEAD is
+# still the branch tip, so its merge base with main is the old fork point. The lines that main
+# added since then are in the merge, but they are not the work of the branch. They must not block.
+mkdir "$work/merge"
+cd "$work/merge"
+git init -q -b main
+printf 'StylesPath = %s/styles\n\n[*.md]\nBasedOnStyles = ASD-STE100\n' "$here" >.vale.ini
+printf '# Notes\n\nNothing is wrong here.\n' >doc.md
+commit fixture
+git switch -q -c feature
+printf '# Branch\n\nThe branch adds a clean file.\n' >branch.md
+commit "branch work"
+git switch -q main
+printf '# Notes\n\nNothing is wrong here.\n\nMain adds an old fault; it has a semicolon.\n' >doc.md
+printf '# Main\n\nMain adds a new file; it has a semicolon too.\n' >main.md
+commit "main moves on"
+git switch -q feature
+git -c user.name=test -c user.email=test@example.com merge -q --no-commit --no-ff main >/dev/null 2>&1
+check "merge: the lines of main do not block" 0 "1 file(s) checked" php "$lint" --base main --staged
+check "merge: the working tree mode agrees" 0 "1 file(s) checked" php "$lint" --base main
+
+# A fault that the branch stages during the merge still blocks.
+printf '# Branch\n\nThe branch adds a clean file.\n\nA fix during the merge has a fault; it blocks.\n' >branch.md
+git add branch.md
+check "merge: a fault of the branch blocks" 1 "branch.md:5:" php "$lint" --base main --staged
+git merge --abort
+
+# With no merge in progress, the old fork point stays the base. The lines of main are not in
+# the branch, so nothing blocks, and only the file of the branch is checked.
+check "merge: no merge, the fork point is the base" 0 "1 file(s) checked" php "$lint" --base main --staged
+
 printf '%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

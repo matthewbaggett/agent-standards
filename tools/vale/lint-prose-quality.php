@@ -84,6 +84,15 @@ declare(strict_types=1);
  * file that git records as a symlink, because the repo it points into owns it (see isSymlinkedIn()).
  * A file that isn't staged isn't in the commit, so the check skips it.
  *
+ * A merge in progress needs one more step. During a merge commit, HEAD is still the branch tip,
+ * so the merge base of <ref> and HEAD is the old fork point of the branch. A diff from that
+ * point holds every line that the merged side added since the fork. The check would then read
+ * old prose that the branch never touched. So when MERGE_HEAD exists, the script runs
+ * `git merge-base <ref> HEAD <each MERGE_HEAD>`. That gives the merge base of <ref> and the
+ * merge commit that the hook is about to record. When the merged side holds <ref>, the result
+ * is <ref> itself. The diff then holds only the lines of the branch and the conflict fixes.
+ * With no merge in progress, the script runs `git merge-base <ref> HEAD` as before.
+ *
  * `--file <path>` is a third mode, for a skill that drafts tracker prose (an issue body, a PR
  * body, a comment) into a scratch file before handing it to `tea`. That file is never part of
  * this repo's tracked tree, so neither `--base`'s git diff nor `--all`'s directory walk can
@@ -166,6 +175,24 @@ function ste100RunStatus(array $command): int
     fclose($pipes[2]);
 
     return proc_close($process);
+}
+
+/**
+ * The commits that a merge in progress brings in, one for each line of MERGE_HEAD. The list is
+ * empty when no merge is in progress. See the merge paragraph of the file docblock.
+ *
+ * @return list<string>
+ */
+function mergeInHeads(): array
+{
+    if ('' === trim(ste100Run(['git', 'rev-parse', '-q', '--verify', 'MERGE_HEAD']))) {
+        return [];
+    }
+
+    $file = trim(ste100Run(['git', 'rev-parse', '--git-path', 'MERGE_HEAD']));
+    $lines = is_file($file) ? (file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: []) : [];
+
+    return array_values(array_filter(array_map('trim', $lines), static fn (string $sha): bool => '' !== $sha));
 }
 
 function resolveBase(?string $explicit): ?string
@@ -300,7 +327,8 @@ function everyCodeFile(string $root): array
 
 /**
  * Line numbers (1-indexed, in the working-tree file) that the diff from commit $since to the
- * working tree adds to $path. $since is the merge base of the base ref and HEAD, so the diff
+ * working tree adds to $path. $since is the merge base of the base ref and HEAD (during a merge,
+ * of the base ref and the merge commit to come), so the diff
  * holds the branch's commits plus any staged or unstaged edit (#1803 in Someones.Computer). The
  * working tree is the file Vale reads, so these line numbers match Vale's. The `-U0` flag
  * reports only changed lines, none of context, so every `+` line advances the running new-file line counter
@@ -1093,7 +1121,8 @@ if ('all' === $mode) {
 
     // Diff the merge base with the working tree, not `{$base}...HEAD`. See the `--base` part
     // of the file docblock for why.
-    $since = trim(ste100Run(['git', 'merge-base', $base, 'HEAD']));
+    // During a merge, add each MERGE_HEAD. See the merge paragraph of the file docblock.
+    $since = trim(ste100Run(array_merge(['git', 'merge-base', $base, 'HEAD'], mergeInHeads())));
     if ('' === $since) {
         fwrite(STDERR, "lint-prose-quality: {$base} and HEAD share no merge base.\n");
 
