@@ -1,0 +1,171 @@
+#!/usr/bin/env bash
+# The installer for a project that imports this repo as a submodule at .claude/agent-standards.
+# It owns what "installed" means. `--check` reports each difference and changes nothing. That
+# mode is what hooks/check-wiring.sh and the CI job call.
+#
+# It manages the recommended baseline only:
+#
+#   | Piece                                   | Install does                      |
+#   |-----------------------------------------|-----------------------------------|
+#   | .claude/hooks/vcs-guard.sh              | Symlinks it into the submodule    |
+#   | .claude/hooks/check-local-credentials.sh| Symlinks it into the submodule    |
+#   | .claude/hooks/check-workroot-branch.sh  | Symlinks it into the submodule    |
+#   | .claude/check-wiring.sh                 | Copies it, and copies it again    |
+#   |                                         | when the canonical file changes   |
+#   | .claude/settings.json                   | Merges templates/*.settings.json  |
+#   | .claude/agent-standards.stamp           | Records the submodule commit that |
+#   |                                         | the last install matched          |
+#
+# Optional pieces stay manual: skills, slash commands, the Vale lint, the task-list hook
+# (bin/install-tasklist-hook.sh), and the language and framework layers.
+#
+# The stamp is what makes an update visible. A submodule bump moves the commit, the stamp stays
+# behind, and `--check` names each file that changed between the two. Run this script again,
+# then commit the bump and the stamp together.
+#
+# It never overwrites a file it doesn't own. A real file where a symlink belongs is reported and
+# left alone. It never removes a key from settings.json, and it never duplicates one.
+#
+# Usage: .claude/agent-standards/bin/install.sh [--check] [target-repo-root]
+# Exit:  0 when installed (or, without --check, when it made everything match)
+#        1 when --check found a difference, or when a file blocks the install
+#        2 when a tool is missing, or this isn't a consuming project
+set -uo pipefail
+
+MODE=install
+ROOT=.
+for arg in "$@"; do
+    case $arg in
+        --check) MODE=check ;;
+        -h | --help) sed -n '2,/^set -uo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
+        *) ROOT=$arg ;;
+    esac
+done
+
+SUB=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+ROOT=$(cd "$ROOT" 2>/dev/null && pwd -P) || { echo "install: no such directory: $ROOT" >&2; exit 2; }
+
+command -v jq >/dev/null 2>&1 || { echo "install: jq is not installed" >&2; exit 2; }
+
+if [ "$(cd "$ROOT/.claude/agent-standards" 2>/dev/null && pwd -P)" != "$SUB" ]; then
+    echo "install: $ROOT/.claude/agent-standards is not this checkout. Run it from a project that imports agent-standards there." >&2
+    exit 2
+fi
+
+SETTINGS="$ROOT/.claude/settings.json"
+STAMP="$ROOT/.claude/agent-standards.stamp"
+HOOKS=(vcs-guard.sh check-local-credentials.sh check-workroot-branch.sh)
+FRAGMENTS=("$SUB/templates/vcs-guard.settings.json" "$SUB/templates/wiring.settings.json")
+
+DRIFT=()    # each entry is one difference
+BLOCKED=0   # set when a difference needs a person, not the installer
+drift() { DRIFT+=("$1"); }
+did() { [ "$MODE" = install ] && printf 'install: %s\n' "$1"; }
+
+# --- 1. Hook symlinks ------------------------------------------------------
+for h in "${HOOKS[@]}"; do
+    link="$ROOT/.claude/hooks/$h"
+    want="../agent-standards/hooks/$h"
+    if [ -L "$link" ] && [ "$(readlink "$link")" = "$want" ]; then
+        continue
+    elif [ -e "$link" ] || [ -L "$link" ]; then
+        drift ".claude/hooks/$h is not a symlink to $want. Replace it by hand. The installer leaves it alone."
+        BLOCKED=1
+    else
+        drift ".claude/hooks/$h is missing"
+        if [ "$MODE" = install ]; then
+            mkdir -p "$ROOT/.claude/hooks" && ln -s "$want" "$link" && did "linked .claude/hooks/$h"
+        fi
+    fi
+done
+
+# --- 2. The copy of check-wiring.sh ---------------------------------------
+src="$SUB/hooks/check-wiring.sh"
+dst="$ROOT/.claude/check-wiring.sh"
+if [ ! -f "$dst" ]; then
+    drift ".claude/check-wiring.sh is missing"
+elif ! cmp -s "$src" "$dst"; then
+    drift ".claude/check-wiring.sh is a stale copy of hooks/check-wiring.sh"
+fi
+if [ "$MODE" = install ] && { [ ! -f "$dst" ] || ! cmp -s "$src" "$dst"; }; then
+    mkdir -p "$ROOT/.claude" && cp "$src" "$dst" && chmod +x "$dst" && did "copied hooks/check-wiring.sh to .claude/check-wiring.sh"
+fi
+
+# --- 3. Merge the settings fragments --------------------------------------
+# Adds each hook block and each deny entry that the target lacks. Compares whole blocks, so a
+# block that the project changed by hand gets an added copy of the canonical one.
+# shellcheck disable=SC2016  # the $ names are jq variables, not shell ones
+MERGE='
+  . as $t
+  | reduce (($f[0].hooks // {}) | to_entries[]) as $e ($t;
+      .hooks[$e.key] = ((.hooks[$e.key] // []) as $have
+        | $have + [$e.value[] | . as $b
+            | select(($have | any(.matcher == $b.matcher and .hooks == $b.hooks)) | not)]))
+  | if ($f[0].permissions.deny // []) == [] then .
+    else .permissions.deny = ((.permissions.deny // []) as $have
+        | $have + [$f[0].permissions.deny[] | . as $x | select(($have | index($x)) | not)])
+    end
+  | ($f[0].env // {}) as $env | .env = ((.env // {}) + $env) | if .env == {} then del(.env) else . end
+'
+
+current='{}'
+[ -f "$SETTINGS" ] && current=$(cat "$SETTINGS")
+if ! printf '%s' "$current" | jq -e 'type == "object"' >/dev/null 2>&1; then
+    drift ".claude/settings.json is not a JSON object. Fix it by hand."
+    BLOCKED=1
+else
+    merged=$current
+    for frag in "${FRAGMENTS[@]}"; do
+        merged=$(printf '%s' "$merged" | jq --slurpfile f "$frag" "$MERGE") || { echo "install: cannot merge $frag" >&2; exit 2; }
+    done
+    if ! jq -en --argjson a "$current" --argjson b "$merged" '$a == $b' >/dev/null; then
+        drift ".claude/settings.json lacks entries from templates/*.settings.json"
+        if [ "$MODE" = install ]; then
+            mkdir -p "$ROOT/.claude" && printf '%s\n' "$merged" | jq . >"$SETTINGS" && did "merged the settings fragments into .claude/settings.json"
+        fi
+    fi
+fi
+
+# --- 4. The stamp ---------------------------------------------------------
+sha=$(git -C "$SUB" rev-parse HEAD 2>/dev/null || true)
+if [ -n "$sha" ]; then
+    old=""
+    [ -f "$STAMP" ] && old=$(tr -d '[:space:]' <"$STAMP")
+    if [ -z "$old" ]; then
+        drift ".claude/agent-standards.stamp is missing, so nobody has recorded which agent-standards commit this project matches"
+    elif [ "$old" != "$sha" ]; then
+        msg="agent-standards moved from ${old:0:9} to ${sha:0:9} since the last install."
+        if git -C "$SUB" cat-file -e "$old^{commit}" 2>/dev/null; then
+            changed=$(git -C "$SUB" diff --name-status "$old" "$sha" -- . ':!docs' 2>/dev/null)
+            count=$(printf '%s\n' "$changed" | grep -c .)
+            msg="$msg Changed files (A added, M changed, D removed):
+$(printf '%s\n' "$changed" | head -40 | sed 's/^/    /')"
+            [ "$count" -gt 40 ] && msg="$msg
+    ... and $((count - 40)) more"
+        else
+            msg="$msg The old commit is not in the submodule, so the change list is not available."
+        fi
+        drift "$msg"
+    fi
+    if [ "$MODE" = install ] && [ "$BLOCKED" -eq 0 ] && [ "$old" != "$sha" ]; then
+        printf '%s\n' "$sha" >"$STAMP" && did "wrote .claude/agent-standards.stamp (${sha:0:9})"
+    fi
+fi
+
+# --- Report ---------------------------------------------------------------
+if [ "$MODE" = check ]; then
+    [ "${#DRIFT[@]}" -eq 0 ] && exit 0
+    printf 'The agent-standards install differs from the canonical one:\n'
+    printf '  - %s\n' "${DRIFT[@]}"
+    printf 'Fix: .claude/agent-standards/bin/install.sh, then commit .claude/.\n'
+    exit 1
+fi
+
+if [ "$BLOCKED" -ne 0 ]; then
+    printf 'install: a file blocks the install:\n'
+    printf '  - %s\n' "${DRIFT[@]}"
+    exit 1
+fi
+[ "${#DRIFT[@]}" -eq 0 ] && echo "install: already up to date"
+echo "install: done. Commit .claude/ (the stamp, settings.json, check-wiring.sh) with the submodule bump."
+exit 0

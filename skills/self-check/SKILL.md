@@ -46,9 +46,14 @@ project](https://git.grey.ooo/Grey.ooo/agent-standards#requirements-on-the-consu
 
 ## Step 4: Check the session-start hooks, if adopted
 
-`hooks/check-wiring.sh` is a copy, not a symlink. A stale copy misses whatever changed in this
-repo's own version since it was last copied. Diff the project's copy with
-`agent-standards/hooks/check-wiring.sh`'s current version. Check that
+Run `.claude/agent-standards/bin/install.sh --check`. It reports a stale copy of
+`hooks/check-wiring.sh`, a missing hook symlink, a missing `.claude/settings.json` entry, and a
+submodule bump with no install run since. State each line it prints. A project with no
+`bin/install.sh` has an old pin. Tell the user to bump it.
+
+`hooks/check-wiring.sh` is a copy, not a symlink. The installer's check covers a stale copy. On
+an old pin, diff the project's copy with `agent-standards/hooks/check-wiring.sh`'s current
+version by hand. Check that
 `hooks/check-workroot-branch.sh` resolves as a symlink, if the project adopted it. Read
 `.claude/settings.json` for both under `SessionStart`.
 
