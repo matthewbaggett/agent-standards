@@ -660,6 +660,37 @@ that job. Each submodule that isn't initialised then gives a note, not a failure
 that differs from its pin still fails. A symlink into a submodule that the job skipped still
 fails too.
 
+### CI enforcement of the VCS rules (recommended)
+
+A hook only asks. `hooks/vcs-guard.sh` reads `Bash` commands. It never sees a pull request
+that a session opens through the Forgejo MCP tool, or a body typed into the web page. A rule
+that only a hook enforces has a gap. CI reads what reached the forge, so CI closes the gap.
+
+This checklist is the CI half of [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints).
+`Grey.ooo/Infrastructure` is the first project to adopt all of it.
+
+| Rule | Script | Reads | Where it runs |
+|---|---|---|---|
+| No AI attribution in a commit message | `scripts/check-commit-attribution.sh` | Each commit in `origin/main..HEAD` | A push job. Needs `fetch-depth: 0` |
+| No AI attribution in a pull request body or a comment | `scripts/check-text-attribution.sh` | The body from the API | `.github/workflows/lint-tracker-prose.yml`, on `pull_request_target` and `issue_comment` |
+| ASD-STE100 prose in a pull request body or a comment | `bin/lint-prose.sh` | The same body | The same workflow |
+| ASD-STE100 prose in the files a change adds | `bin/lint-prose-quality.php --base origin/main` | The diff | A push job |
+| The branch name is `<type>/<short-description>` | The project's `scripts/lint-branch-name.sh` | The branch name | A push job |
+| A submodule pin moves forward | `scripts/check-submodule-pin-direction.sh` | The gitlinks in the diff | A push job. The job must check out the submodules, or the script skips them |
+| The wiring, the tracked SVG files, and the tree | `hooks/check-wiring.sh --ci`, `bin/lint-svg.sh`, `bin/lint-tree-sync.sh` | The checkout | A push job |
+
+Symlink each script into the project's `scripts/`, the same way as the other tools. The scripts
+find the repo root from their own path, and `check-*-attribution.sh` source
+`scripts/lib-attribution-pattern.sh`, so link that file too. Copy `lint-tracker-prose.yml`.
+It isn't a reusable workflow, so each project keeps its own `on:` block.
+
+**Make each check a required status.** A check that nobody requires is advice. Add each job's
+status to the project's branch protection. Read the exact name from a live run first. The name
+is `<workflow> / <job> (<event>)`. A renamed job drops out of the rule without an error.
+
+**Test each check before you rely on it.** Push a branch that breaks the rule on purpose, and
+watch the job fail. A job that passes on a bad input proves nothing.
+
 ## Updating
 
 Pull changes into a consuming project like any submodule bump:
