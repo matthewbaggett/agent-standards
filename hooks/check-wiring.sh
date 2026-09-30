@@ -8,8 +8,9 @@
 # "the submodule is empty", and a script living inside the submodule does not exist in that
 # state, so it could never fire. It has to survive the condition it reports on.
 #
-# Canonical copy: agent-standards/hooks/check-wiring.sh. The two are byte-identical, so
-# updating a project is a plain cp. Change the canonical one first.
+# Canonical copy: agent-standards/hooks/check-wiring.sh. The two are byte-identical.
+# bin/install.sh makes the copy, and bin/install.sh --check reports a stale one. Change the
+# canonical one first.
 #
 # The failure mode is silent and expensive: with the submodule uninitialised, CLAUDE.md's
 # `@.claude/agent-standards/...` imports resolve to nothing and every symlink under
@@ -82,19 +83,43 @@ else
     fi
 fi
 
+# The install (hook symlinks, this script's own copy, the settings.json entries, and the stamp
+# of the submodule commit) belongs to bin/install.sh. Its --check mode lists each difference.
+# This is what makes a submodule bump visible: the pin moves, the stamp stays, and the list
+# names each file that changed. A pin older than bin/install.sh has no installer, so it falls
+# back to the plain vcs-guard registration test below.
+installer=.claude/agent-standards/bin/install.sh
+drift=""
+if [ -f "$installer" ]; then
+    drift=$(bash "$installer" --check "$root" 2>&1) || true
+    [ -n "$drift" ] || drift=""
+fi
+
 # The VCS guard (hooks/vcs-guard.sh) only runs when .claude/settings.json registers it. Without
 # it, the VCS and language rules live in prose alone. This is a separate finding from a broken
 # submodule: the working agreement still loads, so it gets its own, shorter warning below.
 unguarded=""
-if ! grep -qF 'vcs-guard.sh' .claude/settings.json 2>/dev/null; then
+if [ ! -f "$installer" ] && ! grep -qF 'vcs-guard.sh' .claude/settings.json 2>/dev/null; then
     unguarded=".claude/settings.json doesn't register the PreToolUse hook .claude/hooks/vcs-guard.sh"
 fi
 
 if [ "$ci" -eq 1 ]; then
     [ -n "$unguarded" ] && problems="${problems:+$problems; }$unguarded"
+    [ -n "$drift" ] && problems="${problems:+$problems; }$drift"
     [ -z "$problems" ] && exit 0
     echo "agent-standards wiring check failed: $problems" >&2
     exit 1
+fi
+
+if [ -n "$drift" ]; then
+    cat <<EOF
+WARNING: this project's agent-standards install is out of date.
+$drift
+
+Tell the user before you start work. Do not run the installer on your own for a submodule bump
+the user did not ask for. Read the changed files it lists first: a new skill, hook, or rule
+may change how you must work here.
+EOF
 fi
 
 if [ -n "$unguarded" ]; then

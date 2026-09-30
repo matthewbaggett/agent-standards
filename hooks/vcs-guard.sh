@@ -139,6 +139,20 @@ $found"
     fi
 }
 
+# --- the wiring must hold before a commit or a push -------------------------
+# check-wiring.sh --ci lists a broken submodule, a dangling symlink, a missing import or quality
+# gate, and any difference from bin/install.sh's install (a stale copy, a missing settings
+# entry, a submodule bump with no install run since). A warning at session start is easy to read
+# past. A refusal here is not. It fails open when the project has no such script. Set
+# AGENT_STANDARDS_WIRING_GUARD=off in the settings `env` block to turn it off on purpose.
+if [ "${AGENT_STANDARDS_WIRING_GUARD:-on}" != off ] && has "${GIT}(commit|push)([[:space:]]|$)"; then
+    WIRING="$PROJECT/.claude/agent-standards/hooks/check-wiring.sh"
+    if [ -f "$WIRING" ] && ! out=$(CLAUDE_PROJECT_DIR="$PROJECT" bash "$WIRING" --ci 2>&1); then
+        deny "$out
+Fix the wiring first: run .claude/agent-standards/bin/install.sh, read what it changed, and commit .claude/ with any submodule bump. If the message names a missing import or quality gate, fix the root CLAUDE.md instead. README.md § Session-start wiring check."
+    fi
+fi
+
 # --- git commit ------------------------------------------------------------
 if has "${GIT}commit([[:space:]]|$)"; then
     DIR=$(perl -ne 'print "$1\n" if /git\s+-C\s+["\x27]?([^"\x27\s]+)/' <<<"$CMD" | head -1)

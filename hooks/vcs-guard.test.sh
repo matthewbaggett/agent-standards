@@ -124,6 +124,26 @@ check deny  "$GOOD" "git commit -F $TMP/trailer.md"
 check deny  "$GOOD" 'gh pr view 12'
 check deny  "$GOOD" 'git push --force'
 
+# The wiring must hold before a commit or a push. $WIRED imports this repo as its
+# .claude/agent-standards and installs it with bin/install.sh.
+WIRED="$TMP/proj-wired"
+mkdir -p "$WIRED/.claude"
+ln -s "$REPO" "$WIRED/.claude/agent-standards"
+printf '[submodule ".claude/agent-standards"]\n\tpath = .claude/agent-standards\n' >"$WIRED/.gitmodules"
+printf '@.claude/agent-standards/CLAUDE.md\n\n## Quality gate\n\n| Check | Command |\n|---|---|\n| test | make test |\n' >"$WIRED/CLAUDE.md"
+PROJECT=$WIRED
+check deny  "$GOOD" 'git commit -m "Add the hook"'       # nothing is installed yet
+check deny  "$GOOD" 'git push -u origin feature/ok-branch'
+check allow "$GOOD" 'git status'
+bash "$REPO/bin/install.sh" "$WIRED" >/dev/null
+check allow "$GOOD" 'git commit -m "Add the hook"'
+check allow "$GOOD" 'git push -u origin feature/ok-branch'
+rm "$WIRED/.claude/agent-standards.stamp"                # a bump with no install run since
+check deny  "$GOOD" 'git commit -m "Add the hook"'
+check deny  "$GOOD" 'git -C agent push origin feature/x'
+check allow "$GOOD" 'git log --oneline'
+AGENT_STANDARDS_WIRING_GUARD=off check allow "$GOOD" 'git commit -m "Add the hook"'
+
 # fails open on junk
 out=$(printf 'not json' | "$HOOK")
 if [ -z "$out" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL junk input"; fi
