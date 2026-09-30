@@ -660,14 +660,15 @@ that job. Each submodule that isn't initialised then gives a note, not a failure
 that differs from its pin still fails. A symlink into a submodule that the job skipped still
 fails too.
 
-### CI enforcement of the VCS rules (recommended)
+### Enforce the version control rules in the pipeline (recommended)
 
 A hook only asks. `hooks/vcs-guard.sh` reads `Bash` commands. It never sees a pull request
-that a session opens through the Forgejo MCP tool, or a body typed into the web page. A rule
-that only a hook enforces has a gap. CI reads what reached the forge, so CI closes the gap.
+that a session opens through the Forgejo Model Context Protocol (MCP) tool, or a body typed
+into the web page. A rule that only a hook enforces has a gap. The pipeline reads what reached
+the forge, so the pipeline closes the gap.
 
-This checklist is the CI half of [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints).
-`Grey.ooo/Infrastructure` is the first project to adopt all of it.
+This checklist is the pipeline half of [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints).
+`Grey.ooo/Infrastructure` is the first project to adopt every row.
 
 | Rule | Script | Reads | Where it runs |
 |---|---|---|---|

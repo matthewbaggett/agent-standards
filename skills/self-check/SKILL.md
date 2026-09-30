@@ -75,9 +75,9 @@ as in Step 5.
 Run `./bin/lint-svg.sh`. State the number of blocking faults and advisory notes. Every blocking
 fault is an image that a browser can't show.
 
-## Step 7: Check the CI enforcement of the VCS rules, if adopted
+## Step 7: Check the pipeline checks, if adopted
 
-Read the [CI enforcement checklist](../../README.md#ci-enforcement-of-the-vcs-rules-recommended).
+Read the [pipeline checklist](../../README.md#enforce-the-version-control-rules-in-the-pipeline-recommended).
 For each row, check three facts:
 
 - The script resolves as a symlink into `.claude/agent-standards/scripts/`, `tools/`, or
@@ -87,9 +87,10 @@ For each row, check three facts:
   `tea api '/repos/{owner}/{repo}/branch_protections'`. A job that no rule requires is a
   failure, not a pass.
 
-Also check the `Bash` hook gap. `hooks/vcs-guard.sh` doesn't read a Forgejo MCP call. If
-the project uses the Forgejo MCP tool, the attribution row in the checklist must be present,
-or the rule has no enforcement for that path. State that fact.
+Also check the `Bash` hook gap. `hooks/vcs-guard.sh` doesn't read a call to the Forgejo
+Model Context Protocol tool. If the project uses that tool, the attribution rows in the
+checklist must be present. Without them, the rule has no enforcement for that path. State that
+fact.
 
 ## Step 8: Report
 
