@@ -28,7 +28,10 @@ you spawned, or a status request you sent, doesn't count twice.
 1. **Signals.** Read every handover, final result, and "background task has ended" notice since
    the last round. A finish signal frees a bed. See [Phase 5](SKILL.md#phase-5-the-ward-round).
 2. **Board and recount.** Run `/ward-status`. Note what landed, what's open, and each card or
-   obs-chart row. Re-title the beds whose PR opened.
+   obs-chart row. Then check the title of every child session. Run `list_sessions`. Match each
+   child to its bed by `cwd` or by branch. Its title must read `#<idx> <branch>` before a PR
+   exists, and `PR#<idx> <branch>` after. Fix each wrong or stale title with `set_session_title`.
+   A child can't title itself, so only this bead does it. A fix reports **Acted**.
 3. **Discharge.** Let `/ward-cleanup` reap the worktrees it marks safe. List each idle
    container stack, and offer to reap it. Don't reap a stack without asking, because a reap
    deletes its volumes. Offer to archive each session that said it's ready to archive.
@@ -49,11 +52,23 @@ you spawned, or a status request you sent, doesn't count twice.
    | Every re-run fails the same way, on any runner (for example, each disk is full) | Stop every re-run on those PRs. Hold them until the issue clears. The PRs report **Waiting**, on that issue |
 
 7. **A sick PR with no live claim.** The PR has a conflict, or its own diff turns CI red. Check
-   for a live claim first: the label, the claim line, and `git worktree list`. If a standing
-   PR-queue bed exists (a `/pr-patrol` loop, for example), hand the PR to that bed. If not,
-   admit the PR as a patient: a `/resolve-pr-conflicts` card or worker for a conflict, and a
-   `/babysit-ci` card or worker for a red diff. A sick PR takes the next free bed before any new
-   issue does.
+   for a live claim first: the label, the claim line, and `git worktree list`. Then pick the
+   route:
+
+   | The mode and the ward | Do this |
+   |---|---|
+   | A live `/pr-patrol` loop session exists (`list_sessions`, title or branch `pr-patrol`) | Hand it the PRs and do nothing else. Two patrols claim the same PRs |
+   | None, and the round is **auto** | Run `/pr-patrol once` yourself, in this turn. It dispatches its own workers on scratch worktrees and returns a pass report. Report every PR that's still sick as **Waiting**. This round's timer is the patrol's clock |
+   | None, and you run **attended** | Offer `/pr-patrol` as a work chip. If the user selects it, it runs as its own loop |
+
+   **Name the PRs you found.** Run `/pr-patrol once prs=<idx>,<idx>`, with the indexes that
+   beads 5 to 7 and Phase 5 steps 3a and 3b already flagged. Add `main` to the list when bead 5
+   found `main` red. Don't make the patrol walk the whole list again. A live patrol loop gets the
+   same indexes in the hand-off message.
+
+   `/pr-patrol once` replaces the one-off `/resolve-pr-conflicts` and `/babysit-ci` admissions.
+   Don't admit a PR as a separate patient. A sick PR is first in line for the workers, before
+   any new issue.
 8. **Red, or stuck, only from infra.** The failure was a full disk, a fetch that stopped
    responding, or a runner crash, and bead 6 doesn't hold it. A job that stays in checkout or
    in "Merge the base branch" for more than 10 minutes counts too. Cancel that run. Re-run one
