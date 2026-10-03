@@ -13,6 +13,12 @@ set -uo pipefail
 root="$(git rev-parse --show-toplevel 2>/dev/null)" || exit 0
 cd "$root" || exit 0
 
+# HERE is the standards checkout's git-hooks directory, wherever the project installed it.
+# STD is that checkout's root. A project inside agent-standards itself has root == STD.
+HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+STD="$(cd -- "$HERE/.." && pwd -P)"
+root="$(cd -- "$root" && pwd -P)"
+
 note() { printf '%s\n' "  pre-push (suggested): $*"; }
 
 zero="0000000000000000000000000000000000000000"
@@ -36,6 +42,59 @@ while read -r local_ref local_sha _remote_ref remote_sha; do
         fi
     fi
 
+    # The other linters CI runs, scoped to the files this push changes. Each one runs only if
+    # its tool is here, and each one only informs, like the prose lint above.
+    changed=$(git diff --name-only --diff-filter=d "$base" "$local_sha" 2>/dev/null)
+
+    md=$(printf '%s\n' "$changed" | grep -E '\.md$' || true)
+    if [ -n "$md" ]; then
+        if command -v markdownlint-cli2 >/dev/null 2>&1; then
+            mdlint=(markdownlint-cli2)
+        elif command -v npx >/dev/null 2>&1 && npx --no-install markdownlint-cli2 --help >/dev/null 2>&1; then
+            mdlint=(npx --no-install markdownlint-cli2)
+        elif command -v docker >/dev/null 2>&1; then
+            mdlint=(docker run --rm -v "$root":/w -w /w node:22-alpine npx --yes markdownlint-cli2)
+        else
+            mdlint=()
+        fi
+        if [ "${#mdlint[@]}" -gt 0 ]; then
+            # shellcheck disable=SC2086  # one argument for each changed file, no spaces in a name
+            out=$("${mdlint[@]}" $md 2>&1) || {
+                note "markdownlint found problems on $local_ref (informational):"
+                printf '%s\n' "$out" | grep -E 'error' | sed 's/^/    /'
+            }
+        else
+            note "markdownlint-cli2 isn't here, so Markdown structure went unchecked"
+        fi
+    fi
+
+    sh_files=$(printf '%s\n' "$changed" | grep -E '\.sh$' || true)
+    if [ -n "$sh_files" ] && command -v shellcheck >/dev/null 2>&1; then
+        # shellcheck disable=SC2086
+        out=$(shellcheck $sh_files 2>&1) || {
+            note "shellcheck found problems on $local_ref (informational):"
+            printf '%s\n' "$out" | sed 's/^/    /'
+        }
+    fi
+
+    if [ -x "$HERE/../scripts/check-commit-attribution.sh" ]; then
+        out=$("$HERE/../scripts/check-commit-attribution.sh" "$base" "$local_sha" 2>&1) || {
+            note "a commit carries an AI-attribution trailer (informational):"
+            printf '%s\n' "$out" | sed 's/^/    /'
+        }
+    fi
+
+    # These four check this repo's own layout, so they run only inside agent-standards itself.
+    if [ "$root" = "$STD" ]; then
+        for check in scripts/check-frontmatter.sh scripts/check-doc-paths.sh bin/lint-svg.sh tools/git/lint-tree-sync.sh; do
+            [ -x "$root/$check" ] || continue
+            out=$("$root/$check" 2>&1) || {
+                note "$check failed (informational):"
+                printf '%s\n' "$out" | tail -n 15 | sed 's/^/    /'
+            }
+        done
+    fi
+
     # VCS.md's branch-naming convention: <type>/<short-description>. A reminder only —
     # some projects deliberately push from other shapes (a bot, a release branch).
     branch=${local_ref#refs/heads/}
@@ -46,5 +105,6 @@ while read -r local_ref local_sha _remote_ref remote_sha; do
     esac
 done
 
+note "a PR title and body get their own lint. Run git-hooks/pre-pr before tea pulls create"
 note "reproduce CI locally first with /ci-local, and watch the pushed run to completion"
 exit 0
