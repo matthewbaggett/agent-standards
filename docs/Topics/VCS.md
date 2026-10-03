@@ -167,7 +167,8 @@ sections below expand every item. Keep this part in front of you.
       The coverage gate never reduces.
 - [ ] **Lint what you touched**: YAML, Twig, `composer validate`, hadolint, actionlint,
       markdownlint. Each reads a knowable set of files. Skip one only when the diff
-      misses every file it reads.
+      misses every file it reads. Run `git-hooks/pre-push` by hand, hook or
+      no hook. See [Suggested git hooks](#suggested-git-hooks-opt-in).
 - [ ] **A linter passing doesn't mean the standard holds.** The written conventions,
       this file and the project's `CLAUDE.md`, cover what a linter has no opinion about.
       That includes how you reference issues and pull requests, what a docs-only change
@@ -282,12 +283,25 @@ git diff --staged     # staged
 
 ### Suggested git hooks (opt-in)
 
-`git-hooks/pre-commit`, `git-hooks/pre-push`, and `git-hooks/pre-pr` are advisory checks. A
-person installs them by hand. A session never installs one on its own. Installing a git hook
-changes what runs on every future commit and push in the repo, for every worktree. That's a
-standing behavior change, not a single action to approve once. See
-[README.md's git-hooks entry](../../README.md) for what each script checks and how to install
-them (`git-hooks/install.sh`).
+`git-hooks/pre-commit`, `git-hooks/pre-push`, and `git-hooks/pre-pr` are advisory checks. They
+catch what CI would catch, before the push, so a failed run doesn't cost a CI cycle.
+
+- `pre-push` runs the prose lint, markdownlint, ShellCheck, and the attribution check. It scopes
+  each one to the files and commits in the push. Inside `agent-standards`, it also runs the
+  frontmatter, doc-path, SVG, and tree-sync checks.
+- `pre-pr` lints a PR title and body. Git has no PR event, so a person or a session runs it by
+  hand before `tea pulls create`.
+
+Installing them is opt-in, for the user. Run `git-hooks/install.sh` once. It sets
+`core.hooksPath`, after it checks that no other hook manager owns it. A session never installs
+one on its own. A git hook changes what runs on every future commit and push in the repo, for
+every worktree. That's a standing change, not a single action to approve once.
+
+**A session must run the checks itself, with or without the hooks. This is mandatory.** A missing
+hook doesn't excuse a skipped check. Before each push, run `git-hooks/pre-push` by hand. Give
+it the push range on standard input, in the form git uses: `<local ref> <local sha> <remote ref>
+<remote sha>`. Before `tea pulls create`, run `git-hooks/pre-pr` on the title and body. Fix each
+finding first. A CI run is for what only CI can show.
 
 **Advisory means advisory.** Every one of them exits 0 on its own. A finding prints. It never
 blocks a commit or a push. That's deliberate. A repo graduates one to a hard gate only after
