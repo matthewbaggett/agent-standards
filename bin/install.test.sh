@@ -126,5 +126,20 @@ mkdir -p "$TMP/other"
 bash "$REPO/bin/install.sh" "$TMP/other" >/dev/null 2>&1; rc=$?
 expect "outside: install exits 2" $((rc == 2 ? 0 : 1))
 
+# --- This repo installs itself, with no submodule ----------------------------
+S="$TMP/self"
+mkdir -p "$S"
+git -C "$REPO" ls-files -co --exclude-standard -z | tar -C "$REPO" --null -T - -cf - | tar -C "$S" -xf -
+rm -rf "$S/.claude"
+bash "$S/bin/install.sh" "$S" >/dev/null; rc=$?
+expect "self: install exits 0" "$rc"
+bash "$S/bin/install.sh" --check "$S" >/dev/null; expect "self: --check passes after install" $?
+[ "$(readlink "$S/.claude/hooks/vcs-guard.sh")" = "../../hooks/vcs-guard.sh" ]; expect "self: hook links into the root" $?
+[ ! -e "$S/.claude/agent-standards.stamp" ]; expect "self: no stamp is written" $?
+CLAUDE_PROJECT_DIR="$S" bash "$S/hooks/check-wiring.sh" --ci 2>/dev/null; expect "self: check-wiring --ci passes" $?
+rm "$S/.claude/hooks/vcs-guard.sh"
+CLAUDE_PROJECT_DIR="$S" bash "$S/hooks/check-wiring.sh" --ci 2>/dev/null; rc=$?
+expect "self: check-wiring --ci sees a dangling or missing link" $((rc == 1 ? 0 : 1))
+
 printf '%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

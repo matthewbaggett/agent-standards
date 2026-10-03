@@ -54,15 +54,23 @@ ci=0
 root="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
 cd "$root" 2>/dev/null || exit 0
 
-[ -f .gitmodules ] && grep -q 'agent-standards' .gitmodules 2>/dev/null || exit 0
+# agent-standards itself has no submodule. Its own root is the source.
+self=0
+if [ ! -e .claude/agent-standards ] && [ -f bin/install.sh ] && [ -f hooks/check-wiring.sh ]; then
+    self=1
+fi
 
-if [ ! -f .claude/agent-standards/CLAUDE.md ]; then
+if [ "$self" -eq 0 ]; then
+    [ -f .gitmodules ] && grep -q 'agent-standards' .gitmodules 2>/dev/null || exit 0
+fi
+
+if [ "$self" -eq 0 ] && [ ! -f .claude/agent-standards/CLAUDE.md ]; then
     git submodule update --init --recursive -- .claude/agent-standards >/dev/null 2>&1
 fi
 
 problems=""
 
-if [ ! -f .claude/agent-standards/CLAUDE.md ]; then
+if [ "$self" -eq 0 ] && [ ! -f .claude/agent-standards/CLAUDE.md ]; then
     problems="the submodule is not checked out (.claude/agent-standards/ is empty) -- automatic recovery via 'git submodule update --init --recursive' failed"
 else
     broken=""
@@ -73,7 +81,7 @@ else
     done
     [ -n "$broken" ] && problems="these symlinks dangle:$broken"
 
-    if [ "$ci" -eq 1 ] && [ -f CLAUDE.md ]; then
+    if [ "$ci" -eq 1 ] && [ "$self" -eq 0 ] && [ -f CLAUDE.md ]; then
         if ! grep -qF '@.claude/agent-standards/CLAUDE.md' CLAUDE.md; then
             problems="${problems:+$problems; }root CLAUDE.md is missing the '@.claude/agent-standards/CLAUDE.md' import"
         fi
@@ -89,6 +97,7 @@ fi
 # names each file that changed. A pin older than bin/install.sh has no installer, so it falls
 # back to the plain vcs-guard registration test below.
 installer=.claude/agent-standards/bin/install.sh
+[ "$self" -eq 1 ] && installer=bin/install.sh
 drift=""
 if [ -f "$installer" ]; then
     drift=$(bash "$installer" --check "$root" 2>&1) || true

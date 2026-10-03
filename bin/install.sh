@@ -47,7 +47,10 @@ ROOT=$(cd "$ROOT" 2>/dev/null && pwd -P) || { echo "install: no such directory: 
 
 command -v jq >/dev/null 2>&1 || { echo "install: jq is not installed" >&2; exit 2; }
 
-if [ "$(cd "$ROOT/.claude/agent-standards" 2>/dev/null && pwd -P)" != "$SUB" ]; then
+SELF=0
+if [ "$ROOT" = "$SUB" ] && [ ! -e "$ROOT/.claude/agent-standards" ]; then
+    SELF=1   # this repo installing itself: the source is the root, with no submodule
+elif [ "$(cd "$ROOT/.claude/agent-standards" 2>/dev/null && pwd -P)" != "$SUB" ]; then
     echo "install: $ROOT/.claude/agent-standards is not this checkout. Run it from a project that imports agent-standards there." >&2
     exit 2
 fi
@@ -66,6 +69,7 @@ did() { [ "$MODE" = install ] && printf 'install: %s\n' "$1"; }
 for h in "${HOOKS[@]}"; do
     link="$ROOT/.claude/hooks/$h"
     want="../agent-standards/hooks/$h"
+    [ "$SELF" -eq 1 ] && want="../../hooks/$h"
     if [ -L "$link" ] && [ "$(readlink "$link")" = "$want" ]; then
         continue
     elif [ -e "$link" ] || [ -L "$link" ]; then
@@ -127,7 +131,8 @@ else
 fi
 
 # --- 4. The stamp ---------------------------------------------------------
-sha=$(git -C "$SUB" rev-parse HEAD 2>/dev/null || true)
+sha=""
+[ "$SELF" -eq 0 ] && sha=$(git -C "$SUB" rev-parse HEAD 2>/dev/null || true)
 if [ -n "$sha" ]; then
     old=""
     [ -f "$STAMP" ] && old=$(tr -d '[:space:]' <"$STAMP")

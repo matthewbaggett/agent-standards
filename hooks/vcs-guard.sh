@@ -157,14 +157,15 @@ DIR=$(perl -ne 'print "$1\n" if /git\s+-C\s+["\x27]?([^"\x27\s]+)/' <<<"$CMD" | 
 case $DIR in "") DIR=$CWD ;; /*) ;; *) DIR="$CWD/$DIR" ;; esac
 
 if [ "${AGENT_STANDARDS_WIRING_GUARD:-on}" != off ] && has "${GIT}(commit|push)([[:space:]]|$)"; then
+    wiring_of() { if [ -f "$1/.claude/agent-standards/hooks/check-wiring.sh" ]; then printf "%s" "$1/.claude/agent-standards/hooks/check-wiring.sh"; elif [ ! -e "$1/.claude/agent-standards" ] && [ -f "$1/bin/install.sh" ] && [ -f "$1/hooks/check-wiring.sh" ]; then printf "%s" "$1/hooks/check-wiring.sh"; fi; }
     TREE=$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null || true)
     WHICH="the checkout this command runs in"
-    if [ -z "$TREE" ] || [ ! -f "$TREE/.claude/agent-standards/hooks/check-wiring.sh" ]; then
+    if [ -z "$TREE" ] || [ -z "$(wiring_of "$TREE")" ]; then
         TREE=$PROJECT
         WHICH="the project directory (CLAUDE_PROJECT_DIR), because the checkout this command runs in has no check-wiring.sh"
     fi
-    WIRING="$TREE/.claude/agent-standards/hooks/check-wiring.sh"
-    if [ -f "$WIRING" ] && ! out=$(CLAUDE_PROJECT_DIR="$TREE" bash "$WIRING" --ci 2>&1); then
+    WIRING=$(wiring_of "$TREE")
+    if [ -n "$WIRING" ] && [ -f "$WIRING" ] && ! out=$(CLAUDE_PROJECT_DIR="$TREE" bash "$WIRING" --ci 2>&1); then
         deny "$out
 Checked: $TREE ($WHICH).
 Fix the wiring in that directory first: run $TREE/.claude/agent-standards/bin/install.sh, read what it changed, and commit .claude/ with any submodule bump. If the message names a missing import or quality gate, fix the root CLAUDE.md instead. A hook refusal is a stop, so quote this message and that directory in your report. README.md § Session-start wiring check."
