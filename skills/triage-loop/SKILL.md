@@ -889,7 +889,7 @@ bed's task first (its state may have moved since you wrote it), then `TaskUpdate
 The task list is flat, and it sorts by id. A subject that starts with a tree prefix shows a bed
 as a parent with indented steps. Proved 2026-10-04 in `TaskList` output:
 
-```
+```text
 #5 [in_progress] Fix the login redirect (nurse) [blocked by #7, #8]
 #6 [completed]    ├─ Cut the branch and write the fix (worker-a)
 #7 [in_progress]    ├─ Run the quality gate (worker-a)
@@ -902,8 +902,8 @@ Three rules keep the order and stop two writers from colliding:
   step rows in order, before the `Agent` call. Don't batch `TaskCreate` calls in parallel, and
   don't create two beds' rows at once. The id sets the order, and a row can't move later. A
   worker that adds a row lands it at the bottom of the whole list, away from its bed.
-- **Use a fixed set of steps, and prefix each subject.** Write `   ├─ ` before every step but
-  the last, and `   └─ ` before the last. The steps are: `Cut the branch and write the fix`,
+- **Use a fixed set of steps, and prefix each subject.** Start the subject with three
+  spaces, then `├─` and one more space. Use `└─` for the last step. The steps are: `Cut the branch and write the fix`,
   `Run the quality gate`, `Open the PR and watch CI`, `Make the PR mergeable`. A worker with an
   extra step shows it in the `activeForm` of the current row. It doesn't add a row.
 - **Each row has one writer.** The nurse writes the bed's row only. Set `owner` on each step to
