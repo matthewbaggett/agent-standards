@@ -27,7 +27,7 @@
 <title>b1</title>
 <path fill="#1e1b3a" stroke="#818cf8" stroke-width="1.6" d="M544.2,-839C544.2,-839 193.8,-839 193.8,-839 187.8,-839 181.8,-833 181.8,-827 181.8,-827 181.8,-812.6 181.8,-812.6 181.8,-806.6 187.8,-800.6 193.8,-800.6 193.8,-800.6 544.2,-800.6 544.2,-800.6 550.2,-800.6 556.2,-806.6 556.2,-812.6 556.2,-812.6 556.2,-827 556.2,-827 556.2,-833 550.2,-839 544.2,-839"/>
 <text xml:space="preserve" text-anchor="start" x="271.88" y="-820.45" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#c7d2fe">1 &#160;Signals since the last round</text>
-<text xml:space="preserve" text-anchor="start" x="308.25" y="-809.35" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#a5b4fc">a finish signal frees a bed</text>
+<text xml:space="preserve" text-anchor="start" x="220.88" y="-809.35" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#a5b4fc">a finish signal frees a bed. A blocked worker: read it, resume it</text>
 </g>
 <!-- b0&#45;&gt;b1 -->
 <g id="edge1" class="edge">
@@ -93,7 +93,7 @@
 <title>b4</title>
 <path fill="#1e1b3a" stroke="#818cf8" stroke-width="1.6" d="M544.2,-660.8C544.2,-660.8 193.8,-660.8 193.8,-660.8 187.8,-660.8 181.8,-654.8 181.8,-648.8 181.8,-648.8 181.8,-634.4 181.8,-634.4 181.8,-628.4 187.8,-622.4 193.8,-622.4 193.8,-622.4 544.2,-622.4 544.2,-622.4 550.2,-622.4 556.2,-628.4 556.2,-634.4 556.2,-634.4 556.2,-648.8 556.2,-648.8 556.2,-654.8 550.2,-660.8 544.2,-660.8"/>
 <text xml:space="preserve" text-anchor="start" x="248.62" y="-642.25" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#c7d2fe">4 &#160;Bed free, and a patient admissible?</text>
-<text xml:space="preserve" text-anchor="start" x="295.5" y="-631.15" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#a5b4fc">admit. If not, walk on to bead 5</text>
+<text xml:space="preserve" text-anchor="start" x="211.5" y="-631.15" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#a5b4fc">wiring gate first, then admit one at a time. If not, walk on to bead 5</text>
 </g>
 <!-- b3&#45;&gt;b4 -->
 <g id="edge4" class="edge">
@@ -158,7 +158,7 @@
 <title>b9</title>
 <path fill="#26210f" stroke="#fbbf24" stroke-width="1.6" d="M544.2,-363.8C544.2,-363.8 193.8,-363.8 193.8,-363.8 187.8,-363.8 181.8,-357.8 181.8,-351.8 181.8,-351.8 181.8,-337.4 181.8,-337.4 181.8,-331.4 187.8,-325.4 193.8,-325.4 193.8,-325.4 544.2,-325.4 544.2,-325.4 550.2,-325.4 556.2,-331.4 556.2,-337.4 556.2,-337.4 556.2,-351.8 556.2,-351.8 556.2,-357.8 550.2,-363.8 544.2,-363.8"/>
 <text xml:space="preserve" text-anchor="start" x="217.88" y="-345.25" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#fde68a">9 &#160;Bed idle 60 min, with a red PR or a question?</text>
-<text xml:space="preserve" text-anchor="start" x="313.5" y="-334.15" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#fcd34d">send it a status request</text>
+<text xml:space="preserve" text-anchor="start" x="248.25" y="-334.15" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#fcd34d">send a status request. Read the worker, not its PR</text>
 </g>
 <!-- b8&#45;&gt;b9 -->
 <g id="edge9" class="edge">

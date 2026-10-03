@@ -145,18 +145,34 @@ $found"
 # entry, a submodule bump with no install run since). A warning at session start is easy to read
 # past. A refusal here is not. It fails open when the project has no such script. Set
 # AGENT_STANDARDS_WIRING_GUARD=off in the settings `env` block to turn it off on purpose.
+#
+# It checks the tree the command acts on: the `git -C` target, else the hook's own cwd. That's
+# the tree CI checks when the commit becomes a pull request. A background worker in an isolated
+# worktree runs with its own cwd, but $CLAUDE_PROJECT_DIR can still name the session's project
+# (observed: the nurse's worktree, then the main checkout). Reading that one checked the wrong
+# tree, so an install run in the worker's own tree fixed nothing. $CLAUDE_PROJECT_DIR is the
+# fallback, for a tree with no check-wiring.sh of its own. The refusal names the directory it
+# checked.
+DIR=$(perl -ne 'print "$1\n" if /git\s+-C\s+["\x27]?([^"\x27\s]+)/' <<<"$CMD" | head -1)
+case $DIR in "") DIR=$CWD ;; /*) ;; *) DIR="$CWD/$DIR" ;; esac
+
 if [ "${AGENT_STANDARDS_WIRING_GUARD:-on}" != off ] && has "${GIT}(commit|push)([[:space:]]|$)"; then
-    WIRING="$PROJECT/.claude/agent-standards/hooks/check-wiring.sh"
-    if [ -f "$WIRING" ] && ! out=$(CLAUDE_PROJECT_DIR="$PROJECT" bash "$WIRING" --ci 2>&1); then
+    TREE=$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null || true)
+    WHICH="the checkout this command runs in"
+    if [ -z "$TREE" ] || [ ! -f "$TREE/.claude/agent-standards/hooks/check-wiring.sh" ]; then
+        TREE=$PROJECT
+        WHICH="the project directory (CLAUDE_PROJECT_DIR), because the checkout this command runs in has no check-wiring.sh"
+    fi
+    WIRING="$TREE/.claude/agent-standards/hooks/check-wiring.sh"
+    if [ -f "$WIRING" ] && ! out=$(CLAUDE_PROJECT_DIR="$TREE" bash "$WIRING" --ci 2>&1); then
         deny "$out
-Fix the wiring first: run .claude/agent-standards/bin/install.sh, read what it changed, and commit .claude/ with any submodule bump. If the message names a missing import or quality gate, fix the root CLAUDE.md instead. README.md § Session-start wiring check."
+Checked: $TREE ($WHICH).
+Fix the wiring in that directory first: run $TREE/.claude/agent-standards/bin/install.sh, read what it changed, and commit .claude/ with any submodule bump. If the message names a missing import or quality gate, fix the root CLAUDE.md instead. A hook refusal is a stop, so quote this message and that directory in your report. README.md § Session-start wiring check."
     fi
 fi
 
 # --- git commit ------------------------------------------------------------
 if has "${GIT}commit([[:space:]]|$)"; then
-    DIR=$(perl -ne 'print "$1\n" if /git\s+-C\s+["\x27]?([^"\x27\s]+)/' <<<"$CMD" | head -1)
-    case $DIR in "") DIR=$CWD ;; /*) ;; *) DIR="$CWD/$DIR" ;; esac
     BRANCH=$(git -C "$DIR" symbolic-ref --quiet --short HEAD 2>/dev/null || true)
     if [ "$BRANCH" = main ] || [ "$BRANCH" = master ]; then
         deny "This commit would land on $BRANCH. Work on a <type>/<short-description> branch: git switch -c feature/<desc> main. VCS.md § Branching."

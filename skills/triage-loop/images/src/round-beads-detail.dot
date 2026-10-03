@@ -20,13 +20,20 @@ digraph round_beads_detail {
     b3  [style="rounded,filled,dashed", label=<<b>3  An idle stack safe to reap,</b><br/><b>or a session ready to archive?</b>>];
     b3a [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
          label=<<b>Reap it, or offer to archive</b><br/><font point-size="11" color="#86efac">the user confirms each archive</font>>];
+    b1s [style="rounded,filled,dashed", label=<<b>Did it return blocked,</b><br/><b>or say it waits for a message?</b>>];
+    b1t [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>A stuck worker: read it, fix the cause</b><br/><font point-size="11" color="#86efac">ListAgents, its worktree, then SendMessage to resume.</font><br/><font point-size="11" color="#86efac">If the user must act, report Waiting.</font>>];
     { rank=same; b1; b1a; }
+    { rank=same; b1s; b1t; }
     { rank=same; b3; b3a; }
   }
   b0 -> b1;
   b1 -> b1a [label="  yes"];
   b1 -> b2  [label="  no"];
-  b1a -> b2;
+  b1a -> b1s;
+  b1s -> b1t [label="  yes"];
+  b1s -> b2  [label="  no"];
+  b1t -> b2;
   b2 -> b3;
   b3 -> b3a [label="  yes"];
 
@@ -34,7 +41,11 @@ digraph round_beads_detail {
   subgraph cluster_admit {
     label=<<b>Bead 4: admission</b>>; style="rounded,dashed"; color="#818cf8"; fontcolor="#c7d2fe";
     fontname="Helvetica"; fontsize=13; margin=14;
-    a1 [style="rounded,filled,dashed", label=<<b>4  A bed free?</b><br/><font point-size="11" color="#cbd5e1">Phase 2. A CI-wait bed counts free.</font>>];
+    g1 [style="rounded,filled,dashed", label=<<b>4  Is the wiring clean?</b><br/><font point-size="11" color="#cbd5e1">the nurse's checkout, the main checkout, the pin on origin/main</font>>];
+    g1n [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
+         label=<<b>Waiting on the user</b><br/><font point-size="11" color="#fde68a">admit nobody, give the installer command</font>>];
+    { rank=same; g1; g1n; }
+    a1 [style="rounded,filled,dashed", label=<<b>A bed free?</b><br/><font point-size="11" color="#cbd5e1">Phase 2. A CI-wait bed counts free.</font>>];
     a1n [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
          label=<<b>Waiting</b><br/><font point-size="11" color="#fde68a">name the ceiling that binds</font>>];
     a2 [style="rounded,filled,dashed", label=<<b>A patient fit for admission?</b><br/><font point-size="11" color="#cbd5e1">not blocked, not needs-scoping, not claimed</font>>];
@@ -57,8 +68,11 @@ digraph round_beads_detail {
     { rank=same; a4; a4y; }
     { rank=same; a5c; a5w; }
   }
-  b3 -> a1 [label="  no"];
-  b3a -> a1;
+  b3 -> g1 [label="  no"];
+  b3a -> g1;
+  g1 -> g1n [label="  no"];
+  g1 -> a1  [label="  yes"];
+  g1n -> m1;
   a1 -> a1n [label="  no"];
   a1 -> a2  [label="  yes"];
   a2 -> a2n [label="  no"];
@@ -210,7 +224,7 @@ digraph round_beads_detail {
     d2c [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
          label=<<b>send_message a status request</b><br/><font point-size="11" color="#86efac">state, PR, what blocks it</font>>];
     d2w [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
-         label=<<b>SendMessage a status request</b><br/><font point-size="11" color="#86efac">state, PR, what blocks it</font>>];
+         label=<<b>SendMessage a status request</b><br/><font point-size="11" color="#86efac">state, PR, what blocks it. Read the worker, not its PR</font>>];
     { rank=same; d2c; d2w; }
   }
   i1 -> d1  [label="  no"];

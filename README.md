@@ -63,6 +63,7 @@ across **two or more repos**. A single project's quirk belongs in that project's
 | `templates/vcs-guard.settings.json` | The `permissions.deny` list and the hook registrations for the two hooks in the earlier rows. Merge it into a project's `.claude/settings.json`. |
 | `docs/Topics/Auto-Mode.md` | Where the auto mode classifier reads its rules, and a user `autoMode` template for `~/.claude/settings.json`. |
 | `docs/Topics/Story-Boards.md` | Project boards on a Forgejo host. A milestone is the wave (when). A board is the story (what). It gives the column rules, who moves cards, the web routes (Forgejo has no projects API), and the `docs/story-boards.md` file each project keeps. `skills/issue-triage/story-board-check.js` is its check. |
+| `docs/Topics/Triage-Loop-Stalls.md` | Ten stalls that a `/triage-loop auto` run hit on 2026-10-04. A stale install blocked every worker commit. A guard read the wrong tree. A nurse polled a PR instead of the worker. The page says what the sources prove, what only the run showed, and what the skill does now. |
 | `commands/dead-code.md` | `/dead-code`: a thin pointer to the `dead-code` skill, for the same reason as `/file-an-issue`. |
 | `skills/*/SKILL.md` | Eight skills: five Forgejo-tracker skills taken from `someones.computer`, plus `self-check`, `weekly-qc`, and `dead-code`. See [Skills](#skills) below for what each does and what it needs. `port-to-sw-agents` is the one exception. It stays here. See [Maintaining this repo](#maintaining-this-repo). |
 | `languages/php/CLAUDE.md` | PHP-specific gotchas, plus the ParaTest and 100%-coverage quality-gate convention. It also sets the dead-code gate: `shipmonk/dead-code-detector` inside PHPStan, with a baseline. Also the shared `matthewbaggett/php*` base image's prod-tuned opcache footgun, confirmed independently in all three source repos. |
@@ -505,7 +506,12 @@ update](#install-and-update).
 
 **A fault blocks the commit.** `hooks/vcs-guard.sh` runs `check-wiring.sh --ci` before each
 `git commit` and `git push`. It refuses the command and prints the fault when that check fails.
-A warning at session start is easy to read past. A refusal isn't. Set
+A warning at session start is easy to read past. A refusal isn't. The guard checks the tree
+that the command commits in, because CI checks that tree. It falls back to `CLAUDE_PROJECT_DIR`
+when that tree has no `check-wiring.sh`. The refusal names the directory it checked. A
+background worker in an isolated worktree can have a `CLAUDE_PROJECT_DIR` that names another
+checkout, so an install run in the wrong tree fixes nothing. See
+[Triage-Loop-Stalls.md](docs/Topics/Triage-Loop-Stalls.md#the-guard-checks-the-wrong-tree). Set
 `AGENT_STANDARDS_WIRING_GUARD` to `off` in the `env` block of `.claude/settings.json` to turn
 this off on purpose.
 
