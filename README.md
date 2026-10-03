@@ -156,6 +156,7 @@ the pipeline itself:
 | ShellCheck | `bin/*.sh`, `hooks/*.sh`, `scripts/*.sh`, `tools/**/*.sh` and `languages/**/*.sh` are clean shell | `ludeeus/action-shellcheck` |
 | VCS guard test table | Each row of `hooks/vcs-guard.test.sh` gets the verdict it expects | `hooks/vcs-guard.test.sh`, with Vale installed |
 | Installer | `bin/install.sh` installs, repeats without change, keeps the settings the project owns, and reports a stale copy and a moved pin | `bin/install.test.sh` |
+| Own install | This repo passes its own install check, so the committed `.claude/` matches the installer | `bin/install.sh --check` |
 | actionlint | The workflow file itself parses, per VCS.md's "lint the workflows" rule | `actionlint` (suppressions, if any: `.github/actionlint.yaml`) |
 | Skill/command frontmatter | Every `SKILL.md`/`commands/*.md` frontmatter block that exists is well-formed | `scripts/check-frontmatter.sh` |
 | SVG files are valid images | Each tracked SVG file is well-formed XML, with an `<svg>` root in the SVG namespace and a `viewBox`. The job runs the test table first | `bin/lint-svg.sh`, tested by `tools/svg/lint-svg.test.sh` |

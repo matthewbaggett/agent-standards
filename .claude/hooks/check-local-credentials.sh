@@ -1,0 +1,1 @@
+../../hooks/check-local-credentials.sh
