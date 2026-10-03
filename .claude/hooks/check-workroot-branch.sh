@@ -1,0 +1,1 @@
+../../hooks/check-workroot-branch.sh

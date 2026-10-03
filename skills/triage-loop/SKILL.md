@@ -2,7 +2,7 @@
 name: triage-loop
 description: Triage the tracker the way /issue-triage does. Then run the backlog as a ward. Measure how many beds (worktree stacks) this machine can carry, admit that many patients (issue groups) whose treatment can't touch the same files, and hand each to its own worker. Attended by default (one work chip per patient), or auto (background workers heartbeating onto the task list). A re-run tops the ward back up.
 argument-hint: "[n] [auto]  optional: cap the beds. `auto` admits to background workers instead of work chips"
-allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
+allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
 
 `/issue-triage` reads the tracker, orders it, starts the top group, and hands everything else
@@ -111,6 +111,9 @@ patients end up cross-contaminating the same files.
       `/triage-loop` is always attended. Never infer it from context.
 - [ ] **Note this session's own worktree (`pwd`) before admitting anyone.** Every admission
       card needs it as the handover address. A session can't learn its own id any other way.
+- [ ] **The wiring is clean before any admission.** Run the gate in Phase 4, [The wiring
+      gate](#the-wiring-gate-before-any-admission). If a check fails, admit nobody. Ask the user
+      to run the installer. A worker's commit would fail on the same fault.
 - [ ] **The nurse takes no commit permission.** `git commit`, `git push`, `git switch -c`,
       and opening a PR all belong to the worker treating the patient, never to the triage nurse.
 - [ ] **The nurse opens no claim or ledger row.** Each worker claims and times its own
@@ -393,6 +396,12 @@ missing.
 | A small, scoped fix pushed straight to an already-open PR's branch | Needs that branch's own worktree only if one already exists (a CI-wait bed, or a fetch-and-push without a full checkout), not a fresh admission |
 | Filing what Phase 1 finds, applying labels and milestones, answering `needs-scoping` | Tracker writes, not treatment |
 
+**The container daemon can be down.** Then `docker info` fails, and you can't measure the ward
+ceiling. Don't guess a figure. Write "not measured, the daemon is down" in the Ward row of the
+arithmetic table. Take the bed count from the other two ceilings, and cap it low. Admit only
+patients whose tests start no container, such as SQLite-only scoped tests. Tell each worker to
+run only those. Observed 2026-10-04: this worked.
+
 **Only genuinely new admissions (a fresh patient into a fresh worktree) wait on the bed count.**
 A ward round that hits zero beds and stops cold has confused "no new checkouts" with "nothing to
 do." Report the blocker plainly: name what's blocking it, and what would clear it (a permission
@@ -434,6 +443,10 @@ Three rules the greedy walk doesn't encode:
 - **Never admit a prerequisite and its dependant to separate beds.** If B needs A, either they're
   one patient (`/issue-triage` Phase 3's second test) or B waits for the next round. A patient
   nobody can verify until another bed's work lands is a patient the round will hand back.
+- **Size a prose chunk with the live linter, not the baseline file.** A baseline row goes stale
+  when an earlier commit cleans the text. Observed 2026-10-04: a baseline held 1,359 rows for a
+  directory that was already clean, so the chunk looked far too big. Run
+  `bin/lint-prose-quality.php --all` on the chunk's paths and count what it reports now.
 - **Fewer, cleaner admissions beat a full ward.** An empty bed costs nothing. A patient whose
   territory was a stretch costs a conflict, a wasted session, and a hand-back. If only two
   patients are genuinely in isolation on a ward measuring four beds, admit two and say why.
@@ -499,6 +512,39 @@ the ward's beds as `working`. See [Story-Boards.md](../../docs/Topics/Story-Boar
 | Attended mode: you show the card | No move yet. A card nobody selects leaves the board as it was. The next round's board bead moves the cards once the claim label is on |
 | Discharge | Closed issues go to Done. The rest go back by the stage rules. Take the bed out of `working` first |
 
+### The wiring gate: Before any admission
+
+**Admit nobody until the install is clean.** `hooks/vcs-guard.sh` refuses each `git commit` and
+`git push` while `check-wiring.sh --ci` finds a fault. It does this in every permission mode. A
+worker admitted over a stale install finishes its code and can't commit it. The warning at
+session start isn't a stop, and this gate is. Observed 2026-10-04: three workers ended idle
+for about an hour, with code staged and no commit. See
+[Triage-Loop-Stalls.md](../../docs/Topics/Triage-Loop-Stalls.md).
+
+Run these three checks before the first admission of every round. Skip a check only when the
+project has no `.claude/agent-standards/hooks/check-wiring.sh`, because the guard skips it too.
+
+| Check | Command | A failure means |
+|---|---|---|
+| The nurse's own checkout | `.claude/agent-standards/hooks/check-wiring.sh --ci` | The install here is out of date |
+| The main checkout, the first row of `git worktree list` | `cd <path>`, then the same command | A guard from before the fix reads `CLAUDE_PROJECT_DIR`, and that can name this checkout for a worker |
+| The pin on `origin/main`, and its stamp | `git fetch origin main`, then compare `git ls-tree origin/main .claude/agent-standards` with `git show origin/main:.claude/agent-standards.stamp` | The commit on `main` has a stale stamp. Each new worktree starts stale. An install in a working copy hides the fault, and CI fails the PR on it |
+
+Use `--ci`. It's the exact check the guard runs. The plain call always exits 0.
+
+**If a check fails, do this:**
+
+1. **Admit nobody.** Bead 4 reports **Waiting**, on the user. Walk beads 5 to 12 as usual.
+2. **Ask the user with a button question.** Lead with a one-line recap: the pin moved, the
+   stamp didn't, and workers can't commit. Name the exact command for each checkout that
+   fails: `cd <path> && .claude/agent-standards/bin/install.sh`. A failed third check needs a
+   commit instead: the user runs the installer on a `chore/` branch, and lands `.claude/` with
+   its stamp through a PR. Offer two buttons: one to check again, and one to hold the ward.
+3. **Don't run the installer.** The session-start warning forbids it for a bump the user didn't
+   ask for, and auto mode can refuse it as a self-modification. Don't ask a worker to run it
+   either. A request that your own permissions block, sent to a peer, is permission laundering.
+4. **Admit only after the check passes.** Run all three checks again first.
+
 ### The admission notes: Both modes
 
 Each set of notes carries these. A patient admitted without any of them arrives and re-derives it
@@ -562,6 +608,13 @@ at the user's expense:
   green-and-mergeable is `/babysit-ci`'s job.** Telling a flake from a regression, re-running one
   job, and re-checking for a fresh conflict are all that skill's job. Don't repeat ad-hoc prose
   per worker.
+- **A refused hook is a hand-back. Don't wait it out.** If a hook refuses a command (the commit
+  guard, the wiring check, or any other `PreToolUse` refusal), quote the exact message and the
+  directory it names. Then stop, and report. Don't bypass the hook with `--no-verify` or
+  `AGENT_STANDARDS_WIRING_GUARD=off`. Don't end the turn to wait for a fix. A finished subagent
+  doesn't wake by itself. Only a `SendMessage` from the nurse resumes it, with its context. A
+  precise hand-back lets the nurse fix the cause and resume the worker. Staged work stays in
+  the worktree.
 - **How to report.** This is the one part the two modes write differently: the attended list or
   the auto list below.
 
@@ -625,7 +678,26 @@ whose patient this pass has just watched land, or whose territory something else
 
 Spawn one `Agent` per admitted patient. Use **`isolation: "worktree"`** so each worker gets its
 own checkout and two of them can't edit the same tree, and `run_in_background: true` so the
-nurse keeps the floor. Workers start treating immediately. There's no selection step, so write
+nurse keeps the floor.
+
+**Admit one worker at a time. Don't put several `Agent` calls in one block.** Each isolation
+worktree runs `git worktree add`, and that writes `.git/config`. Observed 2026-10-04: three
+calls in one block made one admission fail with `could not lock config file .git/config: File
+exists`. If one admission fails with that error, retry it once. The obs row for the failed
+admission stays, so reuse it. Don't create a second row.
+
+**If the desktop app's edit guard blocks the worker, give it a checkout in the scratchpad
+instead.** Observed 2026-10-02: the app refuses every `Write` and `Edit` in an `agent-*` worktree
+under `.claude/worktrees`, and says the file belongs to a different worktree. Probes showed two routes that
+the guard lets through. Spawn the `Agent` with no `isolation`, and tell it to make its own copy first:
+
+| Route | Command | Notes |
+|---|---|---|
+| Worktree outside `.claude/worktrees` (**preferred**) | `git worktree add -b <branch> <scratchpad>/<name> origin/main` | Shares `.git`, so it's fast and small. `git worktree list` still sees it. Parallel `git worktree add` calls can fail on `.git/config` lock. Retry once |
+| Local clone | `git clone --local --no-checkout . <scratchpad>/<name>`, then point `origin` at the Forgejo address and `git checkout -b <branch> origin/main` | About 3 seconds and 450MB. No shared lock. Use it when the worktree route races |
+
+Neither route runs `scripts/worktree/create.sh`, so tell the worker to do any submodule or env
+setup it needs. Reap the scratchpad copy on discharge. `/ward-cleanup` doesn't look there. Workers start treating immediately. There's no selection step, so write
 the obs chart row *before* the worker exists, never after.
 
 Per patient, in this order:
@@ -637,6 +709,9 @@ Per patient, in this order:
    admission notes plus the reporting rules below, with `isolation: "worktree"`.
 3. **`TaskUpdate`.** Set `status: "in_progress"`, and `owner` to the agent's name from the spawn
    result. The owner is what ties a heartbeat to a row when four of them arrive at once.
+
+The bed's row has child rows. See *Step rows under a bed*, in the obs chart section. Create them
+in step 1, in the same burst as the bed's row.
 
 The notes tell a background worker to report differently, because it has no session tools.
 `set_session_title`, `send_message`, and `archive_session` all belong to the desktop app, and a
@@ -658,8 +733,10 @@ subagent has none of them. It gets `SendMessage` instead:
   it.
 - **Hand over in the final result.** A background worker's return value *is* its handover: the
   outcome, the PR index, the indexes it closes, and anything it couldn't finish. There's no
-  separate message to send, and no session to archive. A worker that finishes exits for good, and
-  the harness cleans up its isolation worktree if it left the tree unchanged.
+  separate message to send, and no session to archive. A worker that finishes ends its turn. It
+  isn't gone: a `SendMessage` to its name resumes it with its context (see
+  [`ROUND.md`](ROUND.md#a-stuck-worker)). The harness cleans up its isolation worktree if it left
+  the tree unchanged.
 - **Ask nobody.** A background worker has no user in front of it. A decision it can't make alone
   is a hand-back with the question stated, not a stall. The nurse puts it in the next consult
   chip (Phase 1, *The consult chip*).
@@ -734,6 +811,8 @@ round, also when no bed is free and nobody is admissible. Each box is one bead o
 - [ ] If the same job, or the same runner, fails unrelated PRs, stop the re-runs on them. File
       one issue, or update the open one. Hold the re-runs only when every re-run fails the same
       way (bead 6).
+- [ ] Compare the title of every child session with its branch and PR. Fix each stale title
+      (bead 2).
 - [ ] Hand each conflicted or diff-red PR with no live claim to a standing PR-queue bed. If
       there's none, admit it before any new issue (bead 7).
 - [ ] Cancel each job stuck for more than 10 minutes in the checkout step, or in the "Merge the
@@ -789,6 +868,13 @@ round, also when no bed is free and nobody is admissible. Each box is one bead o
 glance.** The ward board is the tracker's state. The obs chart is the workers' state. In auto
 mode, the second one moves minute to minute.
 
+**Without a task tool, say so, and carry on.** A newer model has no task tool unless the project
+turns one on (see [TaskList.md](../../docs/Topics/TaskList.md)). Observed 2026-10-04: the nurse
+couldn't keep the chart. Then keep one line for each bed in the round's report:
+its branch, its last heartbeat, and its state from `ListAgents`. If the project pinned
+`TodoWrite`, keep one row for each bed there. Every other rule below still holds. Don't invent
+a heartbeat.
+
 **When a heartbeat arrives, record it immediately, in the same turn.** Run `TaskGet` on the
 bed's task first (its state may have moved since you wrote it), then `TaskUpdate` it:
 
@@ -797,6 +883,58 @@ bed's task first (its state may have moved since you wrote it), then `TaskUpdate
 | `activeForm` | The heartbeat's `summary`, verbatim. It's already five words in the right tense. Don't rewrite it, or the chart stops matching what the worker said. |
 | `status` | `in_progress` while it works. `completed` only when the worker returns and its PR is actually open. |
 | `metadata` | What the body carried and the summary couldn't: `{pr: <index>, closes: [...], branch: "…"}` |
+
+#### Step rows under a bed
+
+The task list is flat, and it sorts by id. A subject that starts with a tree prefix shows a bed
+as a parent with indented steps. Proved 2026-10-04 in `TaskList` output:
+
+```text
+#5 [in_progress] Fix the login redirect (nurse) [blocked by #7, #8]
+#6 [completed]    ├─ Cut the branch and write the fix (worker-a)
+#7 [in_progress]    ├─ Run the quality gate (worker-a)
+#8 [pending]    └─ Open the PR and watch CI (worker-a) [blocked by #7]
+```
+
+Three rules keep the order and stop two writers from colliding:
+
+- **The nurse creates every row, and creates them one at a time.** Make the bed's row, then its
+  step rows in order, before the `Agent` call. Don't batch `TaskCreate` calls in parallel, and
+  don't create two beds' rows at once. The id sets the order, and a row can't move later. A
+  worker that adds a row lands it at the bottom of the whole list, away from its bed.
+- **Use a fixed set of steps, and prefix each subject.** Start the subject with three
+  spaces, then `├─` and one more space. Use `└─` for the last step. The steps are: `Cut the branch and write the fix`,
+  `Run the quality gate`, `Open the PR and watch CI`, `Make the PR mergeable`. A worker with an
+  extra step shows it in the `activeForm` of the current row. It doesn't add a row.
+- **Each row has one writer.** The nurse writes the bed's row only. Set `owner` on each step to
+  the worker's name, and `addBlockedBy` to the step before it. The worker writes its own step
+  rows only: `status` and `activeForm`. It never edits a subject, an owner, or the bed's row.
+  Each row is its own file under `~/.claude/tasks/<session>/`, so two writers on two rows can't
+  overwrite each other. Run `TaskGet` before each `TaskUpdate`, as the tool asks.
+
+Set `metadata: {parent: "<bed row id>"}` on each step. `TaskList` doesn't show it, but a script
+can read it. A finished step leaves its dependants' `blockedBy` list on its own.
+
+The nurse sets the bed's row to `completed` when the worker returns and the PR is open. That
+rule is the same as for a bed with no step rows.
+
+#### Check the chart every round
+
+Nobody else reads the rows for errors, so the nurse does. Run `TaskList` in bead 2 of each
+round (see [`ROUND.md`](ROUND.md)), and look for each fault in this table. Report each fault
+in the round's report. Fix a fault yourself only when the fix is on the bed's row.
+
+| Fault | Fix |
+|---|---|
+| A step row has no bed row before it, or a bed row has no step rows | Say so. Don't create rows in the middle of the list. Create the bed's rows again, in order, and delete the broken ones with `status: "deleted"` |
+| A step is `in_progress` or `completed` while an earlier step of the same bed is `pending` | A worker skipped a step, or wrote the wrong row. Ask the worker with `SendMessage`. Don't correct the row for it |
+| A bed row is `in_progress`, its worker has gone, and `ListAgents` shows no live agent | Write what went wrong in the `activeForm`. Leave the row `in_progress`, as the rule below says. The next round picks it up |
+| A bed row is `completed`, but its PR isn't open | Set it back to `in_progress` |
+| A step has `owner` unset, or an owner that isn't the bed's worker | Set `owner` to the worker's name |
+| A row sits at the bottom of the list with a prefix but no bed | A worker created it. Set it to `deleted`, and tell the worker to use the current step's `activeForm` instead |
+| Two rows for one bed's step | Keep the lower id. Delete the other with `status: "deleted"` |
+
+A round with no fault reports `Chart: clean`.
 
 Three rules keep the chart honest:
 
@@ -833,7 +971,7 @@ each one can make a waiting patient fit for admission.
 | The harness's "background task has ended" notification | The bed's session closed, whether it managed to hand over first or not | Treat it exactly like a handover. It's one, even with no text attached. |
 | A handover that says **ready to archive** | That session has nothing left to do *or to say*. It passed all four tests in Phase 4. | The bed is free now, not once the PR merges. Run the steps below, and see *Archiving a finished session*. |
 | A background worker's **heartbeat** (`SendMessage`) | That bed's state changed. It isn't finished. | Record it on the obs chart and carry on. See *The obs chart*. **Don't run the steps below.** No bed has freed up, and a re-count per heartbeat makes a ward round every thirty seconds. |
-| A background worker's **final result** | The bed's work has ended: landed, blocked, or handed back | Close its obs row (`completed` only if the PR is open), then run the steps below |
+| A background worker's **final result** | The bed's work has ended: landed, blocked, or handed back | Close its obs row (`completed` only if the PR is open), then run the steps below. If it says it's blocked, or that it waits for a message, it's a **stuck worker**. Do [`ROUND.md`, *A stuck worker*](ROUND.md#a-stuck-worker) first |
 | A **consult's report** (`Consult done. Updated issues: …`) | The user answered questions, and the named issues changed. No bed freed. The answers can make a waiting patient fit for admission. | Re-read each named issue. Re-run Phase 1's grouping for those issues only, and trust every other chart. Then run the steps below. Offer a new consult only for the questions under *Still open*. |
 | A **new-issue message** from `/file-an-issue` | Somebody filed an issue, maybe in this repo | Check the repo first. See *A new-issue message*. Run the steps below only if the repo is this ward's |
 
@@ -890,8 +1028,8 @@ its beads 1 to 7. The round ends only when a full walk finds nothing to do:
 
     **Act on each conflict with no live claim, in the same round. Checking it isn't enough.**
     This is [`ROUND.md`](ROUND.md) bead 7. Hand the PR to a standing PR-queue bed if one exists.
-    If not, admit it as a patient with `/resolve-pr-conflicts`. It takes the next free bed
-    before any new issue. With no bed free, put it first in the waiting room, and name it in the
+    If not, in auto mode run `/pr-patrol once` (bead 7 has the full table). It takes the
+    workers before any new issue. With no bed free, put it first in the waiting room, and name it in the
     report.
 3b. **Re-check every open PR's real CI state each round, not just the admitted patients'.** Never
     trust `tea pulls list --fields ci` alone. That table has known gaps (a job's row can go
@@ -1050,6 +1188,9 @@ the full list of rules that keep the loop on its plan and running.
 | Unstick a PR a patient's treatment conflicted with | `/resolve-pr-conflicts <index>` |
 | Run the ward round on a timer | `/loop 30m /triage-loop` |
 | Walk one round, bead by bead | [`ROUND.md`](ROUND.md) |
+| Check the install before an admission | `.claude/agent-standards/hooks/check-wiring.sh --ci`, in the nurse's checkout and the main checkout. See *The wiring gate* |
+| Read a worker that returned blocked | `ListAgents`, then `git status` and `git log` in its worktree, then its last message. Resume it with `SendMessage`. See [`ROUND.md`](ROUND.md#a-stuck-worker) |
+| Why a round stalled, and what stops it | [Triage-Loop-Stalls.md](../../docs/Topics/Triage-Loop-Stalls.md) |
 | Name the runner that ran a failed job | `tea api "/repos/{owner}/{repo}/actions/jobs/<job-id>/logs" \| head -1`, then match the `uuid` in `tea api /admin/actions/runners` |
 | Get the handover address | `pwd`. A session can't learn its own id. `get_session` and `set_session_title` both refuse `"self"`, and `$CLAUDE_CODE_SESSION_ID` is the *transcript* id, a different namespace. |
 | Title a bed (**the nurse does this, not the bed**) | `mcp__ccd_session_mgmt__set_session_title` by id. It refuses `"self"`, so a worker can't title itself. |

@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# Test for bin/install.sh and for the drift report in hooks/check-wiring.sh. Run it from
+# anywhere:  bin/install.test.sh
+#
+# Each case builds a scratch consuming project. Its .claude/agent-standards is a copy of this
+# working tree, put under its own git history, so the stamp has a commit to record. Needs jq,
+# git, and tar. It never touches the real repo.
+# Each `expect` reads the $? of the test line just before it, on purpose.
+# shellcheck disable=SC2319
+set -uo pipefail
+
+for tool in jq git tar; do
+    command -v "$tool" >/dev/null 2>&1 || { echo "install.test: $tool is not installed" >&2; exit 2; }
+done
+
+REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+GIT=(git -c user.name=test -c user.email=test@example.invalid)
+pass=0 fail=0
+
+ok() { pass=$((pass + 1)); }
+bad() { fail=$((fail + 1)); echo "FAIL $1"; }
+expect() {  # description, condition exit status
+    if [ "$2" -eq 0 ]; then ok; else bad "$1"; fi
+}
+
+# A consuming project: the submodule copy, its own history, and the two CLAUDE.md facts.
+new_project() {
+    local p="$TMP/$1"
+    mkdir -p "$p/.claude/agent-standards"
+    git -C "$REPO" ls-files -co --exclude-standard -z | tar -C "$REPO" --null -T - -cf - | tar -C "$p/.claude/agent-standards" -xf -
+    "${GIT[@]}" -C "$p/.claude/agent-standards" init -q -b main
+    "${GIT[@]}" -C "$p/.claude/agent-standards" add -A
+    "${GIT[@]}" -C "$p/.claude/agent-standards" commit -q -m "Copy the standards"
+    printf '[submodule ".claude/agent-standards"]\n\tpath = .claude/agent-standards\n' >"$p/.gitmodules"
+    printf '@.claude/agent-standards/CLAUDE.md\n\n## Quality gate\n\n| Check | Command |\n|---|---|\n| test | make test |\n' >"$p/CLAUDE.md"
+    printf '%s' "$p"
+}
+install() { bash "$1/.claude/agent-standards/bin/install.sh" "${@:2}" "$1"; }
+check() { bash "$1/.claude/agent-standards/bin/install.sh" --check "$1"; }
+wiring() { CLAUDE_PROJECT_DIR="$1" bash "$1/.claude/agent-standards/hooks/check-wiring.sh" "${@:2}"; }
+
+# --- A fresh project fails the check, then a run installs everything ---------
+P=$(new_project fresh)
+out=$(check "$P"); rc=$?
+expect "fresh: --check exits 1" $((rc == 1 ? 0 : 1))
+printf '%s' "$out" | grep -q 'stamp is missing'; expect "fresh: the report names the stamp" $?
+printf '%s' "$out" | grep -q 'vcs-guard.sh is missing'; expect "fresh: the report names a missing symlink" $?
+[ ! -e "$P/.claude/settings.json" ]; expect "fresh: --check writes nothing" $?
+
+install "$P" >/dev/null; rc=$?
+expect "install exits 0" "$rc"
+for h in vcs-guard.sh check-local-credentials.sh check-workroot-branch.sh; do
+    [ -e "$P/.claude/hooks/$h" ] && [ -L "$P/.claude/hooks/$h" ]; expect "install links $h" $?
+done
+cmp -s "$P/.claude/check-wiring.sh" "$REPO/hooks/check-wiring.sh"; expect "install copies check-wiring.sh" $?
+[ -x "$P/.claude/check-wiring.sh" ]; expect "the copy is executable" $?
+jq -e '.permissions.deny | index("Bash(gh *)")' "$P/.claude/settings.json" >/dev/null; expect "settings: deny list merged" $?
+jq -e '.hooks.PreToolUse[0].hooks[0].command | test("vcs-guard")' "$P/.claude/settings.json" >/dev/null; expect "settings: vcs-guard registered" $?
+jq -e '[.hooks.SessionStart[].hooks[].command] | any(test("check-wiring"))' "$P/.claude/settings.json" >/dev/null; expect "settings: check-wiring registered" $?
+[ "$(tr -d '[:space:]' <"$P/.claude/agent-standards.stamp")" = "$(git -C "$P/.claude/agent-standards" rev-parse HEAD)" ]; expect "the stamp holds the submodule commit" $?
+
+check "$P" >/dev/null; expect "installed: --check exits 0" $?
+before=$(cat "$P/.claude/settings.json")
+out=$(install "$P"); rc=$?
+expect "second install exits 0" "$rc"
+printf '%s' "$out" | grep -q 'already up to date'; expect "second install reports no change" $?
+[ "$before" = "$(cat "$P/.claude/settings.json")" ]; expect "second install leaves settings.json alone" $?
+wiring "$P" --ci 2>/dev/null; expect "installed: check-wiring --ci exits 0" $?
+[ -z "$(wiring "$P")" ]; expect "installed: check-wiring is silent" $?
+
+# --- Keys the project owns survive the merge ---------------------------------
+P=$(new_project owned)
+mkdir -p "$P/.claude"
+cat >"$P/.claude/settings.json" <<'EOF'
+{"permissions":{"deny":["Bash(tofu destroy*)","Bash(gh *)"],"allow":["Bash(ls)"]},"model":"opus","hooks":{"Stop":[{"hooks":[{"type":"command","command":"x"}]}]}}
+EOF
+install "$P" >/dev/null
+jq -e '.model == "opus" and .permissions.allow == ["Bash(ls)"] and (.hooks.Stop | length == 1)' "$P/.claude/settings.json" >/dev/null; expect "owned: unrelated keys survive" $?
+jq -e '.permissions.deny == ["Bash(tofu destroy*)","Bash(gh *)","Bash(git push --force*)","Bash(git push -f*)","Bash(git push --no-verify*)","Bash(git commit --no-verify*)"]' "$P/.claude/settings.json" >/dev/null; expect "owned: deny list keeps order and adds no duplicate" $?
+
+# --- A stale copy of check-wiring.sh -----------------------------------------
+P=$(new_project stale)
+install "$P" >/dev/null
+printf '\n# old\n' >>"$P/.claude/check-wiring.sh"
+out=$(check "$P"); rc=$?
+expect "stale copy: --check exits 1" $((rc == 1 ? 0 : 1))
+printf '%s' "$out" | grep -q 'stale copy'; expect "stale copy: the report says so" $?
+install "$P" >/dev/null
+check "$P" >/dev/null; expect "stale copy: install repairs it" $?
+
+# --- A real file where a symlink belongs is never overwritten ----------------
+P=$(new_project conflict)
+mkdir -p "$P/.claude/hooks"
+printf '#!/bin/sh\necho mine\n' >"$P/.claude/hooks/vcs-guard.sh"
+out=$(install "$P"); rc=$?
+expect "conflict: install exits 1" $((rc == 1 ? 0 : 1))
+grep -q 'echo mine' "$P/.claude/hooks/vcs-guard.sh"; expect "conflict: the file is untouched" $?
+[ ! -e "$P/.claude/agent-standards.stamp" ]; expect "conflict: no stamp is written" $?
+printf '%s' "$out" | grep -q 'not a symlink'; expect "conflict: the report names it" $?
+
+# --- A submodule bump shows up, with the changed files ------------------------
+P=$(new_project bump)
+install "$P" >/dev/null
+mkdir -p "$P/.claude/agent-standards/skills/brand-new"
+printf -- '---\nname: brand-new\n---\n' >"$P/.claude/agent-standards/skills/brand-new/SKILL.md"
+"${GIT[@]}" -C "$P/.claude/agent-standards" add -A
+"${GIT[@]}" -C "$P/.claude/agent-standards" commit -q -m "Add a skill"
+out=$(check "$P"); rc=$?
+expect "bump: --check exits 1" $((rc == 1 ? 0 : 1))
+printf '%s' "$out" | grep -q 'moved from'; expect "bump: the report says the pin moved" $?
+printf '%s' "$out" | grep -Eq 'A[[:space:]]+skills/brand-new/SKILL.md'; expect "bump: the report lists the new file" $?
+session=$(wiring "$P"); rc=$?
+expect "bump: check-wiring exits 0 in session mode" "$rc"
+printf '%s' "$session" | grep -q 'WARNING: this project'; expect "bump: session mode warns" $?
+printf '%s' "$session" | grep -q 'brand-new/SKILL.md'; expect "bump: the warning carries the file list" $?
+wiring "$P" --ci 2>/dev/null; rc=$?
+expect "bump: check-wiring --ci exits 1" $((rc == 1 ? 0 : 1))
+install "$P" >/dev/null
+check "$P" >/dev/null; expect "bump: install clears it" $?
+
+# --- A project outside the convention is refused -----------------------------
+mkdir -p "$TMP/other"
+bash "$REPO/bin/install.sh" "$TMP/other" >/dev/null 2>&1; rc=$?
+expect "outside: install exits 2" $((rc == 2 ? 0 : 1))
+
+# --- This repo installs itself, with no submodule ----------------------------
+S="$TMP/self"
+mkdir -p "$S"
+git -C "$REPO" ls-files -co --exclude-standard -z | tar -C "$REPO" --null -T - -cf - | tar -C "$S" -xf -
+rm -rf "$S/.claude"
+bash "$S/bin/install.sh" "$S" >/dev/null; rc=$?
+expect "self: install exits 0" "$rc"
+bash "$S/bin/install.sh" --check "$S" >/dev/null; expect "self: --check passes after install" $?
+[ "$(readlink "$S/.claude/hooks/vcs-guard.sh")" = "../../hooks/vcs-guard.sh" ]; expect "self: hook links into the root" $?
+[ ! -e "$S/.claude/agent-standards.stamp" ]; expect "self: no stamp is written" $?
+CLAUDE_PROJECT_DIR="$S" bash "$S/hooks/check-wiring.sh" --ci 2>/dev/null; expect "self: check-wiring --ci passes" $?
+rm "$S/.claude/hooks/vcs-guard.sh"
+CLAUDE_PROJECT_DIR="$S" bash "$S/hooks/check-wiring.sh" --ci 2>/dev/null; rc=$?
+expect "self: check-wiring --ci sees a dangling or missing link" $((rc == 1 ? 0 : 1))
+
+printf '%d passed, %d failed\n' "$pass" "$fail"
+[ "$fail" -eq 0 ]

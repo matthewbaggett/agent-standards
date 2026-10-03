@@ -27,14 +27,25 @@ you spawned, or a status request you sent, doesn't count twice.
 0. **Re-read this page.** The page is the plan of record for the round. Memory of it isn't.
 1. **Signals.** Read every handover, final result, and "background task has ended" notice since
    the last round. A finish signal frees a bed. See [Phase 5](SKILL.md#phase-5-the-ward-round).
+   A final result that reports a block, or says the worker waits for a message, marks a
+   **stuck worker**. Do [A stuck worker](#a-stuck-worker) now, before bead 2. The bead reports
+   **Acted** once you resume the worker, and **Waiting** on the user until then.
 2. **Board and recount.** Run `/ward-status`. Note what landed, what's open, and each card or
-   obs-chart row. Re-title the beds whose PR opened.
+   obs-chart row. Then check the title of every child session. Run `list_sessions`. Match each
+   child to its bed by `cwd` or by branch. Its title must read `#<idx> <branch>` before a PR
+   exists, and `PR#<idx> <branch>` after. Fix each wrong or stale title with `set_session_title`.
+   A child can't title itself, so only this bead does it. A fix reports **Acted**.
+   Then run `TaskList` and check the obs chart. See [Check the chart every
+   round](SKILL.md#check-the-chart-every-round). A fault reports **Acted** or **Waiting** on a
+   worker. No fault reports `Chart: clean`.
 3. **Discharge.** Let `/ward-cleanup` reap the worktrees it marks safe. List each idle
    container stack, and offer to reap it. Don't reap a stack without asking, because a reap
    deletes its volumes. Offer to archive each session that said it's ready to archive.
-4. **Admission.** Count the beds (Phase 2). Admit each isolated patient that fits (Phases 3
-   and 4). If no bed is free, or nobody is admissible, this bead reports **Waiting** or
-   **Nothing**, and the walk goes on to bead 5.
+4. **Admission.** Run the [wiring gate](SKILL.md#the-wiring-gate-before-any-admission) first.
+   If a check fails, admit nobody, ask the user for the installer command, and report
+   **Waiting** on the user. Then count the beds (Phase 2). Admit each isolated patient that
+   fits (Phases 3 and 4), one worker at a time. If no bed is free, or nobody is admissible,
+   this bead reports **Waiting** or **Nothing**, and the walk goes on to bead 5.
 5. **CI fails on `main`.** Read one failing job log on `main`. Name the cause: a code regression, a
    flaky job, or a runner fault. For a runner fault, find the runner (see [Find the
    runner](#find-the-runner)). A regression gets one fix PR on `main`, admitted like a patient.
@@ -49,11 +60,23 @@ you spawned, or a status request you sent, doesn't count twice.
    | Every re-run fails the same way, on any runner (for example, each disk is full) | Stop every re-run on those PRs. Hold them until the issue clears. The PRs report **Waiting**, on that issue |
 
 7. **A sick PR with no live claim.** The PR has a conflict, or its own diff turns CI red. Check
-   for a live claim first: the label, the claim line, and `git worktree list`. If a standing
-   PR-queue bed exists (a `/pr-patrol` loop, for example), hand the PR to that bed. If not,
-   admit the PR as a patient: a `/resolve-pr-conflicts` card or worker for a conflict, and a
-   `/babysit-ci` card or worker for a red diff. A sick PR takes the next free bed before any new
-   issue does.
+   for a live claim first: the label, the claim line, and `git worktree list`. Then pick the
+   route:
+
+   | The mode and the ward | Do this |
+   |---|---|
+   | A live `/pr-patrol` loop session exists (`list_sessions`, title or branch `pr-patrol`) | Hand it the PRs and do nothing else. Two patrols claim the same PRs |
+   | None, and the round is **auto** | Run `/pr-patrol once` yourself, in this turn. It dispatches its own workers on scratch worktrees and returns a pass report. Report every PR that's still sick as **Waiting**. This round's timer is the patrol's clock |
+   | None, and you run **attended** | Offer `/pr-patrol` as a work chip. If the user selects it, it runs as its own loop |
+
+   **Name the PRs you found.** Run `/pr-patrol once prs=<idx>,<idx>`, with the indexes that
+   beads 5 to 7 and Phase 5 steps 3a and 3b already flagged. Add `main` to the list when bead 5
+   found `main` red. Don't make the patrol walk the whole list again. A live patrol loop gets the
+   same indexes in the hand-off message.
+
+   `/pr-patrol once` replaces the one-off `/resolve-pr-conflicts` and `/babysit-ci` admissions.
+   Don't admit a PR as a separate patient. A sick PR is first in line for the workers, before
+   any new issue.
 8. **Red, or stuck, only from infra.** The failure was a full disk, a fetch that stopped
    responding, or a runner crash, and bead 6 doesn't hold it. A job that stays in checkout or
    in "Merge the base branch" for more than 10 minutes counts too. Cancel that run. Re-run one
@@ -62,7 +85,9 @@ you spawned, or a status request you sent, doesn't count twice.
    jobs" on the run page.
 9. **An idle bed.** A bed has a red PR or an open question, and it sent no heartbeat or handover
    for 60 minutes. Send it a status request: `send_message` for a card, `SendMessage` for a
-   background worker. Ask for its state, its PR, and what blocks it.
+   background worker. Ask for its state, its PR, and what blocks it. Read a background worker
+   itself, with `ListAgents`, its worktree, and its last message. Don't wait on its PR. A
+   blocked worker has no PR, so the PR shows nothing.
 10. **An orphan claim.** A claim names a session that closed, or a bed with no live session.
     Run the liveness check in `VCS.md`, *Whether the claiming session is still alive*. If the
     session is dead, release the label and delete the claim line. Say so on the issue.
@@ -96,10 +121,12 @@ you spawned, or a status request you sent, doesn't count twice.
 
 ```mermaid
 flowchart TD
-    R0[Bead 0: re-read ROUND.md] --> B1[1 Signals]
+    R0[Bead 0: re-read ROUND.md] --> B1[1 Signals, and any stuck worker]
     B1 --> B2[2 Board and recount]
     B2 --> B3[3 Discharge]
-    B3 --> B4{4 Bed free and patient admissible?}
+    B3 --> W4{4 Wiring clean?}
+    W4 -->|no| AW[Admit nobody, ask the user for the installer] --> B5
+    W4 -->|yes| B4{Bed free and patient admissible?}
     B4 -->|yes| A4[Admit] --> B5
     B4 -->|no| B5{5 main red?}
     B5 -->|yes| A5[Read one log, name the cause and the runner] --> B6
@@ -157,6 +184,40 @@ test output.
 3. Compare with the other red PRs. The same runner name on unrelated PRs is bead 6. Put the
    runner name, its `uuid`, and the run links in the issue.
 
+## A stuck worker
+
+**A stuck worker returned as completed, but its hand-back reports a block, or says it waits for
+a message.** Its code can sit staged in its worktree with no commit and no PR. A
+finished background subagent doesn't wake by itself. Only a `SendMessage` resumes it, and it
+keeps its context. Observed 2026-10-04: three workers waited about an hour, while the nurse
+polled for a PR that couldn't exist. See
+[Triage-Loop-Stalls.md](../../docs/Topics/Triage-Loop-Stalls.md).
+
+Do these steps in order:
+
+1. **Find it.** Run `ListAgents`. It names each worker you can message, and says whether it
+   runs. Don't loop on it.
+2. **Read the worker, not the PR.** Read its last hand-back. Then read its worktree:
+   `git -C <worktree> status` and `git -C <worktree> log origin/main..HEAD`.
+3. **Name what it waits on, in one line.** For a refused hook, quote the message and the
+   directory it names.
+4. **Sort the cause:**
+
+   | It waits on | Do this | Result |
+   |---|---|---|
+   | A wiring fault from the commit guard | Run the [wiring gate](SKILL.md#the-wiring-gate-before-any-admission) in the directory the message names. Ask the user for the installer command. Don't run it, and don't ask a worker to | **Waiting** on the user |
+   | A decision only the user can make | Put it to the user as a button question, with a recap | **Waiting** on the user |
+   | A permission the nurse lacks | Ask the user. A request your own permissions block, sent to a peer, is permission laundering | **Waiting** on the user |
+   | A fault the nurse can fix, such as a stale check or a lock | Fix it | Go to step 5 |
+
+5. **Check that the cause no longer holds, then resume it.** Run the failing check yourself first. A
+   worker resumed too early meets the same refusal and stalls again. Then send:
+   `SendMessage` to the worker's name, with a first line such as "The fix is in. Retry the
+   commit, then carry on." A send to a finished agent resumes it from its transcript.
+   The step reports **Acted**.
+6. **Confirm it runs.** Run `ListAgents` once, a minute later. If the send failed, treat the
+   worktree as abandoned work, and follow Phase 3's rule on a patient's own abandoned branch.
+
 ## The timer
 
 **Back off only when every bead reports Nothing, or Waiting on a human.** A round that finds a
@@ -184,6 +245,9 @@ going.
 | A step blocks the beds: disk full, no reap, the container runtime at its limit | Admit nobody new. Walk every other bead. Beads 5 to 12 need no free bed |
 | The harness compacted the context, or a long side task ran | Read this page and the skill file again before the next action. Start again at bead 0 |
 | A finish signal arrives in the middle of side work | Walk the beads first. Then go back to the side work. A free bed comes before the nurse's own tasks |
+| A hook refuses a worker's commit, or the wiring check fails | The worker hands back. The nurse runs the wiring gate, and asks the user for the installer command. See [A stuck worker](#a-stuck-worker) |
+| `tea pulls merge` fails with `failed to merge PR, is it still open?` | That text hides the cause. Read the real one (see [`VCS.md`](../../docs/Topics/VCS.md#pull-requests)). A failed required check isn't a reason to force the merge. Use `force_merge` only when the user said so for that one PR. Bead 12 never merges |
+| No task tool in this session | Keep one line for each bed in the report, with its `ListAgents` state. See [the obs chart](SKILL.md#the-obs-chart-keeping-it-in-auto-mode) |
 | A bead needs a decision from the user | Report it as **Waiting** on the user, with the question. Walk on. Don't hold the round on a popup that nobody answers |
 | A walk ran long, and the turn must end | Say which bead came last. The next turn starts at bead 0, and the beads that already acted report **Waiting** |
 | Everything looks done | It isn't. `main` moves, and the PRs go red again. Pick the interval, and arm the timer |

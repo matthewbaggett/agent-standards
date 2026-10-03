@@ -53,15 +53,17 @@ across **two or more repos**. A single project's quirk belongs in that project's
 | `scripts/*.sh` | Small, single-purpose checks this repo's own CI runs on itself. See [This repo's own build checks](#this-repos-own-build-checks-dogfooding) below. Each script is generic enough to copy into a consuming project's own pipeline. None are agent-standards-specific. |
 | `.github/workflows/ci.yml`, `.github/actionlint.yaml` | This repo's own `act`-reproducible CI, described below. This is a reference pipeline to copy and adapt. A consuming project doesn't import it directly the way it imports `CLAUDE.md` or `commands/`. |
 | `hooks/stop-recap.sh` | `Stop` hook: enforces the "Answering style" section. It blocks the first attempt to end a turn, with an instruction to give a clean, concise recap. Fully generic. Needs only `jq`. |
-| `hooks/check-wiring.sh` | `SessionStart` hook: checks that this submodule has content and that the project's symlinks into it resolve. An empty submodule breaks both without any error message. **Copy it into the project. Don't symlink it.** See [Session-start wiring check](#session-start-wiring-check-recommended). Fully generic. No dependencies. |
+| `bin/install.sh`, `bin/install.test.sh`, `templates/wiring.settings.json` | The installer for the recommended baseline. It links the three hooks, copies `check-wiring.sh`, merges the settings fragments, and writes a stamp of the submodule commit. `--check` lists each difference and changes nothing. The second file is its test. See [Install and update](#install-and-update). Needs `jq`. |
+| `hooks/check-wiring.sh` | `SessionStart` hook: checks that this submodule has content, that the project's symlinks into it resolve, and that `bin/install.sh --check` finds no difference. An empty submodule breaks the first two without any error message. **Copy it into the project. Don't symlink it.** `bin/install.sh` keeps the copy current. See [Session-start wiring check](#session-start-wiring-check-recommended). Fully generic. No dependencies. |
 | `hooks/check-workroot-branch.sh` | `SessionStart` hook: warns when the main checkout (not a worktree) has drifted off its default branch. Every `git worktree add` in the project forks from whatever that checkout currently has checked out. Symlink it. See [Session-start workroot-branch check](#session-start-workroot-branch-check-recommended). Fully generic. No dependencies. |
 | `tools/worktree-fleet/` | `WorktreeCreate`/`WorktreeRemove`/`SessionStart`/`SessionEnd` hooks. They create, tear down, and reap a per-task worktree's own dev stack and port claim. See [Worktree-Fleet.md](docs/Topics/Worktree-Fleet.md). A reference implementation from a PHP/Symfony + Docker Compose project, not a drop-in. Copy it, then work through its own "Before you adapt this" checklist. |
-| `git-hooks/` | Suggested, **opt-in**, advisory-only real git hooks. `pre-commit` checks for conflict markers, a branch-discipline reminder, and a large-file nudge. `pre-push` runs the prose lint on the exact range it's pushing, plus a branch-naming reminder. `pre-pr` prompts for a PR title and body and lints both with `bin/lint-prose.sh`. Git has no PR event, so a person or a skill runs `pre-pr` by hand. Nothing installs on its own. Run `git-hooks/install.sh` once to set `core.hooksPath`, after it checks nothing else already owns that config. See [Version-Control.md, *Suggested git hooks (opt-in)*](docs/Topics/VCS.md#suggested-git-hooks-opt-in). |
-| `hooks/vcs-guard.sh`, `hooks/vcs-guard.test.sh` | `PreToolUse` hook for `Bash`: refuses `gh`, a force-push, `--no-verify`, a commit on `main` or a nonconforming branch, an AI-attribution line, and ASD-STE100 faults in commit and `tea` text. Symlink it. The second file is its test table. See [Version control guard hook](#version-control-guard-hook-recommended). Needs `jq` and `perl`. |
+| `git-hooks/` | Advisory real git hooks. `pre-commit` checks for conflict markers, a branch-discipline reminder, and a large-file nudge. `pre-push` runs the prose lint, markdownlint, ShellCheck, and the attribution check on the exact range it's pushing, plus a branch-naming reminder. `pre-pr` prompts for a PR title and body and lints both with `bin/lint-prose.sh`. Git has no PR event, so a person or a session runs `pre-pr` by hand. Installing them is opt-in for the user: run `git-hooks/install.sh` once. A session never installs them, but it must run `pre-push` and `pre-pr` by hand. It does this with the hooks off, too. See [VCS.md, *Suggested git hooks*](docs/Topics/VCS.md#suggested-git-hooks-opt-in). |
+| `hooks/vcs-guard.sh`, `hooks/vcs-guard.test.sh` | `PreToolUse` hook for `Bash`: refuses `gh`, a force-push, `--no-verify`, a commit on `main` or a nonconforming branch, an AI-attribution line, and ASD-STE100 faults in commit and `tea` text. It also refuses a `git commit` or `git push` while `check-wiring.sh --ci` finds a fault. Symlink it. The second file is its test table. See [Version control guard hook](#version-control-guard-hook-recommended). Needs `jq` and `perl`. |
 | `hooks/check-local-credentials.sh` | `SessionStart` hook: warns when a worktree's `.claude/settings.local.json` holds a credential. It names the file and never prints the value. Symlink it. See [Session-start credential check](#session-start-credential-check-recommended). |
 | `templates/vcs-guard.settings.json` | The `permissions.deny` list and the hook registrations for the two hooks in the earlier rows. Merge it into a project's `.claude/settings.json`. |
 | `docs/Topics/Auto-Mode.md` | Where the auto mode classifier reads its rules, and a user `autoMode` template for `~/.claude/settings.json`. |
 | `docs/Topics/Story-Boards.md` | Project boards on a Forgejo host. A milestone is the wave (when). A board is the story (what). It gives the column rules, who moves cards, the web routes (Forgejo has no projects API), and the `docs/story-boards.md` file each project keeps. `skills/issue-triage/story-board-check.js` is its check. |
+| `docs/Topics/Triage-Loop-Stalls.md` | Ten stalls that a `/triage-loop auto` run hit on 2026-10-04. A stale install blocked every worker commit. A guard read the wrong tree. A nurse polled a PR instead of the worker. The page says what the sources prove, what only the run showed, and what the skill does now. |
 | `commands/dead-code.md` | `/dead-code`: a thin pointer to the `dead-code` skill, for the same reason as `/file-an-issue`. |
 | `skills/*/SKILL.md` | Eight skills: five Forgejo-tracker skills taken from `someones.computer`, plus `self-check`, `weekly-qc`, and `dead-code`. See [Skills](#skills) below for what each does and what it needs. `port-to-sw-agents` is the one exception. It stays here. See [Maintaining this repo](#maintaining-this-repo). |
 | `languages/php/CLAUDE.md` | PHP-specific gotchas, plus the ParaTest and 100%-coverage quality-gate convention. It also sets the dead-code gate: `shipmonk/dead-code-detector` inside PHPStan, with a baseline. Also the shared `matthewbaggett/php*` base image's prod-tuned opcache footgun, confirmed independently in all three source repos. |
@@ -151,8 +153,10 @@ the pipeline itself:
 |---|---|---|
 | ASD-STE100 (Vale) | Every in-scope doc, plus every source-code comment `.vale.ini` covers, on every PR and every push to `main`. No backlog exception | `.github/workflows/ci.yml` calls `lint-prose.yml` (`mode: full`) → `bin/lint-prose-quality.php --all --code` |
 | Markdown structure | Broken tables, missing fenced-code languages, bad link fragments | `markdownlint-cli2` (config: `.markdownlint-cli2.jsonc`) |
-| ShellCheck | `hooks/*.sh`, `scripts/*.sh`, `tools/**/*.sh` and `languages/**/*.sh` are clean shell | `ludeeus/action-shellcheck` |
+| ShellCheck | `bin/*.sh`, `hooks/*.sh`, `scripts/*.sh`, `tools/**/*.sh` and `languages/**/*.sh` are clean shell | `ludeeus/action-shellcheck` |
 | VCS guard test table | Each row of `hooks/vcs-guard.test.sh` gets the verdict it expects | `hooks/vcs-guard.test.sh`, with Vale installed |
+| Installer | `bin/install.sh` installs, repeats without change, keeps the settings the project owns, and reports a stale copy and a moved pin | `bin/install.test.sh` |
+| Own install | This repo passes its own install check, so the committed `.claude/` matches the installer | `bin/install.sh --check` |
 | actionlint | The workflow file itself parses, per VCS.md's "lint the workflows" rule | `actionlint` (suppressions, if any: `.github/actionlint.yaml`) |
 | Skill/command frontmatter | Every `SKILL.md`/`commands/*.md` frontmatter block that exists is well-formed | `scripts/check-frontmatter.sh` |
 | SVG files are valid images | Each tracked SVG file is well-formed XML, with an `<svg>` root in the SVG namespace and a `viewBox`. The job runs the test table first | `bin/lint-svg.sh`, tested by `tools/svg/lint-svg.test.sh` |
@@ -210,6 +214,15 @@ Add as a submodule, conventionally at `.claude/agent-standards`:
 ```bash
 git submodule add https://git.grey.ooo/Grey.ooo/agent-standards.git .claude/agent-standards
 ```
+
+Then run the installer. It does the baseline in one step and records what it matched. See
+[Install and update](#install-and-update):
+
+```bash
+.claude/agent-standards/bin/install.sh
+```
+
+The sections below explain each piece, and cover the optional ones the installer leaves out.
 
 > **Every clone and every worktree must initialise the submodule.** Run
 > `git submodule update --init --recursive`. If you don't, `.claude/agent-standards/` stays
@@ -459,15 +472,15 @@ wiring is good. It prints a warning and the fix when the wiring fails. It always
 
 **Copy this one. Don't symlink it.** Every other file here uses a symlink, but this script
 reports on the submodule being absent. A script inside the submodule doesn't exist in that
-state, so it can never run. Each project keeps its own copy:
+state, so it can never run. Each project keeps its own copy. `bin/install.sh` makes the copy,
+registers the hook, and copies the file again when the canonical one changes:
 
 ```bash
-cp .claude/agent-standards/hooks/check-wiring.sh .claude/check-wiring.sh
-chmod +x .claude/check-wiring.sh
+.claude/agent-standards/bin/install.sh
 ```
 
-Register it as a `SessionStart` hook. A `SessionStart` hook writes its stdout into the session
-as context, so the warning reaches Claude at the point it matters:
+A `SessionStart` hook writes its stdout into the session as context, so the warning reaches
+Claude at the point it matters. The installer registers this entry in `.claude/settings.json`:
 
 ```jsonc
 // .claude/settings.json
@@ -488,8 +501,20 @@ loads, so a line there is the backstop:
 > **First action in any session: run `.claude/check-wiring.sh`.** Silence means the wiring is
 > good. Output means the shared working agreement isn't loaded. Fix it before you start work.
 
-The script is a copy, so it can go stale. When you change
-`agent-standards/hooks/check-wiring.sh`, copy it to each consuming project again.
+The script also runs `bin/install.sh --check`. That finds a stale copy of itself, a missing
+symlink or settings entry, and a submodule bump with no install run since. See [Install and
+update](#install-and-update).
+
+**A fault blocks the commit.** `hooks/vcs-guard.sh` runs `check-wiring.sh --ci` before each
+`git commit` and `git push`. It refuses the command and prints the fault when that check fails.
+A warning at session start is easy to read past. A refusal isn't. The guard checks the tree
+that the command commits in, because CI checks that tree. It falls back to `CLAUDE_PROJECT_DIR`
+when that tree has no `check-wiring.sh`. The refusal names the directory it checked. A
+background worker in an isolated worktree can have a `CLAUDE_PROJECT_DIR` that names another
+checkout, so an install run in the wrong tree fixes nothing. See
+[Triage-Loop-Stalls.md](docs/Topics/Triage-Loop-Stalls.md#the-guard-checks-the-wrong-tree). Set
+`AGENT_STANDARDS_WIRING_GUARD` to `off` in the `env` block of `.claude/settings.json` to turn
+this off on purpose.
 
 **CI mode (recommended):** the `SessionStart` hook only runs when someone starts a Claude
 Code session. Wiring drift between sessions (an import line removed, the quality-gate table
@@ -570,7 +595,7 @@ messages in one repo. The docs lint in CI still runs every rule.
 The hook needs `jq` and `perl`. It fails open when `jq` or `vale` is absent. Run its test table
 with `hooks/vcs-guard.test.sh`.
 
-Symlink the hook. Then merge
+`bin/install.sh` does both of the next two steps. To do them by hand, symlink the hook. Then merge
 [`templates/vcs-guard.settings.json`](templates/vcs-guard.settings.json) into the project's
 `.claude/settings.json`. That file has no include mechanism, so merge each key by hand. The
 fragment holds three parts:
@@ -692,15 +717,41 @@ is `<workflow> / <job> (<event>)`. A renamed job drops out of the rule without a
 **Test each check before you rely on it.** Push a branch that breaks the rule on purpose, and
 watch the job fail. A job that passes on a bad input proves nothing.
 
-## Updating
+## Install and update
 
-Pull changes into a consuming project like any submodule bump:
+`bin/install.sh` is the one place that says what "installed" means. It manages the recommended
+baseline: the three hook symlinks, the copy of `check-wiring.sh`, the entries in
+`.claude/settings.json` from `templates/vcs-guard.settings.json` and
+`templates/wiring.settings.json`, and the stamp. The skills, the slash commands, the Vale lint,
+the task-list hook, and the language and framework layers stay manual. Each has its own section
+earlier in this file.
+
+| Command | Does |
+|---|---|
+| `.claude/agent-standards/bin/install.sh` | Makes the install match. Safe to run again. It leaves a file it doesn't own alone, keeps every settings key the project owns, and reports a real file where a symlink belongs |
+| `.claude/agent-standards/bin/install.sh --check` | Lists each difference, changes nothing, and exits 1 when it finds one |
+
+`.claude/agent-standards.stamp` holds the submodule commit that the last install matched.
+Commit it with the project.
+
+To update, bump the submodule, run the installer, and commit both:
 
 ```bash
 git -C .claude/agent-standards pull origin main
-git add .claude/agent-standards
+.claude/agent-standards/bin/install.sh
+git add .claude/agent-standards .claude
 git commit -m "Bump agent-standards"
 ```
+
+Three checks catch an update that skipped the installer. Each one reads `install.sh --check`.
+It names every file that changed between the stamp and the new pin, so a new skill or hook
+doesn't go unseen.
+
+| Where | What happens |
+|---|---|
+| Session start, through `check-wiring.sh` | A warning with the list of changed files. Claude tells the user before it starts work |
+| A `git commit` or `git push`, through `vcs-guard.sh` | A refusal, until the install matches |
+| CI, through `check-wiring.sh --ci` | A failed job |
 
 ## Scope
 

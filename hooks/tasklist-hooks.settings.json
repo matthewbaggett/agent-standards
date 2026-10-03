@@ -1,7 +1,7 @@
 {
   "env": {
     "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1",
-    "CLAUDE_CODE_ENABLE_TASKS": "0"
+    "CLAUDE_CODE_ENABLE_TASKS": "1"
   },
   "hooks": {
     "PreToolUse": [

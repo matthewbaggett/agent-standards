@@ -13,7 +13,7 @@ model and on two environment variables.
 
 | Tool | Shape | Runs when |
 |---|---|---|
-| `TodoWrite` | One call replaces the whole list. Each item has `content`, `activeForm`, and `status` | `CLAUDE_CODE_ENABLE_TASKS=0`, on a model with task tools |
+| `TodoWrite` | One call replaces the whole list. Each item has `content`, `activeForm`, and `status` | `CLAUDE_CODE_ENABLE_TASKS=0`, with task tools on |
 | `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` | Split across calls. `TaskUpdate` changes one task's status per call | The default set on a model with task tools, unless `CLAUDE_CODE_ENABLE_TASKS=0` |
 | Neither | Claude tracks multi-step work without a written list | The default on every other model |
 
@@ -27,31 +27,33 @@ Task tools run by default on a fixed set of models:
 A newer model, such as Sonnet 5, has no task-tracking tool by default. A project must turn one
 on.
 
-## Turn on the tool, and pin it to `TodoWrite`
+## Turn on the tool set
 
-Set these two keys in `.claude/settings.json`'s `env` block. Claude Code applies `env` to the
-session itself, not only to hooks and other subprocesses:
+Put these two keys in `.claude/settings.json`'s `env` block. Claude Code applies `env` to the
+session itself, not only to hooks and other subprocesses. Add the same two keys to
+`~/.claude/settings.json` so every project gets the tools:
 
 ```json
 {
   "env": {
     "CLAUDE_CODE_ENABLE_TODO_TOOLS": "1",
-    "CLAUDE_CODE_ENABLE_TASKS": "0"
+    "CLAUDE_CODE_ENABLE_TASKS": "1"
   }
 }
 ```
 
-- `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` turns the tool on for every model, including one where it
-  is off by default.
-- `CLAUDE_CODE_ENABLE_TASKS=0` narrows the tool set down to `TodoWrite`.
+- `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` turns task tracking on for every model, including one where
+  it's off by default. Without it, a session on a newer model, such as Sonnet 5, has no task
+  tool. This is why the tools exist in some sessions and not in others.
+- `CLAUDE_CODE_ENABLE_TASKS=1` selects the four-tool set (`TaskCreate`, `TaskGet`, `TaskList`,
+  `TaskUpdate`).
 
-**Why pin to `TodoWrite` instead of the four-tool set:** the hook below needs the whole list in
-one call, to check a rule like "at most one item `in_progress`." `TaskUpdate` carries only one
-task's new status per call. The same check can't run as a hook with no memory between calls.
-This is a real trade. It forces the older, simpler tool everywhere, even on a model that
-defaults to the newer one. Drop the `CLAUDE_CODE_ENABLE_TASKS` line when that trade costs more
-than it buys. The hook below then stops firing, because its matcher only ever sees a
-`TodoWrite` call. The convention falls back to encourage only.
+**Don't set `CLAUDE_CODE_ENABLE_TASKS=0`.** A project `env` value beats the user-level value. A
+pin to `0` takes the four-tool set away from that project. It's no longer in the fragment. If a
+project's `.claude/settings.json` still carries the pin, run the install script below to
+replace it. A `.claude/settings.local.json` entry also overrides it for one machine.
+
+The hook below only fires on a `TodoWrite` call. With the four-tool set on, it stays idle.
 
 ## Enforce: A `PreToolUse` hook
 

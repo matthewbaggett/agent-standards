@@ -1,0 +1,200 @@
+# Triage-loop stalls: What stopped a round, and the fix
+
+On 2026-10-04, a `/triage-loop 3 auto` run in the `someones.computer` project stalled. Three
+background workers finished their code and couldn't commit it. About an hour passed with
+three beds idle. The user asked for two things: write down this stopping and blocking
+behaviour, and make a solution.
+
+This page records ten stalls. For each one it says what the sources prove, what only the run
+showed, and what the [`triage-loop` skill](../../skills/triage-loop/SKILL.md) now does about it.
+
+**Two kinds of evidence appear here.** *Source* means a file in this repo shows it. *Observed*
+means the run showed it and no file here can prove it. The page marks each claim.
+
+## The chain
+
+Stalls 1 to 5 form one chain. Each link made the next one worse.
+
+```mermaid
+flowchart TD
+    A[A pin bump merges with no install run] --> B[The stamp lags the pin]
+    B --> C[SessionStart warns. The nurse tells the user and admits three workers]
+    C --> D[Each worker finishes, then the guard refuses git commit]
+    D --> E[The guard reads CLAUDE_PROJECT_DIR, not the worker's tree]
+    E --> F[An install in the worker's own tree fixes nothing]
+    F --> G[The nurse can't run the installer]
+    G --> H[The user runs it by hand, twice]
+    D --> I[Each worker ends its turn as completed]
+    I --> J[The nurse polls for a PR that can't exist]
+```
+
+## The ten stalls
+
+| # | Stall | Evidence | Fix | Kind of fix |
+|---|---|---|---|---|
+| 1 | The nurse read a stale-install warning and admitted anyway | Source, and observed | A wiring gate before admission | Skill text |
+| 2 | A refused commit left a worker idle, and a finished worker doesn't wake | Source, and observed | Hand-back rules in the notes, and a stuck-worker step | Skill text |
+| 3 | The guard checked a different tree than the worker's own | Source, and observed | The guard reads the commit's own tree and names it | **Enforcement** |
+| 4 | The nurse couldn't run the installer | Source, and observed | The gate gives the user the exact command | Skill text |
+| 5 | The nurse polled a PR instead of reading the worker | Observed | Read `ListAgents`, the worktree, and the hand-back | Skill text |
+| 6 | Three parallel admissions raced on `.git/config` | Observed | Admit one at a time, or retry once | Skill text |
+| 7 | `tea pulls merge` hid the real refusal | Source, and observed | Read the real reason. A force needs the user's word | Skill text, and `VCS.md` |
+| 8 | No task tool, so no obs chart | Source, and observed | Keep the beds in the report | Skill text |
+| 9 | The prose baseline overstated a chunk | Observed | Size a chunk with the live linter | Skill text |
+| 10 | The Docker daemon was down | Observed | Say so in the arithmetic. Use tests that need no container | Skill text |
+
+## The wiring gate (stalls 1 and 4)
+
+**Admit nobody until the wiring is clean.** A bed that starts work every commit will refuse is
+a wasted bed. The warning at session start told the nurse to tell the user. The nurse did, in
+its final report, and then went on. A warning that doesn't stop the next action is a note.
+
+The gate runs in bead 4, before each admission. It checks three facts:
+
+| Check | Command, run from the checkout | What a failure means |
+|---|---|---|
+| The nurse's own checkout | `.claude/agent-standards/hooks/check-wiring.sh --ci` | The install is out of date here |
+| The main checkout, the first row of `git worktree list` | The same command, run from there | `CLAUDE_PROJECT_DIR` can name it for a worker |
+| The pin on `origin/main`, and its stamp | `git ls-tree origin/main .claude/agent-standards`, then `git show origin/main:.claude/agent-standards.stamp` | Every new worktree starts stale |
+
+`--ci` is the same check the guard runs, so a pass here means the guard passes. The plain
+`check-wiring.sh` call always exits 0, so it can't gate anything.
+
+When a check fails, the nurse puts one button question to the user. It leads with a recap of
+the decision. It names the exact installer command for each checkout that needs it. The nurse
+can't run the installer, for the reasons in the next section.
+
+The third check matters most. The installer writes the stamp in the working copy. That clears
+the guard on that checkout. The committed stamp on `main` stays stale, so each new worktree
+starts stale, and CI fails the PR on the same check. A fix that lives only in a working copy
+hides the fault. The durable fix is one commit on `main` that carries the stamp, or a Renovate
+rule that runs the installer after a bump.
+
+## Why the nurse can't run the installer (stall 4)
+
+| Fact | Evidence |
+|---|---|
+| The session-start text tells the agent not to run the installer by itself for a bump that the user didn't ask for | Source: `hooks/check-wiring.sh` |
+| The auto mode classifier refused the nurse's `install.sh` run, with the reason "Self-Modification" | Observed |
+| The installer edits `.claude/settings.json` and links hooks, which is what the classifier guards | Source: `bin/install.sh` |
+| A session must not ask a peer to do what its own permissions block | Source: the `SendMessage` tool description calls it permission laundering |
+
+So the nurse must not hand the installer to a worker either. The user runs it. The user can
+also add an `autoMode.allow` entry to `~/.claude/settings.json` that permits the installer in
+the project's checkouts. That entry loosens a security guard. It's the user's choice, and the
+[Auto-Mode.md](Auto-Mode.md) template leaves it out on purpose.
+
+## The guard checks the wrong tree (stall 3)
+
+What the source shows:
+
+- `hooks/vcs-guard.sh` set `PROJECT=${CLAUDE_PROJECT_DIR:-$CWD}`, then ran
+  `$PROJECT/.claude/agent-standards/hooks/check-wiring.sh --ci`.
+- `check-wiring.sh` moves to `${CLAUDE_PROJECT_DIR:-<git toplevel>}`. It then calls
+  `bin/install.sh --check` on that directory.
+- The installer compares `.claude/agent-standards.stamp` in that directory with the commit of
+  the submodule in that directory.
+
+So the tree the guard read was the value of `CLAUDE_PROJECT_DIR`, or the hook's `cwd` when the
+variable was unset. Claude Code sets that variable for hook processes only. It isn't in the
+Bash tool's environment, so no probe from a session can read it.
+
+What the run showed: for a worker in an isolated worktree, the variable named a checkout that
+wasn't the worker's. First it named the nurse's worktree. Later it named the main checkout.
+The installer, run in the worker's own tree, changed nothing the guard read. The stamp had to
+be fresh in both the nurse's checkout and the main checkout.
+
+**The change.** The guard now checks the tree the command commits in: the `git -C` target, or
+the hook's `cwd`. CI checks that tree when the commit becomes a PR, so the guard now predicts
+CI. `CLAUDE_PROJECT_DIR` stays as the fallback, for a tree with no `check-wiring.sh`. The
+refusal names the directory it checked, and why it chose it. `hooks/vcs-guard.test.sh` has a
+row for each case.
+
+**The cost, stated plainly.** A stale stamp on `main` now stops every worker tree, not only the
+two checkouts a person fixed. That's correct, because the PR would fail CI. It makes the
+third gate check in the previous section essential.
+
+## A finished worker doesn't wake, but it can resume (stalls 2 and 5)
+
+Each worker finished its code, and the guard refused its commit. Each worker refused to
+bypass the guard, which was right. One worker said it was waiting for a message that the fix
+was on `main`. Each worker ended its turn as completed. Nothing wakes a finished background
+subagent. Only a `SendMessage` does.
+
+The skill said that a finished worker exits for good. That was wrong. The `SendMessage` tool
+description says a send to a finished agent resumes it from its transcript, so it keeps its
+context. The skill now says so.
+
+The nurse then waited by polling for the installer worker's PR. A blocked worker has no PR, so
+the poll reported nothing. The user had to tell the nurse to check the background worker, not
+the PR.
+
+The fix is in two parts:
+
+| Part | What it says |
+|---|---|
+| The admission notes | A refused hook is a hand-back. Quote the exact message and the directory it names. Stop, and report. Don't wait: a finished subagent won't wake on its own |
+| A stuck-worker step in bead 1 | Read the hand-back. Name what the worker waits on. Resolve it, or ask the user. Then resume the worker with `SendMessage` |
+
+To read a worker, use `ListAgents` for its state, `git status` and `git log` in its worktree,
+and its last message. Never read a blocked worker's progress from a PR.
+
+## Parallel admissions race (stall 6)
+
+Three `Agent` calls with `isolation: "worktree"` in one block made `scripts/worktree/create.sh`
+fail once with `could not lock config file .git/config: File exists`. That script belongs to
+the consuming project. Each call runs `git worktree add`, which writes `.git/config`. Two
+writers at once collide.
+
+The skill already warned about this for the scratchpad route. It now says it for every route:
+admit one worker at a time, or retry the failed admission once.
+
+## A merge the branch protection refused (stall 7)
+
+`tea pulls merge` printed only `failed to merge PR, is it still open?`. `VCS.md` blamed a
+closed PR for that message. That's one cause. A failed required check is another.
+
+Read the cause without merging:
+
+```bash
+tea api '/repos/{owner}/{repo}/pulls/<index>' | jq '{state, merged, mergeable}'
+tea api '/repos/{owner}/{repo}/branch_protections' | jq '.[] | {rule_name, status_check_contexts}'
+```
+
+The merge API itself gives the exact reason. In the run it said that not all required status
+checks were successful. But that call merges the PR when it can. Make it only when you mean to
+merge:
+
+```bash
+tea api -X POST '/repos/{owner}/{repo}/pulls/<index>/merge' -d '{"Do":"merge"}'
+```
+
+The override is `"force_merge": true` in that body. **It needs the user's explicit word for
+that one PR.** One yes covers one PR. It doesn't cover the next one. `VCS.md` and the
+[Auto-Mode.md](Auto-Mode.md) template both say merging needs the user.
+
+## Fallbacks (stalls 8, 9, and 10)
+
+| Stall | What happened | What the skill says now |
+|---|---|---|
+| 8 | The task tools weren't available, so the nurse couldn't keep the obs chart. [TaskList.md](TaskList.md) explains why: a newer model has no task tool by default | Keep one line for each bed in the report. Read `ListAgents` for the state. Use `TodoWrite` if the project turned it on |
+| 9 | The prose baseline held 1,359 rows for a directory that an earlier commit had already cleaned. The chunk looked far bigger than it was | Size a prose chunk with the live linter: `bin/lint-prose-quality.php --file` or `--all`. A baseline row can be stale |
+| 10 | The Docker daemon was down, so `docker info` failed | Write "not measured" in the Ward row. Cap the beds low. Use tests that start no container. This already worked in the run |
+
+The story-board bead keeps its rule: with no logged-in browser, it reports **Waiting** on a
+login.
+
+## What changes enforcement
+
+| Change | Type |
+|---|---|
+| `hooks/vcs-guard.sh` checks the commit's own tree, and names the directory in its refusal | Enforcement |
+| `hooks/vcs-guard.test.sh` has rows for the new behavior | Test |
+| The wiring gate, the stuck-worker step, the admission-note rules, and the fallbacks | Skill text. The nurse follows it. Nothing enforces it |
+| The merge note in `VCS.md` | Docs |
+
+## After this merges
+
+The `.claude/agent-standards` submodule in `someones.computer` needs a pin bump. Renovate
+normally opens it. After the bump, someone must run `.claude/agent-standards/bin/install.sh`
+and commit the stamp with the bump. That step is the one that was missing on 2026-10-04.
