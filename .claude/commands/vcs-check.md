@@ -1,0 +1,1 @@
+../../commands/vcs-check.md
