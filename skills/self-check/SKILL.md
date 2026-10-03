@@ -80,7 +80,24 @@ as in Step 5.
 Run `./bin/lint-svg.sh`. State the number of blocking faults and advisory notes. Every blocking
 fault is an image that a browser can't show.
 
-## Step 7: Report
+## Step 7: Check the pipeline checks, if adopted
+
+Read the [pipeline checklist](../../README.md#enforce-the-version-control-rules-in-the-pipeline-recommended).
+For each row, check three facts:
+
+- The script resolves as a symlink into `.claude/agent-standards/scripts/`, `tools/`, or
+  `hooks/`. A real file at that path is a failure, for the same reason as in Step 5.
+- A workflow in `.github/workflows/` runs it. Search for the script name.
+- The project's branch protection requires the job. List the rules with
+  `tea api '/repos/{owner}/{repo}/branch_protections'`. A job that no rule requires is a
+  failure, not a pass.
+
+Also check the `Bash` hook gap. `hooks/vcs-guard.sh` doesn't read a call to the Forgejo
+Model Context Protocol tool. If the project uses that tool, the attribution rows in the
+checklist must be present. Without them, the rule has no enforcement for that path. State that
+fact.
+
+## Step 8: Report
 
 Report each check as passed, failed, or not adopted. State the exact fact for a failed check.
 Name a broken symlink's target path, and don't only say a check failed. Fix a fact you can fix
