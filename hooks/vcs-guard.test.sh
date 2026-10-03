@@ -144,6 +144,46 @@ check deny  "$GOOD" 'git -C agent push origin feature/x'
 check allow "$GOOD" 'git log --oneline'
 AGENT_STANDARDS_WIRING_GUARD=off check allow "$GOOD" 'git commit -m "Add the hook"'
 
+# The guard checks the tree the command acts on, not only $CLAUDE_PROJECT_DIR. A background
+# worker runs in its own worktree, but the variable can name another checkout. $WIRED is stale
+# here (its stamp is gone). $TREE_OK and $TREE_STALE are git trees with their own install.
+make_tree() {  # $1 = path
+    git init -q -b feature/ok-tree "$1"
+    mkdir -p "$1/.claude" "$1/sub"
+    ln -s "$REPO" "$1/.claude/agent-standards"
+    cp "$WIRED/.gitmodules" "$WIRED/CLAUDE.md" "$1/"
+    bash "$REPO/bin/install.sh" "$1" >/dev/null
+}
+TREE_OK="$TMP/tree-ok" TREE_STALE="$TMP/tree-stale"
+make_tree "$TREE_OK"
+make_tree "$TREE_STALE"
+rm "$TREE_STALE/.claude/agent-standards.stamp"
+check allow "$TREE_OK" 'git commit -m "Add the hook"'       # its own tree is clean, the project is not
+check allow "$TREE_OK/sub" 'git commit -m "Add the hook"'   # a subdirectory counts as the same tree
+check allow "$GOOD" "git -C $TREE_OK commit -m \"Add the hook\""
+bash "$REPO/bin/install.sh" "$WIRED" >/dev/null             # now the project is clean
+check deny  "$TREE_STALE" 'git commit -m "Add the hook"'    # its own tree is stale, the project is not
+check deny  "$TREE_STALE" 'git push -u origin feature/ok-tree'
+check deny  "$GOOD" "git -C $TREE_STALE commit -m \"Add the hook\""
+check allow "$GOOD" 'git commit -m "Add the hook"'          # no check-wiring.sh here: the project rules
+
+# The refusal names the directory it checked.
+reason() {  # cwd, command
+    jq -cn --arg c "$2" --arg d "$1" '{tool_name:"Bash",tool_input:{command:$c},cwd:$d}' \
+        | CLAUDE_PROJECT_DIR=$PROJECT "$HOOK"
+}
+if reason "$TREE_STALE" 'git commit -m "Add the hook"' | grep -q "Checked: .*/tree-stale "; then
+    pass=$((pass + 1))
+else
+    fail=$((fail + 1)); echo "FAIL the refusal does not name the stale tree"
+fi
+rm "$WIRED/.claude/agent-standards.stamp"
+if reason "$GOOD" 'git commit -m "Add the hook"' | grep -q "Checked: .*/proj-wired "; then
+    pass=$((pass + 1))
+else
+    fail=$((fail + 1)); echo "FAIL the refusal does not name CLAUDE_PROJECT_DIR"
+fi
+
 # fails open on junk
 out=$(printf 'not json' | "$HOOK")
 if [ -z "$out" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL junk input"; fi

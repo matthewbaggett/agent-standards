@@ -506,12 +506,19 @@ on a guess at an undocumented field. Two traps follow from this:
   pull request with nothing left to run can sit forever with nothing to trigger it. When
   you're already looking at an all-green, mergeable pull request, `tea pulls merge
   <index>` (or the web UI) is both simpler and actually does something.
-- **`tea pulls merge` on a pull request that's already merged or closed fails with a
-  generic `failed to merge PR, is it still open?`.** That's not a bug report to chase.
-  It's `tea` saying exactly what happened: the pull request isn't open any more (a human
-  may have merged it in the UI while you were about to). Check `tea api
-  '/repos/{owner}/{repo}/pulls/<index>'` for `.state` and `.merged` before troubleshooting
-  a merge failure as if it were a permissions or API problem.
+- **`tea pulls merge` fails with a generic `failed to merge PR, is it still open?` for
+  more than one cause.** A human may have merged or closed the pull request already, for
+  example in the UI while you were about to merge it. Branch protection may also refuse
+  it, for example when a required status check hasn't passed. `tea` hides which. Check
+  `tea api '/repos/{owner}/{repo}/pulls/<index>'` for `.state` and `.merged` first. Then
+  read the rule: `tea api '/repos/{owner}/{repo}/branch_protections'` lists
+  `status_check_contexts`. Both calls change nothing. The merge endpoint
+  (`tea api -X POST '/repos/{owner}/{repo}/pulls/<index>/merge' -d '{"Do":"merge"}'`)
+  states the exact reason, but it merges the pull request when the rules let it.
+  Call it only when you mean to merge. Its `"force_merge": true` option skips the
+  protection. Use it only when the user said so for that one pull request. One yes
+  doesn't cover the next pull request. See
+  [Triage-Loop-Stalls.md](Triage-Loop-Stalls.md#a-merge-the-branch-protection-refused).
 
 ### A merged pull request doesn't always close the issue it names
 
