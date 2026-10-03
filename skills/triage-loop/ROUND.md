@@ -35,6 +35,9 @@ you spawned, or a status request you sent, doesn't count twice.
    child to its bed by `cwd` or by branch. Its title must read `#<idx> <branch>` before a PR
    exists, and `PR#<idx> <branch>` after. Fix each wrong or stale title with `set_session_title`.
    A child can't title itself, so only this bead does it. A fix reports **Acted**.
+   Then run `TaskList` and check the obs chart. See [Check the chart every
+   round](SKILL.md#check-the-chart-every-round). A fault reports **Acted** or **Waiting** on a
+   worker. No fault reports `Chart: clean`.
 3. **Discharge.** Let `/ward-cleanup` reap the worktrees it marks safe. List each idle
    container stack, and offer to reap it. Don't reap a stack without asking, because a reap
    deletes its volumes. Offer to archive each session that said it's ready to archive.

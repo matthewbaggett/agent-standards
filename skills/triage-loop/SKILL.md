@@ -710,6 +710,9 @@ Per patient, in this order:
 3. **`TaskUpdate`.** Set `status: "in_progress"`, and `owner` to the agent's name from the spawn
    result. The owner is what ties a heartbeat to a row when four of them arrive at once.
 
+The bed's row has child rows. See *Step rows under a bed*, in the obs chart section. Create them
+in step 1, in the same burst as the bed's row.
+
 The notes tell a background worker to report differently, because it has no session tools.
 `set_session_title`, `send_message`, and `archive_session` all belong to the desktop app, and a
 subagent has none of them. It gets `SendMessage` instead:
@@ -880,6 +883,58 @@ bed's task first (its state may have moved since you wrote it), then `TaskUpdate
 | `activeForm` | The heartbeat's `summary`, verbatim. It's already five words in the right tense. Don't rewrite it, or the chart stops matching what the worker said. |
 | `status` | `in_progress` while it works. `completed` only when the worker returns and its PR is actually open. |
 | `metadata` | What the body carried and the summary couldn't: `{pr: <index>, closes: [...], branch: "…"}` |
+
+#### Step rows under a bed
+
+The task list is flat, and it sorts by id. A subject that starts with a tree prefix shows a bed
+as a parent with indented steps. Proved 2026-10-04 in `TaskList` output:
+
+```
+#5 [in_progress] Fix the login redirect (nurse) [blocked by #7, #8]
+#6 [completed]    ├─ Cut the branch and write the fix (worker-a)
+#7 [in_progress]    ├─ Run the quality gate (worker-a)
+#8 [pending]    └─ Open the PR and watch CI (worker-a) [blocked by #7]
+```
+
+Three rules keep the order and stop two writers from colliding:
+
+- **The nurse creates every row, and creates them one at a time.** Make the bed's row, then its
+  step rows in order, before the `Agent` call. Don't batch `TaskCreate` calls in parallel, and
+  don't create two beds' rows at once. The id sets the order, and a row can't move later. A
+  worker that adds a row lands it at the bottom of the whole list, away from its bed.
+- **Use a fixed set of steps, and prefix each subject.** Write `   ├─ ` before every step but
+  the last, and `   └─ ` before the last. The steps are: `Cut the branch and write the fix`,
+  `Run the quality gate`, `Open the PR and watch CI`, `Make the PR mergeable`. A worker with an
+  extra step shows it in the `activeForm` of the current row. It doesn't add a row.
+- **Each row has one writer.** The nurse writes the bed's row only. Set `owner` on each step to
+  the worker's name, and `addBlockedBy` to the step before it. The worker writes its own step
+  rows only: `status` and `activeForm`. It never edits a subject, an owner, or the bed's row.
+  Each row is its own file under `~/.claude/tasks/<session>/`, so two writers on two rows can't
+  overwrite each other. Run `TaskGet` before each `TaskUpdate`, as the tool asks.
+
+Set `metadata: {parent: "<bed row id>"}` on each step. `TaskList` doesn't show it, but a script
+can read it. A finished step leaves its dependants' `blockedBy` list on its own.
+
+The nurse sets the bed's row to `completed` when the worker returns and the PR is open. That
+rule is the same as for a bed with no step rows.
+
+#### Check the chart every round
+
+Nobody else reads the rows for errors, so the nurse does. Run `TaskList` in bead 2 of each
+round (see [`ROUND.md`](ROUND.md)), and look for each fault in this table. Report each fault
+in the round's report. Fix a fault yourself only when the fix is on the bed's row.
+
+| Fault | Fix |
+|---|---|
+| A step row has no bed row before it, or a bed row has no step rows | Say so. Don't create rows in the middle of the list. Create the bed's rows again, in order, and delete the broken ones with `status: "deleted"` |
+| A step is `in_progress` or `completed` while an earlier step of the same bed is `pending` | A worker skipped a step, or wrote the wrong row. Ask the worker with `SendMessage`. Don't correct the row for it |
+| A bed row is `in_progress`, its worker has gone, and `ListAgents` shows no live agent | Write what went wrong in the `activeForm`. Leave the row `in_progress`, as the rule below says. The next round picks it up |
+| A bed row is `completed`, but its PR isn't open | Set it back to `in_progress` |
+| A step has `owner` unset, or an owner that isn't the bed's worker | Set `owner` to the worker's name |
+| A row sits at the bottom of the list with a prefix but no bed | A worker created it. Set it to `deleted`, and tell the worker to use the current step's `activeForm` instead |
+| Two rows for one bed's step | Keep the lower id. Delete the other with `status: "deleted"` |
+
+A round with no fault reports `Chart: clean`.
 
 Three rules keep the chart honest:
 
