@@ -6,13 +6,15 @@
 # Output, tab-separated, no header: context, state, target-url.
 #   state       success, pending, failure, error, or warning, as Forgejo reports it.
 #   target-url  a full web address. Forgejo gives a path, and this script adds the host.
+#   description  with --description only: a fourth and last column. Tabs and newlines in the
+#                text become spaces, so a row stays one line. Empty when the check has none.
 # The API returns every status ever posted, newest first. With --latest, the script keeps the
 # newest row for each context, sorted by context.
 #
 # Tools: `fj` can't read statuses by sha, so the order is `tea api`, then `curl --netrc`.
 # FORGEJO_TOOL=tea|curl forces one. The script prints `forgejo: tool=<x>` on stderr.
 #
-# Usage: forgejo-statuses.sh <sha> [--latest] [--repo owner/name]
+# Usage: forgejo-statuses.sh <sha> [--latest] [--description] [--repo owner/name]
 # Exit 0  = printed the rows (an empty list is not an error).
 # Exit 1  = the call failed, or the commit is not found.
 # Exit 64 = usage error.
@@ -31,10 +33,12 @@ usage() {
 
 sha=""
 latest=0
+desc=0
 repo=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --latest) latest=1; shift ;;
+    --description) desc=1; shift ;;
     --repo) repo="${2:?}"; shift 2 ;;
     -*) usage ;;
     *) [ -z "$sha" ] || usage; sha="$1"; shift ;;
@@ -57,7 +61,7 @@ while [ "$page" -le 20 ]; do
 done
 
 base="$(forgejo_url_base)"
-jq -r --arg base "$base" --argjson latest "$latest" '
+jq -r --arg base "$base" --argjson latest "$latest" --argjson desc "$desc" '
   def field: (. // "") | tostring | gsub("[\t\n\r]"; " ");
   (sort_by(.id) | reverse) as $rows
   | (if $latest == 1 then ($rows | unique_by(.context)) else $rows end)
@@ -65,6 +69,7 @@ jq -r --arg base "$base" --argjson latest "$latest" '
   | (.target_url // "") as $u
   | [ (.context | field), (.status | field),
       (if ($u | startswith("/")) then $base + $u else $u end | field) ]
+      + (if $desc == 1 then [ (.description | field) ] else [] end)
   | join("\t")
 ' <<<"$pages" | forgejo_clean
 
