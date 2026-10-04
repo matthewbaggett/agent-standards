@@ -2,7 +2,7 @@
 name: issue-triage
 description: Triage the Forgejo tracker. Check each issue with the code. Order the backlog into waves. Group issues that belong in one change. Apply milestones and labels. File what the tracker is missing. Unstick open PRs that conflict with main. Start the top group and open its PR. Print a linked build, work, and progress board as you go. Then offer a chip for any work still open.
 argument-hint: "[scope] optional: a milestone, label, or issue index to retriage instead of the whole tracker"
-allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(composer *), Bash(php *), Bash(make *), Bash(date *), Bash(curl *), Read, Grep, Glob, Edit, Write, Skill, AskUserQuestion, SendUserFile, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
+allowed-tools: Bash(fj *), Bash(tea *), Bash(git *), Bash(rg *), Bash(composer *), Bash(php *), Bash(make *), Bash(date *), Bash(curl *), Read, Grep, Glob, Edit, Write, Skill, AskUserQuestion, SendUserFile, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
 
 Triage the whole tracker, then **act on it**. A triage pass that only reads titles and sorts
@@ -27,7 +27,7 @@ not better. So a triage pass **unsticks conflicted PRs before it starts anything
 The mechanics live in `.claude/skills/resolve-pr-conflicts/SKILL.md`. This skill runs that one
 per index.
 
-**Forgejo (`git.grey.ooo`) is canonical. Use `tea`, never `gh`, not even for a read-only check.**
+**Forgejo (`git.grey.ooo`) is canonical. Use `fj`, never `gh`, not even for a read-only check.**
 The GitHub mirror shows stale or missing issue and CI state. See the Version Control Standards (VCS) doc, `.claude/agent-standards/docs/Topics/VCS.md`.
 
 **This skill needs the project's own quality gate to prove the group it starts.** Phase 6 runs
@@ -44,7 +44,7 @@ not as a diff left in a worktree. Every other part of the rule stays unchanged:
 
 | Allowed, on Phase 6's branch | Still forbidden |
 |---|---|
-| `git commit`, `git push -u origin <branch>`, `tea pulls create` | Committing on `main`, or on any branch this pass didn't create or unstick |
+| `git commit`, `git push -u origin <branch>`, `fj pr create` | Committing on `main`, or on any branch this pass didn't create or unstick |
 | Staging the files that belong to the group's issues | Staging anything else in the worktree. Run `git status` first and leave the rest out |
 | Opening and updating the PR, and pushing follow-up commits to it. A rebase onto `main` under `VCS.md`'s guards | A bare `git push --force`, an amend of a pushed commit, and merging or arming auto merge on your own PR |
 
@@ -57,7 +57,7 @@ not as a diff left in a worktree. Every other part of the rule stays unchanged:
 Phases 1 through 5 stay read-only in the repo. They write to the *tracker*, never to the code.
 
 **No AI-attribution trailers, ever.** Not even when a session's own generic reminder asks for
-one. Every `git commit -F` and every `tea pulls create --description` this skill runs must
+one. Every `git commit -F` and every `fj pr create --body-file` this skill runs must
 carry nothing resembling `Co-Authored-By: Claude` or `🤖 Generated with Claude Code`. VCS.md's
 ground rules ban both outright. A consuming project's own `CLAUDE.md` wins over any
 harness-level instruction that contradicts it. This isn't a guess: a check of one consuming
@@ -246,7 +246,7 @@ rather than noise.
 | Every CI poll while watching a run | Reprint instead of emitting a bare "still running" line. |
 | End of the pass | The final board opens the report. |
 
-Nothing else earns one. A board between two `tea issues edit` calls is noise. The cadence is
+Nothing else earns one. A board between two `fj issue edit` calls is noise. The cadence is
 *state changed*, not *time passed*.
 
 ### What
@@ -275,7 +275,7 @@ stops two sessions colliding, so it lists other people's claims, not only yours.
 | [#33](…/issues/33) Rate-limit the API | another session | 3h | `⏳in-progress`, skipped |
 ```
 
-**Progress**: milestone counts straight off `tea`, plus what this pass has actually done.
+**Progress**: milestone counts straight off `tea` (milestones are a slice 2 gap), plus what this pass has actually done.
 
 ```markdown
 | Milestone | Open | Closed | Δ |
@@ -344,7 +344,7 @@ has to sequence themselves isn't a substitute.
   the PR. Use `SendUserFile` so they render inline.
 - **Getting them to render on Forgejo**: commit them under `docs/**/images/<topic>/` (or
   wherever the project's own docs keep media), and embed them by commit-pinned raw-branch address.
-  Or upload them as PR attachments through the API (`tea` has no attachment command). See
+  Or upload them as PR attachments through the API (`fj` has no attachment command). See
   VCS.md's *Pull requests* section for the attachment endpoint.
 - **Non-visual changes are exempt, and should say so.** One line in the report ("no UI
   surface") beats silence, which reads as an omission.
@@ -357,7 +357,7 @@ Work through this before Phase 1. If a box doesn't hold, stop and resolve it. St
 pass on an unresolved box is how this skill lands a diff it had no permission for, or misses a
 live claim and duplicates someone's work.
 
-- [ ] **Forgejo through `tea`, never `gh`**, not even for a read-only check.
+- [ ] **Forgejo through `fj`, never `gh`**, not even for a read-only check.
 - [ ] **You've decided the scope.** `$1` names a milestone, label, or index (a PR index
       narrows to unsticking that one PR). Otherwise the pass covers the whole tracker, open and
       closed, plus every open PR.
@@ -380,7 +380,7 @@ live claim and duplicates someone's work.
       *Ask rather than guess: Use the dialog*, earlier.
 - [ ] **You're primed to write every issue, comment, and PR body in ASD-STE100 style**: short
       sentences, one fact each, plain words. Lint each one with
-      `bin/lint-prose-quality.php --file <path>` before it reaches `tea` (Phase 5, Phase 6).
+      `bin/lint-prose-quality.php --file <path>` before it reaches `fj` (Phase 5, Phase 6).
 
 ## The pipeline
 
@@ -417,11 +417,13 @@ rather than a bar stuck at zero.
 tea issues list --state open   --fields index,title,labels,milestone
 tea issues list --state closed --fields index,title,labels,milestone
 tea milestones list --state all --fields title,items_open,items_closed
-tea labels list
+fj repo labels view
 ```
 
-Then read every issue in full: **the body *and* its comments** (`tea issues <idx>`,
-`tea comments list <idx>`), not just the list output. The comments are where previous passes
+The two `tea issues list` lines stay on `tea`, because `fj issue search` prints no labels or milestone.
+
+Then read every issue in full: **the body *and* its comments** (`fj issue view <idx>`,
+`fj issue view <idx> comments`), not just the list output. The comments are where previous passes
 left their verification, and Phase 2 skips work on the strength of them. Note as you go which
 issues are **title-only or underspecified**. Those get `needs-scoping` later, and sizing them,
 not solving them, is the first job.
@@ -640,26 +642,25 @@ of. The type and status columns are project-agnostic:
 | Axis | Labels |
 |---|---|
 | Type | `bug`, `feature`, `docs`, `chore`, `security` |
-| Area | Whatever domains this repo's code falls into. Check `tea labels list` for what's already in use before you mint new ones |
+| Area | Whatever domains this repo's code falls into. Check `fj repo labels view` for what's already in use before you mint new ones |
 | Status | `needs-scoping` (title-only or underspecified), `blocked` (waiting on something external), `⏳in-progress` (claimed by a live session, never applied in bulk here, only to the issues of the group you start in Phase 6) |
-| Bot-owned | Labels that a bot applies, such as Renovate's `dependencies`. Find them in `tea labels list` and in the bot's config. Never add, remove, or rename them, and don't count one as the area. The bot applies them again and undoes your change |
+| Bot-owned | Labels that a bot applies, such as Renovate's `dependencies`. Find them in `fj repo labels view` and in the bot's config. Never add, remove, or rename them, and don't count one as the area. The bot applies them again and undoes your change |
 
-Run `tea labels list` first. Create only what's genuinely missing. Reusing a near-match beats
+Run `fj repo labels view` first. Create only what's genuinely missing. Reusing a near-match beats
 minting a synonym. But a cluster of four or more issues that no existing area describes has
 earned its own label. Leaving it under a vaguer one is how a whole programme of work becomes
 findable only by reading titles.
 
 ```bash
-tea labels create --name observability --color 1D76DB --description "Logging, metrics, health and anything that reports state"
-tea issues edit 12 14 19 -m "Wave 1: Signals and dev environment"    # multiple indexes at once
-tea issues edit 12 -L "bug,observability"                            # -L *adds*, never replaces
-tea issues edit 12 --remove-labels blocked                           # the only way to take one off
+fj repo labels create observability 1D76DB --description "Logging, metrics, health and anything that reports state"
+tea issues edit 12 14 19 -m "Wave 1: Signals and dev environment"    # milestone: stays on tea until slice 2
+fj issue edit 12 labels --add bug                                    # --add adds, never replaces
+fj issue edit 12 labels --rm blocked                                 # --rm takes one off
 ```
 
-**`-L` takes a comma list, and isn't repeatable.** `-L "bug,observability"` applies both.
-`-L bug -L observability` applies only `observability`. It drops the rest without warning, and
-exits 0 either way. Across many issues the labels API is easier to get right, and is additive
-the same way:
+**`--add` takes one label.** Run it once for each label. Nobody has tested a comma list or a
+repeated flag with `fj`. Across many issues the labels API is easier to get right, and is
+additive the same way:
 
 ```bash
 tea api -X POST '/repos/{owner}/{repo}/issues/<n>/labels' -d '{"labels":["bug","observability"]}'
@@ -671,13 +672,11 @@ every call returns a bare `404 page not found` on *stdout*. That surfaces downst
 error instead of "you're in the wrong directory." Stay in the repo and redirect the output out
 instead.
 
-**`-L` is `--add-labels`.** It doesn't replace the set, whatever the label list you pass. So
-listing an issue's intended final labels leaves any extras in place, and the edit reports
-success while doing nothing you wanted, without warning. Dropping a label (`blocked` once an
-issue becomes ready to act on, `needs-scoping` once it's scoped) needs `--remove-labels`.
-There's no combined form: an issue that gains one label and loses another takes two commands.
-Re-read the issue afterward. `tea issues edit` prints the issue body, not the label set, so its
-output isn't confirmation.
+**`--add` doesn't replace the set, whatever the label list you pass.** So listing an issue's
+intended final labels leaves any extras in place. Dropping a label (`blocked` once an issue
+becomes ready to act on, `needs-scoping` once it's scoped) needs `--rm`. An issue that gains one
+label and loses another takes two flags, or two commands. Re-read the issue afterward with
+`fj issue view <idx>`. `fj issue edit` prints nothing, so its output isn't confirmation.
 
 Assign **every** issue a milestone, closed ones included. That's what makes `items_open` and
 `items_closed` reflect reality. Verify with
@@ -769,21 +768,21 @@ Name the commit you checked (`git rev-parse --short origin/main`) and the paths 
 comment without it gets re-verified from scratch next pass. See the Phase 2 table.
 
 ```bash
-tea comments add 17 "$(cat "$SCRATCH/comment-17.md")"
+fj issue comment 17 --body-file "$SCRATCH/comment-17.md"
 tea comments list 17 --output json         # entries have no `user` key, don't index into one
 tea comments edit <comment-id> "$(cat "$SCRATCH/comment-17.md")"
 ```
 
 **Send every multi-line body to a file first, and pass it as `"$(cat <file>)"`.** Inline
-heredocs and quoted `--description` strings break on apostrophes, backticks, and `$(...)`.
+heredocs and quoted `--body` strings break on apostrophes, backticks, and `$(...)`.
 This is a hard rule in the working agreement, and issue prose is exactly the text that
 contains all three. Write the files to the session scratchpad, not into the repo.
 
 **Write every issue body and comment in ASD-STE100 style, then lint it before it reaches
-`tea`.** Short sentences. One fact per sentence. Plain, active verbs. This is the same style
+`fj`.** Short sentences. One fact per sentence. Plain, active verbs. This is the same style
 `CLAUDE.md`'s own "Documentation style" section already asks for in `docs/**`. A tracker entry
 an agent must act on later deserves the same clarity a doc does. Check the file before the
-`tea` call, if this project has the linter wired up (agent-standards README, *Vale-based
+`fj` call, if this project has the linter wired up (agent-standards README, *Vale-based
 ASD-STE100 linting*):
 
 ```bash
@@ -945,17 +944,17 @@ What this pass narrows:
 
    # Which of these you run is decided by the diff, not by how done it feels:
    git diff --name-only main...HEAD | ./scripts/docs-only-change.sh   # if the repo ships one; else apply VCS.md's rule by hand
-   tea pulls create --base main --draft --title '…' --description "$(cat "$SCRATCH/pr-body.md")"
-   tea pulls create --base main         --title '…' --description "$(cat "$SCRATCH/pr-body.md")"   # docs-only
+   fj pr create 'WIP: …' --base main --body-file "$SCRATCH/pr-body.md"
+   fj pr create '…'      --base main --body-file "$SCRATCH/pr-body.md"   # docs-only
    ```
 
    | | |
    |---|---|
-   | Draft | `--draft` prepends `WIP:`. Open the draft **at the first push**, not when you finish the work. A draft parks incomplete work. A branch stays Work In Progress (WIP) until the work is complete and local *and* CI are green on the same commit (VCS.md, *Work in progress*). Ready is the signal that the work is complete and tested. Don't promote it only because it feels done. |
-   | **Unless the diff is pure docs** | Then it can go **ready as soon as the text is complete and the lint passes locally** (VCS.md, *Pure-docs pull requests*). If it's already complete and linted at the first push, open it ready, with no `--draft`. The whole gate is a markdown lint, and CI's docs-only path runs that same lint and nothing else. Classify the diff with the repo's own script where it has one. Don't eyeball the file list. **Never pair it with `[skip ci]`**, which leaves the PR with no run, no green, and no way out of draft even if you wanted one. A scoping decision mid-implementation can turn a code PR into a docs-only one. Re-run the classifier rather than trusting the shape you started with. |
+   | Draft | Start the title with `WIP:`. `fj` has no draft flag. Open the draft **at the first push**, not when you finish the work. A draft parks incomplete work. A branch stays Work In Progress (WIP) until the work is complete and local *and* CI are green on the same commit (VCS.md, *Work in progress*). Ready is the signal that the work is complete and tested. Don't promote it only because it feels done. |
+   | **Unless the diff is pure docs** | Then it can go **ready as soon as the text is complete and the lint passes locally** (VCS.md, *Pure-docs pull requests*). If it's already complete and linted at the first push, open it ready, with no `WIP:` prefix. The whole gate is a markdown lint, and CI's docs-only path runs that same lint and nothing else. Classify the diff with the repo's own script where it has one. Don't eyeball the file list. **Never pair it with `[skip ci]`**, which leaves the PR with no run, no green, and no way out of draft even if you wanted one. A scoping decision mid-implementation can turn a code PR into a docs-only one. Re-run the classifier rather than trusting the shape you started with. |
    | Title | The outcome the change delivers, in one imperative line. It becomes the squash-merge subject, not a list of the issues it closes. The body has those. |
-   | Body | **Screenshots or a recording first** if anything visual changed, at the top of the body, before the prose (*Show the work*). Then what changed and why, how you verified it, and **a `Closes #<idx>` line for every issue in the group** (one per line, since Forgejo closes only what it can parse). A grouped PR opens with one sentence on *why these landed together*, so a reviewer doesn't read the extra scope as scope creep. Write it in ASD-STE100 style and lint it before the `tea pulls create` call, same as a comment (Phase 5). |
-   | Then | Watch the run (`tea pulls <index> --fields state,ci`) and fix what's red. **Each poll reprints the board** rather than emitting a bare "still running," so the wait is legible instead of silent. **A draft can't go all-green if the CI config gates expensive checks on `draft != true`.** Get the cheap checks green first, then drop the `WIP:` prefix (`tea pulls edit <index> --title '…'`) and watch whichever checks only start once you have. A leftover `WIP:` also becomes the squash-merge subject. |
+   | Body | **Screenshots or a recording first** if anything visual changed, at the top of the body, before the prose (*Show the work*). Then what changed and why, how you verified it, and **a `Closes #<idx>` line for every issue in the group** (one per line, since Forgejo closes only what it can parse). A grouped PR opens with one sentence on *why these landed together*, so a reviewer doesn't read the extra scope as scope creep. Write it in ASD-STE100 style and lint it before the `fj pr create` call, same as a comment (Phase 5). |
+   | Then | Watch the run (`fj pr status <index> --wait`) and fix what's red. **Each poll reprints the board** rather than emitting a bare "still running," so the wait is legible instead of silent. **A draft can't go all-green if the CI config gates expensive checks on `draft != true`.** Get the cheap checks green first, then drop the `WIP:` prefix (`fj pr edit <index> title '…'`) and watch whichever checks only start once you have. A leftover `WIP:` also becomes the squash-merge subject. |
    | Not yours | **Merging.** Don't merge it, don't arm auto merge, and don't ask CI to do either. Review is someone else's job, and the PR is where they do it. |
 
    **Unfinished work still gets the PR.** Running out of scope, hitting a blocker, or getting
@@ -1014,21 +1013,21 @@ starts no second triage on its own and needs no permission. Superseding an earli
 this session means `spawn_task` first, then `dismiss_task` the old id, never the reverse, or a
 selection lands on nothing between the two.
 
-## `tea` cookbook
+## `fj` and `tea` cookbook
 
 | Task | Command |
 |---|---|
-| List issues | `tea issues list --state open --fields index,title,labels,milestone` |
-| Read one issue | `tea issues <idx>` |
+| List issues | `tea issues list --state open --fields index,title,labels,milestone`. `fj issue search` prints no labels or milestone |
+| Read one issue | `fj issue view <idx>` |
 | Set milestone (n issues) | `tea issues edit <idx> [<idx>...] -m "<milestone>"` |
-| Add labels (**never** replaces) | `tea issues edit <idx> -L "bug,observability"` |
-| Remove labels | `tea issues edit <idx> --remove-labels "blocked"` |
-| Create issue | `tea issues create --title "…" --description "$(cat <file>)"` |
+| Add a label (**never** replaces) | `fj issue edit <idx> labels --add "bug"`. One label for each `--add` |
+| Remove labels | `fj issue edit <idx> labels --rm "blocked"` |
+| Create issue | `fj issue create "…" --body-file <file>` |
 | Create milestone | `tea milestones create -t "…" -d "…"` |
 | Milestone progress | `tea milestones list --state all --fields title,items_open,items_closed` |
-| Create label | `tea labels create --name X --color RRGGBB --description "…"` |
-| List labels | `tea labels list`. **No `--fields` support.** |
-| Add comment | `tea comments add <idx> "$(cat <file>)"` |
+| Create label | `fj repo labels create X RRGGBB --description "…"` |
+| List labels | `fj repo labels view` |
+| Add comment | `fj issue comment <idx> --body-file <file>` |
 | List comments | `tea comments list <idx> --output json`. No `user` key on entries. |
 | Edit comment | `tea comments edit <id> "$(cat <file>)"` |
 | Check whether a previous verification is still current | `git log --oneline <sha-from-comment>..origin/main -- <cited paths>`. Empty means trust it, don't re-verify (Phase 2). |
@@ -1037,10 +1036,10 @@ selection lands on nothing between the two.
 | Confirm a conflict (no checkout) | `git merge-tree --write-tree --name-only origin/<base> origin/<head>` → exit 1 means a real conflict |
 | The conflicting paths | Same, without `>/dev/null`. Names print before the blank line. |
 | Resolve one | `/resolve-pr-conflicts <index>`. Mechanics live in `.claude/skills/resolve-pr-conflicts/SKILL.md`, not here. |
-| Open the issue's PR (draft) | `tea pulls create --base main --draft --title "…" --description "$(cat <file>)"` |
+| Open the issue's PR (draft) | `fj pr create "WIP: …" --base main --body-file <file>` |
 | Check whether the diff is pure docs | `git diff --name-only main...HEAD \| ./scripts/docs-only-change.sh` (where the repo ships one) → `true` means it goes **ready** once complete and linted (VCS.md, *Pure-docs pull requests*) |
-| Promote it once green | `tea pulls edit <index> --title '<title without WIP:>'` |
-| A PR's CI state | `tea pulls <index> --fields state,ci` |
+| Promote it once green | `fj pr edit <index> title '<title without WIP:>'` |
+| A PR's CI state | `fj pr status <index>` |
 | Actions runs | `tea api "repos/{owner}/{repo}/actions/runs"`. The list works, `?limit=` doesn't, `status` is the verdict, and you match on `prettyref`. |
 | A run's log | `tea actions runs logs --job <job-id> <run-id>` (`tea` ≥ 0.15.1). Get `<run-id>` and `<job-id>` from `tea api .../actions/runs` and `.../actions/runs/<run-id>/jobs` first, see VCS.md's *Pull requests* section. |
 | Start timing a group | Open a `time-ledger.md` row under the lead index, `started` = `date -u +%FT%TZ` |
@@ -1051,7 +1050,7 @@ selection lands on nothing between the two.
 | Board, progress | `tea milestones list --state all --fields title,items_open,items_closed`, `tea times list --mine --total` |
 | Owner/repo for links | `git remote -v` → `origin`. Case-sensitive, and not necessarily the directory name. |
 | Canonical web address for an index | `tea api '/repos/{owner}/{repo}/issues/<idx>'` → `.html_url`. Resolves `/issues/` or `/pulls/` for you. |
-| Attach a screenshot to a PR | `curl` multipart to `/repos/{owner}/{repo}/issues/<idx>/assets`. `tea` has no attachment command |
+| Attach a screenshot to a PR | `curl` multipart to `/repos/{owner}/{repo}/issues/<idx>/assets`. `fj` has no attachment command |
 
 ## Output
 

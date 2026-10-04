@@ -2,7 +2,7 @@
 name: dead-code
 description: Find dead code in a PHP or Go project, including the dead code a baseline hides. Sort each finding into delete, keep with a reason, or false positive. In fix mode, delete the confirmed dead code on a branch and make the baseline smaller
 argument-hint: "[report|fix]  report (the default) only reads. fix deletes the confirmed dead code on a branch"
-allowed-tools: Bash(git *), Bash(tea *), Bash(composer *), Bash(docker *), Bash(go *), Bash(vendor/bin/*), Bash(bin/deadcode-gate.sh *), Read, Grep, Glob, Edit
+allowed-tools: Bash(git *), Bash(fj *), Bash(tea *), Bash(composer *), Bash(docker *), Bash(go *), Bash(vendor/bin/*), Bash(bin/deadcode-gate.sh *), Read, Grep, Glob, Edit
 ---
 
 Find the dead code in this project, and decide what to do with each finding. The gates in

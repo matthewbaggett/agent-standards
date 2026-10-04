@@ -2,7 +2,7 @@
 name: self-check
 description: Check that a project importing this repo has the wiring right (the submodule, every symlink, the CLAUDE.md imports and quality-gate table, and the Vale-based ASD-STE100 lint, if it's adopted). Run at initial setup, after a version bump, or whenever something about the setup itself seems wrong.
 argument-hint: "(no arguments)"
-allowed-tools: Bash(git *), Bash(tea *), Bash(php *), Read, Grep, Glob
+allowed-tools: Bash(git *), Bash(fj *), Bash(tea *), Bash(php *), Read, Grep, Glob
 ---
 
 # Self-check

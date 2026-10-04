@@ -257,12 +257,12 @@ going.
 
 | When this happens | Do this |
 |---|---|
-| A tool fails: a `tea` 504, no network, a lapsed login, a permission you don't have | Write one line in the report. Skip only the step that needs that tool. Walk on to the next bead. Try the step again on the next walk, or on the next round |
+| A tool fails: a `fj` 504, no network, a lapsed login, a permission you don't have | Write one line in the report. Skip only the step that needs that tool. Walk on to the next bead. Try the step again on the next walk, or on the next round |
 | A step blocks the beds: disk full, no reap, the container runtime at its limit | Admit nobody new. Walk every other bead. Beads 5 to 12 need no free bed |
 | The harness compacted the context, or a long side task ran | Read this page and the skill file again before the next action. Start again at bead 0 |
 | A finish signal arrives in the middle of side work | Walk the beads first. Then go back to the side work. A free bed comes before the nurse's own tasks |
 | A hook refuses a worker's commit, or the wiring check fails | The worker hands back. The nurse runs the wiring gate, and asks the user for the installer command. See [A stuck worker](#a-stuck-worker) |
-| `tea pulls merge` fails with `failed to merge PR, is it still open?` | That text hides the cause. Read the real one (see [`VCS.md`](../../docs/Topics/VCS.md#pull-requests)). A failed required check isn't a reason to force the merge. Use `force_merge` only when the user said so for that one PR. Bead 12 never merges |
+| `fj pr merge` fails | The error text can hide the cause. Read the real one (see [`VCS.md`](../../docs/Topics/VCS.md#pull-requests)). A failed required check isn't a reason to force the merge. Use `force_merge` only when the user said so for that one PR. Bead 12 never merges |
 | No task tool in this session | Keep one line for each bed in the report, with its `ListAgents` state. See [the obs chart](SKILL.md#the-obs-chart-keeping-it-in-auto-mode) |
 | A bead needs a decision from the user | Report it as **Waiting** on the user, with the question. Walk on. Don't hold the round on a popup that nobody answers |
 | A walk ran long, and the turn must end | Say which bead came last. The next turn starts at bead 0, and the beads that already acted report **Waiting** |

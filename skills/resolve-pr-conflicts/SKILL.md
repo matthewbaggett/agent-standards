@@ -2,7 +2,7 @@
 name: resolve-pr-conflicts
 description: Find open PRs that conflict with main or turn red because they lag it, then resolve each in its own scratch worktree via a background worker, merging main in and pushing the result back to the PR branch
 argument-hint: "[index]  optional: one PR index to resolve instead of sweeping every open PR"
-allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Bash(date *), Bash(hostname *), Bash(python3 *), Bash(cp *), Bash(./bin/lint-prose.sh *), Read, Grep, Glob, Edit, Write, Agent
+allowed-tools: Bash(fj *), Bash(tea *), Bash(git *), Bash(rg *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Bash(date *), Bash(hostname *), Bash(python3 *), Bash(cp *), Bash(./bin/lint-prose.sh *), Read, Grep, Glob, Edit, Write, Agent
 ---
 
 Sweep the open PRs for the two things **merging `main` in fixes**, and push that merge back to
@@ -38,7 +38,7 @@ report and assembles the sweep's output. A single-PR invocation (`$1` given) ski
 machinery entirely and just runs Phases 4 through 9 in the current session. Dispatching a
 background worker for one PR buys nothing when you're already the one asked to do it.
 
-**Forgejo (`git.grey.ooo`) is canonical. Use `tea`, never `gh`.** See
+**Forgejo (`git.grey.ooo`) is canonical. Use `fj`, never `gh`.** See
 `.claude/agent-standards/docs/Topics/VCS.md`.
 
 **This skill needs the project's own quality gate to prove a resolution.** Phase 7 runs it, and
@@ -87,13 +87,13 @@ including one it skips immediately after finding a dirty pre-existing worktree.
 
 | Step | Who | Command |
 |---|---|---|
-| Claim: label | **Orchestrator**, immediately before dispatching that PR's worker (Phase 3) | `tea issues edit <idx> -L "⏳in-progress"` |
-| Claim: comment | **Orchestrator**, same moment | `tea comments add <idx> "⏳ claim host=$(hostname -s) session=$CLAUDE_CODE_SESSION_ID pid=$CLAUDE_PID since=$(date -u +%FT%TZ)"` |
+| Claim: label | **Orchestrator**, immediately before dispatching that PR's worker (Phase 3) | `fj issue edit <idx> labels --add "⏳in-progress"` |
+| Claim: comment | **Orchestrator**, same moment | `fj issue comment <idx> "⏳ claim host=$(hostname -s) session=$CLAUDE_CODE_SESSION_ID pid=$CLAUDE_PID since=$(date -u +%FT%TZ)"` |
 | Open the ledger row | **Worker**, its first action, before the first `git merge` | A row in `time-ledger.md` under that PR's index, `started` = `date -u +%FT%TZ` |
 | Close it | **Worker**, whenever it stops working that PR | `ended` = `date -u +%FT%TZ`, `minutes` = the difference, floor `1m` |
 | Log it | **Worker** | `tea times add <idx> 47m`, then stamp `logged` on the rows |
 | Confirm it landed | **Worker**, before its final report | `tea times list '#<idx>' --total` |
-| Release | **Worker**, on every exit path | `tea comments delete <id>` then `tea issues edit <idx> --remove-labels "⏳in-progress"` |
+| Release | **Worker**, on every exit path | `tea comments delete <id>` then `fj issue edit <idx> labels --rm "⏳in-progress"` |
 
 - **A claim treats every worker as this session.** A dispatched `Agent`
   inherits `$CLAUDE_CODE_SESSION_ID` and `$CLAUDE_PID` from the orchestrator, so every claim
@@ -160,7 +160,7 @@ live claim.
       stale-claim test passes.
 - [ ] **You're primed to write the Phase 8 PR comment in ASD-STE100 style**: short sentences, one
       fact each, plain words (`docs/Topics/Prose-Primer.md` holds the short list). Lint it with
-      `bin/lint-prose.sh` or `bin/lint-prose-quality.php --file <path>` before it reaches `tea`. (The commit message follows `VCS.md`'s own rules instead
+      `bin/lint-prose.sh` or `bin/lint-prose-quality.php --file <path>` before it reaches `fj`. (The commit message follows `VCS.md`'s own rules instead
       of this one.)
 
 ## The pipeline
@@ -290,13 +290,13 @@ worktree of its own just to throw away.
 
 ## Phase 2: Read what the pull request's owner wrote
 
-**Phase 1's field list omits the body on purpose, and `tea pulls list` won't print it.**
+**Phase 1's field list omits the body on purpose, and `tea pulls list` won't print it.** (`fj` prints no list fields, so the list stays on `tea`.)
 A sweep that stops there never sees a word the owner wrote. Before you merge into someone
 else's branch, read the body *and* the comments for each PR you're about to touch:
 
 ```bash
-tea pulls <index> --fields index,title,state,head,base,body   # body is a valid field
-tea comments ls <index>
+fj pr view <index> body
+fj pr view <index> comments
 ```
 
 PR owners leave notes that change this job, often under a heading asking you to read them:
@@ -343,7 +343,7 @@ For each in-scope PR, in order:
    | The one-merge-one-push commit-permission boundary, and Phase 8's capped exception | A fresh context has no other way to know it isn't licensed to do more |
    | To return a short structured report. State the outcome (resolved / skipped / needs-owner). List each conflict and how it resolved it (or give the stale-red diagnosis). Say what it ran, the CI state it left, and the time it logged. | Phase 10 assembles the sweep's output from this. A worker that just says "done" gives the orchestrator nothing to report. |
 
-3. **Dispatch it.** Use `Agent` with `subagent_type: general-purpose` (it needs `tea`, `git`,
+3. **Dispatch it.** Use `Agent` with `subagent_type: general-purpose` (it needs `fj`, `git`,
    `Read`, `Edit`, `Write`, and whatever the project's quality gate runs on, the same set this
    skill's own `allowed-tools` grants), left running in the background. This is the default, so
    don't set `run_in_background: false`. That would block this phase on one PR at a time and
@@ -565,18 +565,14 @@ No AI-attribution trailers. This is a hard rule.
 
 ### Watch it to green, and fix only what's yours to fix
 
-Don't check once and stop, and don't hand-poll `tea` turn after turn either. Watch the run
+Don't check once and stop, and don't hand-poll `fj` turn after turn either. Watch the run
 through to a terminal state the way you'd watch any background process, then act on what it
 says. The PR carried a conflict (or a red run), so whatever ran before your push is meaningless. The run
 on your merge commit is the one that counts. A bounded wait loop does the watching, instead of
 you re-running the same command from the conversation:
 
 ```bash
-until out=$(tea pulls <index> --fields state,ci) \
-      && ! echo "$out" | grep -qE 'started running|Waiting to run|Blocked by required'; do
-  sleep 20
-done
-echo "$out"
+fj pr status <index> --wait | perl -CS -pe 's/[\x{2068}\x{2069}]//g; s/STYLE\(\)//g'
 ```
 
 **An empty check list isn't a green one.** A cancelled run, or one that never queued, leaves
@@ -607,7 +603,7 @@ ASD-STE100 style, short sentences, one fact each, and lint it before it ships:
 
 ```bash
 ./bin/lint-prose.sh "$(git -C <path> rev-parse --git-dir)/comment-<index>.md"
-tea comments add <index> "$(cat "$(git -C <path> rev-parse --git-dir)/comment-<index>.md")"
+fj pr comment <index> --body-file "$(git -C <path> rev-parse --git-dir)/comment-<index>.md"
 ```
 
 One comment: what conflicted, how you resolved each one, and what you ran. Anyone with the
@@ -639,7 +635,7 @@ before returning:
 
 ```bash
 tea comments delete <claim-comment-id>
-tea issues edit <idx> --remove-labels "⏳in-progress"
+fj issue edit <idx> labels --rm "⏳in-progress"
 tea times list '#<idx>' --total       # this worker's own entry appears
 ```
 
@@ -688,9 +684,9 @@ ledger, from the open row where there is one. Flag it as estimated where there i
 | Task | Command |
 |---|---|
 | Open PRs + mergeability + claims | `tea pulls list --state open --limit 100 --fields index,title,mergeable,head,base,labels` |
-| One PR as JSON | `tea pulls <index> --output json` |
-| PR body (what the owner wrote) | `tea pulls <index> --fields index,title,state,head,base,body` |
-| PR comments | `tea comments ls <index>` |
+| One PR as JSON | `tea pulls <index> --output json`. `fj` has no JSON output |
+| PR body (what the owner wrote) | `fj pr view <index> body` |
+| PR comments | `fj pr view <index> comments` |
 | Conflict test (no checkout) | `git merge-tree --write-tree --name-only origin/main origin/<head>` → exit 1 = conflict |
 | Conflicting paths | same, without `>/dev/null` (names print before the blank line) |
 | Who has the branch | `git worktree list` |
@@ -701,7 +697,7 @@ ledger, from the open row where there is one. Flag it as estimated where there i
 | Marker sweep | `rg -n '^(<{7}\|={7}\|>{7})' -- .` |
 | Abandon a bad merge | `git merge --abort` |
 | Push to the PR branch | `git push origin HEAD:<head>` |
-| PR's CI state | `tea pulls <index> --fields state,ci` |
+| PR's CI state | `fj pr status <index>` |
 | Statuses on one commit (catches a run that never queued) | `tea api "/repos/{owner}/{repo}/commits/<sha>/statuses"` |
 | How far behind main | `git rev-list --count origin/<head>..origin/main` |
 | What the branch is missing | `git log --oneline origin/<head>..origin/main` |
@@ -709,12 +705,12 @@ ledger, from the open row where there is one. Flag it as estimated where there i
 | List action runs | `tea api "repos/<o>/<r>/actions/runs?limit=50"` |
 | Jobs of a run | `tea api "repos/<o>/<r>/actions/runs/<run_id>/jobs"` |
 | A job's log | `tea api "repos/<o>/<r>/actions/jobs/<job_id>/logs"` |
-| Claim a PR before dispatch | `tea issues edit <idx> -L "⏳in-progress"`, plus the claim line. **Orchestrator**, Phase 3. |
+| Claim a PR before dispatch | `fj issue edit <idx> labels --add "⏳in-progress"`, plus the claim line. **Orchestrator**, Phase 3. |
 | The claim line | `⏳ claim host=$(hostname -s) session=$CLAUDE_CODE_SESSION_ID pid=$CLAUDE_PID since=$(date -u +%FT%TZ)` |
 | A worktree's own private git-dir | `git -C <path> rev-parse --git-dir` (where the worker's commit-body and comment-body files live) |
 | Start timing a PR | Open a `time-ledger.md` row under that index, `started` = `date -u +%FT%TZ`. **Worker.** |
 | Log the summed minutes | `tea times add <idx> 47m`, then `tea times list '#<idx>' --total` |
-| Release a claim | `tea comments delete <id>`, then `tea issues edit <idx> --remove-labels "⏳in-progress"`. **Worker**, Phase 9. |
+| Release a claim | `tea comments delete <id>`, then `fj issue edit <idx> labels --rm "⏳in-progress"`. **Worker**, Phase 9. |
 | Claims, the claim line, the liveness check | `VCS.md`, *Claiming work in flight* (not repeated here) |
 | Who holds a claim | `tea pulls list --state open --fields index,title,labels` |
 | Read a claim line (full body + id) | `tea api '/repos/{owner}/{repo}/issues/<idx>/comments'` |

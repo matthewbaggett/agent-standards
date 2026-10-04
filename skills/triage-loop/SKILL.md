@@ -2,7 +2,7 @@
 name: triage-loop
 description: Triage the tracker the way /issue-triage does. Then run the backlog as a ward. Measure how many beds (worktree stacks) this machine can carry, admit that many patients (issue groups) whose treatment can't touch the same files, and hand each to its own worker. Attended by default (one work chip per patient), or auto (background workers heartbeating onto the task list). A re-run tops the ward back up.
 argument-hint: "[n] [auto]  optional: cap the beds. `auto` admits to background workers instead of work chips"
-allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
+allowed-tools: Bash(fj *), Bash(tea *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
 
 `/issue-triage` reads the tracker, orders it, starts the top group, and hands everything else
@@ -47,7 +47,7 @@ draft PRs get opened while the user is elsewhere. Nothing ever assumes or infers
 user must type it. A bare `/triage-loop` is always attended.
 
 **The nurse takes no commit permission, and needs none.** `Write` is for scratchpad files staged
-for `tea`, not for repo source. A decision that implies a code change becomes an issue, not a
+for `fj`, not for repo source. A decision that implies a code change becomes an issue, not a
 diff.
 
 **Neither claim nor ledger row.** A ward assessment sweeps across many indexes and treats none
@@ -56,7 +56,7 @@ claim staked by a session that isn't doing the work is the dead claim the conven
 prevent. **Each worker claims and times its own indexes**, in either mode. The triage nurse
 tells it to, in the admission notes.
 
-**Forgejo (`git.grey.ooo`) is canonical. Use `tea`, never `gh`.** See
+**Forgejo (`git.grey.ooo`) is canonical. Use `fj`, never `gh`.** See
 `.claude/agent-standards/docs/Topics/VCS.md`.
 
 **Arguments (both optional, either order):**
@@ -69,7 +69,7 @@ tells it to, in the admission notes.
 ## The ward, in plain terms
 
 Every term below is a name for something the harness or the tracker already has. **Nothing in
-this vocabulary changes what a command does.** Labels, paths, indexes and `tea` invocations stay
+this vocabulary changes what a command does.** Labels, paths, indexes and `fj` invocations stay
 literal everywhere in this file.
 
 | Ward term | What it actually is |
@@ -106,7 +106,7 @@ Work through this before Phase 1. If a box doesn't hold, stop and resolve it. St
 round on an unresolved box lets a bed get admitted over another session's live claim, or lets two
 patients end up cross-contaminating the same files.
 
-- [ ] **Forgejo via `tea`, never `gh`.**
+- [ ] **Forgejo via `fj`, never `gh`.**
 - [ ] **Decide the mode explicitly.** Choose `auto` only if the user typed it. A bare
       `/triage-loop` is always attended. Never infer it from context.
 - [ ] **Note this session's own worktree (`pwd`) before admitting anyone.** Every admission
@@ -128,7 +128,7 @@ patients end up cross-contaminating the same files.
       cross-contamination test is the one thing this skill adds on top of `/issue-triage`.
 - [ ] **Give every set of admission notes the ASD-STE100 rule for the worker.** Write the PR
       body and any comment in short, plain, active sentences, and lint the draft with
-      `bin/lint-prose-quality.php --file <path>` before it reaches `tea` (Phase 4). A worker gets
+      `bin/lint-prose-quality.php --file <path>` before it reaches `fj` (Phase 4). A worker gets
       nothing but its own notes, so state this there. Don't assume the worker knows it.
 - [ ] **Read [`ROUND.md`](ROUND.md) at the top of every round, and after every handover.** It
       lists the round bead by bead. The round ends only when every bead reports that it has
@@ -246,7 +246,7 @@ The consult's `prompt` carries these:
 - **The rules of that skill that apply here.** It writes to the tracker only: no commit, no
   push, no branch. It asks through `AskUserQuestion` popups, never in prose. It writes each
   answer back into the issue body, and removes `needs-scoping` or `blocked` when the answer
-  clears it. It lints each body in ASD-STE100 style before it reaches `tea`.
+  clears it. It lints each body in ASD-STE100 style before it reaches `fj`.
 - **The handover address, as the nurse's worktree path** (Phase 1 says why).
 - **The report, after the consult updates the issues, and never before.** The consult runs
   `list_sessions`, picks the entry whose `cwd` is the nurse's worktree, and sends it one message
@@ -602,7 +602,7 @@ at the user's expense:
 - **Write the PR body, and any issue comment, in ASD-STE100 style.** Use short sentences. Put one
   fact per sentence. Use plain, active words. This isn't only for a docs-only patient. Every PR
   body and comment a worker writes is tracker prose the next reader (human or agent) has to act
-  on. Lint the drafted file before it reaches `tea`, if the project has the linter wired up:
+  on. Lint the drafted file before it reaches `fj`, if the project has the linter wired up:
 
   ```bash
   php bin/lint-prose-quality.php --file "$SCRATCH/pr-body.md"    # or the project's own path to it
@@ -665,8 +665,8 @@ The notes tell an attended session three more things:
 
   | Condition | Checked with |
   |---|---|
-  | CI green on the PR's head commit. | `tea pulls <index> --fields state,ci` plus the commit-statuses cross-check (`VCS.md`, *Pull requests*). |
-  | Mergeable: no conflict, no outstanding required review. | `tea pulls <index> --fields state,mergeable`. |
+  | CI green on the PR's head commit. | `fj pr status <index>` plus the commit-statuses cross-check (`VCS.md`, *Pull requests*). |
+  | Mergeable: no conflict, no outstanding required review. | `fj pr status <index>`. Its first line says whether Forgejo can merge. |
   | Nothing left to discuss: no question waiting on the user, no known follow-up unfiled. | Its own turn. |
   | The claim released and the minutes logged. | `tea times list '#<idx>' --total`, and the label gone. |
   | Nothing left uncommitted in its own worktree that isn't already in the PR. | `/all-good` reports "All good." |
@@ -763,7 +763,7 @@ subagent has none of them. It gets `SendMessage` instead:
   before ending its turn, so the harness re-invokes it when a check resolves. That's the bar:
   **either poll inside the same turn, or arm a watcher that will re-wake you.** Use a `Monitor` if
   the worker's own tool set has one, otherwise loop over
-  `tea pulls <index> --fields state,ci,mergeable` before returning. A turn that ends on neither is
+  `fj pr status <index>` before returning. A turn that ends on neither is
   a stall, not a wait, and nothing resumes it until the nurse notices and intervenes.
 - **When a worker keeps stalling anyway, the nurse takes over the watch. This isn't a workaround.
   It's the design.** The nurse has `Monitor`, and the worker may not. Once a worker pushes a clean
@@ -874,7 +874,7 @@ round, also when no bed is free and nobody is admissible. Each box is one bead o
 **The nurse, per bed, per round:**
 
 - [ ] Determine whether this bed is still **Treating**, or has pushed and gone quiet. Check with
-      `tea pulls <index> --fields state,ci,mergeable`, or read its last heartbeat.
+      `fj pr status <index>`, or read its last heartbeat.
 - [ ] If it pushed and is quiet, confirm `conflicted_files: null` before trusting "mergeable."
       A draft alone also reads `mergeable: false` (`VCS.md`, *`mergeable: false` isn't the same
       as "conflicted"*).
@@ -1153,7 +1153,7 @@ its beads 1 to 7. The round ends only when a full walk finds nothing to do:
     workers before any new issue. With no bed free, put it first in the waiting room, and name it in the
     report.
 3b. **Re-check every open PR's real CI state each round, not just the admitted patients'.** Never
-    trust `tea pulls list --fields ci` alone. That table has known gaps (a job's row can go
+    trust `tea pulls list --fields ci` or `fj pr status` alone. That table has known gaps (a job's row can go
     missing entirely) and can read stale compared with a PR's *current* head. Pull each open PR's
     head commit hash, its Secure Hash Algorithm (SHA). Hit
     `repos/{owner}/{repo}/commits/{sha}/statuses` directly with it (Phase 1's cookbook has the
@@ -1266,7 +1266,7 @@ accident, or a slug typed by hand. So check the message before you act on it:
 |---|---|
 | The slugs match | Run the steps in *The ward round* now. No bed became free, but the waiting room grew by one |
 | The slugs differ | Do nothing to this tracker. Don't read, label, or admit the index. An index number means nothing in a different repo. Reply to the sender with `send_message`, and name both slugs. Tell the user in one line |
-| The message has no slug | Don't guess. Look up the index in this repo with `tea issues <idx>`. Act only if the title matches the title in the message. Otherwise treat it as a mismatch |
+| The message has no slug | Don't guess. Look up the index in this repo with `fj issue view <idx>`. Act only if the title matches the title in the message. Otherwise treat it as a mismatch |
 
 ### Archiving a finished session
 

@@ -2,7 +2,7 @@
 name: weekly-qc
 description: Run a QC pass on a fixed schedule that a per-push check doesn't cover (full test suite on main, a docs audit, a live-build check, a dependency scan, a flaky-test scan, and a dead-code sweep), and file each regression it finds as a new Forgejo issue
 argument-hint: "(no arguments, runs the full pass on main)"
-allowed-tools: Bash(git *), Bash(tea *), Bash(composer *), Bash(npm *), Read, Grep, Glob
+allowed-tools: Bash(git *), Bash(fj *), Bash(tea *), Bash(composer *), Bash(npm *), Read, Grep, Glob
 ---
 
 Run a QC pass that a check on each push doesn't cover. A per-push check only tests the change
@@ -92,7 +92,7 @@ File one new issue per regression, not one issue for the whole pass. A pass that
 unrelated problems and files them as one issue makes each one harder to close on its own.
 
 ```bash
-tea issues create --title "<the regression, as a short statement>" --description "$(cat <<'EOF'
+fj issue create "<the regression, as a short statement>" --body "$(cat <<'EOF'
 ## What is established
 - <the regression, as this pass found it>
 - <the command or log that shows it> (`composer audit`, or a link to the failed run)
@@ -112,7 +112,7 @@ Don't move the card. With no logged-in tab, say so in the output. The ward's nex
 places the issue.
 
 If an issue already tracks the same regression from an earlier pass, add a comment with the
-date instead of filing a duplicate: `tea comment <index> "Still present as of <date>'s
+date instead of filing a duplicate: `fj issue comment <index> "Still present as of <date>'s
 weekly-qc pass."`
 
 ## Output

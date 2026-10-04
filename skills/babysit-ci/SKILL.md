@@ -139,8 +139,8 @@ This skill is what to do once that check finds one.
 |---|---|
 | Confirm a conflict, no checkout | `git merge-tree --write-tree --name-only origin/<base> origin/<head>`: exit code 1 means a real conflict |
 | Resolve it | `/resolve-pr-conflicts <index>` |
-| A PR's live mergeable and CI state | `tea pulls <index> --fields state,ci,mergeable` |
-| Every context's latest status, deduped | see the `jq` one-liner earlier in this file. Don't use `tea pulls --fields ci` alone, it can drop a row |
+| A PR's live mergeable and CI state | `fj pr status <index>`. Add `--wait` to block until the checks end |
+| Every context's latest status, deduped | see the `jq` one-liner earlier in this file. Don't use `fj pr status` alone, it might drop a row |
 | Find the real run id behind a web-address index | `tea api "/repos/{owner}/{repo}/actions/runs?limit=200"`, match `index_in_repo` |
 | A job's log | `tea api "/repos/{owner}/{repo}/actions/jobs/<job_id>/logs"` |
 | Re-run one job | the run's web page, per-job circular-arrow icon. Use Claude-in-Chrome, not the in-app Browser pane |

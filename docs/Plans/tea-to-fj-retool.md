@@ -124,7 +124,9 @@ Findings from `fj --help` on 2026-10-04, before any login:
 - Live run on 2026-10-04: `fj pr status 181 --wait` works after `fj auth login`. It prints one line for the state, `Open — Can be merged`, then one line for each check: `- Success — CI / ShellCheck (pull_request)`. Its exit code was 0 on a green PR. Nobody has checked the code for a red PR. It prints no head sha.
 - Piped output has no style codes in it, but it has two faults. Each value sits inside the Unicode isolate marks U+2068 and U+2069. The text `STYLE()` appears in front of each state word. `--style minimal` and `NO_COLOR` don't remove either one. Strip both with `perl -CS -pe 's/[\x{2068}\x{2069}]//g; s/STYLE\(\)//g'`. `fj repo labels view` prints terminal colour codes even in a pipe. Strip them with `s/\e\[[0-9;]*m//g`.
 - `fj issue view <n> comments` prints each comment body in full. It prints no comment id. `tea comments delete <id>` stays for a claim release, until slice 2 moves it.
-- `fj pr search` and `fj issue search` print a count line, then `#<n>: <title> (by <user>)`. They print no labels. A reader that needs labels runs `fj issue view <n>`.
+- `fj pr search` and `fj issue search` print a count line, then `#<n>: <title> (by <user>)`. They print no labels, head, base, mergeable state, CI state, or milestone. The skills that read those fields keep `tea pulls list --fields ...` and `tea issues list --fields ...`. Slice 2 decides how to replace them. A reader that needs only labels runs `fj issue view <n>`.
+- `fj issue edit <n> labels --add` takes one label. Nobody has tested a comma list or a repeated flag.
+- `fj issue edit <n> body` takes the new body as a positional argument. It has no `--body-file`. Use `"$(cat file)"`.
 
 Slice 1 also needs these guard changes. They aren't `tea` references, but the move breaks them
 if they stay.

@@ -2,7 +2,7 @@
 name: file-an-issue
 description: Take a freetext issue report. Refine it, confirm it with the user, lint every string it will persist for ASD-STE100 compliance, file it in Forgejo, then wake a triage-loop worker already running in this project, or start one in a fresh work chip.
 argument-hint: "<freetext>  the issue, in your own words. Refine and confirm it before you file it."
-allowed-tools: AskUserQuestion, Bash(tea *), Bash(git *), Bash(./bin/lint-prose.sh *), Bash(date *), Read, Write, Grep, Glob, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
+allowed-tools: AskUserQuestion, Bash(fj *), Bash(tea *), Bash(git *), Bash(./bin/lint-prose.sh *), Bash(date *), Read, Write, Grep, Glob, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
 
 `$ARGUMENTS` is a freetext report: a paragraph, a stack trace, or a one-line complaint. Filed
@@ -17,9 +17,9 @@ either. `VCS.md` (this project's version-control-system doc)'s *What gets timed*
 work you're about to treat, and nobody treats this yet. The worker that picks up the issue
 claims it and times it, in its own turn, per `VCS.md`'s *Claiming work in flight* section.
 
-**Forgejo (`git.grey.ooo`) is canonical. Use `tea`, never `gh`.** See `docs/Topics/VCS.md`.
+**Forgejo (`git.grey.ooo`) is canonical. Use `fj`, never `gh`.** See `docs/Topics/VCS.md`.
 
-**Needs, beyond the universal git+Forgejo+`tea` baseline:** one symlink,
+**Needs, beyond the universal git+Forgejo+`fj` baseline:** one symlink,
 `bin/lint-prose.sh` → `.claude/agent-standards/tools/vale/lint-prose.sh`. That script is the
 untracked-prose ASD-STE100 check Phase 4 runs. It takes arbitrary text, from stdin, a file, or
 an inline argument. It applies the same house-style rules `lint-prose-quality.php` applies to
@@ -52,8 +52,8 @@ what's wrong before doing anything else. There is nothing to refine yet.
 wastes the exact attention this skill exists to protect:
 
 ```bash
-tea issues list --state all --fields index,title,labels
-tea pulls  list --state all --fields index,title,labels
+fj issue search --state all
+fj pr search --state all
 ```
 
 A close title match, or a PR that clearly targets the same symptom, is a stop. Show it to the
@@ -150,7 +150,7 @@ tracker, not a draft in this conversation.
 linter before they're posted.** There are no exceptions, because none of them are a tracked
 file yet. `lint-prose-quality.php` (this submodule's `tools/vale/`, symlinked into a consuming
 project's `bin/`) only ever reads paths already in the tree (`docs/**`, `CLAUDE.md`,
-`README.md`). An issue title and body have no file at all until `tea` creates them.
+`README.md`). An issue title and body have no file at all until `fj` creates them.
 `lint-prose.sh` covers that gap. It uses the same Vale config as `lint-prose-quality.php`, needs
 no git history, and takes arbitrary text instead of a path.
 
@@ -192,22 +192,22 @@ form (`./bin/lint-prose.sh "the title text"`). Linting them together hides which
 belongs to.
 
 **Any comment this issue gets from this pass goes through the same check before
-`tea comments add`, for the same reason: it's persisted text with no file behind it either.**
+`fj issue comment`, for the same reason: it's persisted text with no file behind it either.**
 This covers a note on why you filed a near-duplicate anyway, or a provenance line for an
 answered question that didn't fit the body.
 
 ## Phase 5: File it
 
 Write the body to a scratch file first, and pass it by reference. Inline heredocs and quoted
-`--description` strings break on apostrophes, backticks, and `$(...)`, and issue prose reliably
+`--body` strings break on apostrophes, backticks, and `$(...)`, and issue prose reliably
 contains all three:
 
 ```bash
-tea issues create --title "<linted title>" --description "$(cat "$SCRATCH/issue-body.md")"
+fj issue create "<linted title>" --body-file "$SCRATCH/issue-body.md"
 ```
 
 - **Apply a label only when an existing one is an obvious, confident match.** Run
-  `tea labels list` first, and reuse a label. Never mint one on the spot. When nothing is a
+  `fj repo labels view` first, and reuse a label. Never mint one on the spot. When nothing is a
   clear fit, leave the issue unlabelled. Labelling is triage's job as much as filing's, and a
   wrong guess here is noise the next `/issue-triage` pass has to undo.
 - **Leave the milestone alone.** Assigning waves is `/issue-triage` Phase 3's call, made
