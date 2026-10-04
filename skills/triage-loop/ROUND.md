@@ -67,7 +67,7 @@ you spawned, or a status request you sent, doesn't count twice.
    now, in the same turn:
 
    1. Read it. Compare its claim with the code, using
-      [`/issue-intake`](../issue-intake/SKILL.md). That skill holds the verdict. Don't restate it.
+      the `/issue-intake` skill. That skill holds the verdict. Don't restate it.
    2. Apply labels with `forgejo-label.sh`. Never invent a label. Leave the milestone to the
       `/issue-triage` waves.
    3. Put it on its story board (the nurse only). See bead 11.
