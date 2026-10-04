@@ -26,7 +26,10 @@ you spawned, or a status request you sent, doesn't count twice.
 
 0. **Re-read this page.** The page is the plan of record for the round. Memory of it isn't.
 1. **Signals.** Read every handover, final result, and "background task has ended" notice since
-   the last round. A finish signal frees a bed. See [Phase 5](SKILL.md#phase-5-the-ward-round).
+   the last round. A finish signal frees a bed. A merge to `main`, or a closed PR, can free a
+   waiting patient, so treat it as a signal too. That includes a merge that the nurse made in
+   this turn. Recount, and admit each patient the merge freed, before the turn ends. See
+   [Phase 5](SKILL.md#phase-5-the-ward-round).
    A final result that reports a block, or says the worker waits for a message, marks a
    **stuck worker**. Do [A stuck worker](#a-stuck-worker) now, before bead 2. The bead reports
    **Acted** once you resume the worker, and **Waiting** on the user until then.
@@ -35,6 +38,10 @@ you spawned, or a status request you sent, doesn't count twice.
    child to its bed by `cwd` or by branch. Its title must read `#<idx> <branch>` before a PR
    exists, and `PR#<idx> <branch>` after. Fix each wrong or stale title with `set_session_title`.
    A child can't title itself, so only this bead does it. A fix reports **Acted**.
+   Update the beds file, and run `bin/ward-table.sh` for the quiet heartbeats. Print the [bed
+   table](SKILL.md#the-bed-table-printed-on-each-heartbeat) and the waiting room
+   as [widgets](SKILL.md#widgets-buttons-send-requests) where the harness has one. Link each
+   issue and PR number, show a CI bar, and colour each button by meaning, as that section says.
    Then run `TaskList` and check the obs chart. See [Check the chart every
    round](SKILL.md#check-the-chart-every-round). A fault reports **Acted** or **Waiting** on a
    worker. No fault reports `Chart: clean`.
@@ -45,14 +52,17 @@ you spawned, or a status request you sent, doesn't count twice.
    container stack, and offer to reap it. Don't reap a stack without asking, because a reap
    deletes its volumes. Offer to archive each session that said it's ready to archive.
 4. **Admission.** Run the [wiring gate](SKILL.md#the-wiring-gate-before-any-admission) first.
-   If a check fails, admit nobody, ask the user for the installer command, and report
+   Use the consumer script, or `hooks/check-wiring.sh` in `agent-standards`. Skip the gate only
+   when neither exists. If a check fails, admit nobody, ask the user for the installer command, and report
    **Waiting** on the user. Then count the beds (Phase 2). Admit each isolated patient that
    fits (Phases 3 and 4), one worker at a time. If no bed is free, or nobody is admissible,
    this bead reports **Waiting** or **Nothing**, and the walk goes on to bead 5.
 5. **CI fails on `main`.** Read one failing job log on `main`. Name the cause: a code regression, a
    flaky job, or a runner fault. For a runner fault, find the runner (see [Find the
    runner](#find-the-runner)). A regression gets one fix PR on `main`, admitted like a patient.
-   It outranks every other patient.
+   It outranks every other patient. A bed that waits on a scheduled run follows [A run that waits
+   on its timer](SKILL.md#a-run-that-waits-on-its-timer-start-a-safe-one-now). If the run has a
+   safe manual trigger, start it now. The bead then reports **Waiting** on that run.
 6. **A shared cause.** The same job fails on unrelated PRs, or the same runner fails jobs on
    unrelated PRs. File one issue, or update the open one, with the run links and the runner
    name. Then sort the fault:
@@ -113,7 +123,10 @@ you spawned, or a status request you sent, doesn't count twice.
     [Story-Boards.md](../../docs/Topics/Story-Boards.md).
 12. **Green and mergeable, waiting on a human.** List each PR with green CI, no conflict, and no
     open question in the round's report. List it once per round. This bead never reports
-    **Acted**. It reports **Waiting**, on the human.
+    **Acted**. It reports **Waiting**, on the human. A bed that waits on a timed run reports
+    **Waiting** on that run, after you start a safe manual run (bead 5). Where the harness has a
+    widget, render the list as a widget with `Merge` and `Open PR` buttons. See
+    [Widgets](SKILL.md#widgets-buttons-send-requests).
 13. **The timer.** Pick the next interval from the round's results (see [The
     timer](#the-timer)). Confirm that the timer runs at that interval. Then print the report
     ([Output](SKILL.md#output)), and run [Before the turn ends](#before-the-turn-ends).

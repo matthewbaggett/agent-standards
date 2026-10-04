@@ -53,9 +53,16 @@ The gate runs in bead 4, before each admission. It checks three facts:
 
 | Check | Command, run from the checkout | What a failure means |
 |---|---|---|
-| The nurse's own checkout | `.claude/agent-standards/hooks/check-wiring.sh --ci` | The install is out of date here |
+| The nurse's own checkout | `<script> --ci` | The install is out of date here |
 | The main checkout, the first row of `git worktree list` | The same command, run from there | `CLAUDE_PROJECT_DIR` can name it for a worker |
 | The pin on `origin/main`, and its stamp | `git ls-tree origin/main .claude/agent-standards`, then `git show origin/main:.claude/agent-standards.stamp` | Every new worktree starts stale |
+
+Find `<script>` the way `wiring_of` in `hooks/vcs-guard.sh` does. The consumer path
+`.claude/agent-standards/hooks/check-wiring.sh` comes first. When the checkout has no
+`.claude/agent-standards` folder and has `bin/install.sh`, use `hooks/check-wiring.sh`. Skip the
+check only when neither script exists. Observed 2026-10-04: in this repository, the nurse ran
+the consumer path, got a missing-file error, and reported the gate as skipped. The guard checked
+the tree the whole time.
 
 `--ci` is the same check the guard runs, so a pass here means the guard passes. The plain
 `check-wiring.sh` call always exits 0, so it can't gate anything.
@@ -67,8 +74,9 @@ can't run the installer, for the reasons in the next section.
 The third check matters most. The installer writes the stamp in the working copy. That clears
 the guard on that checkout. The committed stamp on `main` stays stale, so each new worktree
 starts stale, and CI fails the PR on the same check. A fix that lives only in a working copy
-hides the fault. The durable fix is one commit on `main` that carries the stamp, or a Renovate
-rule that runs the installer after a bump.
+hides the fault. The durable fix is one commit on `main` that carries the stamp. A project gets
+that commit from `templates/workflows/restamp-agent-standards.yml`. See
+[Session-Scripts.md](Session-Scripts.md#a-pin-bump-with-a-stale-stamp).
 
 ## Why the nurse can't run the installer (stall 4)
 
