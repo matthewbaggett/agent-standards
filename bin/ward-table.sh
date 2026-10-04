@@ -8,8 +8,9 @@
 #
 # For each PR it reads the title and the latest commit status for each context on the head
 # commit, through `tea api`. For each distinct issue it reads the issue title once, so every row
-# that names an issue shows what the issue is. The Issue title column holds the title. A bed with
-# more than one issue shows "#n title" for each, joined with "; ". Issue and PR numbers link to
+# that names an issue shows what the issue is. The PR column comes first, then the Issue column.
+# The Issue cell holds the linked number and the title. A bed with more than one issue shows
+# each one, joined with "; ". A bed with no PR shows "none yet". Issue and PR numbers link to
 # their tracker pages. The CI cell is a bar of coloured squares and the counts, such as "17/19".
 # Needs tea and jq.
 #
@@ -60,24 +61,18 @@ ci_counts() {
                   (map(select(.=="failure" or .=="error"))|length)] | @tsv'
 }
 
-echo "| Bed | Issue | Issue title | PR | Description | Status | CI | Updated |"
-echo "|---|---|---|---|---|---|---|---|"
+echo "| Bed | PR | Issue | Description | Status | CI | Updated |"
+echo "|---|---|---|---|---|---|---|"
 while IFS=$'\t' read -r bed issues pr status updated; do
     [ -z "$bed" ] && continue
-    links=""
-    titles=""
+    issuecell=""
     IFS=, read -ra arr <<<"$issues"
     for n in "${arr[@]}"; do
         case "$n" in '' | -) continue ;; esac
-        links+="[$n]($BASE/issues/$n) "
-        if [ "${#arr[@]}" -gt 1 ]; then
-            titles+="${titles:+; }#$n $(issue_title "$n")"
-        else
-            titles=$(issue_title "$n")
-        fi
+        issuecell+="${issuecell:+; }[$n]($BASE/issues/$n) $(issue_title "$n")"
     done
     if [ "$pr" = "-" ]; then
-        prcell="none"
+        prcell="none yet"
         title=""
         ci="-"
     else
@@ -88,7 +83,7 @@ while IFS=$'\t' read -r bed issues pr status updated; do
         ci=$(bar "$s" "$p" "$f")
         prcell="[$pr]($BASE/pulls/$pr)"
     fi
-    echo "| $bed | $links| $titles | $prcell | $title | $status | $ci | $updated |"
+    echo "| $bed | $prcell | $issuecell | $title | $status | $ci | $updated |"
 done <"$BEDS"
 
 # Open PRs that no bed owns. One row for each, so no unmerged PR hides from the table.
@@ -115,12 +110,8 @@ while IFS=$'\t' read -r pr title sha mergeable draft issue; do
         state="ready to merge"
     fi
     issuecell="-"
-    issuetitle="-"
-    if [ "$issue" != "-" ]; then
-        issuecell="[$issue]($BASE/issues/$issue)"
-        issuetitle=$(issue_title "$issue")
-    fi
-    echo "| - | $issuecell | $issuetitle | [$pr]($BASE/pulls/$pr) | $title | $state | $ci | - |"
+    [ "$issue" = "-" ] || issuecell="[$issue]($BASE/issues/$issue) $(issue_title "$issue")"
+    echo "| - | [$pr]($BASE/pulls/$pr) | $issuecell | $title | $state | $ci | - |"
 done < <(jq -r '.[] | [.number, .title, .head.sha, (.mergeable | tostring),
         (((.draft == true) or (.title | test("^(WIP|Draft):"; "i"))) | tostring),
         ((.body // "") | capture("(?i)(refs|closes|fixes|resolves) #(?<n>[0-9]+)").n // "-")] | @tsv' <<<"$prs")

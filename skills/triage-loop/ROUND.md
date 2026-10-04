@@ -52,7 +52,8 @@ you spawned, or a status request you sent, doesn't count twice.
    table](SKILL.md#the-bed-table-printed-on-each-heartbeat) and the waiting room
    as [widgets](SKILL.md#widgets-buttons-send-requests) where the harness has one. Link each
    issue and PR number, show a CI bar, and colour each button by meaning, as that section says.
-   Every table and widget row names each issue by number and title, not by number alone.
+   In every table and widget row, the PR number leads the issue. A bed with no PR yet shows
+   `none yet`. Each row names its issue by number and title, not by number alone.
    Then run `TaskList` and check the obs chart. See [Check the chart every
    round](SKILL.md#check-the-chart-every-round). A fault reports **Acted** or **Waiting** on a
    worker. No fault reports `Chart: clean`.
@@ -135,7 +136,7 @@ you spawned, or a status request you sent, doesn't count twice.
     The report can say that its story finished. See
     [Story-Boards.md](../../docs/Topics/Story-Boards.md).
 12. **Green and mergeable, waiting on a human.** List each PR with green CI, no conflict, and no
-    open question in the round's report. Name each PR's issue by number and title. List it once
+    open question in the round's report. Show the PR first, then its issue by number and title. List it once
     per round. This bead never reports
     **Acted**. It reports **Waiting**, on the human. A bed that waits on a timed run reports
     **Waiting** on that run, after you start a safe manual run (bead 5). Where the harness has a

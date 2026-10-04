@@ -1003,13 +1003,15 @@ Until then, the user has seen nothing.
 | Column, in order | Holds |
 |---|---|
 | Bed | The bed number |
-| Issue | The primary issue, as a link to `https://git.grey.ooo/<owner>/<repo>/issues/<n>` |
-| Issue title | The title of that issue, read from the tracker. A bed with more than one issue shows `#<n> <title>` for each |
-| PR | The PR, as a link to `https://git.grey.ooo/<owner>/<repo>/pulls/<n>`, or `-` before a PR exists |
+| PR | The PR, as a link to `https://git.grey.ooo/<owner>/<repo>/pulls/<n>`, or `none yet` before a PR exists |
+| Issue | The issue number, as a link to `https://git.grey.ooo/<owner>/<repo>/issues/<n>`, then the issue title read from the tracker. A bed with more than one issue shows each, joined with `;` |
 | Description | A short description, or the PR title |
 | Status | The last worker status: its latest heartbeat `summary` |
 | Updated | The age of that bed's last heartbeat or handover, such as `4m` |
-| CI | Added after the seven columns, when the nurse knows the PR's CI state. See below |
+| CI | Added after the six columns, when the nurse knows the PR's CI state. See below |
+
+**In every table the nurse prints, the PR number leads the issue.** The PR column comes before
+the Issue column. A bed with no PR yet shows `none yet` in the PR column.
 
 **Every table the nurse prints names each issue by number and title.** This covers the bed
 table, the waiting room, the ready-to-merge list (bead 12), the round report, and every widget
@@ -1072,8 +1074,8 @@ mode works. With no widget, print only the counts.
 | Each green, mergeable PR that waits on a human (bead 12) | PR |
 | The bed-count arithmetic | Line of the Phase 2 table |
 
-- **A widget row shows the issue title, not only the number.** Each row that names an issue
-  carries the number as a link and the title beside it. This holds for the bed table, the
+- **A widget row shows the PR first, then the issue title, not only the number.** Each row that
+  names an issue carries the PR, then the issue number as a link with the title beside it. This holds for the bed table, the
   waiting room, and the ready-to-merge list.
 - **The widget carries the action buttons:** `Merge`, `Admit`, `Reap`, `Resume`, `Ask status`,
   and `Open PR`. Put a button only on a row where the action applies. Put `Merge` only on a
@@ -1512,13 +1514,13 @@ the full list of rules that keep the loop on its plan and running.
 **The ward board first** (`/issue-triage`, *The board*), then the bed count from Phase 2 (the
 arithmetic, not the answer). Then:
 
-1. **Admitted.** The bed table from *The bed table*. It has these columns: bed, issue, issue
-   title, PR, description, status, and time since the last update. Add a row for each open PR
+1. **Admitted.** The bed table from *The bed table*. It has these columns: bed, PR, issue
+   (number and title), description, status, and time since the last update. Add a row for each open PR
    that no bed owns. Then one line each: the presenting complaints as links, the branch name, and the territory
    the patient owns. Say which mode admitted them, because
    "offered" and "already running unattended" aren't the same news.
-2. **Waiting room.** Patients who lost the cross-contamination test, each named by issue number
-   and title. Add the territory they collided with. Add a note that they're next in line,
+2. **Waiting room.** Patients who lost the cross-contamination test, each named by the blocking
+   PR first, then the issue number and title. Add the territory they collided with. Add a note that they're next in line,
    not turned away. Name the open PR that blocks each entry, as `#<idx>`. A recount after a merge reads that name to find the patients
    the merge freed. An entry with no blocking PR waits for a bed, and says so. This section
    makes a quiet ward legible instead of looking like an omission.
@@ -1536,7 +1538,7 @@ arithmetic, not the answer). Then:
    what), or nothing. Name each runner fault, each held re-run, each PR handed on or admitted,
    each status request, each claim released, and each card placed or moved. This section is
    mandatory, also on a quiet round.
-8. **Waiting on a human.** Each green, mergeable PR, as a link with its issue number and title,
+8. **Waiting on a human.** Each green, mergeable PR, as a link, with its issue number and title after it,
    once per round (bead 12). Then
    the next interval, and why.
 
