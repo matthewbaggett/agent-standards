@@ -29,7 +29,10 @@ you spawned, or a status request you sent, doesn't count twice.
    the last round. A finish signal frees a bed. A merge to `main`, or a closed PR, can free a
    waiting patient, so treat it as a signal too. That includes a merge that the nurse made in
    this turn. Recount, and admit each patient the merge freed, before the turn ends. See
-   [Phase 5](SKILL.md#phase-5-the-ward-round).
+   [Phase 5](SKILL.md#phase-5-the-ward-round). After any merge, read each issue the PR names,
+   and reopen one that closed by mistake. See [A merge frees a
+   patient](SKILL.md#a-merge-frees-a-patient-recount-in-the-same-turn). If the PR the user
+   asked to merge is still a draft, mark it ready first.
    A final result that reports a block, or says the worker waits for a message, marks a
    **stuck worker**. Do [A stuck worker](#a-stuck-worker) now, before bead 2. The bead reports
    **Acted** once you resume the worker, and **Waiting** on the user until then.
