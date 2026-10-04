@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# The stub harness for the Forgejo script tests. A test sources this file. Nobody runs it.
+#
+#   . "$(dirname "${BASH_SOURCE[0]}")/forgejo-test-lib.sh"
+#   ft_init
+#   ft_tools fj tea curl            # which stubs exist on PATH
+#   ft_fixture 'repos_o_r_...' '[...]'
+#   ft_run "case name" script.sh args...
+#   ft_summary
+#
+# PATH holds only the stubs and the plain tools a script needs, so a tool that a case leaves
+# out is truly absent. The stubs:
+#
+#   fj    `auth list` prints the host unless STUB_FJ_LOGIN=none. Any other call is logged and
+#         exits 1, so a script that calls `fj` for a task it can't do fails the test.
+#   tea   `login list -o simple` prints the host unless STUB_TEA_LOGIN=none. `api <path>` prints
+#         the fixture for the path. STUB_TEA_FAIL=1 makes `api` fail.
+#   curl  prints the same fixture for the same path under /api/v1/. STUB_CURL_FAIL=1 fails.
+#
+# A fixture key is the API path with every run of non-alphanumeric characters turned into `_`.
+# A path with no fixture fails the call. Every stub call goes to $FT_WORK/calls.log.
+
+# The test that sources this file reads FT_OUT, FT_ERR, and FT_RC.
+# shellcheck disable=SC2034
+FT_PASS=0
+FT_FAIL=0
+FT_HOST="git.grey.ooo"
+FT_HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+# A git hook or a worktree session can set these. They would point the temporary repo at the
+# wrong place.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
+
+ft_init() {
+  FT_WORK="$(mktemp -d)"
+  trap 'rm -rf "$FT_WORK"' EXIT
+  mkdir -p "$FT_WORK/bin" "$FT_WORK/fix" "$FT_WORK/repo"
+  : >"$FT_WORK/calls.log"
+  export FT_WORK
+  git init -q -b main "$FT_WORK/repo"
+  git -C "$FT_WORK/repo" remote add origin "https://$FT_HOST/o/r.git"
+}
+
+# Link the plain tools that the scripts need. Everything else stays off PATH.
+ft_plain_tools() {
+  local t p
+  for t in env bash jq perl sed tr grep git cat dirname readlink head wc sort mktemp rm printf; do
+    p="$(command -v "$t" 2>/dev/null || true)"
+    case "$p" in /*) [ -e "$FT_WORK/bin/$t" ] || ln -s "$p" "$FT_WORK/bin/$t" ;; esac
+  done
+  return 0
+}
+
+# ft_tools <name>...: install exactly these stubs.
+ft_tools() {
+  rm -f "$FT_WORK/bin/fj" "$FT_WORK/bin/tea" "$FT_WORK/bin/curl"
+  ft_plain_tools
+  local t
+  for t in "$@"; do
+    "ft_make_$t"
+  done
+}
+
+ft_make_fj() {
+  cat >"$FT_WORK/bin/fj" <<'STUB'
+#!/usr/bin/env bash
+echo "fj $*" >>"$FT_WORK/calls.log"
+if [ "$1 $2" = "auth list" ] && [ "${STUB_FJ_LOGIN:-}" != none ]; then
+  printf 'git.grey.ooo\n'
+  exit 0
+fi
+exit 1
+STUB
+  chmod +x "$FT_WORK/bin/fj"
+}
+
+ft_make_tea() {
+  cat >"$FT_WORK/bin/tea" <<'STUB'
+#!/usr/bin/env bash
+echo "tea $*" >>"$FT_WORK/calls.log"
+if [ "$1 $2" = "login list" ]; then
+  [ "${STUB_TEA_LOGIN:-}" = none ] && exit 0
+  printf 'grey.ooo https://git.grey.ooo git.grey.ooo geusebio true\n'
+  exit 0
+fi
+if [ "$1" = api ]; then
+  [ "${STUB_TEA_FAIL:-}" = 1 ] && exit 1
+  key="$(printf '%s' "$2" | sed -E 's#^/?(api/v1/)?##; s#[^A-Za-z0-9]+#_#g')"
+  [ -f "$FT_WORK/fix/$key.json" ] || { echo "stub tea: no fixture $key" >&2; exit 1; }
+  cat "$FT_WORK/fix/$key.json"
+  exit 0
+fi
+exit 1
+STUB
+  chmod +x "$FT_WORK/bin/tea"
+}
+
+ft_make_curl() {
+  cat >"$FT_WORK/bin/curl" <<'STUB'
+#!/usr/bin/env bash
+echo "curl $*" >>"$FT_WORK/calls.log"
+[ "${STUB_CURL_FAIL:-}" = 1 ] && exit 22
+for url in "$@"; do :; done
+key="$(printf '%s' "$url" | sed -E 's#^https://[^/]+/api/v1/##; s#[^A-Za-z0-9]+#_#g')"
+[ -f "$FT_WORK/fix/$key.json" ] || { echo "stub curl: no fixture $key" >&2; exit 22; }
+cat "$FT_WORK/fix/$key.json"
+STUB
+  chmod +x "$FT_WORK/bin/curl"
+}
+
+# ft_fixture <key> <json>
+ft_fixture() {
+  printf '%s' "$2" >"$FT_WORK/fix/$1.json"
+}
+
+# ft_run <case> <script> [args...]: run a script in the temporary repo with the stub PATH.
+# Sets FT_OUT, FT_ERR, and FT_RC.
+ft_run() {
+  local name="$1" script="$2"
+  shift 2
+  : >"$FT_WORK/calls.log"
+  FT_RC=0
+  (cd "$FT_WORK/repo" && PATH="$FT_WORK/bin" "$FT_HERE/$script" "$@") \
+    >"$FT_WORK/out" 2>"$FT_WORK/err" || FT_RC=$?
+  FT_OUT="$(cat "$FT_WORK/out")"
+  FT_ERR="$(cat "$FT_WORK/err")"
+  FT_CASE="$name"
+}
+
+ft_ok() { FT_PASS=$((FT_PASS + 1)); }
+ft_bad() {
+  FT_FAIL=$((FT_FAIL + 1))
+  echo "FAIL: ${FT_CASE:-?}: $1" >&2
+}
+
+# ft_eq <what> <got> <want>
+ft_eq() {
+  if [ "$2" = "$3" ]; then ft_ok; else ft_bad "$1: got [$2], want [$3]"; fi
+}
+
+# ft_has <what> <text> <fixed-string>
+ft_has() {
+  if grep -qF -- "$3" <<<"$2"; then ft_ok; else ft_bad "$1: [$2] lacks [$3]"; fi
+}
+
+# ft_lacks <what> <text> <fixed-string>
+ft_lacks() {
+  if grep -qF -- "$3" <<<"$2"; then ft_bad "$1: [$2] holds [$3]"; else ft_ok; fi
+}
+
+# ft_calls <tool>: how many logged stub calls started with this tool.
+ft_calls() {
+  grep -c "^$1 " "$FT_WORK/calls.log" || true
+}
+
+# ft_clean_output <what>: stdout holds no colour code, U+2068, U+2069, STYLE() text, or CR.
+ft_clean_output() {
+  if LC_ALL=C grep -q $'\033' <<<"$FT_OUT" \
+    || grep -q $'\xe2\x81\xa8' <<<"$FT_OUT" \
+    || grep -q $'\xe2\x81\xa9' <<<"$FT_OUT" \
+    || grep -qF 'STYLE()' <<<"$FT_OUT" \
+    || grep -q $'\r' <<<"$FT_OUT"; then
+    ft_bad "$1: output is not clean"
+  else
+    ft_ok
+  fi
+}
+
+ft_summary() {
+  echo "$FT_PASS passed, $FT_FAIL failed"
+  [ "$FT_FAIL" -eq 0 ]
+}

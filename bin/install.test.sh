@@ -65,7 +65,16 @@ jq -e '[.hooks.SessionStart[].hooks[].command] | any(test("check-wiring"))' "$P/
 [ "$(readlink "$P/bin/ward-table.sh")" = "../.claude/agent-standards/bin/ward-table.sh" ]; expect "install links bin/ward-table.sh into the submodule" $?
 [ -x "$P/bin/ward-table.sh" ]; expect "the ward table link can run" $?
 
+[ "$(readlink "$P/bin/forgejo-statuses.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-statuses.sh" ]; expect "install links bin/forgejo-statuses.sh into the submodule" $?
+[ -x "$P/bin/forgejo-statuses.sh" ] && [ -f "$P/.claude/agent-standards/tools/forgejo/forgejo-lib.sh" ]; expect "the pack script can run and its lib is there" $?
+[ ! -e "$P/bin/forgejo-lib.sh" ]; expect "the lib gets no link" $?
+
 check "$P" >/dev/null; expect "installed: --check exits 0" $?
+rm "$P/bin/forgejo-statuses.sh"
+out=$(check "$P"); rc=$?
+[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'bin/forgejo-statuses.sh is missing'; expect "--check names a missing pack script link" $?
+install "$P" >/dev/null
+[ -L "$P/bin/forgejo-statuses.sh" ]; expect "install restores the pack script link" $?
 rm "$P/bin/ward-table.sh"
 out=$(check "$P"); rc=$?
 [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'bin/ward-table.sh is missing'; expect "--check names a missing ward table link" $?
