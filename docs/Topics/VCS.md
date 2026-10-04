@@ -44,29 +44,96 @@ source of truth. Never push to it, comment on it, or open an issue or pull reque
 `Bash` call, in every permission mode. See the [README](../../README.md#version-control-guard-hook-recommended)
 for how to register it.
 
-### Two refusals behind the Forgejo write scripts
+### Direct tea and fj writes: The guard refuses them
 
 The write scripts in `tools/forgejo/forgejo-*.sh` lint every title, body, and comment before
-they send it. The guard is the second layer. It refuses two ways round that lint. See
-[Forgejo-Scripts.md](Forgejo-Scripts.md) for the scripts.
+they send it. The guard is the second layer. It refuses four ways round that lint, and it
+lints each script call too. See [Forgejo-Scripts.md](Forgejo-Scripts.md) for the scripts.
+Issue [#240](https://git.grey.ooo/Grey.ooo/agent-standards/issues/240) added the last two
+refusals.
 
 | The guard refuses | Why | What to do |
 |---|---|---|
 | A direct `curl` write aimed at `git.grey.ooo`. A write is `-X POST`, `-X PUT`, `-X PATCH`, `-X DELETE` (also `--request`), or any of `-d`, `--data*`, `-F`, `--form*`, `-T`, `--upload-file`, `--json` | The text skips the prose lint | Use the script for the call. The refusal names it, for example `forgejo-comment.sh` for a comment address |
 | A call to a `forgejo-*.sh` or `tools/forgejo/*.sh` script in a command that also sets `PATH` (`PATH=...`, `env PATH=...`, `export PATH=...`) or runs `env -i` | The scripts find the linter by a path from their own folder. A changed `PATH` could still swap in a fake `vale`, `curl`, `fj`, or `tea` | Run the script with no `PATH` change |
+| A direct `fj` or `tea` command that writes to an issue or a pull request. The next table lists each one | The text skips the prose lint, and the two tools differ in what they print | Use the script. The refusal names it, for example `forgejo-pr.sh merge <n>` for `tea pulls merge` |
+| A call to `forgejo-issue.sh`, `forgejo-pr.sh`, `forgejo-comment.sh`, `forgejo-label.sh`, or `forgejo-milestone.sh` whose text fails the prose lint | The script would exit 65 and send nothing. The guard says so before it runs | Fix the text. The refusal prints the findings |
 
 A `curl` GET to `git.grey.ooo` stays allowed. So does `curl -G -d` (the data goes in the
 query), and a `curl` write to any other host. The guard reads only the Bash command text. The
-`curl` that a script runs inside its own file never reaches it, so the scripts' own `curl`
-fallback works.
+`curl`, `fj`, and `tea` that a script runs inside its own file never reach it, so the scripts'
+own tool calls work. A script call is a Bash command. The calls inside the script file are
+not Bash commands.
 
-The guard can't see three things. A `curl` address built in a variable that an earlier Bash call
-set. A `curl -K` config file that names the host. A script that another script writes and
-runs.
+**What a direct write is.** The guard finds the command word of each simple command. It skips
+`sudo`, `env`, `time`, `do`, `then`, and the like, and it looks inside `bash -c`, `eval`, and
+`$(...)`. Prose that only names a command is text, not a command. A commit message, an `echo`,
+a `grep` pattern, and a heredoc body all pass.
 
-A direct `fj` or `tea` tracker write still passes. The guard lints its text. A later change
-refuses it, after PRs 183 and 185 (the skills and docs moved onto the scripts) merge. The
-hook marks the place.
+| Refused | Script that replaces it |
+|---|---|
+| `tea issues create`, `fj issue create` | `forgejo-issue.sh create` |
+| `tea issues edit`, `fj issue edit <n> title\|body` | `forgejo-issue.sh edit` |
+| `tea issues edit` for a label, `fj issue edit <n> labels`, `fj pr edit <n> labels` | `forgejo-issue.sh label` |
+| `tea issues close`, `fj issue close` | `forgejo-issue.sh close` |
+| `tea comment`, `tea comments add`, `fj issue comment` | `forgejo-issue.sh comment` |
+| `tea pulls create`, `fj pr create` | `forgejo-pr.sh create` |
+| `tea pulls edit`, `fj pr edit <n> title\|body` | `forgejo-pr.sh edit`, `ready`, or `draft` |
+| `tea pulls close`, `fj pr close` | `forgejo-pr.sh close` |
+| `tea pulls merge`, `fj pr merge` | `forgejo-pr.sh merge` |
+| `fj pr comment` | `forgejo-pr.sh comment` |
+| `tea comments edit`, `tea comments delete`, `fj issue edit <n> comment`, `fj pr edit <n> comment` | `forgejo-comment.sh edit`, `delete` |
+| `tea labels create`, `tea labels update`, `fj repo labels create`, `fj repo labels edit` | `forgejo-label.sh create`, `rename` |
+| `tea milestones create` | `forgejo-milestone.sh create` |
+| `tea milestones issues add`, `tea milestones issues remove` | `forgejo-issue.sh edit --milestone` |
+| `tea times add` | `forgejo-time.sh add` |
+| `tea api` with `-X POST`, `PUT`, `PATCH`, or `DELETE` (or with `-f`, `-F`, `-d`, which default to `POST`) to an address with `/issues`, `/pulls`, `/comments`, `/labels`, `/milestones`, or `/times` | The script of that noun |
+
+The guard refuses the shorthand forms too, such as `tea i c`, `tea pr m`, and `tea t a`.
+
+**What stays allowed.** Every read. Also each write that no script covers yet. Add a script
+before you move one of these into the refused list.
+
+| Allowed | Why |
+|---|---|
+| `tea issues list`, `tea issues <n>`, `tea pulls list`, `tea pulls <n>`, `tea comments list`, `tea labels list`, `tea milestones list`, `tea times list`, `tea times <n> --total`, `fj pr status`, `fj pr view`, `fj issue view`, `fj issue search`, and the rest of the reads | A read sends no text |
+| `tea api` GET, in every form | A read. Branch protection and the runner list still use it |
+| `tea actions` and `fj actions`, including `tea actions workflows dispatch` and `fj actions dispatch` | No script dispatches a workflow |
+| `tea api` write to `/assets` or `/attachments` (a file upload), to `/actions/workflows/<f>/dispatches`, or to any address with none of the six nouns in the last row of the refused table (a release, a commit status) | No script covers it |
+| `tea issues reopen`, `tea pulls reopen`, `tea pulls checkout`, `tea pulls clean`, `fj pr checkout`, `fj issue assign`, `fj pr assign` | No script covers it |
+| `tea pulls approve`, `reject`, `reply`, `review`. Their text still gets the prose lint | No script covers a review |
+| `tea labels delete`, `tea milestones close`, `reopen`, `delete`, `fj repo labels delete`, `tea times delete`, `tea times reset` | No script covers it |
+
+**The text of a script call.** The guard runs `tools/vale/lint-prose.sh`, the linter that the
+scripts run, once for each text:
+
+| Script and verb | Text that the guard lints |
+|---|---|
+| `forgejo-issue.sh` and `forgejo-pr.sh`, `create` | The title (the first word after the verb) and the `--body-file` |
+| The same two, `edit` | `--title` and `--body-file` |
+| The same two, `comment`. And `forgejo-comment.sh edit` | `--body-file` |
+| `forgejo-label.sh create` | `--desc`. The label name is a tag and gets no lint |
+| `forgejo-milestone.sh create` | The title and `--desc` |
+
+A body file that doesn't exist when the guard runs is the script's to lint. A `$VAR`, `-`, or
+an unreadable path gets no lint from the guard. An AI-attribution line in any text refuses the
+call. The guard skips the lint for one text: a `--body-file` of a comment verb that holds one
+exact claim line. The guard calls `forgejo_is_claim_line` from `forgejo-lib.sh`, so it uses the
+same exact shape as the scripts. A title and a body never skip, even when the text is a claim
+line. See [The claim line](#the-claim-line).
+
+The guard can't see these things:
+
+- A `curl` address built in a variable that an earlier Bash call set.
+- A `curl -K` config file that names the host.
+- A script that another script writes and runs.
+- A `tea` or `fj` command that a shell variable builds, such as `$TOOL issue close 12`.
+- A `tea` option before the verb that takes a value, other than `-r`, `-R`, `-l`, and `-o`.
+- A body file that the same command writes before it calls the script.
+
+The guard fails open where it did before: no `jq`, no Vale, a project with no `.vale.ini`, or a
+hook with no `tools/vale/lint-prose.sh` beside it. A refusal of a direct write needs none of
+them.
 
 ## `tea` vs `fj` (forgejo-cli)
 
