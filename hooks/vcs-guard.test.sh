@@ -134,8 +134,66 @@ check allow "$GOOD" 'fj pr status 12 --wait'
 check allow "$GOOD" 'fj issue search --state open'
 check deny  "$GOOD" 'cd app && fj pr view 12 && gh pr view 12'
 
+# A direct curl write to git.grey.ooo is refused. A GET, or a write to another host, is not.
+F='https://git.grey.ooo/api/v1/repos/Grey.ooo/agent-standards'
+check deny  "$GOOD" "curl -X POST $F/issues -d '{\"title\":\"x\"}'"
+check deny  "$GOOD" "curl -sS --netrc -X PATCH $F/issues/12 --data @body.json"
+check deny  "$GOOD" "curl -XPUT $F/issues/12/labels"
+check deny  "$GOOD" "curl --request DELETE $F/issues/comments/9"
+check deny  "$GOOD" "curl --request=post $F/issues"
+check deny  "$GOOD" "curl -d '{}' $F/issues"
+check deny  "$GOOD" "curl -sSd @b.json $F/issues/12/comments"
+check deny  "$GOOD" "curl --data-raw x $F/issues"
+check deny  "$GOOD" "curl -F 'f=@a.png' $F/issues/12/assets"
+check deny  "$GOOD" "curl -T a.png $F/issues/12/assets"
+check deny  "$GOOD" "curl --json '{}' $F/issues"
+check deny  "$GOOD" "curl $F/issues -X POST"
+check deny  "$GOOD" "cd app && curl -X POST $F/issues"
+check deny  "$GOOD" "echo hi | curl -X POST -d @- $F/issues"
+check deny  "$GOOD" "curl -s $F/issues && curl -X POST $F/issues"
+check deny  "$GOOD" "FOO=1 curl -X POST $F/issues"
+check deny  "$GOOD" "/usr/bin/curl -X POST $F/issues"
+check deny  "$GOOD" "sudo curl -X POST $F/issues"
+check deny  "$GOOD" "bash -c \"curl -X POST $F/issues\""
+check deny  "$GOOD" "x=\$(curl -X POST $F/issues)"
+check deny  "$GOOD" "H=git.grey.ooo; curl -X POST https://\$H/api/v1/repos/a/b/issues"
+check deny  "$GOOD" "curl -X POST git.grey.ooo/api/v1/repos/a/b/issues"
+check allow "$GOOD" "curl -s $F/issues"
+check allow "$GOOD" "curl -sS --netrc -X GET $F/pulls/12"
+check allow "$GOOD" "curl -sSL -o /dev/null -w '%{http_code}' $F/issues"
+check allow "$GOOD" "curl -G -d state=open $F/issues"
+check allow "$GOOD" "curl -G --data-urlencode 'q=a b' $F/issues"
+check allow "$GOOD" "curl -X POST https://example.com/hook -d '{}'"
+check allow "$GOOD" "curl -F f=@a.png https://uploads.example.com/x"
+check allow "$GOOD" "curl -s $F/issues | jq -r '.[].title'"
+check allow "$GOOD" "curl -s https://example.com -d x; echo git.grey.ooo"
+check allow "$GOOD" "echo 'curl -X POST $F/issues'"
+check allow "$GOOD" "git log --grep 'curl -X POST git.grey.ooo'"
+
+# A forgejo script call may not set PATH in the same command. The script's own curl is inside
+# its file, so a plain script call stays allowed, whatever it sends.
+S=tools/forgejo
+check deny  "$GOOD" "PATH=/tmp/fake:\$PATH $S/forgejo-issue.sh create 'Add x'"
+check deny  "$GOOD" "PATH=/tmp/fake $S/forgejo-pr.sh comment 12 --body-file b.md"
+check deny  "$GOOD" "env PATH=/tmp/fake $S/forgejo-comment.sh add 12 --body-file b.md"
+check deny  "$GOOD" "export PATH=/tmp/fake:\$PATH && $S/forgejo-label.sh add 12 bug"
+check deny  "$GOOD" "export PATH=/tmp/fake; $S/forgejo-time.sh add 12 5m"
+check deny  "$GOOD" "cd x && PATH=/tmp/fake $S/forgejo-milestone.sh list"
+check deny  "$GOOD" "forgejo-issue.sh list; PATH=\$PATH:/tmp/fake true"
+check deny  "$GOOD" "env -i $S/forgejo-pr.sh status 12"
+check deny  "$GOOD" "PATH=/tmp/fake $S/watch-pr.sh 12"
+check allow "$GOOD" "$S/forgejo-issue.sh create 'Add the guard hook' --body-file $TMP/good.md"
+check allow "$GOOD" ".claude/agent-standards/$S/forgejo-pr.sh status 12"
+check allow "$GOOD" "FORGEJO_HOST=git.grey.ooo $S/forgejo-pr.sh status 12"
+check allow "$GOOD" "$S/forgejo-comment.sh add 12 --body-file $TMP/good.md && echo \$PATH"
+check allow "$GOOD" "PATH=/tmp/x make test"
+check allow "$GOOD" "export PATH=/usr/local/bin:\$PATH"
+check allow "$GOOD" "env -i FOO=1 make test"
+
 # A project with no branch lint and no .vale.ini: skip those two checks, keep the rest
 PROJECT=$BARE
+check deny  "$GOOD" "curl -X POST $F/issues -d '{}'"
+check deny  "$GOOD" "PATH=/tmp/fake $S/forgejo-issue.sh list"
 check allow "$BAD"  'git commit -m "Add the hook"'
 check allow "$GOOD" "git commit -F $TMP/bad.txt"
 check allow "$GOOD" "tea comments add 12 \"\$(cat $TMP/bad.txt)\""

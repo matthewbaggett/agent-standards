@@ -39,12 +39,45 @@ ft_init() {
   export FT_WORK
   git init -q -b main "$FT_WORK/repo"
   git -C "$FT_WORK/repo" remote add origin "https://$FT_HOST/o/r.git"
+  # The scripts run from a copy of the folder. A script finds its linter at ../vale/lint-prose.sh
+  # next to its own lib, and nothing else. The copy holds a stub linter at that place. The scripts
+  # have no test entry for the linter: no variable, flag, or PATH entry moves it. So the real
+  # scripts never read anything that a caller can use to swap the linter.
+  FT_TREE="$FT_WORK/tree"
+  mkdir -p "$FT_TREE/tools/forgejo" "$FT_TREE/tools/vale"
+  cp "$FT_HERE"/*.sh "$FT_TREE/tools/forgejo/"
+  ft_linter clean
+}
+
+# ft_linter <clean|missing|noexec>: set the stub linter in the copy. A clean stub behaves by
+# STUB_LINT: unset or `clean` exits 0. `finding` prints a finding and exits 1. `broken` exits 2.
+# Every text it reads goes to $FT_WORK/linted.log. STUB_LINT_MUTATE=<file> makes it change that
+# file as it runs, to prove that a change after the read doesn't reach the tracker.
+ft_linter() {
+  local l="$FT_TREE/tools/vale/lint-prose.sh"
+  rm -f "$l"
+  case "$1" in
+    missing) return 0 ;;
+  esac
+  cat >"$l" <<'STUB'
+#!/usr/bin/env bash
+{ echo "--- lint"; cat "$1"; } >>"$FT_WORK/linted.log"
+[ -z "${STUB_LINT_MUTATE:-}" ] || echo "TAMPERED" >>"$STUB_LINT_MUTATE"
+case "${STUB_LINT:-clean}" in
+  finding) echo "line 1: stub finding" ; exit 1 ;;
+  broken) echo "lint-prose: stub is broken" >&2; exit 2 ;;
+esac
+echo "lint-prose: clean"
+STUB
+  chmod +x "$l"
+  [ "$1" != noexec ] || chmod -x "$l"
+  return 0
 }
 
 # Link the plain tools that the scripts need. Everything else stays off PATH.
 ft_plain_tools() {
   local t p
-  for t in env bash jq perl sed tr grep git cat dirname readlink head wc sort mktemp rm printf; do
+  for t in env bash jq perl sed tr grep git cat dirname readlink head wc sort mktemp rm printf date; do
     p="$(command -v "$t" 2>/dev/null || true)"
     case "$p" in /*) [ -e "$FT_WORK/bin/$t" ] || ln -s "$p" "$FT_WORK/bin/$t" ;; esac
   done
@@ -69,7 +102,9 @@ if [ "$1 $2" = "auth list" ] && [ "${STUB_FJ_LOGIN:-}" != none ]; then
   printf 'git.grey.ooo\n'
   exit 0
 fi
-exit 1
+# Any other call prints $STUB_FJ_OUT and exits with $STUB_FJ_RC (default 0).
+printf '%s' "${STUB_FJ_OUT:-}"
+exit "${STUB_FJ_RC:-0}"
 STUB
   chmod +x "$FT_WORK/bin/fj"
 }
@@ -84,8 +119,26 @@ if [ "$1 $2" = "login list" ]; then
   exit 0
 fi
 if [ "$1" = api ]; then
+  shift
+  method=GET data="" path=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -X) method="$2"; shift 2 ;;
+      -d) data="${2#@}"; shift 2 ;;
+      *) path="$1"; shift ;;
+    esac
+  done
   [ "${STUB_TEA_FAIL:-}" = 1 ] && exit 1
-  key="$(printf '%s' "$2" | sed -E 's#^/?(api/v1/)?##; s#[^A-Za-z0-9]+#_#g')"
+  path="${path#/}"
+  path="${path#api/v1/}"
+  echo "REQ $method $path $([ -n "$data" ] && jq -c . "$data")" >>"$FT_WORK/calls.log"
+  # tea api exits 0 on a 404 and prints the error object.
+  if [ "${STUB_TEA_404:-}" = 1 ]; then
+    printf '{"message":"The target couldn'"'"'t be found.","url":"https://git.grey.ooo/api/swagger","errors":[]}\n'
+    exit 0
+  fi
+  key="$(printf '%s' "$path" | sed -E 's#[^A-Za-z0-9]+#_#g')"
+  [ "$method" = GET ] || key="${method}_$key"
   [ -f "$FT_WORK/fix/$key.json" ] || { echo "stub tea: no fixture $key" >&2; exit 1; }
   cat "$FT_WORK/fix/$key.json"
   exit 0
@@ -100,8 +153,20 @@ ft_make_curl() {
 #!/usr/bin/env bash
 echo "curl $*" >>"$FT_WORK/calls.log"
 [ "${STUB_CURL_FAIL:-}" = 1 ] && exit 22
-for url in "$@"; do :; done
-key="$(printf '%s' "$url" | sed -E 's#^https://[^/]+/api/v1/##; s#[^A-Za-z0-9]+#_#g')"
+method=GET data="" url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -X) method="$2"; shift 2 ;;
+    --data) data="${2#@}"; shift 2 ;;
+    -H) shift 2 ;;
+    -*) shift ;;
+    *) url="$1"; shift ;;
+  esac
+done
+path="$(printf '%s' "$url" | sed -E 's#^https://[^/]+/api/v1/##')"
+echo "REQ $method $path $([ -n "$data" ] && jq -c . "$data")" >>"$FT_WORK/calls.log"
+key="$(printf '%s' "$path" | sed -E 's#[^A-Za-z0-9]+#_#g')"
+[ "$method" = GET ] || key="${method}_$key"
 [ -f "$FT_WORK/fix/$key.json" ] || { echo "stub curl: no fixture $key" >&2; exit 22; }
 cat "$FT_WORK/fix/$key.json"
 STUB
@@ -119,8 +184,9 @@ ft_run() {
   local name="$1" script="$2"
   shift 2
   : >"$FT_WORK/calls.log"
+  : >"$FT_WORK/linted.log"
   FT_RC=0
-  (cd "$FT_WORK/repo" && PATH="$FT_WORK/bin" "$FT_HERE/$script" "$@") \
+  (cd "$FT_WORK/repo" && PATH="$FT_WORK/bin" "$FT_TREE/tools/forgejo/$script" "$@") \
     >"$FT_WORK/out" 2>"$FT_WORK/err" || FT_RC=$?
   FT_OUT="$(cat "$FT_WORK/out")"
   FT_ERR="$(cat "$FT_WORK/err")"

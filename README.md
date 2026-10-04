@@ -46,7 +46,7 @@ across **two or more repos**. A single project's quirk belongs in that project's
 | `tools/vale/` | Enforces the writing standard from [docs/Topics/ASD-STE100.md](docs/Topics/ASD-STE100.md) with [Vale](https://vale.sh). It has `lint-prose-quality.php` and `lint-prose.sh` (both symlink into the project's `bin/`) and `vale.ini` (symlink into the project root as `.vale.ini`). See [Prose-style linting with Vale](#prose-style-linting-with-vale-optional). `lint-prose-quality.php` checks tracked files (`--code` widens it to source-code comments). `lint-prose.sh` checks text with no file yet, such as a draft issue body, a PR body, or a comment. A project symlinks all three and keeps no copy of any of them. `styles/ASD-STE100/` holds the project's own words-to-avoid and no-semicolons rules. `styles/{Microsoft,Readability}/` vendor two unmodified, permissively licensed community packages as extra coverage. Every finding from them blocks the build, the same as `Microsoft.Dashes` (which bans the em dash and the en dash). Read `lint-prose-quality.php`'s own docblock and [Prose-Quality.md](docs/Topics/Prose-Quality.md) for why. Nothing under `styles/` needs copying or symlinking, because `vale.ini` points straight into this submodule. |
 | `tools/git/lint-tree-sync.sh` | Fails when a submodule's checkout isn't the gitlink in the index, or when a tracked symlink dangles. It names the fix for each path. Symlink it into the project's `bin/` and run it from the git hooks and CI. See [Tree-sync check](#tree-sync-check-recommended). Fully generic. Needs only `git`. |
 | `tools/svg/` | `lint-svg.sh` checks that each tracked SVG file is an image a browser can show: well-formed XML, an `<svg>` root in the SVG namespace, and a `viewBox`. Symlink it into the project's `bin/`. `lint-svg.test.sh` is its test table. See [Vector image lint](#vector-image-lint-recommended). |
-| `tools/forgejo/` | `watch-pr.sh` watches a Forgejo pull request until its CI and its merge state both settle. It exits with a code for green, a failed check, a conflict, or a closed pull request. Symlink it into the project's `bin/`. `watch-pr.test.sh` is its test table. See [VCS.md](docs/Topics/VCS.md#watch-it-with-the-script). `notify-on-failure.sh` opens, updates, or closes a workflow's failure issue. `notify-on-failure.test.sh` is its test table. |
+| `tools/forgejo/` | The Forgejo script pack. The `forgejo-issue.sh`, `forgejo-pr.sh`, `forgejo-comment.sh`, `forgejo-label.sh`, `forgejo-milestone.sh`, and `forgejo-time.sh` scripts write to the tracker. Each one lints its own text and sends nothing when the lint fails. `forgejo-statuses.sh` reads the CI checks of a commit. A skill or a doc calls the script and never names `fj`, `tea`, or `curl` for a task a script covers. See [Forgejo-Scripts.md](docs/Topics/Forgejo-Scripts.md). `watch-pr.sh` watches a Forgejo pull request until its CI and its merge state both settle. It exits with a code for green, a failed check, a conflict, or a closed pull request. Symlink it into the project's `bin/`. `watch-pr.test.sh` is its test table. See [VCS.md](docs/Topics/VCS.md#watch-it-with-the-script). `notify-on-failure.sh` opens, updates, or closes a workflow's failure issue. `notify-on-failure.test.sh` is its test table. |
 | `actions/` | Composite actions a workflow calls from the submodule path, such as `uses: ./.claude/agent-standards/actions/notify-on-failure`. The checkout needs `submodules: true`. See [Workflow-Failure-Issues.md](docs/Topics/Workflow-Failure-Issues.md). |
 | `.github/workflows/lint-prose.yml` | A reusable (`workflow_call`) wrapper around `bin/lint-prose-quality.php`, with `mode: diff` (PR-scoped, for a consuming project that wants a cheaper check) or `mode: full` (whole tree, `--all --code`, what this repo's own `ci.yml` uses). A consuming project calls it instead of copying its steps. See [Prose-style linting with Vale](#prose-style-linting-with-vale-optional). |
 | `.github/workflows/lint-tracker-prose.yml` | Runs `bin/lint-prose.sh` and `scripts/check-text-attribution.sh` on a PR body or comment *after* it's posted (`pull_request_target`, `issue_comment`). It flags a blocking result with one reply comment for each PR body or comment. `scripts/tracker-prose-flag.sh` edits that flag when the findings change, and deletes it when the text passes. It lints the current body from the API, not the event payload, so a late run for old text can't report a wrong status. It skips a comment that holds the flag marker, so a flag comment can't trigger a second pass on itself. It skips a claim line too, and it deletes the flag of a deleted comment on the next run. See [Which comments the tracker check skips](#which-comments-the-tracker-check-skips-and-which-flags-it-clears). This is a reference implementation to copy, not a reusable workflow. It needs its own `on:` triggers per repo, and a token secret with comment permission to post the flag comment. This repo uses the org-level `GREYOOO_WRITE_PAT`. A project without an equivalent org secret needs its own repo-level one. See the workflow's own header comment. |
@@ -75,14 +75,15 @@ across **two or more repos**. A single project's quirk belongs in that project's
 ### Skills
 
 Unlike `commands/`, these aren't all-or-nothing. Each one assumes something about how a
-project runs, beyond the universal git, Forgejo, and `fj` baseline. Adopting one that doesn't
+project runs, beyond the universal git, Forgejo, and Forgejo scripts baseline (`fj` or `tea`
+under the scripts). Adopting one that doesn't
 fit just produces a skill that stalls, or that asks for things the project doesn't have. Check
 the "Needs" column before symlinking:
 
 | Skill | Does | Needs |
 |---|---|---|
 | `resolve-pr-conflicts` | Sweeps open PRs for merge conflicts and stale-red CI on `main`. Merges and pushes the fix back. | Nothing beyond the universal baseline, plus the project's own quality-gate command to prove a resolution. Phase 6 reads it from the same place `/vcs-check` does. |
-| `pr-patrol` | A loop that never ends. Each pass finds every open PR with red CI or a merge conflict. It works each one to green in parallel, one background worker per PR, then starts the next pass. When a pass finds nothing, it sleeps about an hour. Run it as `/loop /pr-patrol`. | Everything `resolve-pr-conflicts` needs. Also `babysit-ci`, which it calls for red CI. A Forgejo repo uses `fj`. A repo whose `origin` is `github.com` uses `gh`. |
+| `pr-patrol` | A loop that never ends. Each pass finds every open PR with red CI or a merge conflict. It works each one to green in parallel, one background worker per PR, then starts the next pass. When a pass finds nothing, it sleeps about an hour. Run it as `/loop /pr-patrol`. | Everything `resolve-pr-conflicts` needs. Also `babysit-ci`, which it calls for red CI. A Forgejo repo uses the Forgejo scripts of `tools/forgejo/`. A repo whose `origin` is `github.com` uses `gh`. |
 | `ask-me-questions` | Harvests open decisions from the tracker and code. Puts them to the user as `AskUserQuestion` popups. Writes the answers back. | Nothing beyond the universal baseline. |
 | `issue-triage` | Checks the whole tracker matches the code. Orders it into waves. Groups related issues. Unsticks conflicted PRs. Starts the top group as a PR. | An actively used Forgejo tracker (milestones, labels) worth checking. A project with a handful of untriaged issues gets less out of this than one running a real backlog. It runs `resolve-pr-conflicts` internally, so it needs the same quality-gate hookup. |
 | `triage-loop` | Runs `issue-triage`'s read, verify, order, and group steps. Then it works the backlog as a **ward**. It counts the beds (worktree stacks) the machine can hold open, and admits that many *isolated* patients (issue groups that touch no common file). It's attended by default: one work chip per patient, and each session hands back when it finishes. `auto` instead admits to background workers that heartbeat a five-word status onto the task list. On each round with blocking questions, it offers one **consult** chip. When the user selects it, the consult runs `ask-me-questions`, updates the issues, and tells the triage loop which issues changed. | Everything `issue-triage` needs, plus a workflow that can run several worktrees in parallel (a stack-per-worktree setup, or equivalent). On a machine with one bed, this collapses to `issue-triage` with extra measurement overhead. `auto` also means nobody approves the commits each worker makes, so a project that wants a human gate uses the default. |
@@ -419,9 +420,9 @@ To clear a flag from before the marker line, list the comments on the index. An 
 starts with the flag text and has no marker:
 
 ```bash
-tea api '/repos/{owner}/{repo}/issues/<idx>/comments' \
-  | jq -r '.[] | select((.body | test("^This text (doesn|has an AI-attribution)")) and (.body | contains("<!-- lint-tracker-prose:") | not)) | .id'
-tea comments delete <id>
+forgejo-comment.sh list <idx> \
+  | awk -F'\t' '$4 ~ /^This text (doesn|has an AI-attribution)/ && index($4, "<!-- lint-tracker-prose:") == 0 { print $1 }'
+forgejo-comment.sh delete <id>
 ```
 
 Anyone with write access to the repo can delete it. The session that sees it deletes it.
@@ -755,9 +756,10 @@ doesn't go unseen.
 
 ## Scope
 
-The universal layer assumes only: git plus Forgejo (`git.grey.ooo`, canonical) with `fj`,
-`act`-reproducible CI defined under `.github/workflows/`, and Docker available on the host for
-one-off tooling (see `docs/Topics/Tooling.md`). That's true for any Grey.ooo repo, regardless of
+The universal layer assumes only three things. The first is git plus Forgejo
+(`git.grey.ooo`, canonical), with `fj` or `tea` under the Forgejo scripts of
+`tools/forgejo/`. The second is `act`-reproducible CI defined under `.github/workflows/`. The
+third is Docker on the host for one-off tooling (see `docs/Topics/Tooling.md`). That's true for any Grey.ooo repo, regardless of
 language. Anything more specific, such as Composer, `php bin/console`, PHPUnit and coverage
 gates, or AssetMapper and Twig, belongs in the `languages/`/`frameworks/` layers described
 earlier, imported only where it applies.

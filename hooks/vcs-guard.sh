@@ -19,6 +19,14 @@
 #   | `git commit` on a nonconforming branch | scripts/lint-branch-name.sh    |
 #   | An AI-attribution trailer or line      | VCS.md: no AI attribution      |
 #   | ASD-STE100 words, semicolons, dashes   | ASD-STE100.md, via Vale        |
+#   | A `curl` write to git.grey.ooo         | Forgejo-Scripts.md: use a script |
+#   | A forgejo script call that sets PATH   | Forgejo-Scripts.md: lint is forced |
+#
+# The two Forgejo rows are the second layer behind the write scripts' own forced lint (issue
+# 165). A `curl` write is POST, PUT, PATCH, DELETE, or -d/--data/-F/-T/--json, and -G keeps -d
+# a GET. A plain GET stays allowed. The hook sees only the Bash command text, so the curl a
+# script runs inside its own file never reaches it. A direct `tea` or `fj` write still passes,
+# with its text linted. A later change refuses it, after PRs 183 and 185 merge.
 #
 # Two checks read files from the consuming project, at $CLAUDE_PROJECT_DIR:
 #
@@ -85,6 +93,105 @@ has() { printf '%s' "$CMD" | grep -Eq -- "$1"; }
 # --- fj (or tea), never gh ---------------------------------------------------------
 if has "${B}(sudo[[:space:]]+)?gh[[:space:]]"; then
     deny "gh talks to the GitHub mirror. Forgejo (git.grey.ooo) is canonical: use fj (fj pr, fj issue, fj repo labels), or tea where fj has no command (tea api, tea actions runs logs, tea times). VCS.md § Ground rules."
+fi
+
+# --- the Forgejo write scripts are the one way to write to the tracker -------
+# The scripts in tools/forgejo/forgejo-*.sh force the ASD-STE100 lint on every title, body, and
+# comment before they send it. This guard is the second layer behind that lint. It closes two
+# ways round it. It sees only the command text of the Bash call. A `curl` that runs inside a
+# script file is not a Bash command, so the scripts' own curl fallback never reaches this check.
+#
+# 1. A direct `curl` write aimed at git.grey.ooo. A plain GET stays allowed.
+# 2. A call to a forgejo script whose command line sets PATH. The scripts find the linter by a
+#    path from their own folder. A PATH override could still put a fake `vale`, `curl`, `fj`, or
+#    `tea` ahead of the real one.
+#
+# What the guard cannot see: a curl URL built in a variable set in an earlier Bash call, a curl
+# `-K` config file that names the host, and a script that another script writes and runs.
+
+# Prints the first curl write to git.grey.ooo, or nothing. It splits the command at every
+# unquoted ; & | ( ) and backtick, then reads the curl words. It looks inside `bash -c`,
+# `eval`, and $(...) too. A command that runs `curl` with -G sends its -d data as a query, so
+# that stays a GET.
+curl_write_to_forgejo() {
+    perl -0777 -ne '
+        our $ALL = $_;
+        sub segs {
+            my ($s) = @_; my (@o, $cur, $q, $esc); $cur = ""; $q = ""; $esc = 0;
+            for my $c (split //, $s) {
+                if ($esc) { $cur .= $c; $esc = 0; next }
+                if ($c eq "\\" && $q ne "\x27") { $cur .= $c; $esc = 1; next }
+                if ($q) { $cur .= $c; $q = "" if $c eq $q; next }
+                if ($c eq q(") || $c eq "\x27") { $q = $c; $cur .= $c; next }
+                if ($c =~ /[;&|()`\n]/) { push @o, $cur; $cur = ""; next }
+                $cur .= $c;
+            }
+            push @o, $cur; return @o;
+        }
+        sub toks {
+            my @t = $_[0] =~ /((?:"(?:[^"\\]|\\.)*"|\x27[^\x27]*\x27|\\.|[^\s"\x27\\])+)/g;
+            return @t;
+        }
+        sub bare { my $t = shift; $t =~ s/^\\//; $t =~ s/["\x27]//g; return $t }
+        sub check {
+            my ($s) = @_;
+            for my $seg (segs($s)) {
+                for my $in ($seg =~ /\$\(([^()]*)\)/g, $seg =~ /`([^`]*)`/g) { my $r = check($in); return $r if $r }
+                my @raw = toks($seg); my @t = map { bare($_) } @raw;
+                my $i = 0;
+                while ($i < @t && ($t[$i] =~ /^(sudo|env|command|exec|time|nohup|xargs|builtin|nice)$/
+                        || $t[$i] =~ /^-/ || $t[$i] =~ /=/ || $t[$i] eq "{}")) { $i++ }
+                next if $i >= @t;
+                my $base = $t[$i]; $base =~ s{.*/}{};
+                if ($base =~ /^(sh|bash|zsh|dash|ksh|eval)$/) {
+                    for my $j ($i + 1 .. $#raw) {
+                        my $r = $raw[$j]; $r =~ s/^(["\x27])(.*)\1$/$2/s;
+                        my $got = check($r); return $got if $got;
+                    }
+                    next;
+                }
+                next unless $base =~ /^curl(\.exe)?$/;
+                my ($write, $data, $get) = (0, 0, 0);
+                for my $k ($i + 1 .. $#t) {
+                    my $a = $t[$k]; my $n = $k < $#t ? $t[$k + 1] : "";
+                    if ($a =~ /^--request=(.+)$/ || $a =~ /^-[a-zA-Z]*X(.+)$/) {
+                        $write = 1 if $1 =~ /^(POST|PUT|PATCH|DELETE)$/i;
+                    }
+                    elsif ($a =~ /^(?:--request|-[a-zA-Z]*X)$/) {
+                        $write = 1 if $n =~ /^(POST|PUT|PATCH|DELETE)$/i;
+                    }
+                    elsif ($a =~ /^(?:--get$|-[a-zA-Z]*G)/) { $get = 1 }
+                    elsif ($a =~ /^--(?:data(?:-[a-z]+)*)(?:=|$)/ || $a =~ /^-[a-zA-Z]*d/) { $data = 1 }
+                    elsif ($a =~ /^--(?:form(?:-string)?|upload-file|json)(?:=|$)/ || $a =~ /^-[a-zA-Z]*[FT]/) { $write = 1 }
+                }
+                $write = 1 if $data && !$get;
+                next unless $write;
+                next unless $seg =~ /git\.grey\.ooo/i || ($seg =~ /\$/ && $ALL =~ /git\.grey\.ooo/i);
+                return $seg;
+            }
+            return "";
+        }
+        my $found = check($_); print "$found\n" if $found;
+    ' <<<"$CMD"
+}
+
+if CURLW=$(curl_write_to_forgejo) && [ -n "$CURLW" ]; then
+    case $CURLW in
+        */comments*)   USE="tools/forgejo/forgejo-comment.sh" ;;
+        */labels*)     USE="tools/forgejo/forgejo-label.sh" ;;
+        */milestones*) USE="tools/forgejo/forgejo-milestone.sh" ;;
+        */times*)      USE="tools/forgejo/forgejo-time.sh" ;;
+        */pulls*)      USE="tools/forgejo/forgejo-pr.sh" ;;
+        */issues*)     USE="tools/forgejo/forgejo-issue.sh" ;;
+        *)             USE="tools/forgejo/forgejo-*.sh (forgejo-issue.sh, forgejo-pr.sh, forgejo-comment.sh, forgejo-label.sh, forgejo-milestone.sh, forgejo-time.sh)" ;;
+    esac
+    deny "A direct curl write to git.grey.ooo skips the prose lint that the Forgejo scripts force. Use $USE instead. It lints the text, then sends it. A curl GET stays allowed. See docs/Topics/Forgejo-Scripts.md."
+fi
+
+# A forgejo script call that sets PATH in the same command. \`env -i` empties PATH, so it counts.
+SCRIPT_RE='(tools/forgejo/[A-Za-z0-9_-]+|forgejo-[A-Za-z0-9_-]+)\.sh'
+if has "$SCRIPT_RE" && has "(^|[^A-Za-z0-9_./-])PATH\+?=|(^|[;&|(\`[:space:]])env[[:space:]]+(-[a-zA-Z]*i|--ignore-environment)([[:space:]]|$)"; then
+    deny "This command sets PATH in the same line as a Forgejo script. The scripts find the prose linter by a path from their own folder, and a PATH override is the last way to swap in a fake tool. Run the script with no PATH change. If a tool is missing, fix the real PATH in your shell setup. See docs/Topics/Forgejo-Scripts.md."
 fi
 
 # --- no force-push, no hook bypass -----------------------------------------
@@ -202,6 +309,10 @@ if has "${GIT}commit([[:space:]]|$)"; then
 fi
 
 # --- tea writes: PRs, issues, comments -------------------------------------
+# LATER, NOT YET (issue 165, plan decision 3): refuse a direct `tea` or `fj` tracker write here and
+# in the fj block below, and name the matching tools/forgejo/forgejo-*.sh script. That refusal
+# waits until PRs 183 and 185 (skills and docs moved onto the scripts) merge. Until then, a
+# direct write passes this guard and gets the text lint below.
 if has "${B}tea([[:space:]]+--?[a-z-]+([[:space:]=][^[:space:]-][^[:space:]]*)?)*[[:space:]]+((pulls?|pr|issues?|i)[[:space:]]+(create|c|edit|e)|comments?[[:space:]]+(add|create|c)|comment)([[:space:]]|$)"; then
     collect '-t|--title|-d|--description|--body' ''
     check_message "Forgejo text"

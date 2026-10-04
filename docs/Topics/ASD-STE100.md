@@ -117,8 +117,10 @@ applies to tracker prose a skill drafts on the project's behalf: an issue body, 
 comment. This is true even though that text never lands as a file in the repo. Write it to a
 scratch file first. The working agreement already requires this, for the unrelated reason that
 inline strings break on apostrophes and backticks. Then check it with
-`bin/lint-prose-quality.php --file <path>` before handing it to `fj`. See that script's own
-`--file` usage note.
+`bin/lint-prose-quality.php --file <path>` before you send it. The Forgejo scripts of `tools/forgejo/` run the same lint on each title,
+body, and comment, and send nothing when it finds a problem. Pass the file to the script with
+`--body-file`. See [Forgejo-Scripts.md](Forgejo-Scripts.md#text-you-send) and the lint
+script's own `--file` usage note.
 
 **Doesn't apply to:** code itself, config values, file paths, command output, commit messages
 and PR titles (their own rules live in [VCS.md](VCS.md)), and a direct quote from an external
