@@ -131,7 +131,10 @@ you spawned, or a status request you sent, doesn't count twice.
     **Acted**. It reports **Waiting**, on the human. A bed that waits on a timed run reports
     **Waiting** on that run, after you start a safe manual run (bead 5). Where the harness has a
     widget, render the list as a widget with `Merge` and `Open PR` buttons. See
-    [Widgets](SKILL.md#widgets-buttons-send-requests).
+    [Widgets](SKILL.md#widgets-buttons-send-requests). Take the PRs from the bed table, which
+    holds every open PR, with or without a bed (`bin/ward-table.sh`). Repeat each ready PR, even
+    one that has no bed. A PR on hold, conflicted, or waiting for a decision isn't ready. Show it
+    in the table with `Wait`, the reason, and one resolution button. It gets no `Merge` button.
 13. **The timer.** Pick the next interval from the round's results (see [The
     timer](#the-timer)). Confirm that the timer runs at that interval. Then print the report
     ([Output](SKILL.md#output)), and run [Before the turn ends](#before-the-turn-ends).
