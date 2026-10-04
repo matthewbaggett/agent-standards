@@ -10,6 +10,10 @@
 #   | .claude/hooks/vcs-guard.sh              | Symlinks it into the submodule    |
 #   | .claude/hooks/check-local-credentials.sh| Symlinks it into the submodule    |
 #   | .claude/hooks/check-workroot-branch.sh  | Symlinks it into the submodule    |
+#   | .claude/hooks/refresh-main.sh           | Symlinks the four session scripts |
+#   | .claude/hooks/reap-stacks.sh            | from bin/. They run on            |
+#   | .claude/hooks/headroom.sh               | SessionStart and SessionEnd, and  |
+#   | .claude/hooks/stop-stack.sh             | do nothing with no docker stack   |
 #   | .claude/check-wiring.sh                 | Copies it, and copies it again    |
 #   |                                         | when the canonical file changes   |
 #   | .claude/settings.json                   | Merges templates/*.settings.json  |
@@ -57,8 +61,15 @@ fi
 
 SETTINGS="$ROOT/.claude/settings.json"
 STAMP="$ROOT/.claude/agent-standards.stamp"
-HOOKS=(vcs-guard.sh check-local-credentials.sh check-workroot-branch.sh)
-FRAGMENTS=("$SUB/templates/vcs-guard.settings.json" "$SUB/templates/wiring.settings.json")
+# Each entry is the source path in agent-standards. The link takes the file's base name.
+HOOKS=(
+    hooks/vcs-guard.sh hooks/check-local-credentials.sh hooks/check-workroot-branch.sh
+    bin/refresh-main.sh bin/reap-stacks.sh bin/headroom.sh bin/stop-stack.sh
+)
+FRAGMENTS=(
+    "$SUB/templates/vcs-guard.settings.json" "$SUB/templates/wiring.settings.json"
+    "$SUB/templates/session.settings.json"
+)
 
 DRIFT=()    # each entry is one difference
 BLOCKED=0   # set when a difference needs a person, not the installer
@@ -66,10 +77,11 @@ drift() { DRIFT+=("$1"); }
 did() { [ "$MODE" = install ] && printf 'install: %s\n' "$1"; }
 
 # --- 1. Hook symlinks ------------------------------------------------------
-for h in "${HOOKS[@]}"; do
+for entry in "${HOOKS[@]}"; do
+    h=${entry##*/}
     link="$ROOT/.claude/hooks/$h"
-    want="../agent-standards/hooks/$h"
-    [ "$SELF" -eq 1 ] && want="../../hooks/$h"
+    want="../agent-standards/$entry"
+    [ "$SELF" -eq 1 ] && want="../../$entry"
     if [ -L "$link" ] && [ "$(readlink "$link")" = "$want" ]; then
         continue
     elif [ -e "$link" ] || [ -L "$link" ]; then
