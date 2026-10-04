@@ -66,11 +66,13 @@ not diff-caused.
 | Every other check on the same commit is green and only one job clusters unrelated failures (for example, eight E2E specs all fail on the same unrelated redirect) | Usually a shared-fixture or environment problem for that run, not eight coincidental regressions. Re-run before you assume eight bugs |
 
 **Read the log before deciding, every time.** `tea api` reaches job logs directly. You don't
-need a browser session for this part:
+need a browser session for this part. The status list has a script, `forgejo-statuses.sh`. The
+head sha, the run list, and the job log have no script yet, so those reads stay on `tea api`.
+Every line here is a read. This skill writes nothing to the tracker.
 
 ```bash
-tea api "/repos/{owner}/{repo}/pulls/<index>" | jq '.head.sha'
-tea api "/repos/{owner}/{repo}/commits/<sha>/statuses" | jq -r 'sort_by(.created_at)|reverse|group_by(.context)|map(.[0])|.[]|"\(.status)\t\(.context)\t\(.target_url)"'
+tea api "/repos/{owner}/{repo}/pulls/<index>" | jq '.head.sha'    # no script yet
+forgejo-statuses.sh <sha> --latest      # context, state, target-url; one row for each check
 # target_url is a web path like /owner/repo/actions/runs/<index_in_repo>/jobs/<n> — get the real numeric job id first:
 tea api "/repos/{owner}/{repo}/actions/runs/<real_run_id>/jobs" | jq '.[] | select(.name=="<job name>") | .id'
 tea api "/repos/{owner}/{repo}/actions/jobs/<job_id>/logs"
@@ -113,16 +115,20 @@ starts, when a push or a re-run starts a new run, and in each status report. The
 Control System (VCS) doc gives the command that gets it. See
 [VCS.md](../../docs/Topics/VCS.md#link-the-run-while-you-wait).
 
+Use `watch-pr.sh`. It reads the live head sha on every poll, so a push moves the watch with
+it. It also checks the merge state:
+
 ```bash
-# Poll loop, reads the live head sha every iteration — not one captured at the start
-while true; do
-  sha=$(tea api "/repos/{owner}/{repo}/pulls/<index>" | jq -r '.head.sha')
-  cur=$(tea api "/repos/{owner}/{repo}/commits/$sha/statuses" | jq -r 'sort_by(.created_at)|reverse|group_by(.context)|map(.[0])|.[]|"\(.context): \(.status)"')
-  echo "$cur"
-  echo "$cur" | grep -q ': pending' || break   # every context is terminal
-  sleep 30
-done
+watch-pr.sh <index>   # run it in the background or under Monitor
 ```
+
+| Exit | Meaning |
+|---|---|
+| 0 | Every check passed, every required check is present, and no conflict |
+| 1 | A check failed |
+| 2 | The pull request conflicts with its base branch |
+| 3 | Someone closed or merged the pull request |
+| 4 | The timeout came first |
 
 ## `main` moved again while you were watching
 
@@ -139,9 +145,13 @@ This skill is what to do once that check finds one.
 |---|---|
 | Confirm a conflict, no checkout | `git merge-tree --write-tree --name-only origin/<base> origin/<head>`: exit code 1 means a real conflict |
 | Resolve it | `/resolve-pr-conflicts <index>` |
-| A PR's live mergeable and CI state | `tea pulls <index> --fields state,ci,mergeable` |
-| Every context's latest status, deduped | see the `jq` one-liner earlier in this file. Don't use `tea pulls --fields ci` alone, it can drop a row |
-| Find the real run id behind a web-address index | `tea api "/repos/{owner}/{repo}/actions/runs?limit=200"`, match `index_in_repo` |
-| A job's log | `tea api "/repos/{owner}/{repo}/actions/jobs/<job_id>/logs"` |
+| Wait until a PR's checks and merge state settle | `watch-pr.sh <index>` |
+| A PR's live mergeable and CI state, once | `fj pr status <index>` (no script yet) |
+| Every context's latest status, deduped | `forgejo-statuses.sh <sha> --latest`. Don't use `fj pr status` alone, it might drop a row |
+| Find the real run id behind a web-address index | `tea api "/repos/{owner}/{repo}/actions/runs?limit=200"`, match `index_in_repo` (no script yet) |
+| A job's log | `tea api "/repos/{owner}/{repo}/actions/jobs/<job_id>/logs"` (no script yet) |
 | Re-run one job | the run's web page, per-job circular-arrow icon. Use Claude-in-Chrome, not the in-app Browser pane |
-| Check whether `mergeable: false` is real or just a draft | `tea api '/repos/{owner}/{repo}/pulls/<index>' \| jq '{draft, mergeable, conflicted_files}'` |
+| Check whether `mergeable: false` is real or just a draft | `tea api '/repos/{owner}/{repo}/pulls/<index>' \| jq '{draft, mergeable, conflicted_files}'` (no script yet) |
+
+See [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) for the scripts. A step that
+writes to a PR (a comment, a retitle, a merge) calls `forgejo-pr.sh`, not `fj` or `tea`.

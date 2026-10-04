@@ -2,7 +2,7 @@
 name: weekly-qc
 description: Run a QC pass on a fixed schedule that a per-push check doesn't cover (full test suite on main, a docs audit, a live-build check, a dependency scan, a flaky-test scan, a dead-code sweep, and a check for new tea and fj features), and file each regression it finds as a new Forgejo issue
 argument-hint: "(no arguments, runs the full pass on main)"
-allowed-tools: Bash(git *), Bash(tea *), Bash(fj *), Bash(composer *), Bash(npm *), WebFetch, Read, Grep, Glob
+allowed-tools: Bash(git *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(fj *), Bash(tea *), Bash(composer *), Bash(npm *), WebFetch, Read, Grep, Glob
 ---
 
 Run a QC pass that a check on each push doesn't cover. A per-push check only tests the change
@@ -46,7 +46,7 @@ it. Carry its drifted-fact list into Phase 8 unchanged.
 ## Phase 3: Check the live build matches `main`
 
 ```bash
-tea api "/repos/{owner}/{repo}/actions/runs?branch=main&limit=1" | jq '.workflow_runs[0] | {head_sha,status,conclusion}'
+tea api "/repos/{owner}/{repo}/actions/runs?branch=main&limit=1" | jq '.workflow_runs[0] | {head_sha,status,conclusion}'   # a read, no script yet
 git rev-parse origin/main
 ```
 
@@ -69,7 +69,7 @@ A flaky test fails once, then passes on a retry, with no code change between the
 few CI runs on `main` for a test that failed on one run and passed on the next:
 
 ```bash
-tea api "/repos/{owner}/{repo}/actions/runs?branch=main&limit=10" | jq '.workflow_runs[] | {id,conclusion,created_at}'
+tea api "/repos/{owner}/{repo}/actions/runs?branch=main&limit=10" | jq '.workflow_runs[] | {id,conclusion,created_at}'   # a read, no script yet
 ```
 
 Read the failed run's log for the test name (`tea api
@@ -150,8 +150,12 @@ upstream pull request under the first heading of the issue. End the issue with t
 work, such as a new command no script step can use, goes in the output line and not in an
 issue. An unchanged pass files nothing.
 
+Write the body to a file, then file it with `forgejo-issue.sh create`. The script lints the
+title and the body, and sends nothing on a finding. See
+[Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#forgejo-issuesh).
+
 ```bash
-tea issues create --title "<the regression, as a short statement>" --description "$(cat <<'EOF'
+cat > "$SCRATCH/issue-body.md" <<'EOF'
 ## What is established
 - <the regression, as this pass found it>
 - <the command or log that shows it> (`composer audit`, or a link to the failed run)
@@ -162,7 +166,7 @@ tea issues create --title "<the regression, as a short statement>" --description
 
 Found 2026-09-16 by the weekly-qc pass. Not tied to any one push.
 EOF
-)"
+forgejo-issue.sh create "<the regression, as a short statement>" --body-file "$SCRATCH/issue-body.md"
 ```
 
 Put each new issue on its story board, from the repo's `docs/story-boards.md`. Use the add
@@ -171,8 +175,8 @@ Don't move the card. With no logged-in tab, say so in the output. The ward's nex
 places the issue.
 
 If an issue already tracks the same regression from an earlier pass, add a comment with the
-date instead of filing a duplicate: `tea comment <index> "Still present as of <date>'s
-weekly-qc pass."`
+date instead of filing a duplicate. Write the line `Still present as of <date>, in the
+weekly-qc pass.` to a file. Then run `forgejo-issue.sh comment <index> --body-file <file>`.
 
 ## Output
 

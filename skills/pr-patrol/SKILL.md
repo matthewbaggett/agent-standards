@@ -2,7 +2,7 @@
 name: pr-patrol
 description: A patrol that never ends. Each pass fixes a red main first. Then it finds every open PR with red CI or a merge conflict, works each one to green and mergeable in parallel, one background worker per PR, then starts the next pass. When a pass finds nothing to fix, it sleeps about an hour and patrols again. Only the user can stop it.
 argument-hint: "[once] [prs=2020,2049] [max]  optional: once runs one pass with no loop. prs= limits the pass to those PRs. max is the most workers at once (default 4)"
-allowed-tools: Bash(tea *), Bash(gh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Read, Grep, Glob, Edit, Write, Skill, Agent, ScheduleWakeup, TaskCreate, TaskList, TaskUpdate
+allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(fj *), Bash(tea *), Bash(gh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Read, Grep, Glob, Edit, Write, Skill, Agent, ScheduleWakeup, TaskCreate, TaskList, TaskUpdate
 ---
 
 Find the open PRs that can't merge, fix them, and then look again. Forever.
@@ -22,9 +22,12 @@ review. One carries a claim from another live session. One carries a park for it
 
 **Red is a property of one job on one commit.** A PR, or `main`, counts as red when at least
 one of its jobs counts as red on its live head. Read it from the commit statuses API, never from
-`tea pulls --fields ci`, which can drop a row (`VCS.md`).
+a one-call view such as `fj pr status`, which might drop a row (`VCS.md`).
 
-1. **Read every status on the commit**: `tea api "/repos/{owner}/{repo}/commits/<sha>/statuses"`.
+1. **Read every status on the commit**: `forgejo-statuses.sh <sha>`. Its columns are the
+   context, the state, and the target address. It has no description column. For a
+   `failure` row that you must sort by its description, read the raw list once with
+   `tea api "/repos/{owner}/{repo}/commits/<sha>/statuses"` (no script yet).
 2. **Keep only the newest row per context.** A context gets one row per state change, and a
    re-run adds more. An old `failure` under a newer `success` is history, not red.
 3. **Sort that newest row** with this table:
@@ -69,7 +72,7 @@ anyone asking.
 | **A pass finishes with work done** | Start the next pass at once, in the same turn. A push can change what's sick, and `main` has moved while the workers ran |
 | **A pass finds nothing sick** | Call `ScheduleWakeup` with `delaySeconds: 3600`. The next pass starts in about an hour |
 | **Workers are still running** | End the turn with a `ScheduleWakeup` of 3600 as the fallback. A worker's completion notice wakes you sooner |
-| **A tool fails** (a `tea` 504, no network, a login that lapsed) | Note it in one line and call `ScheduleWakeup` with `delaySeconds: 900`. A failure is a reason to try again soon. It's never a reason to stop |
+| **A tool fails** (a `fj` 504, no network, a login that lapsed) | Note it in one line and call `ScheduleWakeup` with `delaySeconds: 900`. A failure is a reason to try again soon. It's never a reason to stop |
 | **You think the work is complete** | It isn't. Schedule the next pass |
 | **Stopping** | Only when the user says so in chat. Then call `ScheduleWakeup` with `stop: true` |
 
@@ -88,7 +91,7 @@ own timer uses, such as `/triage-loop auto` (`ROUND.md` bead 7). In `once` mode:
 - Don't start `/loop`. Don't call `ScheduleWakeup`. The caller's timer is the patrol's clock.
 - Run Steps 0 to 3 as written. Dispatch workers the same way: background `Agent`s, no
   `isolation`, each on its own scratch worktree. Wait inside the turn for the batch (poll
-  `tea`, bounded) before the pass report. Park what won't finish, per [Parking](#parking).
+  with `watch-pr.sh <index> --timeout <seconds>`, bounded) before the pass report. Park what won't finish, per [Parking](#parking).
 - End with the pass report. Name every PR that's still sick or still running, so the caller
   can show them as **Waiting**.
 - A caller that finds a live `/pr-patrol` loop session (`list_sessions`, title or branch
@@ -106,7 +109,7 @@ to skip the list walk. It combines with `once` and with `max`:
 
 In scoped mode:
 
-- **Skip the list of open PRs.** Read only the named PRs with `tea pulls <index>`. Run Step 1's
+- **Skip the list of open PRs.** Read only the named PRs with `fj pr view <index>` (a read, and no script yet). Run Step 1's
   sort on those alone.
 - **Still verify each one.** The caller's verdict is a hint, not proof. Run the same
   `git merge-tree` and live-head status checks. A named PR that turns out healthy, waiting on
@@ -151,20 +154,21 @@ Read the host from `git remote get-url origin`.
 
 | Host | Client | Rule |
 |---|---|---|
-| A Forgejo or Gitea host (for example `git.grey.ooo`) | `tea` | **Never `gh`, not even to read.** A GitHub copy of a Forgejo repo is a mirror. Its CI never runs, and its PR list is stale. See `VCS.md`, *Ground rules* |
+| A Forgejo or Gitea host (for example `git.grey.ooo`) | The `forgejo-*.sh` scripts for every write. `fj`, then `tea`, for a read that no script covers yet | **Never `gh`, not even to read.** A GitHub copy of a Forgejo repo is a mirror. Its CI never runs, and its PR list is stale. See `VCS.md`, *Ground rules* |
 | `github.com` | `gh` | Use `gh` only when `origin` itself is GitHub. That makes GitHub canonical for this repo |
 
-| Task | Forgejo (`tea`) | GitHub (`gh`) |
+| Task | Forgejo (scripts) | GitHub (`gh`) |
 |---|---|---|
-| Open PRs | `tea pulls list --state open --limit 100 --fields index,title,head,base,labels` | `gh pr list --state open --limit 100 --json number,title,headRefName,baseRefName,labels,isDraft` |
-| Live head sha | `tea api "/repos/{owner}/{repo}/pulls/<n>" \| jq -r .head.sha` | `gh pr view <n> --json headRefOid -q .headRefOid` |
-| CI state of that sha | The statuses one-liner in `/babysit-ci` (group by context, take the newest) | `gh pr checks <n> --json name,state` |
-| A failing job's log | `tea actions runs logs --job <job-id> <run-id>` (see `VCS.md`) | `gh run view <run-id> --log-failed` |
+| Open PRs | `tea pulls list --state open --limit 100 --fields index,title,head,base,labels` (no script yet) | `gh pr list --state open --limit 100 --json number,title,headRefName,baseRefName,labels,isDraft` |
+| Live head sha | `tea api "/repos/{owner}/{repo}/pulls/<n>" \| jq -r .head.sha` (no script yet) | `gh pr view <n> --json headRefOid -q .headRefOid` |
+| CI state of that sha | `forgejo-statuses.sh <sha> --latest`, or `watch-pr.sh <n>` to wait until the checks end | `gh pr checks <n> --json name,state` |
+| A failing job's log | `tea actions runs logs --job <job-id> <run-id>` (no script yet, see `VCS.md`) | `gh run view <run-id> --log-failed` |
 | Re-run one failed job | The web page's per-job re-run icon, see `/babysit-ci` | `gh run rerun <run-id> --failed` |
-| Comment | `tea comments add <n> "<text>"` | `gh pr comment <n> --body-file <file>` |
-| Claim label | `tea issues edit <n> -L "⏳in-progress"` | `gh pr edit <n> --add-label "⏳in-progress"` |
+| Comment | `forgejo-pr.sh comment <n> --body-file <file>` | `gh pr comment <n> --body-file <file>` |
+| Claim label | `forgejo-issue.sh label <n> --add "⏳in-progress"` | `gh pr edit <n> --add-label "⏳in-progress"` |
 
-The rest of this file writes the `tea` form. Swap in the right column on GitHub.
+The rest of this file writes the Forgejo form. Swap in the right column on GitHub. The PR list stays on `tea`, because `fj pr search` prints no head, base, or labels. See
+[Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) for the scripts.
 
 ## One pass
 
@@ -196,6 +200,9 @@ Before you sort any PR, build the **baseline**: the newest *finished* result of 
 the base branch. Walk `main`'s first-parent history from the tip. For each job, stop at the
 first commit where that job is green or red, as [What "red" means](#what-red-means) sorts it.
 Skip running, not run, and `skipped`, because a docs-only merge skips the heavy jobs.
+
+This loop reads the status description. `forgejo-statuses.sh` doesn't print it, so the loop
+keeps `tea api` (a read, and no script yet).
 
 ```bash
 for c in $(git log --first-parent --format=%H origin/main -15); do
@@ -275,7 +282,9 @@ Order the work: the main worker first (step 0), then conflicts (a conflict makes
 moot), then red, oldest first. For each PR, up to the cap:
 
 1. **Claim it** with the label and the claim line (`VCS.md`, *Claiming work in flight*), right
-   before its dispatch.
+   before its dispatch. Use `forgejo-issue.sh label <n> --add "⏳in-progress"` and
+   `forgejo-issue.sh comment <n> --body-file <file>`. Release with `forgejo-comment.sh delete
+   <comment-id>` and `forgejo-issue.sh label <n> --rm "⏳in-progress"`.
 2. **Dispatch one background `Agent`** (`subagent_type: general-purpose`). Don't set
    `run_in_background: false`, and don't pass `isolation: "worktree"`. The worker builds its
    own worktree on the PR's real branch (`/resolve-pr-conflicts` Phase 4).
@@ -337,8 +346,12 @@ A parked PR is one the patrol stops working until something changes. The park li
 itself, so every session and every pass reads the same state.
 
 ```bash
-tea comments add <n> "patrol: parked head=<sha> reason=<one line>"
+printf '%s\n' "patrol: parked head=<sha> reason=<one line>" > <file>
+forgejo-pr.sh comment <n> --body-file <file>
 ```
+
+The script lints the line before it sends it. A finding exits 65 and sends nothing. Shorten
+the reason, and run the script again.
 
 | Park when | Example |
 |---|---|
@@ -349,7 +362,8 @@ tea comments add <n> "patrol: parked head=<sha> reason=<one line>"
 - **A park expires on its own.** Step 1 matches the comment with the *current* head sha. A
   new push from anyone means the PR gets a fresh look.
 - **Write the reason so the owner can act on it.** Name the failing test or the conflicting
-  file. Lint it first: `bin/lint-prose.sh`, in ASD-STE100.
+  file. Write it in ASD-STE100. `forgejo-pr.sh comment` lints it, and sends nothing on a
+  finding.
 
 ## The pass report
 
@@ -378,4 +392,5 @@ one line only:
 | Retry soon after a tool failure | `ScheduleWakeup` with `delaySeconds: 900` |
 | Stop, when the user asks | `ScheduleWakeup` with `stop: true` |
 | Conflict test, no checkout | `git merge-tree --write-tree --name-only origin/<base> origin/<head>`, exit 1 means a conflict |
-| Find this PR's park comments | `tea api '/repos/{owner}/{repo}/issues/<n>/comments' \| jq -r '.[] \| select(.body \| startswith("patrol: parked")) \| .body'` |
+| Find this PR's park comments | `forgejo-comment.sh list <n> \| awk -F'\t' 'index($4, "patrol: parked") == 1 { print $1 "\t" $4 }'` (id in column 1, body in column 4) |
+| Park a PR | `forgejo-pr.sh comment <n> --body-file <file>` |

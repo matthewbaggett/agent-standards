@@ -2,12 +2,12 @@
 name: port-to-sw-agents
 description: Diff this repo and its Shapeways sibling, github.com/manuevo-tech/sw-agents, find the gaps on each side, rewrite each one in the target's own tooling and voice, and open a pull request on the target repo. Runs mostly agent-standards to sw-agents. It ports the other way only when sw-agents creates something truly repo-agnostic.
 argument-hint: "(no arguments: always does a full pass over both repos)"
-allowed-tools: Bash(git *), Bash(tea *), Bash(gh *), Bash(diff *), Bash(find *), Read, Grep, Glob, Edit, Write, AskUserQuestion
+allowed-tools: Bash(git *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(gh *), Bash(diff *), Bash(find *), Read, Grep, Glob, Edit, Write, AskUserQuestion
 ---
 
 # Port to/from sw-agents
 
-`agent-standards` (this repo, Forgejo/`tea`) and
+`agent-standards` (this repo, Forgejo, through the `tools/forgejo/` scripts) and
 [sw-agents](https://github.com/manuevo-tech/sw-agents) (GitHub/`gh`, Linear)
 aren't submodule-linked. sw-agents started as a hand-port of this repo's rules for Shapeways.
 It then diverged. It uses a different tracker and a different Version Control System (VCS)
@@ -80,14 +80,14 @@ file layout:
 
 | Axis | agent-standards | sw-agents |
 |---|---|---|
-| CLI for tracker and VCS | `tea` (Forgejo) | `gh` (GitHub) |
+| CLI for tracker and VCS | The `tools/forgejo/forgejo-*.sh` scripts (Forgejo) | `gh` (GitHub) |
 | Issue tracker | Forgejo issues, milestones, labels | Linear |
 | Claiming work in flight | A claim label or comment convention | The tracker's own assignee field |
 | CI | Forgejo Actions, `act` locally | GitHub Actions |
 | Writing voice | ASD-STE100, with room for a longer clause structure | ASD-STE100, plus sw-agents' own added strictness: no dash or semicolon joining clauses, and `can not`/`do not` always spelled out in full |
 | Submodule mount point | `.claude/agent-standards` | `.claude/sw-agents` |
 
-Swap every `tea` invocation for the `gh` equivalent, or the other way round. Don't just note
+Swap every `forgejo-*.sh` script call for the `gh` equivalent, or the other way round. Don't just note
 "adjust for your tracker": a skill that doesn't run out of the box isn't ported. It's homework
 left for someone else. Rewrite prose in the target's own voice, matching its existing files'
 sentence rhythm, not a literal translation. Drop any feature the swap can't keep. For
@@ -103,14 +103,16 @@ than not mentioning it.
 ## Step 4: Land each direction as its own pull request
 
 - **Forward, on sw-agents:** use `gh`. sw-agents' own `CLAUDE.md` names it as the repo's tool.
-  This repo's own tea-only rule governs Forgejo repos, not every repo an agent-standards
+  This repo's own script-first rule governs Forgejo repos, not every repo an agent-standards
   session happens to touch. See this repo's own `CLAUDE.md`: "Check the consuming repo's
   `CLAUDE.md` for which one applies." Branch, commit, push, and open the pull request the way
   sw-agents' own `docs/Topics/VCS.md` describes. Update sw-agents' `docs/Plans/repo-plan.md`
   with a "Decisions made this pass" entry, in the same style as its existing entries. State
   what landed and why, the same way a person doing this by hand would, with no mention of this
   skill (see [This skill never leaves this repo](#this-skill-never-leaves-this-repo)).
-- **Reverse, on agent-standards:** use `tea`, per this repo's own `docs/Topics/VCS.md`.
+- **Reverse, on agent-standards:** open the pull request with `forgejo-pr.sh create '<title>'
+  --base main --body-file <file>`, per this repo's own `docs/Topics/VCS.md`. Never use `gh`
+  here. See [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#forgejo-prsh).
 - **Respect each repo's working-agreement mode.** Neither repo currently declares PR mode in
   its `CLAUDE.md`, so both default to ask-permission mode. Commit and push only once the user
   has asked for it. A direct user instruction to run this skill and open the pull request is

@@ -2,7 +2,7 @@
 name: ask-me-questions
 description: Harvest the open decisions out of the Forgejo tracker and the codebase, put them to the user as multiple-choice questions, and write the answers back so the issues become buildable
 argument-hint: "[scope]  optional: an issue/PR index, label, or milestone to search instead of the whole tracker"
-allowed-tools: AskUserQuestion, Bash(tea *), Bash(git *), Bash(rg *), Bash(date *), Read, Grep, Glob, Edit, Write, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message
+allowed-tools: AskUserQuestion, Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(fj *), Bash(git *), Bash(rg *), Bash(date *), Read, Grep, Glob, Edit, Write, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message
 ---
 
 Find the decisions nobody has made yet and get them made. The tracker is full of work that
@@ -19,18 +19,24 @@ pass that asks eight good questions and writes none of them back has done nothin
 options. A wall of open-ended prose asked in the chat is the failure mode this skill exists
 to replace. Phase 3 is the craft.
 
-**Forgejo (`git.grey.ooo`) is canonical. Use `tea`, never `gh`.** See
+**Forgejo (`git.grey.ooo`) is canonical. Never use `gh`.** A write to the tracker goes
+through a script of `tools/forgejo/` (`forgejo-issue.sh`, `forgejo-comment.sh`,
+`forgejo-time.sh`). Each script lints its own text. A read that no script covers yet uses
+`fj`, and the text says so. See
+[Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) and
 `.claude/agent-standards/docs/Topics/VCS.md`, the project's Version Control System (VCS) doc.
 
 **This pass writes to the tracker, never to the code.** It needs no commit permission and
 must not take any: no `git commit`, no `git push`, no branches. `Edit`/`Write` are for
-scratchpad files (issue bodies staged for `tea`), not for repo source. A decision that
+scratchpad files (issue bodies staged for a `forgejo-*.sh` script), not for repo source. A decision that
 implies a code change becomes an issue, not a diff.
 
 **Claiming and timing** follow `.claude/agent-standards/docs/Topics/VCS.md` (*Claiming work in
 flight*, *Tracking time*) exactly: the `⏳in-progress` label with a claim line naming this
 host and session, a row in `time-ledger.md` opened before the first edit, and
-`tea times add <idx> <duration>` at the end. What applies here:
+`forgejo-time.sh add <idx> <duration>` at the end. The claim and the release use
+`forgejo-issue.sh label`, `forgejo-issue.sh comment`, and `forgejo-comment.sh delete`, with the
+claim line worded as VCS.md words it. What applies here:
 
 | Scope | Claim | Ledger row |
 |---|---|---|
@@ -55,7 +61,7 @@ Work through this before Phase 1. If a box doesn't hold, stop and resolve it. St
 harvest on an unresolved box is how this skill spends a popup on something the repo already
 answers, or writes to code it has no permission to touch.
 
-- [ ] **Forgejo via `tea`, never `gh`.**
+- [ ] **Every tracker write goes through a `forgejo-*.sh` script, never `gh`, `fj`, or `tea`.**
 - [ ] **The scope is clear.** `$1` names an issue/PR/label/milestone, or the pass covers the
       whole tracker plus the code.
 - [ ] **This pass takes no commit permission.** It writes to the tracker only: no `git commit`,
@@ -65,9 +71,9 @@ answers, or writes to code it has no permission to touch.
 - [ ] **Every question goes through `AskUserQuestion`, never as open-ended prose in chat.**
 - [ ] **The claim/ledger rule is clear.** A sweep of the whole tracker takes neither. `$1`
       narrowed to one index takes both, before the first edit.
-- [ ] **Primed to write every issue body and comment in ASD-STE100 style**: short sentences,
-      one fact each, plain words, and to lint each one with `bin/lint-prose-quality.php --file <path>`
-      before it reaches `tea` (Phase 5).
+- [ ] **Primed to write every issue body and comment in ASD-STE100 style.** Use short
+      sentences, one fact each, and plain words. Lint each one with
+      `bin/lint-prose-quality.php --file <path>` before it reaches a script (Phase 5).
 
 ## The pipeline
 
@@ -90,10 +96,10 @@ the issue body under a fixed heading, on purpose, for this skill to pick up.
 
 | Source | How to find it |
 |---|---|
-| **`## What is *not* established`** sections in issue bodies | `tea issues <idx>` across the tracker. This is the direct handoff from `/issue-triage`, already stated as decisions. |
-| `needs-scoping` issues | `tea issues list --state open --labels needs-scoping`. This lists titles only. The unknown is the whole body. |
+| **`## What is *not* established`** sections in issue bodies | `fj issue view <idx>` across the tracker (a read, no script yet). This is the direct handoff from `/issue-triage`, already stated as decisions. |
+| `needs-scoping` issues | `fj issue search --state open --labels needs-scoping` (no script yet). This lists titles only. The unknown is the whole body. |
 | `blocked` issues | The label says "waiting on something external." Read the comment: sometimes the block is a **decision**, and this pass unblocks it. |
-| Open PRs | `tea pulls list --state open --fields index,title,labels`, plus `## What's left` sections and review comments whose question never got an answer. |
+| Open PRs | `fj pr search --state open` (no script yet), plus `## What's left` sections and review comments whose question never got an answer. |
 | A TODO/backlog doc, where the repo keeps one | Unchecked items whose text carries an open design choice ("still open for bring-your-own endpoints: per-swarm credentials, timeouts, circuit-breaking"). |
 | Code | `rg -n 'TODO\|FIXME\|@todo\|for now\|anticipated\|assume' <src dirs>`. Docblocks hedging a design are unknowns someone wrote down and walked away from. |
 | Dead-end abstractions | An enum case nothing writes, a nullable column nothing sets, an interface with one implementation, and a comment about the second. The shape says someone deferred a decision. |
@@ -190,9 +196,9 @@ An answer isn't always self-contained. Before writing it back, check what it jus
 | What you learned | Where it goes |
 |---|---|
 | A decision on a bullet under `## What is *not* established` | Move the bullet up into `## What is established`, rewritten as the decision. Edit the body. Don't just comment, or the next reader still reads it as open |
-| A `needs-scoping` issue now scoped | Rewrite the body to the full shape (below), then `tea issues edit <idx> --remove-labels needs-scoping` |
-| A block that was a decision, now made | `tea issues edit <idx> --remove-labels blocked` |
-| Scope the answers opened up | A new issue, labelled, milestoned, and on its story board at creation. See [Story-Boards.md](../../docs/Topics/Story-Boards.md) |
+| A `needs-scoping` issue now scoped | Rewrite the body to the full shape (below), then `forgejo-issue.sh label <idx> --rm needs-scoping` |
+| A block that was a decision, now made | `forgejo-issue.sh label <idx> --rm blocked` |
+| Scope the answers opened up | A new issue (`forgejo-issue.sh create`), labelled, milestoned, and on its story board at creation. See [Story-Boards.md](../../docs/Topics/Story-Boards.md) |
 | A decision that doesn't belong to any existing issue | A new issue, so it isn't only in a chat log |
 
 Issue bodies keep the house shape. The split is the point, so the next reader knows which
@@ -220,17 +226,22 @@ Decided 2026-08-07 (`/ask-me-questions`): debits are written per calendar month.
 A zero balance refuses the *next deploy* and leaves running services up.
 ```
 
-**Every multi-line body goes to a file first, then you pass it as `"$(cat <file>)"`.** Inline
-heredocs and quoted `--description` strings break on apostrophes, backticks and `$(...)`, and
+**Every multi-line body goes to a file first, then you pass it as `--body-file`.** Inline
+heredocs and quoted `--body` strings break on apostrophes, backticks and `$(...)`, and
 decision prose contains all three. Write to the session scratchpad, never into the repo.
 
 ```bash
-tea issues edit <idx> --description "$(cat "$SCRATCH/body-<idx>.md")"
-tea comments add <idx> "$(cat "$SCRATCH/comment-<idx>.md")"
+forgejo-issue.sh comment <idx> --body-file "$SCRATCH/comment-<idx>.md"
+fj issue edit <idx> body "$(cat "$SCRATCH/body-<idx>.md")"   # no script rewrites a body yet
 ```
 
-**Write each file in ASD-STE100 style, then lint it, before either `tea` call runs.** Short
-sentences. One fact per sentence. Plain, active verbs.
+`forgejo-issue.sh comment` lints the file and sends nothing on a finding (exit 65). No script
+rewrites an issue body yet, because `forgejo-issue.sh edit` takes only `--title` and
+`--milestone`. Until a script adds `--body-file`, the body rewrite keeps `fj`. The script lint
+doesn't cover it, so lint the file yourself first, as the next step says.
+
+**Write each file in ASD-STE100 style, then lint it, before the script or the `fj` call runs.**
+Short sentences. One fact per sentence. Plain, active verbs.
 
 ```bash
 php bin/lint-prose-quality.php --file "$SCRATCH/body-<idx>.md"    # or the project's own path to it
@@ -241,8 +252,8 @@ wired up, read the file once, using `docs/Topics/ASD-STE100.md`'s word table and
 semicolons" rule instead. `docs/Topics/Prose-Primer.md` is the one-page form of both, to read
 before you draft.
 
-Re-read each issue afterwards. `tea issues edit` prints the body, not the label set, so its
-output isn't confirmation that a label came off.
+Re-read each issue afterwards with `fj issue view <idx>` (no script views an issue yet).
+`forgejo-issue.sh label` prints `ok`, but only the re-read shows that a label came off.
 
 ## Phase 6: Offer the next pass
 
@@ -264,18 +275,19 @@ the updated issue links, the issues now fit for admission, and the questions sti
 nurse offers the next consult. A second chip from here is a consult the nurse can't see.
 `spawn_task` before `dismiss_task` when superseding an earlier chip, never the reverse.
 
-## `tea` cookbook
+## Script cookbook
 
 | Task | Command |
 |---|---|
-| Issues by label | `tea issues list --state open --labels needs-scoping --fields index,title,labels` |
-| Read one issue in full | `tea issues <idx>` |
-| Its comments | `tea comments list <idx> --output json`. Entries have no `user` key |
-| Rewrite a body | `tea issues edit <idx> --description "$(cat "$SCRATCH/body-<idx>.md")"` |
-| Record a decision as a comment | `tea comments add <idx> "$(cat <file>)"` |
-| Drop a label | `tea issues edit <idx> --remove-labels "needs-scoping"`. `-L` only *adds*. No combined form exists |
-| File what an answer opened up | `tea issues create --title "…" --description "$(cat <file>)"` |
-| Open PRs and their bodies | `tea pulls list --state open --fields index,title,labels`, then `tea pulls <idx>` |
+| Issues by label | `fj issue search --state open --labels needs-scoping` (no script yet). It prints `#<idx>: <title>`, with no labels |
+| Read one issue in full | `fj issue view <idx>` (no script yet) |
+| Its comments, with ids | `forgejo-comment.sh list <idx>` (id in column 1, body in column 4) |
+| Rewrite a body | `fj issue edit <idx> body "$(cat "$SCRATCH/body-<idx>.md")"` (no script yet) |
+| Record a decision as a comment | `forgejo-issue.sh comment <idx> --body-file <file>` |
+| Drop a label | `forgejo-issue.sh label <idx> --rm "needs-scoping"` |
+| File what an answer opened up | `forgejo-issue.sh create "…" --body-file <file>` |
+| Put a new issue in a milestone | `forgejo-issue.sh edit <idx> --milestone "<title>"` |
+| Open PRs and their bodies | `fj pr search --state open`, then `fj pr view <idx>` (no script yet) |
 | Today's date for provenance | `date -u +%F` |
 | Timing and claims | VCS.md, *Tracking time* (a `time-ledger.md` row) and *Claiming work in flight* |
 
