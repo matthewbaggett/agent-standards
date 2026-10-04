@@ -120,6 +120,7 @@ jobs:
       - run: ./tools/forgejo/forgejo-lib.test.sh
       - run: ./tools/forgejo/forgejo-statuses.test.sh
       - run: ./tools/forgejo/forgejo-issue.test.sh
+      - run: ./tools/forgejo/forgejo-time.test.sh
 
   notify-on-failure:
     name: Failure issue reporter

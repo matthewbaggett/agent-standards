@@ -48,7 +48,7 @@ with `forgejo-`. `{o}/{r}` comes from `git remote get-url origin`, or from `--re
 | `forgejo-comment.sh` | `edit <comment-id> --body-file`, `delete <comment-id>` | `ok` |
 | `forgejo-label.sh` | `create <name> <color> --desc`, `rename <id> <name>` | `ok` |
 | `forgejo-milestone.sh` | `create <title> --due` | `ok` |
-| `forgejo-time.sh` | `add <n> <duration>`, for example `1h25m` | `ok` and the new total |
+| `forgejo-time.sh` | `add <n> <duration>`, for example `1h25m`, then `list [<n>] [--mine]` and `total [<n>] [--mine]` | `ok` and the new total, or the `list` and `total` rows. `list` adds a fifth column, `issue`, so a list for the whole repo says which issue each entry belongs to |
 
 `comment` verbs in `forgejo-pr.sh` and `forgejo-issue.sh` print the comment id. A claim release needs it.
 
@@ -208,6 +208,8 @@ Tested live on 2026-10-04, on scratch issues. These facts shape every write scri
 | `fj` has no `--repo` flag. It reads the repo from the git remote | `--repo` for another repo skips `fj` |
 | `curl` has no login on a machine with no `~/.netrc` | A write by `curl` fails with exit 1. A read of a public repo still works |
 | A write that fails and then runs on another tool can post twice | A write makes one attempt. It never falls back |
+| The time endpoints need a login, even on a public repo. A read by `curl` with no `~/.netrc` fails | `forgejo-time.sh` works through `tea` here. Only the stub test covers the `curl` path |
+| `tea times list --mine` listed entries of other repos. The repo call `GET /repos/{o}/{r}/times` covers one repo, and it ignores `page` | `forgejo-time.sh --mine` filters the entries of the repo by the logged-in login. The paging loop stops when a page repeats |
 
 ## Decisions
 

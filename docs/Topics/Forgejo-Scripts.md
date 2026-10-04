@@ -30,6 +30,7 @@ the work.
 |---|---|
 | Read the state of each CI check on one commit | `forgejo-statuses.sh` |
 | Create, retitle, label, close, or comment on an issue. Give an issue a milestone | `forgejo-issue.sh` |
+| Log time on an issue. List the time entries. Total the time of an issue, or your own time | `forgejo-time.sh` |
 
 The design note lists the scripts that come next, such as `forgejo-pr-status.sh` and
 `forgejo-ci-runs.sh`. Don't name a script that isn't in this table.
@@ -101,6 +102,43 @@ A name that doesn't exist exits 1 and changes nothing. `fj` exits 0 for a missin
 script reads its text and fails when it says the label doesn't exist.
 
 **Use it when:** You open, retitle, label, close, or comment on an issue.
+
+### `forgejo-time.sh`
+
+**Answers:** How much time an issue has logged, and how to log more. The verb is the first
+argument. It replaces `tea times add`, `tea times list '#<n>' --total`, and the `--mine` total.
+
+**Call:**
+
+```bash
+forgejo-time.sh add <n> <duration> [--repo owner/name]
+forgejo-time.sh list [<n>] [--mine] [--repo owner/name]
+forgejo-time.sh total [<n>] [--mine] [--repo owner/name]
+```
+
+A duration is hours, minutes, and seconds, each optional, in that order. For example `1h25m`,
+`90m`, `45s`, or `2h5m30s`.
+
+**Output:** Tab-separated, no header.
+
+| Verb | Output |
+|---|---|
+| `add` | `ok`, the new total of the issue in seconds, and that total as `h-m-s`, such as `1h31m0s` |
+| `list` | One row for each entry. Columns: `time-id`, `user`, `seconds`, `created`, `issue`. `issue` is the issue number |
+| `total` | One row: `seconds`, then `h-m-s` |
+
+With an issue number, `list` and `total` cover that issue. Without one, they cover the whole
+repo. `--mine` keeps only the entries of the logged-in user. It covers one repo. The `--mine`
+total of `tea` spans repos.
+
+**Tools:** `tea`, then `curl`, for every verb. Only the raw API covers it. `fj` has no time
+tracking, so `FORGEJO_TOOL=fj` exits 69. The time endpoints need a login even on a public repo,
+so `curl` needs a `~/.netrc` line for a read too. A write makes one attempt. It never falls back
+to another tool, because a retry could log the time twice. If the write works but the read of the
+new total fails, `add` prints `ok`, warns on stderr, and exits 0. The server holds the time.
+
+**Use it when:** You log the minutes of a task, confirm what an issue holds, or total your own
+time in the repo.
 
 ## Text you send
 
