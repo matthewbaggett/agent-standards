@@ -47,7 +47,7 @@ with `forgejo-`. `{o}/{r}` comes from `git remote get-url origin`, or from `--re
 | `forgejo-issue.sh` | `create <title> --body-file`, `edit <n> --title --milestone`, `label <n> --add <l> --rm <l>`, `close <n>`, `comment <n> --body-file` | The same |
 | `forgejo-comment.sh` | `edit <comment-id> --body-file`, `delete <comment-id>` | `ok` |
 | `forgejo-label.sh` | `create <name> <color> --desc`, `rename <id> <name>` | `ok` |
-| `forgejo-milestone.sh` | `create <title> --due` | `ok` |
+| `forgejo-milestone.sh` | `list --state`, `view <id\|title>`, `create <title> --due --desc` | The `list` and `view` rows, or `ok` |
 | `forgejo-time.sh` | `add <n> <duration>`, for example `1h25m` | `ok` and the new total |
 
 `comment` verbs in `forgejo-pr.sh` and `forgejo-issue.sh` print the comment id. A claim release needs it.
@@ -91,7 +91,7 @@ taste. If `fj` can't print a column, the script skips `fj` for that call.
 | Label list | `fj repo labels view`, with colour codes | Yes | Yes | `fj`, after the colour strip |
 | Comment edit | `fj issue edit <n> comment` exists (verify) | `tea comments edit` | Yes | `fj` if the verify passes |
 | Comment delete, comment ids | No | `tea comments delete` | Yes | `tea`, then `curl` |
-| Milestones | Not proven (verify with `fj milestone --help`) | Yes | Yes | `tea`, then `curl` |
+| Milestones | No. `fj milestone --help` says the subcommand doesn't exist. Tested 2026-10-04 | Yes | Yes | `tea`, then `curl` |
 | CI runs, jobs, logs | No | `tea actions runs logs` works, `runs view` breaks | Yes | `tea api`, then `curl` |
 | Commit statuses, branch protection, timeline, runners | No | `tea api` | Yes | `tea api`, then `curl` |
 | Time tracking | No | `tea times` | Yes | `tea`, then `curl` |
@@ -208,6 +208,7 @@ Tested live on 2026-10-04, on scratch issues. These facts shape every write scri
 | `fj` has no `--repo` flag. It reads the repo from the git remote | `--repo` for another repo skips `fj` |
 | `curl` has no login on a machine with no `~/.netrc` | A write by `curl` fails with exit 1. A read of a public repo still works |
 | A write that fails and then runs on another tool can post twice | A write makes one attempt. It never falls back |
+| `POST /repos/{o}/{r}/milestones` accepts a second milestone with the same title. `due_on` needs a full time stamp, so the script sends `T00:00:00Z` | `forgejo-milestone.sh create` reads the list first. It exits 1 when the title exists |
 
 ## Decisions
 

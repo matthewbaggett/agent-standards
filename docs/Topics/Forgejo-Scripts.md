@@ -30,6 +30,7 @@ the work.
 |---|---|
 | Read the state of each CI check on one commit | `forgejo-statuses.sh` |
 | Create, retitle, label, close, or comment on an issue. Give an issue a milestone | `forgejo-issue.sh` |
+| List the milestones of the repo with their progress. View one. Make a milestone | `forgejo-milestone.sh` |
 
 The design note lists the scripts that come next, such as `forgejo-pr-status.sh` and
 `forgejo-ci-runs.sh`. Don't name a script that isn't in this table.
@@ -101,6 +102,37 @@ A name that doesn't exist exits 1 and changes nothing. `fj` exits 0 for a missin
 script reads its text and fails when it says the label doesn't exist.
 
 **Use it when:** You open, retitle, label, close, or comment on an issue.
+
+### `forgejo-milestone.sh`
+
+**Answers:** Which milestones the repo has, how far each one is, and how to make one. The verb is
+the first argument. To put an issue in a milestone, call `forgejo-issue.sh edit --milestone`.
+
+**Call:**
+
+```bash
+forgejo-milestone.sh list [--state open|closed|all] [--repo owner/name]
+forgejo-milestone.sh view <id|title> [--repo owner/name]
+forgejo-milestone.sh create <title> [--due YYYY-MM-DD] [--desc <text>] [--repo owner/name]
+```
+
+**Output:** Tab-separated, no header.
+
+| Verb | Output |
+|---|---|
+| `list` | One row for each milestone. Columns: `id`, `title`, `state`, `open`, `closed`, `due`. `open` and `closed` count issues. `due` is `YYYY-MM-DD`, or empty. The default state is `open` |
+| `view` | One row with the same six columns, then `description`. The description fits on one line. Each newline becomes the two characters `\n`. It finds a closed milestone too |
+| `create` | `ok` |
+
+**Tools:** `tea`, then `curl`, for every verb. Only the raw API covers it. `fj` has no milestone
+command, so `FORGEJO_TOOL=fj` exits 69. A write makes one attempt. It never falls back to
+another tool. `curl` writes need a `~/.netrc` login.
+
+The server accepts a second milestone with the same title. So `create` reads the list first and
+exits 1 when the title exists.
+
+**Use it when:** You look up a milestone id or its progress, or you make a milestone that a repo
+lacks.
 
 ## Text you send
 
