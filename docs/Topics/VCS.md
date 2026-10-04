@@ -19,13 +19,13 @@ source of truth. Never push to it, comment on it, or open an issue or pull reque
 - **No AI attribution in commit messages.** Don't add `Co-Authored-By: Claude`,
   `Generated with Claude Code`, or any similar trailer or line. A commit message describes
   the change, nothing else.
-- **Use `tea`, never `gh`, for everything, not just pull requests.** Forgejo is the source
+- **Use `fj`, never `gh`, for everything, not just pull requests.** Forgejo is the source
   of truth for code, issues, pull requests, and CI run state. The `gh` CLI talks to the
   GitHub mirror. That mirror can show stale or absent data without saying so (mirrored CI
   doesn't run there). Don't use `gh`, not even to only read. If a task seems to need `gh`,
-  reach for `tea` instead. That isn't a reason to make an exception. `tea` still holds this
-  role. See [`tea` vs `fj`](#tea-vs-fj-forgejo-cli) for why a full switch to `fj` isn't yet
-  safe.
+  reach for `fj` instead. That isn't a reason to make an exception. Where `fj` has no
+  command, `tea` stays as the fallback. See [`tea` vs `fj`](#tea-vs-fj-forgejo-cli) for the
+  gaps.
 - **Don't commit secrets.** `.env` carries dev defaults. Real secrets belong in
   `.env.local` or the deploy host's `prod.env`. Never put them in a tracked file.
 - **Never pick the "for all later sessions" option for a command that holds a literal
@@ -44,10 +44,25 @@ for how to register it.
 
 ## `tea` vs `fj` (forgejo-cli)
 
-`tea` stays canonical for now. The team evaluated `fj` (Homebrew `forgejo-cli`, binary name
-`fj`, <https://codeberg.org/forgejo-contrib/forgejo-cli>) as a replacement after a `tea` bug
-surfaced on this Forgejo instance. `fj` can't cover everything `tea` does here today. Check
-the table below before you switch a skill or doc to `fj`.
+`fj` is the tool for the commands it covers. The team moved to `fj` (Homebrew `forgejo-cli`,
+binary name `fj`, <https://codeberg.org/forgejo-contrib/forgejo-cli>) after a `tea` bug
+surfaced on this Forgejo instance. `fj` can't cover everything `tea` did here. `tea` stays a
+fallback for the gaps in the table below, until the `curl` recipes of [issue
+#165](https://git.grey.ooo/Grey.ooo/agent-standards/issues/165) replace it. Log in once with
+`fj auth login`.
+
+**Reading `fj` output.** `fj` has no JSON output and no `--fields` flag. Its text has two
+faults in a pipe. Each value sits inside the Unicode marks U+2068 and U+2069, and the text
+`STYLE()` appears in front of each state word. `--style minimal` and `NO_COLOR` don't remove
+either one. Strip both before you match text:
+
+```bash
+fj pr status <n> | perl -CS -pe 's/[\x{2068}\x{2069}]//g; s/STYLE\(\)//g'
+```
+
+`fj repo labels view` also prints terminal colour codes in a pipe. Add
+`s/\e\[[0-9;]*m//g` for that command. The output shapes are in the
+[retool plan](../Plans/tea-to-fj-retool.md).
 
 **Why the team questioned `tea`:** `tea actions runs view` and `tea actions runs logs`
 (without `--job`) fail with a client-side JSON unmarshal error on this server. The jobs-list
@@ -63,14 +78,14 @@ endpoint returns a bare array. `tea`'s Gitea SDK expects it wrapped as
 |---|---|---|
 | Issue/PR create, edit, comment, close, assign | yes | yes |
 | PR mergeability + CI state in one call | `tea pulls <n> --fields state,mergeable,ci` | `fj pr status <n>` (`--wait` to block) |
-| Labels | yes | `fj repo labels`, `fj issue/pr edit labels` |
+| Labels | yes | `fj repo labels view\|create`, `fj issue edit <n> labels --add\|--rm` |
 | Wiki | no | `fj wiki` |
 | PR checkout from a fork's parent repo | no dedicated flag | `fj pr checkout ^<n>` |
 | CI job **logs** | works, with the `--job` workaround in the previous paragraph | **none**: `fj actions` has only `tasks`/`variables`/`secrets`/`dispatch` |
 | Generic raw API passthrough (`tea api ...`) | yes | **none**: no `fj api` command |
 | Time tracking (`tea times add/list`) | yes | **none** |
 | Branch protection setup | via `tea api` | **none** |
-| Draft/ready PR toggle | `--draft`/`--ready` (`tea` ≥ 0.14.2) | no flag. The `WIP:`-title-prefix trick still works with `fj pr edit <id> title` |
+| Draft/ready PR toggle | `--draft`/`--ready` (`tea` ≥ 0.14.2) | `fj pr create "WIP: <title>"`, and `fj pr edit <id> title "<title>"` to drop the prefix |
 
 The three **none** rows matter. This file leans on `tea api` for exactly those gaps.
 Branch protection, time tracking, and reading full comment bodies or commit statuses all use
@@ -84,7 +99,7 @@ choice.
 [Issue #89](https://git.grey.ooo/Grey.ooo/agent-standards/issues/89) has the full gap
 analysis. It also has the proposed retool plan: a `curl`-based recipe, authenticated with a
 token read from a credential file instead of typed inline, standing in for everything
-`tea api` does today. Keep using `tea` under the ground rule until that plan lands.
+`tea api` does today. Keep using `tea` for those gaps until that plan lands.
 
 ## Working agreement mode
 
@@ -290,7 +305,7 @@ catch what CI would catch, before the push, so a failed run doesn't cost a CI cy
   each one to the files and commits in the push. Inside `agent-standards`, it also runs the
   frontmatter, doc-path, SVG, and tree-sync checks.
 - `pre-pr` lints a PR title and body. Git has no PR event, so a person or a session runs it by
-  hand before `tea pulls create`.
+  hand before `fj pr create`.
 
 Installing them is opt-in, for the user. Run `git-hooks/install.sh` once. It sets
 `core.hooksPath`, after it checks that no other hook manager owns it. A session never installs
@@ -300,7 +315,7 @@ every worktree. That's a standing change, not a single action to approve once.
 **A session must run the checks itself, with or without the hooks. This is mandatory.** A missing
 hook doesn't excuse a skipped check. Before each push, run `git-hooks/pre-push` by hand. Give
 it the push range on standard input, in the form git uses: `<local ref> <local sha> <remote ref>
-<remote sha>`. Before `tea pulls create`, run `git-hooks/pre-pr` on the title and body. Fix each
+<remote sha>`. Before `fj pr create`, run `git-hooks/pre-pr` on the title and body. Fix each
 finding first. A CI run is for what only CI can show.
 
 **Advisory means advisory.** Every one of them exits 0 on its own. A finding prints. It never
@@ -325,8 +340,8 @@ Run local docker stack on port 7500
   subject. Explain intent and consequences, not a line-by-line diff.
 - No AI-attribution trailers (see the ground rules earlier in this document).
 - **Write a multi-line body to a file and pass it by reference.** Use `git commit -F
-  <file>`, or `tea pulls create --description "$(cat <file>)"`. An inline heredoc or a
-  quoted `--description` string breaks on apostrophes, backticks, and nested `$(...)`. A
+  <file>`, or `fj pr create "<title>" --body-file <file>`. An inline heredoc or a
+  quoted `--body` string breaks on apostrophes, backticks, and nested `$(...)`. A
   file sidesteps every one of those problems.
 
 ### Skipping automated checks on docs-only changes
@@ -467,12 +482,12 @@ works on, prefixed by the Forgejo index it belongs to, as `#236` (issue) or `PR#
 | Working an issue | `#236 fix/staging-production-collapse-guard` |
 | A pull request is open for it | `PR#241 fix/staging-production-collapse-guard` |
 | A sweep across many issues | `#250 fix/prodcheck-sweep-compose-project`, with `#250` as the lead or tracking issue |
-| No ticket yet | Open an issue with `tea issues create` first. Then use its index |
+| No ticket yet | Open an issue with `fj issue create` first. Then use its index |
 
 The pull request index supersedes the issue index once a pull request exists. With a dozen
 worktree sessions open at once, the sidebar is the only view of every one of them. An automatic
 title like "Sc issue triage" repeats across sessions. It doesn't say which branch the
-session will push, so nobody can match a row to a worktree or a `tea` command without
+session will push, so nobody can match a row to a worktree or a `fj` command without
 opening it.
 
 - **Read the branch from git in the session's cwd.** A session's reported branch is often
@@ -488,11 +503,11 @@ opening it.
 
 ## Pull requests
 
-Pull requests merge into `main` and are the review gate. Use `tea` (Forgejo):
+Pull requests merge into `main` and are the review gate. Use `fj` (Forgejo):
 
 ```bash
-git push -u origin <branch>              # only with permission (see ground rules)
-tea pulls create --base main             # add --title / --description, or it will prompt
+git push -u origin <branch>                                  # only with permission (see ground rules)
+fj pr create "<title>" --base main --body-file <file>        # without --body or --body-file, fj opens an editor
 ```
 
 **Offer automerge on small pull requests, via a button. Don't just enable it.** Once a
@@ -507,23 +522,23 @@ never offer it on anything substantial (a multi-file feature, a migration, anyth
 touching auth, security, or billing). Those get a human merge regardless of how green CI
 is.
 
-**`tea` has no automerge command, and there's no shortcut around checking state first.**
-`tea pulls merge` only performs an immediate merge (`tea pulls --help` lists no `--auto`
-or `--when-checks-succeed` flag, checked on tea 0.14.2). It can't arm Forgejo's "merge
+**`fj` has no automerge command, and there's no shortcut around checking state first.**
+`fj pr merge` only performs an immediate merge (`fj pr merge --help` lists no `--auto`
+or `--when-checks-succeed` flag). It can't arm Forgejo's "merge
 once checks succeed" toggle at all. Arming that toggle is a web-UI action (the pull
-request page's merge-button dropdown), not something to script through `tea` or `tea api`
+request page's merge-button dropdown), not something to script through `fj` or `tea api`
 on a guess at an undocumented field. Two traps follow from this:
 
 - **If the pull request is already all-green and mergeable *right now*, don't arm
   automerge. Merge directly.** Forgejo evaluates automerge on the *next* status event (a
   check finishing), not retroactively on the pull request's current state. Arming it on a
   pull request with nothing left to run can sit forever with nothing to trigger it. When
-  you're already looking at an all-green, mergeable pull request, `tea pulls merge
+  you're already looking at an all-green, mergeable pull request, `fj pr merge
   <index>` (or the web UI) is both simpler and actually does something.
-- **`tea pulls merge` fails with a generic `failed to merge PR, is it still open?` for
-  more than one cause.** A human may have merged or closed the pull request already, for
-  example in the UI while you were about to merge it. Branch protection may also refuse
-  it, for example when a required status check hasn't passed. `tea` hides which. Check
+- **A failed `fj pr merge` can have more than one cause.** A human may have merged or
+  closed the pull request already, for example in the UI while you were about to merge it.
+  Branch protection may also refuse
+  it, for example when a required status check hasn't passed. The error text can hide which. Check
   `tea api '/repos/{owner}/{repo}/pulls/<index>'` for `.state` and `.merged` first. Then
   read the rule: `tea api '/repos/{owner}/{repo}/branch_protections'` lists
   `status_check_contexts`. Both calls change nothing. The merge endpoint
@@ -557,15 +572,14 @@ rather than leaving it for the next sweep to rediscover:
 
 ```bash
 git merge-base --is-ancestor <sha> HEAD && echo forward
-tea comments add <idx> "Already resolved: commit <sha> (\"<subject>\") is on main. Closing."
-tea issues close <idx>
+fj issue close <idx> --with-msg "Already resolved: commit <sha> (\"<subject>\") is on main. Closing."
 ```
 
 **Opening the pull request isn't the finish line. Watch it to green *and* mergeable.** A
 local pass doesn't guarantee CI passes. It runs on the freshly merged result and can
 hit integration problems with what's landed on `main` since, environment differences, or
 checks `act` and local commands don't cover. After pushing, check state rather than
-assuming (`tea pulls <index> --fields state,ci,mergeable`). Stay with it until both the
+assuming (`fj pr status <index>`). Stay with it until both the
 checks resolve *and* the pull request is mergeable, fixing anything red, before calling
 the work done.
 
@@ -580,7 +594,7 @@ A conflict found this way isn't a finding to report. It's work to do, immediatel
 
 ### Watch it with the script
 
-**Start `bin/watch-pr.sh` the moment `tea pulls create` returns. Don't wait for someone to
+**Start `bin/watch-pr.sh` the moment `fj pr create` returns. Don't wait for someone to
 ask.** The desktop app's automatic CI fixer can't do this job. Its pull request monitor reads a pull
 request through `gh`, and it rejects a `git.grey.ooo` address. So nothing wakes the session
 when a check goes red or when `main` moves. The script is the replacement.
@@ -681,22 +695,13 @@ request bumps the same pin. Whichever lands first conflicts the other.
 - Git often resolves this for you by fast-forwarding the submodule. It saying so in the
   merge output isn't the check. Run the check.
 
-**`tea pulls <index> --fields ci` isn't fully authoritative. It can drop a job's row
-entirely** (a pull request read all-green while `CI / E2E (Playwright)` had already
-failed and simply wasn't in the table). It also emits Operating System Command (OSC)-8
-hyperlink escapes around each job's link text, and that text itself contains a colon
-(`https://…`). A naive `CI / Test.*?:\s*(.+)` regex matches the address's colon, not the
-job's actual status, and returns garbage instead of erroring, without saying so. Strip
-both American National Standards Institute (ANSI) and OSC-8 sequences first, or the
-equivalent:
-
-```bash
-sed 's/\x1b\[[0-9;]*m//g; s/\x1b\]8;id=[0-9]*;[^\x07]*\x07//g; s/\x1b\]8;;\x07//g'
-```
-
-Then take each job's status from **after the last colon** in its block, not the
-first. Before calling a PR green off `--fields ci` alone, cross-check the commit statuses API,
-which doesn't drop rows:
+**A one-call CI view isn't fully authoritative. `tea pulls <index> --fields ci` could drop a
+job's row entirely** (a pull request read all-green while `CI / E2E (Playwright)` had already
+failed and simply wasn't in the table). Nobody has checked whether `fj pr status` does the
+same. Its lines read `- <State> — <check name>`, with the Unicode marks and `STYLE()` text
+that [Reading `fj` output](#tea-vs-fj-forgejo-cli) describes. Strip those first. Match the
+state at the start of the line, never a colon. Before calling a PR green off `fj pr status`
+alone, cross-check the commit statuses API, which doesn't drop rows:
 
 ```bash
 tea api "/repos/{owner}/{repo}/commits/<sha>/statuses" \
@@ -734,7 +739,7 @@ end-to-end on 2026-09-16:
 
 ```bash
 # 1. Get the run's numeric id: the API's own "id" field, not the PR's "#79"-style prettyref
-#    the web address and `tea pulls` show (that is a different, smaller counter).
+#    the web address and `fj pr status` show (that is a different, smaller counter).
 tea api "repos/{owner}/{repo}/actions/runs" \
   | jq '.workflow_runs[] | select(.prettyref=="#<pr-number>") | {id, status, html_url}'
 
@@ -836,7 +841,7 @@ harness's own "agent stopped with no live children" signal re-fired the next che
 another empty turn. That repeated three times before someone caught it and stopped it by
 hand, each cycle re-loading the agent's full context (about 150,000 tokens) to say
 nothing. A background agent that needs to watch a pull request to green must **poll
-inside its own turn**. Run a shell loop calling `tea pulls <index> --fields state,ci` (or
+inside its own turn**. Run a shell loop calling `fj pr status <index>` (or
 `sleep`-and-retry) until the run resolves, then actually stop. Don't end the turn on an
 assumption that a later turn will resume it. If polling in-turn is genuinely too slow for
 the task, run the wait in the *parent* session (which does have `Monitor`) instead of the
@@ -975,19 +980,15 @@ at the first push, not at the end.
 - **Open the draft at the first push.** Push the first commit that has the task's
   direction, then open the draft. A partial change is correct here. Park work that you
   stop before it's complete in the draft, not on an unpushed branch.
-- **Mechanics:** `tea pulls create --draft` prepends `WIP:` to the
-  title, and Forgejo treats a `WIP:`-prefixed pull request as a draft that can't be
-  merged. **Needs tea 0.14.2 or later.** Older builds fail with `flag provided but not
-  defined: -draft` rather than ignoring it, so no pull request gets created at all.
-  There, pass `--title "WIP: <subject>"` instead, which is byte-for-byte what the flag
-  does.
+- **Mechanics:** `fj` has no draft flag. Start the title with `WIP: `, as in
+  `fj pr create "WIP: <subject>" --base main --body-file <file>`. Forgejo treats a
+  `WIP:`-prefixed pull request as a draft. Nobody can merge a draft.
 - **Take the `WIP:` off before merge.** The pull request title goes into the merge
   commit's subject, or becomes the whole subject on a squash repo (see [Merge
   style](#pull-requests)). Either way, a leftover `WIP:` prefix leaks into permanent
   history. Once the work is
-  complete and the branch is all-green and mergeable, strip it with `tea pulls edit <index> --ready` (also 0.14.2 or
-  later. Retitle in full with `--title '<final title>'` on older builds, or use the pull
-  request page). That's what marks the draft ready.
+  complete and the branch is all-green and mergeable, strip it with `fj pr edit <index> title '<final title>'`
+  (or use the pull request page). That's what marks the draft ready.
 - **Green isn't the same as complete.** An early draft can go green on a partial change.
   Keep it a draft until you complete the task's full scope. Green CI on half the work doesn't make
   it ready.
@@ -1000,12 +1001,11 @@ at the first push, not at the end.
   - **Local:** the project's quality gate passes in full. Every check the diff earns
     (see [Before you commit](#before-you-commit)).
   - **CI:** `.github/workflows/ci.yml` is green on the pushed commit. After pushing,
-    check the run rather than assuming. `tea pulls <index> --fields state,ci` shows the
-    pull request's CI state (there's no built-in `--watch`. Re-run it or watch the pull
-    request page). `/ci-local` reproduces the pipeline with `act` before you ever push.
+    check the run rather than assuming. `fj pr status <index>` shows the
+    pull request's CI state. Add `--wait` to block until the checks end. `/ci-local` reproduces the pipeline with `act` before you ever push.
   - **Mergeable:** the pull request has no conflicts with `main`, no outstanding
-    required reviews, and no branch-protection rule blocking it. Use `tea pulls <index>
-    --fields state,mergeable` or the pull request page. Check it alongside CI, not as an
+    required reviews, and no branch-protection rule blocking it. Use `fj pr status <index>`
+    (its first line says whether Forgejo can merge the pull request) or the pull request page. Check it alongside CI, not as an
     afterthought once CI is already green.
 
 ### Sending a ready pull request back to draft: Rework isn't a quick fix
@@ -1019,10 +1019,10 @@ pull request sitting "ready" while it's actually not.
   scaffolding. Or your own re-check finds something the original pass missed. Contrast
   that with a red check that's an obvious, small fix (a typo, a flaky test, a lint). Fix
   that and keep going. No need to re-draft over it.
-- **How:** `tea pulls edit <index> --title 'WIP: <title>'`, the same mechanism as opening
+- **How:** `fj pr edit <index> title 'WIP: <title>'`, the same mechanism as opening
   draft in the first place, since a Forgejo draft here *is* the `WIP:` prefix, not a
-  distinct API field (see [tea --draft
-  caveats](#work-in-progress-not-ready-until-all-green-and-mergeable)). There's no
+  distinct API field (see [the draft
+  mechanics](#work-in-progress-not-ready-until-all-green-and-mergeable)). There's no
   separate "un-ready" call.
 - **Why it matters:** a pull request sitting "ready" while it actually needs another
   pass invites a reviewer to re-review work that isn't finished. "All-green and
@@ -1041,10 +1041,10 @@ text is complete and the lint passes locally. You don't need to wait for a secon
 from CI.
 
 - **Docs finished in one pass can open ready.** When the text is already complete and
-  linted at the first push, there's no incomplete state to park. Omit `--draft`:
+  linted at the first push, there's no incomplete state to park. Leave off the `WIP: ` prefix:
 
   ```bash
-  tea pulls create --base main --title '…' --description "$(cat <file>)"   # no --draft, no WIP:
+  fj pr create '…' --base main --body-file <file>   # no WIP: prefix
   ```
 
 - **Run the lint before you mark it ready**, not after. `make lint-markdown`
@@ -1082,14 +1082,14 @@ who, so the next session can ask whether that someone still exists instead of wa
 a clock. Create the label once per repo if it isn't there:
 
 ```bash
-tea labels create --name "⏳in-progress" --color FBCA04 \
+fj repo labels create "⏳in-progress" FBCA04 \
   --description "Someone is actively working this right now. Don't start a second pass on it"
 ```
 
-**The name must not contain a space.** `tea issues edit` matches labels by name and drops
-any name containing one, without saying so. It exits 0 and prints the issue body while
-applying nothing. A claim fails open this way, and a release leaves a dead claim behind.
-Numeric label ids don't work around it either. Emoji are fine. Only the space breaks it. A repo
+**The name must not contain a space.** `tea issues edit` matched labels by name and dropped
+any name containing one, without saying so. It exited 0 and printed the issue body while
+applying nothing. A claim failed open this way, and a release left a dead claim behind.
+Nobody has tested `fj` with a spaced name, so keep the rule. Emoji are fine. Only the space breaks it. A repo
 still carrying the spaced name renames it in place, so the indexes already labelled keep
 it:
 
@@ -1099,18 +1099,18 @@ tea api -X PATCH '/repos/{owner}/{repo}/labels/<id>' -d '{"name":"⏳in-progress
 
 | Step | Command |
 |---|---|
-| Check before starting | `tea issues list --state open --fields index,title,labels`, then read the claim comment (below) on anything labelled |
-| Claim: label | `tea issues edit <idx> -L "⏳in-progress"` |
-| Claim: comment | `tea comments add <idx> "<the claim line>"`. See below |
-| Release: comment | `tea comments delete <comment-id>` |
-| Release: label | `tea issues edit <idx> --remove-labels "⏳in-progress"` |
+| Check before starting | `fj issue search --state open --labels "⏳in-progress"`, then read the claim comment (below) on each hit |
+| Claim: label | `fj issue edit <idx> labels --add "⏳in-progress"` |
+| Claim: comment | `fj issue comment <idx> "<the claim line>"`. See below |
+| Release: comment | `tea comments delete <comment-id>`. `fj` prints no comment id |
+| Release: label | `fj issue edit <idx> labels --rm "⏳in-progress"` |
 
 ### The claim line
 
 One comment, one line, four fields, posted as the label goes on and deleted as it comes off:
 
 ```bash
-tea comments add <idx> "⏳ claim host=$(hostname -s) session=${CLAUDE_CODE_SESSION_ID:-?} pid=${CLAUDE_PID:-?} since=$(date -u +%FT%TZ)"
+fj issue comment <idx> "⏳ claim host=$(hostname -s) session=${CLAUDE_CODE_SESSION_ID:-?} pid=${CLAUDE_PID:-?} since=$(date -u +%FT%TZ)"
 ```
 
 ```text
@@ -1196,9 +1196,9 @@ ps -p <pid> -o command=             # empty, or a command that isn't claude, = g
 - **Release on every exit path**, not just success. Blocked, handed back, skipped after
   a closer look: the comment goes, the label comes off, or the next session treats a
   dead claim as live work.
-- **`-L` adds, `--remove-labels` removes, and there's no combined form.** Claiming and
-  releasing are separate commands, and `tea issues edit` prints the issue body rather
-  than the label set, so its output isn't confirmation. Re-read the index to check.
+- **`--add` adds and `--rm` removes.** `fj issue edit <idx> labels` prints nothing, so its
+  output isn't confirmation. Run `fj issue view <idx>` to check. It prints the label
+  line under the title.
 - **Never mark a claim in the title.** Pull request titles go into the permanent
   merge commit subject (see [Pull requests](#pull-requests)), so a marker left in one
   leaks into history exactly the way a stray `WIP:` does. The emoji lives *in the label
@@ -1313,16 +1313,16 @@ this section.
 | Check which mode is active             | Check the repo's `CLAUDE.md`. See [Working agreement mode](#working-agreement-mode) |
 | Commit (permission per [mode](#working-agreement-mode)) | `git commit` |
 | Push branch (permission per [mode](#working-agreement-mode)) | `git push -u origin fix/thing` |
-| Open a pull request                    | `tea pulls create --base main`             |
-| Open a draft pull request (at the first push) | `tea pulls create --base main --draft` (tea 0.14.2 or later, else `--title 'WIP: <title>'`) |
-| Open a pure-docs pull request that's already complete and linted | `tea pulls create --base main`. See [Pure-docs pull requests](#pure-docs-pull-requests-ready-once-the-lint-passes) |
+| Open a pull request                    | `fj pr create '<title>' --base main --body-file <file>` |
+| Open a draft pull request (at the first push) | `fj pr create 'WIP: <title>' --base main --body-file <file>` |
+| Open a pure-docs pull request that's already complete and linted | `fj pr create '<title>' --base main --body-file <file>`. See [Pure-docs pull requests](#pure-docs-pull-requests-ready-once-the-lint-passes) |
 | Check whether this diff is docs-only   | `git diff --name-only main...HEAD \| ./scripts/docs-only-change.sh` (where the repo ships one) |
 | Check whether a merge moved a submodule pin | `git diff --name-only <base> HEAD -- <submodule path>` |
 | Check whether that pin move is forward or backwards | `git -C <submodule> merge-base --is-ancestor <old> <new>`. Exit 0 means forward |
-| Mark draft ready (drop `WIP:`) when complete and all-green | `tea pulls edit <index> --ready` (tea 0.14.2 or later, else `--title '<title>'`) |
-| Send a ready pull request back to draft for rework | `tea pulls edit <index> --title 'WIP: <title>'`. See [Sending a pull request back to draft](#sending-a-ready-pull-request-back-to-draft-rework-isnt-a-quick-fix) |
-| Show a pull request's CI state         | `tea pulls <index> --fields state,ci`      |
-| Show a pull request's CI and merge state | `tea pulls <index> --fields state,ci,mergeable` |
+| Mark draft ready (drop `WIP:`) when complete and all-green | `fj pr edit <index> title '<title>'` |
+| Send a ready pull request back to draft for rework | `fj pr edit <index> title 'WIP: <title>'`. See [Sending a pull request back to draft](#sending-a-ready-pull-request-back-to-draft-rework-isnt-a-quick-fix) |
+| Show a pull request's CI state         | `fj pr status <index>`                     |
+| Show a pull request's CI and merge state | `fj pr status <index>` (add `--wait` to block until the checks end) |
 | Find why it's unmergeable: draft, conflict, or review | `tea api '/repos/{owner}/{repo}/pulls/<index>' \| jq '{draft, mergeable, conflicted_files}'` |
 | Fix your own conflict                  | `git fetch origin main && git merge origin/main`, resolve, push. See [Fix your own conflicts](#fix-your-own-conflicts-proactively-not-when-someone-points-at-them) |
 | Reproduce CI locally                   | `/ci-local` (`act`)                        |
@@ -1330,9 +1330,9 @@ this section.
 | Open a ledger row (note the clock)     | `date -u +%FT%TZ`. See [Tracking time](#tracking-time) |
 | Log an index's summed minutes          | `tea times add <idx> 1h25m`                |
 | Confirm the time landed                | `tea times list '#<idx>' --total`          |
-| Claim an index (issue **or** pull request) | `tea issues edit <idx> -L "⏳in-progress"` plus a claim comment |
+| Claim an index (issue **or** pull request) | `fj issue edit <idx> labels --add "⏳in-progress"` plus a claim comment |
 | The claim line                         | `⏳ claim host=$(hostname -s) session=$CLAUDE_CODE_SESSION_ID pid=$CLAUDE_PID since=$(date -u +%FT%TZ)` |
 | Read claims (full bodies and ids)      | `tea api '/repos/{owner}/{repo}/issues/<idx>/comments'` |
-| Release it                             | `tea comments delete <id>` then `tea issues edit <idx> --remove-labels "⏳in-progress"` |
+| Release it                             | `tea comments delete <id>` then `fj issue edit <idx> labels --rm "⏳in-progress"` |
 | Check whether the claiming session is still alive | `find ~/.claude/projects -maxdepth 2 -name '<session>.jsonl'` plus `ps -p <pid>`. See [Whether the claiming session is still alive](#whether-the-claiming-session-is-still-alive) |
 | Check whether a foreign host's claim is stale | `tea api '/repos/{owner}/{repo}/issues/<idx>/timeline'`. See [Claiming work in flight](#claiming-work-in-flight) |

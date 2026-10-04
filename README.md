@@ -75,14 +75,14 @@ across **two or more repos**. A single project's quirk belongs in that project's
 ### Skills
 
 Unlike `commands/`, these aren't all-or-nothing. Each one assumes something about how a
-project runs, beyond the universal git, Forgejo, and `tea` baseline. Adopting one that doesn't
+project runs, beyond the universal git, Forgejo, and `fj` baseline. Adopting one that doesn't
 fit just produces a skill that stalls, or that asks for things the project doesn't have. Check
 the "Needs" column before symlinking:
 
 | Skill | Does | Needs |
 |---|---|---|
 | `resolve-pr-conflicts` | Sweeps open PRs for merge conflicts and stale-red CI on `main`. Merges and pushes the fix back. | Nothing beyond the universal baseline, plus the project's own quality-gate command to prove a resolution. Phase 6 reads it from the same place `/vcs-check` does. |
-| `pr-patrol` | A loop that never ends. Each pass finds every open PR with red CI or a merge conflict. It works each one to green in parallel, one background worker per PR, then starts the next pass. When a pass finds nothing, it sleeps about an hour. Run it as `/loop /pr-patrol`. | Everything `resolve-pr-conflicts` needs. Also `babysit-ci`, which it calls for red CI. A Forgejo repo uses `tea`. A repo whose `origin` is `github.com` uses `gh`. |
+| `pr-patrol` | A loop that never ends. Each pass finds every open PR with red CI or a merge conflict. It works each one to green in parallel, one background worker per PR, then starts the next pass. When a pass finds nothing, it sleeps about an hour. Run it as `/loop /pr-patrol`. | Everything `resolve-pr-conflicts` needs. Also `babysit-ci`, which it calls for red CI. A Forgejo repo uses `fj`. A repo whose `origin` is `github.com` uses `gh`. |
 | `ask-me-questions` | Harvests open decisions from the tracker and code. Puts them to the user as `AskUserQuestion` popups. Writes the answers back. | Nothing beyond the universal baseline. |
 | `issue-triage` | Checks the whole tracker matches the code. Orders it into waves. Groups related issues. Unsticks conflicted PRs. Starts the top group as a PR. | An actively used Forgejo tracker (milestones, labels) worth checking. A project with a handful of untriaged issues gets less out of this than one running a real backlog. It runs `resolve-pr-conflicts` internally, so it needs the same quality-gate hookup. |
 | `triage-loop` | Runs `issue-triage`'s read, verify, order, and group steps. Then it works the backlog as a **ward**. It counts the beds (worktree stacks) the machine can hold open, and admits that many *isolated* patients (issue groups that touch no common file). It's attended by default: one work chip per patient, and each session hands back when it finishes. `auto` instead admits to background workers that heartbeat a five-word status onto the task list. On each round with blocking questions, it offers one **consult** chip. When the user selects it, the consult runs `ask-me-questions`, updates the issues, and tells the triage loop which issues changed. | Everything `issue-triage` needs, plus a workflow that can run several worktrees in parallel (a stack-per-worktree setup, or equivalent). On a machine with one bed, this collapses to `issue-triage` with extra measurement overhead. `auto` also means nobody approves the commits each worker makes, so a project that wants a human gate uses the default. |
@@ -755,7 +755,7 @@ doesn't go unseen.
 
 ## Scope
 
-The universal layer assumes only: git plus Forgejo (`git.grey.ooo`, canonical) with `tea`,
+The universal layer assumes only: git plus Forgejo (`git.grey.ooo`, canonical) with `fj`,
 `act`-reproducible CI defined under `.github/workflows/`, and Docker available on the host for
 one-off tooling (see `docs/Topics/Tooling.md`). That's true for any Grey.ooo repo, regardless of
 language. Anything more specific, such as Composer, `php bin/console`, PHPUnit and coverage
