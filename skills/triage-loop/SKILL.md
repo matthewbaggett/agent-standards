@@ -940,7 +940,11 @@ bed's task first (its state may have moved since you wrote it), then `TaskUpdate
 
 **On each heartbeat, print one table of the whole ward, after you update the obs row.** The
 table adds to the row update. It doesn't replace it. The row is the state of record. The table
-is how the user reads it. Print one line of prose around the table, no more.
+is how the user reads it. **The table stands alone, with no prose before or after it, except one
+short line when the user must act.**
+
+**A Bash result reaches the nurse, not the user.** Paste the script's table into the reply.
+Until then, the user has seen nothing.
 
 | Column, in order | Holds |
 |---|---|
@@ -975,8 +979,8 @@ mode works. With no widget, print only the counts.
   `bin/ward-table.sh <scratchpad>/beds.tsv`. It reads each PR title and CI state, and prints the
   Markdown table with linked numbers and a CI bar. This costs few tokens.
 - **The widget is the richer view.** Render it on a round report, and when something changes: a
-  PR opens, CI turns red or green, or a bed gets stuck. See *Widgets* below. With no widget, the
-  script's Markdown is the table.
+  PR opens, CI turns red or green, or a bed gets stuck. See *Widgets* below. On a quiet
+  heartbeat, paste the compact table. With no widget, the script's Markdown is the table.
 
 #### Widgets: Buttons send requests
 
@@ -996,6 +1000,8 @@ mode works. With no widget, print only the counts.
   resume or wait, red for delete, and blue for ask or read. Use the host CSS variables for each
   colour with its text and border pair (`bg-success`, `bg-warning`, `bg-danger`, `bg-accent`),
   so dark mode works.
+- **Render the widget inline, with no file route.** Sending an HTML file to the side panel, or
+  loading it in the browser pane, doesn't render inline in the chat.
 - **A button calls `sendPrompt` with a plain request**, such as `Merge PR 179`. The text lands in
   the user's input box, and the user sends it. The nurse acts only when that message arrives.
   The nurse never merges, admits, or reaps alone. A merge still follows
@@ -1263,6 +1269,15 @@ nurse merged three PRs on the user's word. It then said that the next 30-minute 
 admit the two patients they had blocked. Beds were free. The nurse admitted nobody. The user had to
 point it out.
 
+**If the PR is still a draft, mark it ready first.** A PR titled `WIP:` reads `mergeable: false`.
+When the user asks the nurse to merge it, the nurse removes the `WIP:` prefix, then merges.
+
+**A merge can close an issue by mistake.** After each merge, read the state of each issue the PR
+names. Reopen one that closed with no closing word in the PR body or its commits.
+
+**A hold notice.** When the user puts a PR on hold, comment on the PR and on its issue with the
+decision and the condition for release.
+
 When the nurse merges a PR, it does these steps before it ends the turn:
 
 1. **Run the recount.** Read the waiting room. Find each entry whose blocking PR is the one that
@@ -1347,7 +1362,7 @@ needed is still doing its job. A stopped one isn't.
 
 **Reset to the base interval the moment real work appears.** On the next round that finds an
 admission, a discharge, a landed merge, a new issue, or any bead that acted, drop straight back
-to the 30-minute base cadence. A ward that just came back to life is exactly when a short interval matters most.
+to the 30-minute base cadence. A merge counts as real work, whether the user or the nurse made it. A ward that just came back to life is exactly when a short interval matters most.
 
 **Only two reasons ever justify stopping the loop.** The user explicitly asks for it to stop, or
 the tracker is permanently empty in a way no future event can change (someone has archived the
