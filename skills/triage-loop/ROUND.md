@@ -25,6 +25,11 @@ you spawned, or a status request you sent, doesn't count twice.
 ## The beads
 
 0. **Re-read this page.** The page is the plan of record for the round. Memory of it isn't.
+   Re-read it, and the [pre-flight list](SKILL.md#pre-flight-checklist), at three times: the
+   start of each round, after each handover or merge, and after about ten tool calls inside
+   one turn. End each re-read with one line that says which beads you walked. Walk the beads in
+   order every round, also when the ward looks quiet. A short state check isn't the walk.
+   Write one report line for each of beads 5 to 11.
 1. **Signals.** Read every handover, final result, and "background task has ended" notice since
    the last round. A finish signal frees a bed. A merge to `main`, or a closed PR, can free a
    waiting patient, so treat it as a signal too. That includes a merge that the nurse made in
