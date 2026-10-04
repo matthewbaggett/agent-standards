@@ -34,6 +34,7 @@ the work.
 | Create, edit, mark ready, mark draft, close, merge, or comment on a pull request | `forgejo-pr.sh` |
 | List the comments of an issue with their ids. Edit or delete a comment by id. Release a claim comment | `forgejo-comment.sh` |
 | List the labels of the repo with their ids and colours. Make a label. Rename a label | `forgejo-label.sh` |
+| List the milestones of the repo with their progress. View one. Make a milestone | `forgejo-milestone.sh` |
 
 The design note lists the scripts that come next, such as `forgejo-pr-status.sh` and
 `forgejo-ci-runs.sh`. Don't name a script that isn't in this table.
@@ -218,6 +219,40 @@ returns every comment at once.
 can't run exits 69. `list` and `delete` send no text.
 
 **Use it when:** You need a comment id, you fix a comment, or you release a claim comment.
+
+### `forgejo-milestone.sh`
+
+**Answers:** Which milestones the repo has, how far each one is, and how to make one. The verb is
+the first argument. To put an issue in a milestone, call `forgejo-issue.sh edit --milestone`.
+
+**Call:**
+
+```bash
+forgejo-milestone.sh list [--state open|closed|all] [--repo owner/name]
+forgejo-milestone.sh view <id|title> [--repo owner/name]
+forgejo-milestone.sh create <title> [--due YYYY-MM-DD] [--desc <text>] [--repo owner/name]
+```
+
+**Output:** Tab-separated, no header.
+
+| Verb | Output |
+|---|---|
+| `list` | One row for each milestone. Columns: `id`, `title`, `state`, `open`, `closed`, `due`. `open` and `closed` count issues. `due` is `YYYY-MM-DD`, or empty. The default state is `open` |
+| `view` | One row with the same six columns, then `description`. The description fits on one line. Each newline becomes the two characters `\n`. It finds a closed milestone too |
+| `create` | `ok` |
+
+**Tools:** `tea`, then `curl`, for every verb. Only the raw API covers it. `fj` has no milestone
+command, so `FORGEJO_TOOL=fj` exits 69. A write makes one attempt. It never falls back to
+another tool. `curl` writes need a `~/.netrc` login.
+
+The server accepts a second milestone with the same title. So `create` reads the list first and
+exits 1 when the title exists.
+
+`create` lints the title and the description before any tool runs. A finding exits 65 and sends
+nothing. A linter that can't run exits 69. `list` and `view` send no text.
+
+**Use it when:** You look up a milestone id or its progress, or you make a milestone that a repo
+lacks.
 
 ## Text you send
 

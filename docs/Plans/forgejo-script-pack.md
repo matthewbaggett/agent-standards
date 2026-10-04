@@ -47,7 +47,7 @@ with `forgejo-`. `{o}/{r}` comes from `git remote get-url origin`, or from `--re
 | `forgejo-issue.sh` | `create <title> --body-file`, `edit <n> --title --milestone`, `label <n> --add <l> --rm <l>`, `close <n>`, `comment <n> --body-file` | The same |
 | `forgejo-comment.sh` | `list <n>`, `edit <comment-id> --body-file`, `delete <comment-id>` | The `list` rows, or `ok` |
 | `forgejo-label.sh` | `list`, `create <name> <color> --desc`, `rename <id> <name>` | The `list` rows, or `ok` |
-| `forgejo-milestone.sh` | `create <title> --due` | `ok` |
+| `forgejo-milestone.sh` | `list --state`, `view <id\|title>`, `create <title> --due --desc` | The `list` and `view` rows, or `ok` |
 | `forgejo-time.sh` | `add <n> <duration>`, for example `1h25m` | `ok` and the new total |
 
 `comment` verbs in `forgejo-pr.sh` and `forgejo-issue.sh` print the comment id. A claim release needs it.
@@ -93,7 +93,7 @@ taste. If `fj` can't print a column, the script skips `fj` for that call.
 | Label list | `fj repo labels view` prints the id, the name, and the description. It shows the colour only as a background colour code, which the strip removes | Yes | Yes | `tea`, then `curl`. Tested 2026-10-04 |
 | Comment edit | `fj issue edit <n> comment <idx>` exists, but it takes the position of the comment, not its id | `tea comments edit` | Yes | `tea`, then `curl`. Tested 2026-10-04 |
 | Comment delete, comment ids | No | `tea comments delete` | Yes | `tea`, then `curl` |
-| Milestones | Not proven (verify with `fj milestone --help`) | Yes | Yes | `tea`, then `curl` |
+| Milestones | No. `fj milestone --help` says the subcommand doesn't exist. Tested 2026-10-04 | Yes | Yes | `tea`, then `curl` |
 | CI runs, jobs, logs | No | `tea actions runs logs` works, `runs view` breaks | Yes | `tea api`, then `curl` |
 | Commit statuses, branch protection, timeline, runners | No | `tea api` | Yes | `tea api`, then `curl` |
 | Time tracking | No | `tea times` | Yes | `tea`, then `curl` |
@@ -215,6 +215,7 @@ Tested live on 2026-10-04, on scratch issues. These facts shape every write scri
 | `GET /repos/{o}/{r}/issues/{n}/comments` ignores `limit` and `page`. It returns every comment. A paging loop read the same list 20 times | `forgejo-comment.sh list` makes one request |
 | `POST /repos/{o}/{r}/labels` accepts a second label with the same name | `forgejo-label.sh create` reads the list first. It exits 1 when the name exists |
 | The real prose linter fails the label name `⏳in-progress` on its readability checks. `bug` and `scratch-safe-to-ignore` pass | `forgejo-label.sh create` and `rename` refuse the claim label name. A person makes that label by hand, or a later change exempts label names from the readability checks |
+| `POST /repos/{o}/{r}/milestones` accepts a second milestone with the same title. `due_on` needs a full time stamp, so the script sends `T00:00:00Z` | `forgejo-milestone.sh create` reads the list first. It exits 1 when the title exists |
 
 ## Decisions
 

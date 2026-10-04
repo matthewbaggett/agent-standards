@@ -125,6 +125,7 @@ jobs:
       - run: ./tools/forgejo/forgejo-pr.test.sh
       - run: ./tools/forgejo/forgejo-comment.test.sh
       - run: ./tools/forgejo/forgejo-label.test.sh
+      - run: ./tools/forgejo/forgejo-milestone.test.sh
 
   notify-on-failure:
     name: Failure issue reporter
