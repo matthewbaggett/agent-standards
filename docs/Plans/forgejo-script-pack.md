@@ -45,7 +45,7 @@ with `forgejo-`. `{o}/{r}` comes from `git remote get-url origin`, or from `--re
 |---|---|---|
 | `forgejo-pr.sh` | `create <title> --base --head --body-file`, `edit <n> --title`, `ready <n>`, `draft <n>`, `close <n>`, `merge <n> --method --delete-branch`, `comment <n> --body-file` | One line: the index and the web address of the new thing, or `ok` |
 | `forgejo-issue.sh` | `create <title> --body-file`, `edit <n> --title --milestone`, `label <n> --add <l> --rm <l>`, `close <n>`, `comment <n> --body-file` | The same |
-| `forgejo-comment.sh` | `edit <comment-id> --body-file`, `delete <comment-id>` | `ok` |
+| `forgejo-comment.sh` | `list <n>`, `edit <comment-id> --body-file`, `delete <comment-id>` | The `list` rows, or `ok` |
 | `forgejo-label.sh` | `create <name> <color> --desc`, `rename <id> <name>` | `ok` |
 | `forgejo-milestone.sh` | `create <title> --due` | `ok` |
 | `forgejo-time.sh` | `add <n> <duration>`, for example `1h25m` | `ok` and the new total |
@@ -89,7 +89,7 @@ taste. If `fj` can't print a column, the script skips `fj` for that call.
 | List with labels, head, base, CI, milestone | No, it prints only `#n: title (by user)` | `--fields` works | Yes | `tea`, then `curl` |
 | Draft and ready | No flag. The `WIP:` title prefix is the only way | Has `--draft` (verify) | Yes | `fj` with the prefix |
 | Label list | `fj repo labels view`, with colour codes | Yes | Yes | `fj`, after the colour strip |
-| Comment edit | `fj issue edit <n> comment` exists (verify) | `tea comments edit` | Yes | `fj` if the verify passes |
+| Comment edit | `fj issue edit <n> comment <idx>` exists, but it takes the position of the comment, not its id | `tea comments edit` | Yes | `tea`, then `curl`. Tested 2026-10-04 |
 | Comment delete, comment ids | No | `tea comments delete` | Yes | `tea`, then `curl` |
 | Milestones | Not proven (verify with `fj milestone --help`) | Yes | Yes | `tea`, then `curl` |
 | CI runs, jobs, logs | No | `tea actions runs logs` works, `runs view` breaks | Yes | `tea api`, then `curl` |
@@ -208,6 +208,7 @@ Tested live on 2026-10-04, on scratch issues. These facts shape every write scri
 | `fj` has no `--repo` flag. It reads the repo from the git remote | `--repo` for another repo skips `fj` |
 | `curl` has no login on a machine with no `~/.netrc` | A write by `curl` fails with exit 1. A read of a public repo still works |
 | A write that fails and then runs on another tool can post twice | A write makes one attempt. It never falls back |
+| `GET /repos/{o}/{r}/issues/{n}/comments` ignores `limit` and `page`. It returns every comment. A paging loop read the same list 20 times | `forgejo-comment.sh list` makes one request |
 
 ## Decisions
 
