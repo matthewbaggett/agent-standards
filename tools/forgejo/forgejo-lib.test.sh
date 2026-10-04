@@ -71,6 +71,60 @@ rc=0
 pick fj tea curl >/dev/null 2>&1 || rc=$?
 ft_eq "no tool exits 69" "$rc" 69
 
+# --- forgejo_is_claim_line -----------------------------------------------------------
+FT_CASE="forgejo_is_claim_line"
+is_claim() { printf "%s" "$1" >"$FT_WORK/c.txt"; forgejo_is_claim_line "$FT_WORK/c.txt" && echo yes || echo no; }
+ft_eq "an exact claim line" "$(is_claim "$FT_CLAIM_LINE")" yes
+ft_eq "with one trailing newline" "$(is_claim "$FT_CLAIM_LINE"$'\n')" yes
+ft_eq "with two trailing newlines" "$(is_claim "$FT_CLAIM_LINE"$'\n\n')" no
+ft_eq "with a second line" "$(is_claim "$FT_CLAIM_LINE"$'\nmore')" no
+ft_eq "an empty file" "$(is_claim "")" no
+ft_eq "a missing file" "$(forgejo_is_claim_line "$FT_WORK/none.txt" && echo yes || echo no)" no
+
+# --- forgejo_is_error_body -----------------------------------------------------------------
+FT_CASE="forgejo_is_error_body"
+is_err() { forgejo_is_error_body "$1" && echo yes || echo no; }
+ft_eq "the full error object" "$(is_err '{"message":"m","url":"u","errors":[]}')" yes
+ft_eq "an error object with no errors key" "$(is_err '{"message":"m","url":"u"}')" yes
+ft_eq "an object with another key is data" "$(is_err '{"message":"m","url":"u","id":3}')" no
+ft_eq "an object with no url is data" "$(is_err '{"message":"m"}')" no
+ft_eq "a list is data" "$(is_err '[{"message":"m","url":"u"}]')" no
+ft_eq "an empty body is not an error" "$(is_err '')" no
+ft_eq "a blank body is not an error" "$(is_err $'  \n')" no
+ft_eq "log text is not an error" "$(is_err '2026-10-04T13:04:21Z started')" no
+# A page of 50 CI runs is 750 KB. The check must stay fast on a body that size.
+big="$(jq -nc '{workflow_runs: [range(0;50) | {id:., pad:("x" * 15000)}]}')"
+start=$SECONDS
+ft_eq "a large body is data" "$(is_err "$big")" no
+ft_eq "a large body takes under 5 seconds" "$(( SECONDS - start < 5 ))" 1
+
+# --- forgejo_api_call: a plain-text 404 --------------------------------------------------------
+FT_CASE="forgejo_api_call"
+ft_tools tea curl
+# stubbed <command>...: run a lib function in a subshell where PATH holds only the stubs.
+stubbed() (
+  cd "$FT_WORK/repo"
+  PATH="$FT_WORK/bin"
+  FORGEJO_HOST="$FT_HOST"
+  FORGEJO_REPO=o/r
+  "$@"
+)
+ft_fixture 'repos_o_r_x' '{"ok":1}'
+ft_eq "a good body passes" "$(stubbed forgejo_api_call tea repos/o/r/x)" '{"ok":1}'
+rc=0
+STUB_TEA_404=text stubbed forgejo_api_call tea repos/o/r/x >/dev/null 2>&1 || rc=$?
+ft_eq "tea's plain-text 404 is a failure" "$rc" 1
+rc=0
+STUB_TEA_404=short stubbed forgejo_api_call tea repos/o/r/x >/dev/null 2>&1 || rc=$?
+ft_eq "tea's short error object is a failure" "$rc" 1
+
+# --- forgejo_ci_summary -------------------------------------------------------------------------
+FT_CASE="forgejo_ci_summary"
+ci_word() { forgejo_ci_summary abc && printf '%s' "$FORGEJO_CI"; }
+ft_fixture 'repos_o_r_commits_abc_statuses_limit_50_page_1' '[{"id":3,"context":"a","status":"success"},{"id":2,"context":"b","status":"pending"},{"id":1,"context":"b","status":"failure"}]'
+ft_fixture 'repos_o_r_commits_abc_statuses_limit_50_page_2' '[]'
+ft_eq "the newest row of each context, worst wins" "$(stubbed ci_word)" pending
+
 # --- forgejo_tool_line ------------------------------------------------------------------
 FT_CASE="forgejo_tool_line"
 ft_eq "names the tool on stderr" "$(forgejo_tool_line tea 2>&1 >/dev/null)" "forgejo: tool=tea"

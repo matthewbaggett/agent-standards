@@ -113,6 +113,25 @@ FORGEJO_TOOL=curl ft_run "edit milestone, curl" "$S" edit 7 --milestone v1
 ft_has "tool line" "$FT_ERR" "forgejo: tool=curl"
 ft_has "milestone id" "$(log)" '{"milestone":9}'
 
+# edit --body-file rewrites the body. fj takes the text on the command line, so tea or curl.
+ft_run "edit body, tea first" "$S" edit 7 --body-file "$BODY"
+ft_eq "exit" "$FT_RC" 0
+ft_eq "ok" "$FT_OUT" ok
+ft_has "fj can't read a file for a body, so tea" "$FT_ERR" "forgejo: tool=tea"
+ft_eq "fj not called" "$(ft_calls fj)" 0
+ft_has "the body is the whole file" "$(log)" 'REQ PATCH repos/o/r/issues/7 {"body":"Line one with \"quotes\".\nLine two.\n"}'
+ft_lacks "no title in a body-only edit" "$(log)" '"title"'
+FORGEJO_TOOL=curl ft_run "edit body, curl" "$S" edit 7 --body-file "$BODY"
+ft_has "tool line" "$FT_ERR" "forgejo: tool=curl"
+ft_has "curl body" "$(log)" '"body":"Line one'
+FORGEJO_TOOL=fj ft_run "edit body forced to fj" "$S" edit 7 --body-file "$BODY"
+ft_eq "exit 69" "$FT_RC" 69
+ft_run "edit title and body together" "$S" edit 7 --title "T3" --body-file "$BODY"
+ft_has "both fields" "$(log)" '{"title":"T3","body":"Line one'
+ft_run "edit body, tea fails" "$S" edit 7 --body-file "$BODY" --repo x/y
+ft_eq "exit 1 with no fixture for x/y" "$FT_RC" 1
+ft_eq "a failed write makes one attempt" "$(reqs 'REQ PATCH')" 1
+
 # === label ====================================================================
 ft_run "label, fj" "$S" label 7 --add bug --add "needs review" --rm old
 ft_eq "exit" "$FT_RC" 0
@@ -181,6 +200,8 @@ usage_case label 7
 usage_case label x --add bug
 usage_case close
 usage_case close 7 --title T
+usage_case close 7 --body-file "$BODY"
+usage_case label 7 --add bug --body-file "$BODY"
 usage_case comment 7
 usage_case comment x --body-file "$BODY"
 usage_case comment 7 --body-file "$BODY" --bogus
@@ -236,6 +257,15 @@ ft_linter noexec
 lint_unavailable comment 7 --body-file "$LB"
 ft_linter clean
 
+# A comment that is one exact claim line skips the lint (issue 217). The cases are in forgejo-test-lib.sh.
+ft_claim_cases "$S" comment 7
+printf "%s\n" "$FT_CLAIM_LINE" >"$FT_CLAIM_FILE"
+STUB_LINT=finding ft_run "claim line: the sent body is the claim line" "$S" comment 7 --body-file "$FT_CLAIM_FILE"
+ft_eq "exit" "$FT_RC" 0
+ft_eq "the sent body is the claim line" "$(req_body 'REQ POST repos/o/r/issues/7/comments ' | jq -r .body)" "$FT_CLAIM_LINE"
+FORGEJO_TOOL=tea ft_run "an issue body that is a claim line is still linted" "$S" create "T" --body-file "$FT_CLAIM_FILE"
+ft_has "linter read the body" "$(cat "$FT_WORK/linted.log")" "claim"
+
 # A fake linter on PATH is ignored. The real path decides.
 # shellcheck disable=SC2016
 printf '#!/usr/bin/env bash\necho fake >>"$FT_WORK/fake.log"\nexit 1\n' >"$FT_WORK/bin/lint-prose.sh"
@@ -252,6 +282,22 @@ ft_eq "the original file did change" "$(tail -n1 "$LB")" "TAMPERED"
 ft_eq "the sent body is the linted text" "$(req_body 'REQ POST repos/o/r/issues/7/comments ' | jq -r .body)" "Original text."
 ft_eq "the linted text is the sent text" "$(sed -n '2p' "$FT_WORK/linted.log")" "Original text."
 printf 'Original text.\n' >"$LB"
+
+# The body of an edit gets the same read-once lint.
+STUB_LINT_MUTATE="$LB" ft_run "edit body: the file changes during the lint" "$S" edit 7 --body-file "$LB"
+ft_eq "exit" "$FT_RC" 0
+ft_eq "the original file did change" "$(tail -n1 "$LB")" "TAMPERED"
+ft_eq "the sent body is the linted text" "$(req_body 'REQ PATCH repos/o/r/issues/7 ' | jq -r .body)" "Original text."
+ft_eq "the linted text is the sent text" "$(sed -n '2p' "$FT_WORK/linted.log")" "Original text."
+printf 'Original text.\n' >"$LB"
+STUB_LINT=finding ft_run "edit body: a finding" "$S" edit 7 --body-file "$LB"
+ft_eq "exit 65" "$FT_RC" 65
+ft_eq "no tool ran" "$(ft_calls fj)$(ft_calls tea)$(ft_calls curl)" "000"
+STUB_LINT=broken ft_run "edit body: a broken linter" "$S" edit 7 --body-file "$LB"
+ft_eq "exit 69" "$FT_RC" 69
+ft_eq "no tool ran" "$(ft_calls fj)$(ft_calls tea)$(ft_calls curl)" "000"
+FORGEJO_TOOL=tea ft_run "edit body: a claim line body is still linted" "$S" edit 7 --body-file "$FT_CLAIM_FILE"
+ft_has "linter read it" "$(cat "$FT_WORK/linted.log")" "claim"
 
 # No variable that the script reads turns the lint off.
 for kv in FORGEJO_LINT=off FORGEJO_NO_LINT=1 FORGEJO_SKIP_LINT=1 SKIP_LINT=1 NO_LINT=1 FORGEJO_LINTER=/bin/true LINTER=/bin/true FORGEJO_TEST=1 CI=1; do

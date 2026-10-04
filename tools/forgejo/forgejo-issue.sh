@@ -10,12 +10,13 @@
 #   label     ok
 #   close     ok
 #
-# Text always comes from a file, never from the command line. The script lints the title and the
-# body before any tool runs. A finding, or a linter that can't run, sends nothing (exit 65 or 69).
+# Text always comes from a file, never from the command line. `edit --body-file` rewrites the whole
+# body of the issue. The script lints the title and the body before any tool runs. A finding, or a linter that can't run, sends nothing (exit 65 or 69).
 #
 # Tools, tried in this order for each verb. A tool must cover the whole call:
 #   create   fj, tea, curl
-#   edit     fj, tea, curl when only --title is set. tea, curl when --milestone is set
+#   edit     fj, tea, curl when only --title is set. tea, curl when --milestone or --body-file is
+#            set. `fj issue edit body` takes the text on the command line, not a file
 #   label    fj, tea, curl
 #   close    fj, tea, curl
 #   comment  tea, curl. `fj issue comment` prints no comment id
@@ -25,7 +26,7 @@
 # A write makes one attempt. It never falls back to another tool after a failure.
 #
 # Usage: forgejo-issue.sh create <title> --body-file <file> [--repo owner/name]
-#        forgejo-issue.sh edit <n> [--title <title>] [--milestone <title|id|none>] [--repo owner/name]
+#        forgejo-issue.sh edit <n> [--title <title>] [--milestone <title|id|none>] [--body-file <file>] [--repo owner/name]
 #        forgejo-issue.sh label <n> [--add <label>]... [--rm <label>]... [--repo owner/name]
 #        forgejo-issue.sh close <n> [--repo owner/name]
 #        forgejo-issue.sh comment <n> --body-file <file> [--repo owner/name]
@@ -92,7 +93,7 @@ case "$verb" in
     ;;
   edit)
     [[ "$n" =~ ^[0-9]+$ ]] || usage
-    [ "$have_title" -eq 1 ] || [ -n "$milestone" ] || usage
+    [ "$have_title" -eq 1 ] || [ -n "$milestone" ] || [ -n "$body_file" ] || usage
     [ "$have_title" -eq 0 ] || [ -n "$title" ] || usage
     ;;
   label)
@@ -102,6 +103,8 @@ case "$verb" in
     [[ "$n" =~ ^[0-9]+$ ]] || usage
     ;;
 esac
+# Only a verb that sends a body takes --body-file.
+case "$verb" in create | edit | comment) ;; *) [ -z "$body_file" ] || usage ;; esac
 case "$title" in *$'\n'*) forgejo_die "$FORGEJO_EX_USAGE" "a title must have one line" ;; esac
 
 tmp="$(mktemp -d)"
@@ -109,11 +112,15 @@ trap 'rm -rf "$tmp"' EXIT
 
 # Lint what we send, before any tool runs. Read the body once, lint that copy, and send that same
 # copy. A change to the original file after this point can't reach the tracker. No flag or
-# variable turns the lint off.
+# variable turns the lint off. A comment that is one exact claim line skips it (forgejo_lint_comment).
 if [ -n "$body_file" ]; then
   forgejo_stage_body "$body_file" "$tmp/body.txt"
   body_file="$tmp/body.txt"
-  forgejo_lint_file "$body_file"
+  if [ "$verb" = comment ]; then
+    forgejo_lint_comment "$body_file"
+  else
+    forgejo_lint_file "$body_file"
+  fi
 fi
 [ "$have_title" -eq 0 ] || forgejo_lint_title "$tmp" "$title"
 
@@ -126,7 +133,7 @@ fj_tools=""
 case "$verb" in
   comment) forgejo_pick tea curl ;;
   edit)
-    if [ -n "$milestone" ]; then forgejo_pick tea curl; else forgejo_pick $fj_tools tea curl; fi
+    if [ -n "$milestone" ] || [ -n "$body_file" ]; then forgejo_pick tea curl; else forgejo_pick $fj_tools tea curl; fi
     ;;
   *) forgejo_pick $fj_tools tea curl ;;
 esac
@@ -217,8 +224,11 @@ case "$verb" in
         fi
       fi
       # A milestone id of -1 means "leave it alone". Milestone 0 clears it.
-      jq -n --arg t "$title" --argjson ht "$have_title" --argjson m "$mid" \
-        '(if $ht == 1 then {title: $t} else {} end) + (if $m >= 0 then {milestone: $m} else {} end)' >"$tmp/req.json"
+      hb=0
+      : >"$tmp/empty.txt"
+      if [ -n "$body_file" ]; then hb=1; else body_file="$tmp/empty.txt"; fi
+      jq -n --arg t "$title" --argjson ht "$have_title" --argjson m "$mid" --argjson hb "$hb" --rawfile b "$body_file" \
+        '(if $ht == 1 then {title: $t} else {} end) + (if $m >= 0 then {milestone: $m} else {} end) + (if $hb == 1 then {body: $b} else {} end)' >"$tmp/req.json"
       forgejo_write "$tool" PATCH "repos/$FORGEJO_REPO/issues/$n" "$tmp/req.json"
       need_issue
     fi

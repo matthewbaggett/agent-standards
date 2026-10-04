@@ -169,6 +169,13 @@ ft_run "lint not executable: edit" "$S" edit 555 --body-file "$LB"
 ft_eq "exit 69" "$FT_RC" 69
 ft_linter clean
 
+# A comment that is one exact claim line skips the lint (issue 217). The cases are in forgejo-test-lib.sh.
+ft_claim_cases "$S" edit 555
+printf "%s\n" "$FT_CLAIM_LINE" >"$FT_CLAIM_FILE"
+STUB_LINT=finding ft_run "claim line: the sent body is the claim line" "$S" edit 555 --body-file "$FT_CLAIM_FILE"
+ft_eq "exit" "$FT_RC" 0
+ft_eq "the sent body is the claim line" "$(log | grep '^REQ PATCH repos/o/r/issues/comments/555 ' | cut -d' ' -f4- | jq -r .body)" "$FT_CLAIM_LINE"
+
 # A change to the file after the lint is not what goes out.
 STUB_LINT_MUTATE="$LB" ft_run "the file changes during the lint" "$S" edit 555 --body-file "$LB"
 ft_eq "exit" "$FT_RC" 0

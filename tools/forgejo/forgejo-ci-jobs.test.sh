@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Test table for tools/forgejo/forgejo-ci-jobs.sh. Stubs `fj`, `tea`, and `curl` on PATH. See
+# forgejo-test-lib.sh.
+#
+# Usage: tools/forgejo/forgejo-ci-jobs.test.sh
+# Exit 0 = every case passed. 1 = at least one case failed.
+
+set -euo pipefail
+
+# shellcheck source=tools/forgejo/forgejo-test-lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/forgejo-test-lib.sh"
+ft_init
+
+S=forgejo-ci-jobs.sh
+K='repos_o_r_actions_runs_55_jobs'
+
+# This Forgejo sends a bare array. `task_id` is a different id space from `id`.
+JOBS='[
+ {"id":902,"run_id":55,"attempt":1,"name":"E2E (Playwright)","task_id":7002,"status":"failure"},
+ {"id":901,"run_id":55,"attempt":1,"name":"lint","task_id":7001,"status":"success"},
+ {"id":903,"run_id":55,"attempt":2,"name":"E2E (Playwright)","task_id":7003,"status":"running"}
+]'
+
+setup_basic() { ft_fixture "$K" "$JOBS"; }
+
+ft_read_cases setup_basic "$S" 55
+
+# --- the rows --------------------------------------------------------------------------------------
+setup_basic
+ft_run "jobs" "$S" 55
+ft_eq "exit" "$FT_RC" 0
+ft_eq "ordered by job id" "$(cut -f1 <<<"$FT_OUT" | tr '\n' ' ')" "901 902 903 "
+ft_has "row 902" "$FT_OUT" "$(printf '902\tE2E (Playwright)\tfailure\t1')"
+ft_has "a re-run is a higher attempt" "$FT_OUT" "$(printf '903\tE2E (Playwright)\trunning\t2')"
+ft_eq "four columns" "$(awk -F'\t' '{print NF}' <<<"$FT_OUT" | sort -u | tr '\n' ' ')" "4 "
+ft_lacks "the task id is not printed" "$FT_OUT" 7002
+ft_has "tool line" "$FT_ERR" "forgejo: tool=tea"
+
+# A newer Forgejo may wrap the list. Both shapes work.
+ft_fixture "$K" "$(jq -nc --argjson j "$JOBS" '{workflow_jobs:$j, total_count:3}')"
+ft_run "wrapped list" "$S" 55
+ft_eq "exit" "$FT_RC" 0
+ft_eq "three rows" "$(wc -l <<<"$FT_OUT" | tr -d ' ')" 3
+
+# --- a missing attempt, an empty list -------------------------------------------------------------------
+ft_fixture "$K" '[{"id":1,"name":"j","status":"waiting"}]'
+ft_run "no attempt field" "$S" 55
+ft_eq "attempt defaults to 1" "$FT_OUT" "$(printf '1\tj\twaiting\t1')"
+ft_fixture "$K" '[]'
+ft_run "no jobs" "$S" 55
+ft_eq "exit 0" "$FT_RC" 0
+ft_eq "no rows" "$FT_OUT" ""
+setup_basic
+
+# --- clean output --------------------------------------------------------------------------------------------
+ESC=$'\033'
+ft_fixture "$K" "$(jq -nc --arg esc "$ESC" '[{id:1, name:("a\tb\nc " + $esc + "[31mred" + $esc + "[0m STYLE() ⁨x⁩"), status:"success", attempt:1}]')"
+ft_run "clean" "$S" 55
+ft_clean_output "clean"
+ft_eq "one row" "$(wc -l <<<"$FT_OUT" | tr -d ' ')" 1
+ft_eq "four columns" "$(awk -F'\t' '{print NF}' <<<"$FT_OUT")" 4
+setup_basic
+
+# --- a server error ------------------------------------------------------------------------------------------------
+ft_fixture "$K" '{"message":"nope","url":"u","errors":[]}'
+ft_run "error body" "$S" 55
+ft_eq "exit 1" "$FT_RC" 1
+ft_fixture "$K" '{"not":"a list"}'
+ft_run "not a list" "$S" 55
+ft_eq "exit 1" "$FT_RC" 1
+ft_run "run not found" "$S" 56
+ft_eq "exit 1" "$FT_RC" 1
+setup_basic
+
+# --- --repo ------------------------------------------------------------------------------------------------------------
+ft_fixture 'repos_x_y_actions_runs_55_jobs' "$JOBS"
+ft_run "--repo" "$S" 55 --repo x/y
+ft_eq "exit 0" "$FT_RC" 0
+ft_eq "rows" "$(wc -l <<<"$FT_OUT" | tr -d ' ')" 3
+
+# --- usage ------------------------------------------------------------------------------------------------------------------
+for args in "" "x" "55 56" "55 --nope" "-5" "55 --repo"; do
+  # shellcheck disable=SC2086
+  ft_run "usage: $args" "$S" $args
+  ft_eq "exit 64 for: [$args]" "$FT_RC" 64
+done
+
+ft_summary
