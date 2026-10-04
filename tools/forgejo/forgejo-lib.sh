@@ -13,7 +13,8 @@
 #   - Output is plain tab-separated text. `forgejo_clean` strips colour codes, U+2068, U+2069,
 #     and `STYLE()` text.
 #
-# Exit codes: 0 ok, 1 call failed or not found, 64 usage error, 69 no usable tool.
+# Exit codes: 0 ok, 1 call failed or not found, 64 usage error, 65 the prose lint found a problem,
+# 69 no usable tool or no working linter.
 #
 # This file sets no shell options. The script that sources it owns `set -euo pipefail`.
 
@@ -22,7 +23,12 @@
 
 FORGEJO_EX_FAIL=1
 FORGEJO_EX_USAGE=64
+FORGEJO_EX_LINT=65
 FORGEJO_EX_NOTOOL=69
+
+# The real folder of this file, with symlinks resolved. A consuming project links a script into its
+# bin/, so the folder comes from the file itself, never from the caller or from PATH.
+FORGEJO_LIB_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 
 # The tool that answered the last call. `forgejo_tool_line` prints it.
 FORGEJO_USED=""
@@ -45,6 +51,45 @@ forgejo_clean() {
 # carriage return becomes a space.
 forgejo_field() {
   tr '\t\n\r' '   '
+}
+
+# forgejo_stage_body <src> <dest>: read a body file once into <dest>. The script lints <dest> and
+# sends <dest>, so a change to <src> after this call can't reach the tracker. Exits 64 when <src>
+# can't be read or holds no text.
+forgejo_stage_body() {
+  cat -- "$1" >"$2" 2>/dev/null || forgejo_die "$FORGEJO_EX_USAGE" "cannot read a body from $1"
+  [ -s "$2" ] || forgejo_die "$FORGEJO_EX_USAGE" "cannot read a body from $1"
+}
+
+# forgejo_lint_file <file>: run the ASD-STE100 prose lint on a file. A finding prints on stderr
+# and exits 65. A linter that is missing, not executable, or exits with any other code exits 69.
+# Nothing turns it off. No flag, no variable, and no PATH entry changes which linter runs: the
+# path comes from the folder of this file, `tools/vale/lint-prose.sh`. That path is right in the
+# agent-standards repo and in a consuming project's submodule alike.
+# Every script that sends text calls this on every title, body, and comment, before any tool call.
+forgejo_lint_file() {
+  local file="$1" linter="$FORGEJO_LIB_DIR/../vale/lint-prose.sh" out rc=0
+  if [ ! -f "$linter" ] || [ ! -x "$linter" ]; then
+    forgejo_die "$FORGEJO_EX_NOTOOL" "the prose linter is missing or not executable: $linter. Nothing was sent"
+  fi
+  out="$("$linter" "$file" 2>&1)" || rc=$?
+  case "$rc" in
+    0) return 0 ;;
+    1)
+      printf '%s\n' "$out" >&2
+      forgejo_die "$FORGEJO_EX_LINT" "the prose lint found problems. Nothing was sent"
+      ;;
+    *)
+      printf '%s\n' "$out" >&2
+      forgejo_die "$FORGEJO_EX_NOTOOL" "the prose linter could not run (exit $rc). Nothing was sent"
+      ;;
+  esac
+}
+
+# forgejo_lint_title <tmpdir> <title>: lint a one-line title.
+forgejo_lint_title() {
+  printf '%s\n' "$2" >"$1/title.txt"
+  forgejo_lint_file "$1/title.txt"
 }
 
 # forgejo_resolve_repo [owner/name]
