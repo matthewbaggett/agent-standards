@@ -146,7 +146,7 @@ Every skill links to this one page. Its shape:
 | Ground rules | The tool order, the tool line, the output rules, the exit codes |
 | Which script to call | A table with a row for each question, then its script. It repeats the table in this note |
 | One entry for each script | Four fixed lines: **Answers**, **Call**, **Output** (the columns), **Use it when** |
-| Text you send | How to pass a body: always `--body-file`. The guard lints it |
+| Text you send | How to pass a body: always `--body-file`. The script lints it, and the guard lints it again |
 | Add a script | The rule below, and the test template |
 
 **The rule for a person who writes a skill.**
@@ -163,7 +163,9 @@ Every skill links to this one page. Its shape:
 | Item | Design |
 |---|---|
 | Lint the text | `hooks/vcs-guard.sh` already lints `fj` and `tea` text. Add one match for `forgejo-pr.sh` and `forgejo-issue.sh` with the verbs `create`, `edit`, `comment`, and `close`, and for `forgejo-comment.sh edit`. It lints every quoted string and every `--body-file` file, as it does for `fj`. `forgejo-time.sh` and the label scripts carry no prose |
-| Why in the guard, not the script | The guard is the one place that every tracker text must pass. A script that lints itself can't stop a direct `curl` |
+| The script lints too | Decided 2026-10-04 by the user. Every write script lints every title, body, and comment before it calls any tool, through `forgejo_lint_file` in the library. A finding exits 65. A missing, not executable, or broken linter exits 69. Both send nothing. No flag or variable turns the lint off |
+| How the lint resists a swap | The script reads the body once into a temp copy, lints the copy, and sends the copy. The linter path comes from the folder of the library, `../vale/lint-prose.sh`, never from `PATH`. The test harness runs the scripts from a copy of the folder that holds a stub linter at that path, so the scripts need no test entry |
+| Why the guard stays | The script can't stop a direct `curl`. The guard is the second layer, and the one place that every tracker text must pass |
 | Inline calls | While the scripts are new, a direct `fj` or `tea` write still passes the guard. After PRs 183 and 185 merge, the guard refuses a direct `fj` or `tea` tracker write and names the script. See decision 3 |
 | Auto mode | The rule goes in the user's `~/.claude/settings.json`, as [the auto mode page](../Topics/Auto-Mode.md) requires. It lets `curl` run only when every address starts with `https://git.grey.ooo/` and the command has `--netrc`. Scripts under `tools/forgejo/` run by their path, so the rule matters only for a person's own `curl` |
 | Token | The scripts never read the token. `fj` and `tea` read their own login. `curl` reads `~/.netrc` |

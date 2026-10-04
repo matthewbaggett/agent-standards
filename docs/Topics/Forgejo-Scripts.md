@@ -22,7 +22,8 @@ the work.
 | Output | Plain text. Tab-separated. One row on each line. No header. A skill reads a column by position |
 | Clean text | No terminal colour code, no U+2068, no U+2069, and no `STYLE()` text. One function, `forgejo_clean`, strips all three. A tab or a newline inside a field becomes a space |
 | Messages | Messages and the tool line go to stderr. Stdout holds data only |
-| Exit codes | 0 ok. 1 the call failed or the item isn't found. 64 usage error. 69 no usable tool |
+| Exit codes | 0 ok. 1 the call failed or the item isn't found. 64 usage error. 65 the prose lint found a problem. 69 no usable tool, or the linter can't run |
+| Lint | A script that sends text lints it first and sends nothing on a finding. See [Text you send](#text-you-send) |
 
 ## Which script to call
 
@@ -149,8 +150,18 @@ makes one attempt and never falls back to another tool.
 ## Text you send
 
 Every script that sends text takes it as `--body-file <path>`. Never pass a body on the
-command line. The guard lints the file. A title is the one text that the command line holds.
-Keep it to one line.
+command line. A title is the one text that the command line holds. Keep it to one line.
+
+**The script lints every text it sends.** Before any tool runs, the script runs the ASD-STE100
+prose lint on the title, the body, and the comment. The guard lints the same text again.
+
+| Rule | Detail |
+|---|---|
+| Read once | The script copies the body file once, lints the copy, and sends the copy. A change to the file after the lint can't reach the tracker |
+| A finding | The script prints the findings on stderr, sends nothing, and exits 65 |
+| A broken linter | A linter that lacks the file, lacks the executable bit, or exits with an error sends nothing and exits 69 |
+| The linter path | `tools/vale/lint-prose.sh`, found from the folder of `forgejo-lib.sh`. `PATH` can't swap it |
+| No off switch | No flag and no variable turns the lint off. Fix the text, or fix the linter install |
 
 ## Add a script
 
@@ -169,7 +180,7 @@ To write a script:
 |---|---|
 | Place it | `tools/forgejo/forgejo-<noun>[-<question>].sh`, with the executable bit set |
 | Source the library | `. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/forgejo-lib.sh"` |
-| Use the helpers | `forgejo_resolve_repo`, `forgejo_pick` or `forgejo_api`, `forgejo_clean`, `forgejo_tool_line` |
+| Use the helpers | `forgejo_resolve_repo`, `forgejo_pick` or `forgejo_api`, `forgejo_clean`, `forgejo_tool_line`. A script that sends text also calls `forgejo_stage_body`, `forgejo_lint_file`, and `forgejo_lint_title` before any tool call. Copy the order from `forgejo-pr.sh` |
 | Test it | `tools/forgejo/forgejo-<name>.test.sh`. Source `forgejo-test-lib.sh`. It stubs `fj`, `tea`, and `curl` on `PATH`. Cover each tool, the forced tool, a failed call, clean output, and usage errors. Copy `forgejo-statuses.test.sh` |
 | Wire the test | Add a `run:` line to the `forgejo-scripts` job in `.github/workflows/ci.yml` |
 | Link it | Add the path to `BINS` in `bin/install.sh`. The installer links it into a project's `bin/`. The library gets no link |
