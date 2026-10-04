@@ -105,7 +105,8 @@ run read the line. `FORGEJO_TOOL=fj|tea|curl` forces one tool. This is how the "
 live test of the issue runs.
 
 **"Has a login" means:** `fj auth list` shows the host, `tea login list` shows the host, and
-`~/.netrc` has a `machine git.grey.ooo` line (verify each check).
+`~/.netrc` has a `machine git.grey.ooo` line. Tested on 2026-10-04: the first two checks work as written. The
+`curl` check is only the binary, because a public repo needs no login and `--netrc` sends one when it exists.
 
 ## Output rules
 

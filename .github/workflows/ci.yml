@@ -110,6 +110,16 @@ jobs:
       - run: git --version && jq --version
       - run: ./tools/forgejo/watch-pr.test.sh
 
+  forgejo-scripts:
+    name: Forgejo script pack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The scripts need jq and perl. The tests stub fj, tea, and curl.
+      - run: bash --version | head -n1 && jq --version && perl -v | head -n2
+      - run: ./tools/forgejo/forgejo-lib.test.sh
+      - run: ./tools/forgejo/forgejo-statuses.test.sh
+
   notify-on-failure:
     name: Failure issue reporter
     runs-on: ubuntu-latest
