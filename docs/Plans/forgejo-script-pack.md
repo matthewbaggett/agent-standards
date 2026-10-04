@@ -213,6 +213,7 @@ Tested live on 2026-10-04, on scratch issues. These facts shape every write scri
 | `curl` has no login on a machine with no `~/.netrc` | A write by `curl` fails with exit 1. A read of a public repo still works |
 | A write that fails and then runs on another tool can post twice | A write makes one attempt. It never falls back |
 | `POST /repos/{o}/{r}/labels` accepts a second label with the same name | `forgejo-label.sh create` reads the list first. It exits 1 when the name exists |
+| The real prose linter fails the label name `⏳in-progress` on its readability checks. `bug` and `scratch-safe-to-ignore` pass | `forgejo-label.sh create` and `rename` refuse the claim label name. A person makes that label by hand, or a later change exempts label names from the readability checks |
 
 ## Decisions
 

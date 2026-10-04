@@ -177,7 +177,9 @@ falls back to another tool. `curl` writes need a `~/.netrc` login.
 the same name. So `create` reads the list first and exits 1 when the name exists.
 
 `create` and `rename` lint the name and the description before any tool runs. A finding exits
-65 and sends nothing. A linter that can't run exits 69. `list` sends no text.
+65 and sends nothing. A linter that can't run exits 69. `list` sends no text. Tested live on
+2026-10-04: the readability checks of the real linter fail on the name `⏳in-progress`, so
+`create` and `rename` refuse that name. A plain name, such as `bug`, passes.
 
 **Use it when:** You look up a label id or colour, make a label that a repo lacks, such as
 `⏳in-progress`, or rename one.
