@@ -39,6 +39,39 @@ ft_init() {
   export FT_WORK
   git init -q -b main "$FT_WORK/repo"
   git -C "$FT_WORK/repo" remote add origin "https://$FT_HOST/o/r.git"
+  # The scripts run from a copy of the folder. A script finds its linter at ../vale/lint-prose.sh
+  # next to its own lib, and nothing else. The copy holds a stub linter at that place. The scripts
+  # have no test entry for the linter: no variable, flag, or PATH entry moves it. So the real
+  # scripts never read anything that a caller can use to swap the linter.
+  FT_TREE="$FT_WORK/tree"
+  mkdir -p "$FT_TREE/tools/forgejo" "$FT_TREE/tools/vale"
+  cp "$FT_HERE"/*.sh "$FT_TREE/tools/forgejo/"
+  ft_linter clean
+}
+
+# ft_linter <clean|missing|noexec>: set the stub linter in the copy. A clean stub behaves by
+# STUB_LINT: unset or `clean` exits 0. `finding` prints a finding and exits 1. `broken` exits 2.
+# Every text it reads goes to $FT_WORK/linted.log. STUB_LINT_MUTATE=<file> makes it change that
+# file as it runs, to prove that a change after the read doesn't reach the tracker.
+ft_linter() {
+  local l="$FT_TREE/tools/vale/lint-prose.sh"
+  rm -f "$l"
+  case "$1" in
+    missing) return 0 ;;
+  esac
+  cat >"$l" <<'STUB'
+#!/usr/bin/env bash
+{ echo "--- lint"; cat "$1"; } >>"$FT_WORK/linted.log"
+[ -z "${STUB_LINT_MUTATE:-}" ] || echo "TAMPERED" >>"$STUB_LINT_MUTATE"
+case "${STUB_LINT:-clean}" in
+  finding) echo "line 1: stub finding" ; exit 1 ;;
+  broken) echo "lint-prose: stub is broken" >&2; exit 2 ;;
+esac
+echo "lint-prose: clean"
+STUB
+  chmod +x "$l"
+  [ "$1" != noexec ] || chmod -x "$l"
+  return 0
 }
 
 # Link the plain tools that the scripts need. Everything else stays off PATH.
@@ -151,8 +184,9 @@ ft_run() {
   local name="$1" script="$2"
   shift 2
   : >"$FT_WORK/calls.log"
+  : >"$FT_WORK/linted.log"
   FT_RC=0
-  (cd "$FT_WORK/repo" && PATH="$FT_WORK/bin" "$FT_HERE/$script" "$@") \
+  (cd "$FT_WORK/repo" && PATH="$FT_WORK/bin" "$FT_TREE/tools/forgejo/$script" "$@") \
     >"$FT_WORK/out" 2>"$FT_WORK/err" || FT_RC=$?
   FT_OUT="$(cat "$FT_WORK/out")"
   FT_ERR="$(cat "$FT_WORK/err")"

@@ -144,4 +144,38 @@ lines"
 FORGEJO_TOOL=bogus ft_run "bogus tool" "$S" list
 ft_eq "exit 64" "$FT_RC" 64
 
+# === lint =====================================================================
+# `create` lints the title and the description before any tool runs. `list` and `view` send no
+# text. The stub linter sits where the script looks for the real one.
+ft_run "lint clean: create lints the title and the description" "$S" create "Lint title" --desc "Lint description"
+ft_eq "exit" "$FT_RC" 0
+ft_has "linter read the title" "$(cat "$FT_WORK/linted.log")" "Lint title"
+ft_has "linter read the description" "$(cat "$FT_WORK/linted.log")" "Lint description"
+ft_run "view doesn't lint" "$S" view v1
+ft_eq "linter never ran" "$(cat "$FT_WORK/linted.log")" ""
+
+lint_blocked() {
+  ft_run "lint: $*" "$S" "$@"
+  ft_eq "exit 65 for: $*" "$FT_RC" 65
+  ft_eq "no stdout for: $*" "$FT_OUT" ""
+  ft_eq "no tool ran for: $*" "$(ft_calls fj)$(ft_calls tea)$(ft_calls curl)" "000"
+}
+lint_unavailable() {
+  ft_run "lint unavailable: $*" "$S" "$@"
+  ft_eq "exit 69 for: $*" "$FT_RC" 69
+  ft_eq "no tool ran for: $*" "$(ft_calls fj)$(ft_calls tea)$(ft_calls curl)" "000"
+}
+export STUB_LINT=finding
+lint_blocked create new
+lint_blocked create new --desc "Text"
+ft_has "findings reach stderr" "$FT_ERR" "stub finding"
+export STUB_LINT=broken
+lint_unavailable create new
+unset STUB_LINT
+ft_linter missing
+lint_unavailable create new
+ft_linter noexec
+lint_unavailable create new --desc "Text"
+ft_linter clean
+
 ft_summary

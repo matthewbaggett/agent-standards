@@ -43,7 +43,9 @@ STUB_FJ_OUT="$FJ_CREATED" ft_run "create, fj first" "$S" create "New title" --bo
 ft_eq "exit" "$FT_RC" 0
 ft_eq "index and url" "$FT_OUT" "$(printf '42\thttps://git.grey.ooo/o/r/issues/42')"
 ft_has "tool line" "$FT_ERR" "forgejo: tool=fj"
-ft_has "fj got the title and the file" "$(log)" "fj issue create New title --body-file $BODY"
+ft_has "fj got the title and the staged copy" "$(log)" "fj issue create New title --body-file "
+ft_has "fj got a copy of the body" "$(log)" "/body.txt"
+ft_lacks "not the original path" "$(log)" "$BODY"
 ft_clean_output "create, fj"
 ft_eq "no API call" "$(reqs REQ)" 0
 
@@ -187,5 +189,77 @@ usage_case comment 7 --body-file "$FT_WORK/empty.txt"
 usage_case comment 7 --body-file "$FT_WORK/missing.txt"
 FORGEJO_TOOL=bogus ft_run "bogus tool" "$S" close 7
 ft_eq "exit 64" "$FT_RC" 64
+
+# === lint =====================================================================
+# Every title, body, and comment is linted before any tool runs. The stub linter sits where the
+# script looks for the real one. See ft_linter in forgejo-test-lib.sh.
+LB="$FT_WORK/lintbody.txt"
+printf 'Original text.\n' >"$LB"
+req_body() { log | grep -F -- "$1" | head -n1 | cut -d' ' -f4-; }
+
+ft_run "lint clean: comment sends" "$S" comment 7 --body-file "$LB"
+ft_eq "exit" "$FT_RC" 0
+ft_has "linter read the body" "$(cat "$FT_WORK/linted.log")" "Original text."
+FORGEJO_TOOL=tea ft_run "lint clean: create lints the title and the body" "$S" create "Lint me" --body-file "$LB"
+ft_eq "exit" "$FT_RC" 0
+ft_has "linter read the title" "$(cat "$FT_WORK/linted.log")" "Lint me"
+ft_has "linter read the body" "$(cat "$FT_WORK/linted.log")" "Original text."
+
+# A finding stops each text-sending verb before any tool call.
+lint_blocked() {
+  ft_run "lint: $*" "$S" "$@"
+  ft_eq "exit 65 for: $*" "$FT_RC" 65
+  ft_eq "no stdout for: $*" "$FT_OUT" ""
+  ft_eq "no tool ran for: $*" "$(ft_calls fj)$(ft_calls tea)$(ft_calls curl)" "000"
+}
+export STUB_LINT=finding
+lint_blocked create "T" --body-file "$LB"
+lint_blocked edit 7 --title "T"
+lint_blocked comment 7 --body-file "$LB"
+ft_has "findings reach stderr" "$FT_ERR" "stub finding"
+unset STUB_LINT
+
+# A linter that can't run stops the write too. This is the fail-closed rule.
+lint_unavailable() {
+  ft_run "lint unavailable: $*" "$S" "$@"
+  ft_eq "exit 69 for: $*" "$FT_RC" 69
+  ft_eq "no tool ran for: $*" "$(ft_calls fj)$(ft_calls tea)$(ft_calls curl)" "000"
+}
+export STUB_LINT=broken
+lint_unavailable comment 7 --body-file "$LB"
+lint_unavailable create "T" --body-file "$LB"
+unset STUB_LINT
+ft_linter missing
+lint_unavailable comment 7 --body-file "$LB"
+lint_unavailable edit 7 --title "T"
+ft_linter noexec
+lint_unavailable comment 7 --body-file "$LB"
+ft_linter clean
+
+# A fake linter on PATH is ignored. The real path decides.
+# shellcheck disable=SC2016
+printf '#!/usr/bin/env bash\necho fake >>"$FT_WORK/fake.log"\nexit 1\n' >"$FT_WORK/bin/lint-prose.sh"
+chmod +x "$FT_WORK/bin/lint-prose.sh"
+ft_run "a fake linter on PATH is ignored" "$S" comment 7 --body-file "$LB"
+ft_eq "exit" "$FT_RC" 0
+ft_eq "the fake never ran" "$([ -e "$FT_WORK/fake.log" ] && echo ran || echo no)" no
+rm -f "$FT_WORK/bin/lint-prose.sh"
+
+# A change to the file after the lint is not what goes out.
+STUB_LINT_MUTATE="$LB" ft_run "the file changes during the lint" "$S" comment 7 --body-file "$LB"
+ft_eq "exit" "$FT_RC" 0
+ft_eq "the original file did change" "$(tail -n1 "$LB")" "TAMPERED"
+ft_eq "the sent body is the linted text" "$(req_body 'REQ POST repos/o/r/issues/7/comments ' | jq -r .body)" "Original text."
+ft_eq "the linted text is the sent text" "$(sed -n '2p' "$FT_WORK/linted.log")" "Original text."
+printf 'Original text.\n' >"$LB"
+
+# No variable that the script reads turns the lint off.
+for kv in FORGEJO_LINT=off FORGEJO_NO_LINT=1 FORGEJO_SKIP_LINT=1 SKIP_LINT=1 NO_LINT=1 FORGEJO_LINTER=/bin/true LINTER=/bin/true FORGEJO_TEST=1 CI=1; do
+  export "${kv%%=*}=${kv#*=}"
+  STUB_LINT=finding ft_run "no off switch: $kv" "$S" comment 7 --body-file "$LB"
+  ft_eq "still blocked with $kv" "$FT_RC" 65
+  ft_eq "nothing sent with $kv" "$(reqs REQ)" 0
+  unset "${kv%%=*}"
+done
 
 ft_summary

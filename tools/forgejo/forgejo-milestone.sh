@@ -12,6 +12,9 @@
 #           one line. Each newline becomes the two characters \n.
 #   create  ok
 #
+# The script lints the title and the description before any tool runs. A finding, or a linter
+# that can't run, sends nothing (exit 65 or 69).
+#
 # Tools, tried in this order: tea, curl. `tea` and `curl` here mean the raw API, with the login
 # of `tea` or `~/.netrc`. `fj` is not tried. It has no milestone command. FORGEJO_TOOL=tea|curl
 # forces one tool. The script prints `forgejo: tool=<x>` on stderr. A write makes one attempt.
@@ -23,7 +26,8 @@
 # Exit 0  = done.
 # Exit 1  = the call failed, the milestone is not found, or the title exists already.
 # Exit 64 = usage error.
-# Exit 69 = no usable tool.
+# Exit 65 = the prose lint found a problem.
+# Exit 69 = no usable tool, or the linter can't run.
 
 set -euo pipefail
 
@@ -79,10 +83,17 @@ for text in ${pos[@]+"${pos[@]}"} "$desc"; do
   case "$text" in *$'\n'*) forgejo_die "$FORGEJO_EX_USAGE" "a title or a description must have one line" ;; esac
 done
 
-forgejo_resolve_repo "$repo"
-
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+
+# Lint what we send, before any tool runs. No flag or variable turns the lint off. A due date is
+# not prose.
+if [ "$verb" = create ]; then
+  forgejo_lint_title "$tmp" "${pos[0]}"
+  [ -z "$desc" ] || forgejo_lint_title "$tmp" "$desc"
+fi
+
+forgejo_resolve_repo "$repo"
 
 forgejo_pick tea curl
 tool="$FORGEJO_PICKED"
