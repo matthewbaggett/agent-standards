@@ -221,16 +221,21 @@ forgejo_api_call() {
     *) return 1 ;;
   esac
   forgejo_is_error_body "$out" && return 1
+  # A route that does not exist answers in plain text, and `tea api` exits 0 for it.
+  [ "$out" = "404 page not found" ] && return 1
   printf '%s' "$out"
 }
 
 # forgejo_is_error_body <json>: succeeds when the body is Forgejo's error object, such as
-# {"message":"...","url":"...","errors":[]}.
+# {"message":"...","url":"...","errors":[]}. The `errors` key may be missing: an unknown job log
+# gives {"message":"...","url":"..."}. No other key may appear.
 forgejo_is_error_body() {
   # An empty body, such as the answer to a DELETE, is not an error object. jq 1.6 exits 0 on
   # empty input even with -e, so test for it first.
-  [ -n "${1//[[:space:]]/}" ] || return 1
-  jq -e 'type == "object" and has("message") and has("url") and has("errors")' <<<"$1" >/dev/null 2>&1
+  # Don't strip the text with `${1//[[:space:]]/}`. On a large body, such as a page of 50 CI
+  # runs (750 KB), that bash expansion runs for minutes.
+  grep -q '[^[:space:]]' <<<"$1" || return 1
+  jq -e 'type == "object" and has("message") and has("url") and ((keys - ["message", "url", "errors"]) == [])' <<<"$1" >/dev/null 2>&1
 }
 
 # forgejo_write <tool> <method> <path> [json-file]: one write on /api/v1/<path>, through the tool
@@ -273,6 +278,49 @@ forgejo_api() {
   done
   [ "$tried" -eq 1 ] || forgejo_die "$FORGEJO_EX_NOTOOL" "no usable tool for $path. Needs tea or curl"
   forgejo_die "$FORGEJO_EX_FAIL" "no tool could read $path"
+}
+
+# forgejo_api_pages <path> [max-pages]: GET every page of a list under /api/v1/<path> and put the
+# rows in FORGEJO_BODY as one JSON array. It asks for 50 rows a page. It stops at an empty page, at
+# a `null` page, a page that repeats the page before (some lists ignore `page` and send the same
+# rows each time),
+# or at the page cap (default 20). A reply that is not a list is an error. Call it without a
+# subshell. FORGEJO_USED holds the tool of the last page.
+forgejo_api_pages() {
+  local path="$1" cap="${2:-20}" page=1 rows="[]" join="?" prev=""
+  case "$path" in *\?*) join="&" ;; esac
+  while [ "$page" -le "$cap" ]; do
+    forgejo_api "${path}${join}limit=50&page=$page"
+    # The timeline answers `null`, not `[]`, for a page past the end.
+    ! jq -e '. == null' <<<"$FORGEJO_BODY" >/dev/null 2>&1 || break
+    jq -e 'type == "array"' <<<"$FORGEJO_BODY" >/dev/null 2>&1 \
+      || forgejo_die "$FORGEJO_EX_FAIL" "the server did not return a list for $path"
+    [ "$(jq 'length' <<<"$FORGEJO_BODY")" -gt 0 ] || break
+    [ "$FORGEJO_BODY" != "$prev" ] || break
+    prev="$FORGEJO_BODY"
+    rows="$(jq -s '.[0] + .[1]' <(printf '%s' "$rows") <(printf '%s' "$FORGEJO_BODY"))"
+    page=$((page + 1))
+  done
+  FORGEJO_BODY="$rows"
+}
+
+# forgejo_ci_summary <sha>: one word for the CI state of a commit, in FORGEJO_CI. It reads every
+# commit status, keeps the newest row for each context, and takes the worst:
+#   failure  any context is failure or error
+#   pending  else any context is pending
+#   warning  else any context is warning
+#   success  else
+#   none     the commit has no statuses
+# It reads the statuses, not the combined view, because a one-call view can drop a row.
+forgejo_ci_summary() {
+  forgejo_api_pages "repos/$FORGEJO_REPO/commits/$1/statuses"
+  FORGEJO_CI="$(jq -r '
+    (sort_by(.id) | reverse | unique_by(.context) | map(.status)) as $s
+    | if ($s | length) == 0 then "none"
+      elif any($s[]; . == "failure" or . == "error") then "failure"
+      elif any($s[]; . == "pending") then "pending"
+      elif any($s[]; . == "warning") then "warning"
+      else "success" end' <<<"$FORGEJO_BODY")"
 }
 
 # forgejo_tool_line: print `forgejo: tool=<x>` on stderr. Call it once, before the script ends.

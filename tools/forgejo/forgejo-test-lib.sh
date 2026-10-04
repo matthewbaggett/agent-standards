@@ -14,7 +14,8 @@
 #   fj    `auth list` prints the host unless STUB_FJ_LOGIN=none. Any other call is logged and
 #         exits 1, so a script that calls `fj` for a task it can't do fails the test.
 #   tea   `login list -o simple` prints the host unless STUB_TEA_LOGIN=none. `api <path>` prints
-#         the fixture for the path. STUB_TEA_FAIL=1 makes `api` fail.
+#         the fixture for the path. STUB_TEA_FAIL=1 makes `api` fail. STUB_TEA_404=1, `text`, or
+#         `short` makes it answer a 404 body with exit 0, in three shapes.
 #   curl  prints the same fixture for the same path under /api/v1/. STUB_CURL_FAIL=1 fails.
 #
 # A fixture key is the API path with every run of non-alphanumeric characters turned into `_`.
@@ -77,7 +78,7 @@ STUB
 # Link the plain tools that the scripts need. Everything else stays off PATH.
 ft_plain_tools() {
   local t p
-  for t in env bash jq perl sed tr grep git cat dirname readlink head wc sort mktemp rm printf date; do
+  for t in env bash jq perl sed tr grep git cat dirname readlink head tail wc sort mktemp rm printf date; do
     p="$(command -v "$t" 2>/dev/null || true)"
     case "$p" in /*) [ -e "$FT_WORK/bin/$t" ] || ln -s "$p" "$FT_WORK/bin/$t" ;; esac
   done
@@ -133,6 +134,16 @@ if [ "$1" = api ]; then
   path="${path#api/v1/}"
   echo "REQ $method $path $([ -n "$data" ] && jq -c . "$data")" >>"$FT_WORK/calls.log"
   # tea api exits 0 on a 404 and prints the error object.
+  # STUB_TEA_404=text: an unknown route answers in plain text, as the Forgejo router does.
+  # STUB_TEA_404=short: an error object with no `errors` key, as an unknown job log gives.
+  if [ "${STUB_TEA_404:-}" = text ]; then
+    printf '404 page not found\n'
+    exit 0
+  fi
+  if [ "${STUB_TEA_404:-}" = short ]; then
+    printf '{"message":"resource does not exist","url":"https://git.grey.ooo/api/swagger"}\n'
+    exit 0
+  fi
   if [ "${STUB_TEA_404:-}" = 1 ]; then
     printf '{"message":"The target couldn'"'"'t be found.","url":"https://git.grey.ooo/api/swagger","errors":[]}\n'
     exit 0
@@ -294,6 +305,61 @@ ft_claim_cases() {
   not_claim "fields out of order" '⏳ claim session=b host=a pid=c since=d'$'\n'
   not_claim "ordinary prose" 'A normal comment.'$'\n'
   rm -f "$cf"
+}
+
+# ft_read_cases <setup-fn> <script> <arg>...: the tool cases for a read script that uses the raw
+# API, `tea` then `curl`, and never `fj`. <setup-fn> sets the fixtures that <arg>... needs. The
+# cases: `tea` answers first, `fj` is never called, `curl` takes over when `tea` is missing, has no
+# login, or fails, each forced tool works, a forced `fj` exits 69, a bogus tool exits 64, a forced
+# tool that fails does not fall back, and no tool exits 69. Leaves the stubs as `fj tea curl`.
+ft_read_cases() {
+  local setup="$1" script="$2"
+  shift 2
+  ft_tools fj tea curl
+  "$setup"
+  ft_run "read: tea answers first" "$script" "$@"
+  ft_eq "exit 0" "$FT_RC" 0
+  ft_has "tool line" "$FT_ERR" "forgejo: tool=tea"
+  ft_eq "fj not called" "$(ft_calls fj)" 0
+  ft_eq "curl not called" "$(ft_calls curl)" 0
+  ft_clean_output "read: tea output"
+  ft_tools fj curl
+  "$setup"
+  ft_run "read: no tea" "$script" "$@"
+  ft_eq "exit 0" "$FT_RC" 0
+  ft_has "tool line" "$FT_ERR" "forgejo: tool=curl"
+  ft_has "curl sends the netrc" "$(cat "$FT_WORK/calls.log")" "--netrc"
+  ft_eq "fj not called" "$(ft_calls fj)" 0
+  ft_tools tea curl
+  "$setup"
+  STUB_TEA_LOGIN=none ft_run "read: tea has no login" "$script" "$@"
+  ft_has "tool line" "$FT_ERR" "forgejo: tool=curl"
+  STUB_TEA_FAIL=1 ft_run "read: tea call fails" "$script" "$@"
+  ft_eq "exit 0" "$FT_RC" 0
+  ft_has "tool line" "$FT_ERR" "forgejo: tool=curl"
+  ft_tools fj tea curl
+  "$setup"
+  FORGEJO_TOOL=curl ft_run "read: force curl" "$script" "$@"
+  ft_has "tool line" "$FT_ERR" "forgejo: tool=curl"
+  ft_eq "tea made no request" "$(grep -c '^tea api' "$FT_WORK/calls.log" | tr -d ' ' || true)" 0
+  FORGEJO_TOOL=tea ft_run "read: force tea" "$script" "$@"
+  ft_has "tool line" "$FT_ERR" "forgejo: tool=tea"
+  FORGEJO_TOOL=fj ft_run "read: force fj" "$script" "$@"
+  ft_eq "exit 69" "$FT_RC" 69
+  ft_has "says why" "$FT_ERR" "fj cannot make this call"
+  ft_eq "fj not called" "$(ft_calls fj)" 0
+  FORGEJO_TOOL=bogus ft_run "read: force bogus" "$script" "$@"
+  ft_eq "exit 64" "$FT_RC" 64
+  STUB_TEA_FAIL=1 FORGEJO_TOOL=tea ft_run "read: forced tea fails" "$script" "$@"
+  ft_eq "a forced tool does not fall back" "$FT_RC" 1
+  ft_lacks "no curl tool line" "$FT_ERR" "tool=curl"
+  ft_eq "curl not called" "$(ft_calls curl)" 0
+  ft_tools
+  ft_run "read: no tools" "$script" "$@"
+  ft_eq "exit 69" "$FT_RC" 69
+  ft_eq "no stdout" "$FT_OUT" ""
+  ft_tools fj tea curl
+  "$setup"
 }
 
 ft_summary() {

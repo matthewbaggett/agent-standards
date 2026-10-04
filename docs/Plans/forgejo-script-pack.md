@@ -23,17 +23,19 @@ with `forgejo-`. `{o}/{r}` comes from `git remote get-url origin`, or from `--re
 
 | Script | Inputs | Output, one line per row |
 |---|---|---|
-| `forgejo-pr-status.sh` | `<n>` | One line: `state`, `mergeable`, `ci`, `head-sha`. `ci` is `success`, `pending`, or `failure` |
+| `forgejo-pr-status.sh` | `<n>` | One line: `state`, `draft`, `mergeable`, `conflicted_files`, `ci`, `head-sha`, `url`. `ci` is `failure`, `pending`, `warning`, `success`, or `none`. Built 2026-10-04 (issue 219) |
 | `watch-pr.sh` | `<n>`, and the flags it has today | Its change lines and its RESULT line. Exit codes 0 to 4 stay |
-| `forgejo-pr-list.sh` | `--state open\|closed\|all`, `--label`, `--milestone` | `index`, `title`, `head`, `base`, `mergeable`, `ci`, `labels`, `milestone` |
-| `forgejo-issue-list.sh` | `--state`, `--label`, `--milestone`, `--query <text>` | `index`, `title`, `state`, `labels`, `milestone` |
-| `forgejo-issue-view.sh` | `<n>` | Header line: `index`, `title`, `state`, `labels`, `milestone`. Then a blank line, then the body |
+| `forgejo-pr-list.sh` | `--state open\|closed\|all`, `--label`, `--milestone`, `--ci`, `--limit` | `index`, `title`, `head`, `base`, `mergeable`, `ci`, `labels`, `milestone`. `ci` stays empty without `--ci`, because it costs one request for each row. Built 2026-10-04 |
+| `forgejo-issue-list.sh` | `--state`, `--label`, `--milestone`, `--query <text>`, `--limit` | `index`, `title`, `state`, `labels`, `milestone`. Built 2026-10-04 |
+| `forgejo-issue-view.sh` | `<n>` | Header line: `index`, `title`, `state`, `labels`, `milestone`, `id`, `url`. Then a blank line, then the body. Built 2026-10-04 |
+| `forgejo-issue-timeline.sh` | `<n>` | `event-id`, `created`, `type`, `user`, `detail`. Replaces the `forgejo-comment-list.sh --timeline` idea. Built 2026-10-04 |
+| `forgejo-stopwatch.sh` | `--check` | `repo`, `issue`, `seconds`, `created`. `--check` exits 2 when one runs. Built 2026-10-04 |
 | `forgejo-comment-list.sh` | `<n>` | `comment-id`, `user`, `created`, and the full body on one line, with newlines as `\n` |
 | `forgejo-label-list.sh` | none | `id`, `name`, `color`, `description` |
 | `forgejo-milestone-list.sh` | `--state` | `id`, `title`, `state`, `open`, `closed`, `due` |
-| `forgejo-ci-runs.sh` | `--branch`, `--limit` | `run-id`, `status`, `conclusion`, `branch`, `head-sha`, `title` |
-| `forgejo-ci-jobs.sh` | `<run-id>` | `job-id`, `name`, `status`, `conclusion` |
-| `forgejo-ci-log.sh` | `<job-id>`, `--tail <n>` | The plain log text, as the runner wrote it |
+| `forgejo-ci-runs.sh` | `--branch`, `--sha`, `--status`, `--limit` | `run-id`, `index`, `status`, `branch`, `head-sha`, `title`, `url`. No `conclusion` column: the server leaves it null, so `status` holds the outcome. Built 2026-10-04 |
+| `forgejo-ci-jobs.sh` | `<run-id>` | `job-id`, `name`, `status`, `attempt`. Built 2026-10-04 |
+| `forgejo-ci-log.sh` | `<job-id>`, `--tail <n>` | The plain log text, as the runner wrote it. Built 2026-10-04 |
 | `forgejo-statuses.sh` | `<sha>`, `--latest` | `context`, `state`, `target-url`. `--latest` keeps the newest row for each context |
 | `forgejo-time-list.sh` | `<n>`, `--mine`, `--total` | `time-id`, `user`, `seconds`, `created`. `--total` prints one line: `seconds`, `h-m-s` |
 | `forgejo-protection.sh` | `[branch]` | `branch`, `required-contexts` (comma list), `required-approvals` |
@@ -68,7 +70,8 @@ with `forgejo-`. `{o}/{r}` comes from `git remote get-url origin`, or from `--re
 | Comment list, edit, delete | `forgejo-comment-list.sh`, `forgejo-comment.sh` |
 | Time add, list, total | `forgejo-time.sh`, `forgejo-time-list.sh` |
 | Branch protection read | `forgejo-protection.sh` |
-| Issue timeline (stale claim check) | `forgejo-comment-list.sh --timeline` (verify the output) |
+| Issue timeline (stale claim check) | `forgejo-issue-timeline.sh` |
+| Stopwatch check | `forgejo-stopwatch.sh --check` |
 | Runner list (`triage-loop`) | `forgejo-runners.sh` |
 
 `bin/ward-table.sh` calls `tea api` for the PR and its statuses. It becomes a caller of
@@ -84,8 +87,8 @@ taste. If `fj` can't print a column, the script skips `fj` for that call.
 |---|---|---|---|---|
 | PR and issue create, edit title, close, comment, merge | Yes | Yes | Yes | `fj` |
 | Issue labels add and remove | Yes | Yes | Yes | `fj` |
-| `forgejo-pr-status.sh` | `fj pr status` prints state and checks, but no head sha | `tea api` for the PR | Yes | `fj` for the state line, and the sha from `tea api` or `curl` |
-| Single issue view, comments by text | Yes, but no comment id | No | Yes | `fj` for `forgejo-issue-view.sh`. Comment ids need `tea api` or `curl` |
+| `forgejo-pr-status.sh` | `fj pr status` prints state and checks, but no head sha | `tea api` for the PR | Yes | `tea`, then `curl`. `fj pr status` prints no head sha, no `mergeable`, and no `conflicted_files`, so it can't fill a column. Decided in the build of 2026-10-04 |
+| Single issue view, comments by text | Yes, but no comment id, no global id, and no JSON | No | Yes | `tea`, then `curl`. `forgejo-issue-view.sh` prints the global id and the web address, which `fj issue view` doesn't give. Decided in the build of 2026-10-04 |
 | List with labels, head, base, CI, milestone | No, it prints only `#n: title (by user)` | `--fields` works | Yes | `tea`, then `curl` |
 | Draft and ready | No flag. The `WIP:` title prefix is the only way | Has `--draft` on `create` only. It adds the `WIP:` prefix. Tested 2026-10-04 on `tea` 0.16.0. `fj pr create` also works with the prefix, and `fj pr edit title` or `tea api` toggles it | Yes | `forgejo-pr.sh` writes the prefix itself for every tool. `ready` and `draft` read the title, then write it, through `tea` or `curl` |
 | `fj pr create`, `fj pr edit title`, `fj pr close` output | `create` prints `#<n>` once, which the script reads. `edit title` and `close` print an acknowledgement. Tested live 2026-10-04 | | | `fj` for `create`, `edit --title`, `close`. `fj pr edit body` takes the text as an argument, not a file, so a body edit uses `tea` or `curl` |
@@ -94,7 +97,7 @@ taste. If `fj` can't print a column, the script skips `fj` for that call.
 | Comment edit | `fj issue edit <n> comment <idx>` exists, but it takes the position of the comment, not its id | `tea comments edit` | Yes | `tea`, then `curl`. Tested 2026-10-04 |
 | Comment delete, comment ids | No | `tea comments delete` | Yes | `tea`, then `curl` |
 | Milestones | No. `fj milestone --help` says the subcommand doesn't exist. Tested 2026-10-04 | Yes | Yes | `tea`, then `curl` |
-| CI runs, jobs, logs | No | `tea actions runs logs` works, `runs view` breaks | Yes | `tea api`, then `curl` |
+| CI runs, jobs, logs | No | `tea actions runs logs` works, `runs view` breaks | Yes | `tea api`, then `curl`. The raw log route works now. See [What the read scripts taught](#what-the-read-scripts-taught) |
 | Commit statuses, branch protection, timeline, runners | No | `tea api` | Yes | `tea api`, then `curl` |
 | Time tracking | No | `tea times` | Yes | `tea`, then `curl` |
 
@@ -173,7 +176,9 @@ Every skill links to this one page. Its shape:
 ## Build order
 
 Each row is one small PR. Each PR adds its scripts, their tests, and its entries on the
-reference page. PR 1 created the page. Rows 0 and 1 have merged.
+reference page. PR 1 created the page. Rows 0 and 1 have merged. Issue 219 (decided 2026-10-04)
+pulled every read of rows 4, 5, and 6 into one pull request, with a timeline script and a
+stopwatch script. Those rows show what that pull request holds.
 
 | # | PR | Why here |
 |---|---|---|
@@ -181,10 +186,11 @@ reference page. PR 1 created the page. Rows 0 and 1 have merged.
 | 1 | `forgejo-lib.sh`, the stub test harness, `forgejo-statuses.sh`, and the page | The smallest read. It proves the tool order and the tool line |
 | 2 | The write scripts, as several small PRs in this order: `forgejo-issue.sh`, then `forgejo-pr.sh`, then `forgejo-comment.sh`, `forgejo-label.sh`, `forgejo-milestone.sh`, and `forgejo-time.sh`. Decided 2026-10-04 by the user | Writes first. The skills need them most, and the guard must lint them before a skill sends text through a script. Each PR is live-tested on a scratch issue |
 | 3 | Guard lint for the write scripts, and the auto mode text in `Auto-Mode.md` | The guard must lint before a skill sends text through a script |
-| 4 | `forgejo-ci-runs.sh`, `forgejo-ci-jobs.sh`, `forgejo-ci-log.sh` | The CI log bug started issue #89 |
-| 5 | `forgejo-pr-status.sh`, `forgejo-pr-list.sh`, and `watch-pr.sh` moved onto `forgejo-lib.sh` | The most used reads. `watch-pr.sh` keeps its exit codes and its test |
-| 6 | `forgejo-issue-list.sh`, `forgejo-issue-view.sh`, `forgejo-comment-list.sh`, `forgejo-label-list.sh`, `forgejo-milestone-list.sh` | The rest of the reads that use `--fields` |
-| 7 | `forgejo-time-list.sh`, `forgejo-protection.sh`, `forgejo-runners.sh` | Small and rare |
+| 4 | `forgejo-ci-runs.sh`, `forgejo-ci-jobs.sh`, `forgejo-ci-log.sh`. Built in issue 219 | The CI log bug started issue #89 |
+| 5 | `forgejo-pr-status.sh` and `forgejo-pr-list.sh`. Built in issue 219. The move of `watch-pr.sh` onto `forgejo-lib.sh` isn't done | The most used reads. `watch-pr.sh` keeps its exit codes and its test |
+| 6 | `forgejo-issue-list.sh`, `forgejo-issue-view.sh`, and `forgejo-issue-timeline.sh`. Built in issue 219. The comment, label, and milestone lists live in `forgejo-comment.sh`, `forgejo-label.sh`, and `forgejo-milestone.sh` | The rest of the reads that use `--fields` |
+| 6b | `forgejo-stopwatch.sh`. Built in issue 219 | The stopwatch check of `VCS.md` |
+| 7 | `forgejo-protection.sh` and `forgejo-runners.sh`. `forgejo-time.sh list` covers the time entries | Small and rare. Still to build |
 | 8 | Skills and docs move to the scripts, one PR for each group: the core docs, then the skills with the most lines (`issue-triage`, `resolve-pr-conflicts`), then the rest | Each PR links the page |
 | 9 | `bin/ward-table.sh` calls `forgejo-pr-status.sh` and `forgejo-statuses.sh` | The last `tea api` caller |
 | 10 | The guard refuses a direct `fj` or `tea` tracker write | Only after PRs 183 and 185 merge, as the user decided |
@@ -218,6 +224,26 @@ Tested live on 2026-10-04, on scratch issues. These facts shape every write scri
 | `POST /repos/{o}/{r}/milestones` accepts a second milestone with the same title. `due_on` needs a full time stamp, so the script sends `T00:00:00Z` | `forgejo-milestone.sh create` reads the list first. It exits 1 when the title exists |
 | The time endpoints need a login, even on a public repo. A read by `curl` with no `~/.netrc` fails | `forgejo-time.sh` works through `tea` here. Only the stub test covers the `curl` path |
 | `tea times list --mine` listed entries of other repos. The repo call `GET /repos/{o}/{r}/times` covers one repo, and it ignores `page` | `forgejo-time.sh --mine` filters the entries of the repo by the logged-in login. The paging loop stops when a page repeats |
+
+### What the read scripts taught
+
+Tested live on 2026-10-04 on `git.grey.ooo`, with reads only. These facts shape every read script.
+
+| Finding | Rule for the scripts |
+|---|---|
+| `GET .../actions/runs` with no `page` ignores `limit` and returns every run: 1153 runs, 16 MB, 10 seconds. With `page=1&limit=3` it returns 3 runs. `?branch=` does nothing. `?head_sha=` and `?status=` work | `forgejo-ci-runs.sh` always sends `page` and `limit=50`, reads on until it holds enough rows, and filters by branch on its own side |
+| A request of 50 runs is 750 KB, because each run carries the whole repository object. The bash expansion `${var//[[:space:]]/}` on that text ran for minutes and hung the first build of `forgejo_is_error_body` | The test of an empty body uses `grep -q '[^[:space:]]'`. `forgejo-lib.test.sh` has a speed case for a 750 KB body |
+| A run has `status` (`success`, `failure`, `running`), and `conclusion`, `head_sha`, and `head_branch` are all null. `commit_sha` holds the sha. `prettyref` holds the branch name for a push run and `#<n>` for a pull request run. `id` is the global id and `index_in_repo` is the number in the web address | `forgejo-ci-runs.sh` prints both numbers and drops `conclusion`. `--branch '#222'` finds a pull request run |
+| `GET .../actions/runs/{id}/jobs` takes the global run id and returns a bare array. A job has `id`, `task_id`, `attempt`, `name`, and `status` | `forgejo-ci-jobs.sh` prints `id` and `attempt` and reads a wrapped list too |
+| `GET .../actions/jobs/{id}/logs` answers in plain text, through `tea api` and through `curl` with no login. The route `.../runs/{run}/jobs/{job}/logs` gives 404. The earlier claim in `VCS.md` that the raw log routes 404 is stale | `forgejo-ci-log.sh` reads the first route. The script makes no `tea actions runs logs` call |
+| An unknown route answers `404 page not found` in plain text, and `tea api` exits 0. An unknown job gives `{"message":"...","url":"..."}` with no `errors` key | `forgejo_api_call` fails on the plain text. `forgejo_is_error_body` accepts an object with only `message`, `url`, and an optional `errors` |
+| `GET .../issues/{n}/timeline` honours `limit` and `page`. A page past the end answers `null`, not `[]`. A label event has body `1` for added and an empty body for removed. A push event body is JSON text, `{"is_force_push":false,"commit_ids":[...]}` | `forgejo_api_pages` stops on `null`. The timeline script prints `+name`, `-name`, and `push <sha>` |
+| `GET .../issues` honours `limit` and `page`. `type=issues` leaves out pull requests. `q=` searches. A label name or a milestone that doesn't exist makes no filter, and the server returns every issue | `forgejo-issue-list.sh` filters again on its own side |
+| `GET .../pulls` honours `limit` and `page`, and each row has `mergeable`, `draft`, labels, and milestone | `forgejo-pr-list.sh` reads the list. It filters by label and milestone on its own side, so the result doesn't depend on a server filter that nobody tested with a real label |
+| `GET .../commits/{sha}/statuses` honours `limit` and `page`: 64 rows came in two pages. The combined `.../status` view showed 20 contexts | `forgejo_ci_summary` reads every page and keeps the newest row for each context |
+| `GET /user/stopwatches` gives 401 to `curl` with no login, and `[]` through `tea` while no stopwatch runs. No stopwatch ran during the test, so the row shape comes from the API documentation, and only the stub test covers it | `forgejo-stopwatch.sh` needs a `~/.netrc` line for `curl`. A live run with a running stopwatch is still to do |
+| Reads of a public repo work through `curl` with no login: runs, jobs, logs, pulls, issues, and timeline | The `curl` path works for every read script except the stopwatch |
+| `fj` has no JSON output, no head sha, no global id, and no raw API | No read script uses `fj`. `FORGEJO_TOOL=fj` exits 69 |
 
 ## Decisions
 
