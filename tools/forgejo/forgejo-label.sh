@@ -10,8 +10,9 @@
 #   create  ok
 #   rename  ok
 #
-# The script lints the name and the description before any tool runs. A finding, or a linter
-# that can't run, sends nothing (exit 65 or 69).
+# The script lints the description before any tool runs. A finding, or a linter that can't run,
+# sends nothing (exit 65 or 69). The script does not lint a name, because a name is a tag, not
+# prose.
 #
 # Tools, tried in this order: tea, curl. `tea` and `curl` here mean the raw API, with the login
 # of `tea` or `~/.netrc`. `fj` is not tried. `fj repo labels view` prints the label colour only
@@ -77,12 +78,8 @@ done
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-# Lint what we send, before any tool runs. No flag or variable turns the lint off. A color and an
-# id are not prose.
-case "$verb" in
-  create) forgejo_lint_title "$tmp" "${pos[0]}" ;;
-  rename) forgejo_lint_title "$tmp" "${pos[1]}" ;;
-esac
+# Lint the description before any tool runs. No flag or variable turns the lint off. A name is a
+# tag, not prose, so the lint skips it (decided 2026-10-04). A color and an id are not prose.
 [ -z "$desc" ] || forgejo_lint_title "$tmp" "$desc"
 
 forgejo_resolve_repo "$repo"
