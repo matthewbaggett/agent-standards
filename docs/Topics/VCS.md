@@ -120,9 +120,9 @@ choice.
 [Issue #89](https://git.grey.ooo/Grey.ooo/agent-standards/issues/89) has the full gap
 analysis. It also has the proposed retool plan: a `curl`-based recipe, authenticated with a
 token read from a credential file instead of typed inline, standing in for everything
-`tea api` does today. The script pack of [issue
-#165](https://git.grey.ooo/Grey.ooo/agent-standards/issues/165) now holds that plan. Where a
-read has no script yet, keep using `tea` for the gap until its script lands.
+`tea api` does today. The script pack of
+[issue 165](https://git.grey.ooo/Grey.ooo/agent-standards/issues/165) now holds that plan.
+Where a read has no script yet, keep using `tea` for the gap until its script lands.
 
 ## Working agreement mode
 

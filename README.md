@@ -756,10 +756,10 @@ doesn't go unseen.
 
 ## Scope
 
-The universal layer assumes only: git plus Forgejo (`git.grey.ooo`, canonical) with `fj` or
-`tea` under the Forgejo scripts of `tools/forgejo/`,
-`act`-reproducible CI defined under `.github/workflows/`, and Docker available on the host for
-one-off tooling (see `docs/Topics/Tooling.md`). That's true for any Grey.ooo repo, regardless of
+The universal layer assumes only three things. The first is git plus Forgejo
+(`git.grey.ooo`, canonical), with `fj` or `tea` under the Forgejo scripts of
+`tools/forgejo/`. The second is `act`-reproducible CI defined under `.github/workflows/`. The
+third is Docker on the host for one-off tooling (see `docs/Topics/Tooling.md`). That's true for any Grey.ooo repo, regardless of
 language. Anything more specific, such as Composer, `php bin/console`, PHPUnit and coverage
 gates, or AssetMapper and Twig, belongs in the `languages/`/`frameworks/` layers described
 earlier, imported only where it applies.
