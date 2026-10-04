@@ -101,7 +101,7 @@ marks stand for the owner and the repo. Every `curl` row uses the call shown in 
 
 | `tea` command | `fj` replacement | Files that use it |
 |---|---|---|
-| `tea pulls <n> --fields state,mergeable,ci` | `fj pr status <n>`, and `--wait` blocks until checks end | `CLAUDE.md`, `VCS.md`, `babysit-ci`, `triage-loop`, `pr-patrol`, `watch-pr.sh` |
+| `tea pulls <n> --fields state,mergeable,ci` | `fj pr status <n>`, and `--wait` blocks until checks end | `CLAUDE.md`, `VCS.md`, `babysit-ci`, `triage-loop`, `pr-patrol` |
 | `tea pulls list --state ...` | `fj pr search [QUERY] --state open\|closed\|all`, with `-l`, `-c`, `-a`. Verified with `--help` on 2026-10-04. It has no `--fields` and no JSON output | `VCS.md`, `issue-triage`, `resolve-pr-conflicts`, `ask-me-questions`, `file-an-issue`, `triage-loop` |
 | `tea pulls create --base main --title ... --description ...` | `fj pr create "<title>" --base main --head <branch> --body "<text>"` or `--body-file <file>`. The flag is `--body`, not `--description`. Verified with `--help` | `VCS.md`, `issue-triage`, `git-hooks/pre-pr` |
 | `tea pulls create --draft`, `tea pulls edit --ready` | No flag. Use the `WIP:` prefix: `fj pr edit <n> title` | `VCS.md` |
@@ -121,7 +121,10 @@ Findings from `fj --help` on 2026-10-04, before any login:
 - `fj` has no `--fields` and no JSON output. A skill that reads `tea issues list --fields index,title,labels` must read the `fj issue search` text instead. Check the real output after `fj auth login`.
 - `fj issue edit <n> comment` and `fj pr edit <n> comment` exist. Slice 2 can test them for comment edit.
 - `tools/forgejo/watch-pr.sh` calls `tea api` for the pull request, its commit statuses, and the branch protection rule. Those are slice 2 calls. `fj pr status --wait` doesn't give the required-check logic or the exit codes the script gives. Slice 2 owns that script.
-- `fj` had no login on the machine that ran slice 1. The live `fj pr status <n> --wait` run waits for a login.
+- Live run on 2026-10-04: `fj pr status 181 --wait` works after `fj auth login`. It prints one line for the state, `Open — Can be merged`, then one line for each check: `- Success — CI / ShellCheck (pull_request)`. Its exit code was 0 on a green PR. Nobody has checked the code for a red PR. It prints no head sha.
+- Piped output has no style codes in it, but it has two faults. Each value sits inside the Unicode isolate marks U+2068 and U+2069. The text `STYLE()` appears in front of each state word. `--style minimal` and `NO_COLOR` don't remove either one. Strip both with `perl -CS -pe 's/[\x{2068}\x{2069}]//g; s/STYLE\(\)//g'`. `fj repo labels view` prints ANSI colour codes even in a pipe. Strip them with `s/\e\[[0-9;]*m//g`.
+- `fj issue view <n> comments` prints each comment body in full. It prints no comment id. `tea comments delete <id>` stays for a claim release, until slice 2 moves it.
+- `fj pr search` and `fj issue search` print a count line, then `#<n>: <title> (by <user>)`. They print no labels. A reader that needs labels runs `fj issue view <n>`.
 
 Slice 1 also needs these guard changes. They aren't `tea` references, but the move breaks them
 if they stay.
@@ -129,7 +132,7 @@ if they stay.
 | File | Change |
 |---|---|
 | `hooks/vcs-guard.sh`, `hooks/vcs-guard.test.sh` | The guard lints the text inside a `tea` command. It must lint the text inside an `fj` command too. Do this first. Without it, `fj` text skips the prose lint |
-| `tools/forgejo/watch-pr.sh`, `tools/forgejo/watch-pr.test.sh` | The script and its stub call `tea`. Move both to `fj pr status` |
+| `tools/forgejo/watch-pr.sh`, `tools/forgejo/watch-pr.test.sh` | Moved to slice 2. The script calls `tea api`, not a slice 1 command. See the findings above |
 | `allowed-tools` lines in the skills | `Bash(tea *)` becomes `Bash(fj *)`. Keep `Bash(tea *)` while `tea` stays a fallback |
 
 ### Slice 2: The gaps that need `curl`
