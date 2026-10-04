@@ -1,6 +1,6 @@
 # Session scripts: Run work at session start and end
 
-Four scripts in `bin/` run when a session starts or ends. A person can also run each one by
+Five scripts in `bin/` run when a session starts or ends. A person can also run each one by
 hand. The installer wires them into a consuming project. This repo runs them on itself.
 
 Someones.Computer wrote the first version. The ports work in any git repository. They carry no
@@ -10,6 +10,7 @@ project name, compose file name, or port.
 
 | Script | Runs on | What it does |
 |---|---|---|
+| `bin/heal-main.sh` | `SessionStart` | Returns the main checkout to the default branch when its branch landed or its pull request closed. See [Healing a stale main checkout](#healing-a-stale-main-checkout) |
 | `bin/refresh-main.sh` | `SessionStart` | Fetches `origin`. Fast-forwards the default branch. Never rewrites history |
 | `bin/reap-stacks.sh` | `SessionStart` | Calls the project's fleet script to reap stacks nobody uses. Does nothing with no fleet script |
 | `bin/headroom.sh` | `SessionStart` | Warns when worktrees or running containers pile up. Never blocks |
@@ -26,9 +27,39 @@ project name, compose file name, or port.
 
 A project with no docker stack gets a silent exit 0 from the last three.
 
+## Healing a stale main checkout
+
+A main checkout can stay on a feature branch after its pull request merges. Each new worktree
+then starts from the wrong branch. `heal-main.sh` fixes the safe cases and says why in the rest.
+It runs before `refresh-main.sh`, so `refresh-main.sh` then levels the default branch.
+
+| State of the main checkout | What `heal-main.sh` does |
+|---|---|
+| On the default branch | Nothing. Silent |
+| On a branch that landed, clean, no other live session | Switches to the default branch. Fast-forwards it. Prints one line |
+| On a branch whose upstream no longer exists on `origin` (closed pull request), clean, no other live session | The same. The branch stays, so every commit stays |
+| On a branch with local changes | Leaves it. Prints one line that says why |
+| On a live branch with a commit that `origin` lacks | Leaves it. Prints one line that says why |
+| On a live branch with every commit on `origin` | Leaves it. Silent |
+| A transcript for the checkout changed in the last 30 minutes, from a session other than this one | Leaves it. Prints one line that says why |
+| Another worktree has the default branch | Leaves it. Prints one line that says why |
+
+It finds a live session from `$CLAUDE_CONFIG_DIR/projects/<path of the checkout>/*.jsonl`. It
+never deletes a branch. `worktree-fleet.sh reap` removes landed branches.
+
+### A pin bump with a stale stamp
+
+A pull request that moves the `.claude/agent-standards` pin leaves `.claude/agent-standards.stamp`
+behind. The wiring guard then fails every session. `templates/workflows/restamp-agent-standards.yml`
+fixes this in CI. A project copies it to `.github/workflows/`. On a pull request that changes
+the pin, it runs `bin/install.sh`, commits what the installer changed to the pull request branch,
+then runs `bin/install.sh --check`. The stamp lands in the same pull request as the bump.
+
 ## Rules every script follows
 
-- It reads the hook JSON from stdin and writes nothing to stdout.
+- It reads the hook JSON from stdin and writes nothing to stdout. `heal-main.sh` is the one
+  exception. It writes one line to stdout when it switches a branch or leaves a wrong one
+  alone, so the session says so.
 - It exits 0 on every path. A hook must never block or fail a session.
 - It stays silent when it has nothing to report.
 - It runs inside the timeout that `templates/session.settings.json` sets.

@@ -51,7 +51,7 @@ run() {  # script, cwd, [extra json]: run a hook with the hook JSON on stdin
 
 # --- Every script exits 0 and stays quiet where nothing applies ---------------
 mkdir -p "$TMP/plain"
-for s in refresh-main reap-stacks headroom stop-stack; do
+for s in heal-main refresh-main reap-stacks headroom stop-stack; do
     out=$(run "$s" "$TMP/plain" 2>&1); rc=$?
     expect "$s: exits 0 outside a git repository" "$rc"
     [ -z "$out" ]; expect "$s: silent outside a git repository" $?
@@ -119,6 +119,83 @@ mkdir -p "$TMP/noorigin" && git init -q "$TMP/noorigin"
 out=$(run refresh-main "$TMP/noorigin" 2>&1); rc=$?
 expect "refresh-main: exits 0 with no origin" "$rc"
 [ -z "$out" ]; expect "refresh-main: silent with no origin" $?
+
+# --- heal-main.sh ----------------------------------------------------------
+export CLAUDE_CONFIG_DIR="$TMP/cfg"
+mkdir -p "$CLAUDE_CONFIG_DIR/projects"
+new_topic() {  # name: a checkout on a pushed branch "topic" with one commit
+    new_origin "$1"
+    "${GIT[@]}" -C "$TMP/$1" checkout -q -b topic
+    echo topic >"$TMP/$1/t"
+    "${GIT[@]}" -C "$TMP/$1" add t
+    "${GIT[@]}" -C "$TMP/$1" commit -q -m topic
+    git -C "$TMP/$1" push -q -u origin topic 2>/dev/null
+}
+land() { git -C "$TMP/$1" push -q origin topic:main 2>/dev/null; }  # the PR merges
+branch_of() { git -C "$TMP/$1" branch --show-current; }
+
+new_topic healed
+land healed
+out=$(run heal-main "$TMP/healed" 2>&1); rc=$?
+expect "heal-main: exits 0 on a landed branch" "$rc"
+[ "$(branch_of healed)" = main ]; expect "heal-main: returns a clean checkout to main" $?
+[ -f "$TMP/healed/t" ]; expect "heal-main: fast-forwards main to origin" $?
+git -C "$TMP/healed" rev-parse --verify --quiet refs/heads/topic >/dev/null; expect "heal-main: keeps the landed branch" $?
+printf '%s' "$out" | grep -q "left 'topic' for 'main'"; expect "heal-main: says that it switched" $?
+out=$(run heal-main "$TMP/healed" 2>&1)
+[ -z "$out" ]; expect "heal-main: silent once on main" $?
+
+new_topic dirtyland
+land dirtyland
+echo change >>"$TMP/dirtyland/f"
+out=$(run heal-main "$TMP/dirtyland" 2>&1); rc=$?
+expect "heal-main: exits 0 with local changes" "$rc"
+[ "$(branch_of dirtyland)" = topic ]; expect "heal-main: leaves a dirty checkout on its branch" $?
+printf '%s' "$out" | grep -q 'local changes'; expect "heal-main: says that local changes stopped it" $?
+
+new_topic closed
+git -C "$TMP/closed" push -q origin --delete topic 2>/dev/null
+out=$(run heal-main "$TMP/closed" 2>&1)
+[ "$(branch_of closed)" = main ]; expect "heal-main: switches when the upstream is gone" $?
+git -C "$TMP/closed" rev-parse --verify --quiet refs/heads/topic >/dev/null; expect "heal-main: keeps a branch whose PR closed" $?
+
+new_topic wip
+echo more >"$TMP/wip/u"
+"${GIT[@]}" -C "$TMP/wip" add u
+"${GIT[@]}" -C "$TMP/wip" commit -q -m unpushed
+out=$(run heal-main "$TMP/wip" 2>&1)
+[ "$(branch_of wip)" = topic ]; expect "heal-main: leaves a live branch with unpushed commits" $?
+printf '%s' "$out" | grep -q 'commits that origin lacks'; expect "heal-main: says why it left unpushed commits" $?
+
+new_topic pushed
+out=$(run heal-main "$TMP/pushed" 2>&1)
+[ "$(branch_of pushed)" = topic ] && [ -z "$out" ]; expect "heal-main: silent on a live branch that is pushed" $?
+
+new_topic live
+land live
+enc=$(printf '%s' "$TMP/live" | sed 's/[^A-Za-z0-9]/-/g')
+mkdir -p "$CLAUDE_CONFIG_DIR/projects/$enc"
+: >"$CLAUDE_CONFIG_DIR/projects/$enc/other-session.jsonl"
+out=$(run heal-main "$TMP/live" '"session_id":"mine"' 2>&1)
+[ "$(branch_of live)" = topic ]; expect "heal-main: never acts on a checkout with a live session" $?
+printf '%s' "$out" | grep -q 'live session'; expect "heal-main: says that a live session stopped it" $?
+rm "$CLAUDE_CONFIG_DIR/projects/$enc/other-session.jsonl"
+: >"$CLAUDE_CONFIG_DIR/projects/$enc/mine.jsonl"
+run heal-main "$TMP/live" '"session_id":"mine"' >/dev/null 2>&1
+[ "$(branch_of live)" = main ]; expect "heal-main: the starting session's own transcript does not count" $?
+
+new_topic fromwt
+land fromwt
+"${GIT[@]}" -C "$TMP/fromwt" worktree add -q -b other "$TMP/fromwt-wt" origin/main 2>/dev/null
+run heal-main "$TMP/fromwt-wt" >/dev/null 2>&1
+[ "$(branch_of fromwt)" = main ]; expect "heal-main: heals the main checkout from a linked worktree" $?
+
+new_topic held
+land held
+"${GIT[@]}" -C "$TMP/held" worktree add -q "$TMP/held-wt" main 2>/dev/null
+out=$(run heal-main "$TMP/held" 2>&1)
+[ "$(branch_of held)" = topic ]; expect "heal-main: stays put when main is checked out elsewhere" $?
+printf '%s' "$out" | grep -q 'another worktree'; expect "heal-main: says that main is checked out elsewhere" $?
 
 # --- reap-stacks.sh --------------------------------------------------------
 mkdir -p "$TMP/proj/scripts/worktree" && git init -q "$TMP/proj"
@@ -196,7 +273,7 @@ expect "stop-stack: exits 0 with no docker" "$rc"
 
 # --- No script names a project, a compose file, or a port --------------------
 # Comment lines may name the source repo. Code lines may not.
-! cat "$REPO"/bin/refresh-main.sh "$REPO"/bin/reap-stacks.sh "$REPO"/bin/headroom.sh "$REPO"/bin/stop-stack.sh \
+! cat "$REPO"/bin/heal-main.sh "$REPO"/bin/refresh-main.sh "$REPO"/bin/reap-stacks.sh "$REPO"/bin/headroom.sh "$REPO"/bin/stop-stack.sh \
     | grep -v '^[[:space:]]*#' | grep -Eiq 'someones|devspace|docker-compose|compose\.ya?ml|75[0-9][0-9]|78[0-9][0-9]'
 expect "no hard-coded project, compose name, or port" $?
 
@@ -209,7 +286,7 @@ git -C "$REPO" ls-files -co --exclude-standard -z | tar -C "$REPO" --null -T - -
 "${GIT[@]}" -C "$P/.claude/agent-standards" commit -q -m "Copy the standards"
 bash "$P/.claude/agent-standards/bin/install.sh" "$P" >/dev/null; rc=$?
 expect "install: exits 0" "$rc"
-for h in refresh-main reap-stacks headroom stop-stack; do
+for h in heal-main refresh-main reap-stacks headroom stop-stack; do
     [ -L "$P/.claude/hooks/$h.sh" ] && [ -x "$P/.claude/hooks/$h.sh" ]; expect "install: links and can run $h.sh" $?
     [ "$(readlink "$P/.claude/hooks/$h.sh")" = "../agent-standards/bin/$h.sh" ]; expect "install: $h.sh points into the submodule" $?
     jq -e --arg h "$h.sh" '[.hooks.SessionStart[]?.hooks[].command] | any(endswith($h))' "$P/.claude/settings.json" >/dev/null \
@@ -228,7 +305,7 @@ out=$(bash "$P/.claude/agent-standards/bin/install.sh" --check "$P"); rc=$?
 [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'headroom.sh is missing'; expect "install: --check names a missing session link" $?
 
 # --- This repo's own settings.json runs them -----------------------------------
-for h in refresh-main reap-stacks headroom; do
+for h in heal-main refresh-main reap-stacks headroom; do
     jq -e --arg h "$h.sh" '[.hooks.SessionStart[].hooks[].command] | any(endswith($h))' "$REPO/.claude/settings.json" >/dev/null; expect "own settings: $h.sh on SessionStart" $?
 done
 jq -e '[.hooks.SessionEnd[].hooks[].command] | any(endswith("stop-stack.sh"))' "$REPO/.claude/settings.json" >/dev/null; expect "own settings: stop-stack.sh on SessionEnd" $?

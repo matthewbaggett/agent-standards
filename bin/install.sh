@@ -10,7 +10,8 @@
 #   | .claude/hooks/vcs-guard.sh              | Symlinks it into the submodule    |
 #   | .claude/hooks/check-local-credentials.sh| Symlinks it into the submodule    |
 #   | .claude/hooks/check-workroot-branch.sh  | Symlinks it into the submodule    |
-#   | .claude/hooks/refresh-main.sh           | Symlinks the four session scripts |
+#   | .claude/hooks/heal-main.sh              | Symlinks the five session scripts |
+#   | .claude/hooks/refresh-main.sh           |                                   |
 #   | .claude/hooks/reap-stacks.sh            | from bin/. They run on            |
 #   | .claude/hooks/headroom.sh               | SessionStart and SessionEnd, and  |
 #   | .claude/hooks/stop-stack.sh             | do nothing with no docker stack   |
@@ -68,7 +69,7 @@ STAMP="$ROOT/.claude/agent-standards.stamp"
 # Each entry is the source path in agent-standards. The link takes the file's base name.
 HOOKS=(
     hooks/vcs-guard.sh hooks/check-local-credentials.sh hooks/check-workroot-branch.sh
-    bin/refresh-main.sh bin/reap-stacks.sh bin/headroom.sh bin/stop-stack.sh
+    bin/heal-main.sh bin/refresh-main.sh bin/reap-stacks.sh bin/headroom.sh bin/stop-stack.sh
     bin/worktree-create.sh bin/worktree-remove.sh bin/worktree-fleet.sh bin/worktree-common.sh
 )
 FRAGMENTS=(
