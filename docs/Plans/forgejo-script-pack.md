@@ -46,7 +46,7 @@ with `forgejo-`. `{o}/{r}` comes from `git remote get-url origin`, or from `--re
 | `forgejo-pr.sh` | `create <title> --base --head --body-file`, `edit <n> --title`, `ready <n>`, `draft <n>`, `close <n>`, `merge <n> --method --delete-branch`, `comment <n> --body-file` | One line: the index and the web address of the new thing, or `ok` |
 | `forgejo-issue.sh` | `create <title> --body-file`, `edit <n> --title --milestone`, `label <n> --add <l> --rm <l>`, `close <n>`, `comment <n> --body-file` | The same |
 | `forgejo-comment.sh` | `list <n>`, `edit <comment-id> --body-file`, `delete <comment-id>` | The `list` rows, or `ok` |
-| `forgejo-label.sh` | `create <name> <color> --desc`, `rename <id> <name>` | `ok` |
+| `forgejo-label.sh` | `list`, `create <name> <color> --desc`, `rename <id> <name>` | The `list` rows, or `ok` |
 | `forgejo-milestone.sh` | `create <title> --due` | `ok` |
 | `forgejo-time.sh` | `add <n> <duration>`, for example `1h25m` | `ok` and the new total |
 
@@ -90,7 +90,7 @@ taste. If `fj` can't print a column, the script skips `fj` for that call.
 | Draft and ready | No flag. The `WIP:` title prefix is the only way | Has `--draft` on `create` only. It adds the `WIP:` prefix. Tested 2026-10-04 on `tea` 0.16.0. `fj pr create` also works with the prefix, and `fj pr edit title` or `tea api` toggles it | Yes | `forgejo-pr.sh` writes the prefix itself for every tool. `ready` and `draft` read the title, then write it, through `tea` or `curl` |
 | `fj pr create`, `fj pr edit title`, `fj pr close` output | `create` prints `#<n>` once, which the script reads. `edit title` and `close` print an acknowledgement. Tested live 2026-10-04 | | | `fj` for `create`, `edit --title`, `close`. `fj pr edit body` takes the text as an argument, not a file, so a body edit uses `tea` or `curl` |
 | `merge` on a draft pull request | `fj pr merge` fails with status 405. Tested live 2026-10-04 | `tea api` POST to `/merge` answered with no error and the pull request stayed unmerged | Not tested, no `~/.netrc` login | After a raw merge, the script reads the pull request back. It fails unless `merged` is true. The live test ran no merge of a ready pull request, because nobody can undo a merge |
-| Label list | `fj repo labels view`, with colour codes | Yes | Yes | `fj`, after the colour strip |
+| Label list | `fj repo labels view` prints the id, the name, and the description. It shows the colour only as a background colour code, which the strip removes | Yes | Yes | `tea`, then `curl`. Tested 2026-10-04 |
 | Comment edit | `fj issue edit <n> comment <idx>` exists, but it takes the position of the comment, not its id | `tea comments edit` | Yes | `tea`, then `curl`. Tested 2026-10-04 |
 | Comment delete, comment ids | No | `tea comments delete` | Yes | `tea`, then `curl` |
 | Milestones | Not proven (verify with `fj milestone --help`) | Yes | Yes | `tea`, then `curl` |
@@ -213,6 +213,8 @@ Tested live on 2026-10-04, on scratch issues. These facts shape every write scri
 | `curl` has no login on a machine with no `~/.netrc` | A write by `curl` fails with exit 1. A read of a public repo still works |
 | A write that fails and then runs on another tool can post twice | A write makes one attempt. It never falls back |
 | `GET /repos/{o}/{r}/issues/{n}/comments` ignores `limit` and `page`. It returns every comment. A paging loop read the same list 20 times | `forgejo-comment.sh list` makes one request |
+| `POST /repos/{o}/{r}/labels` accepts a second label with the same name | `forgejo-label.sh create` reads the list first. It exits 1 when the name exists |
+| The real prose linter fails the label name `⏳in-progress` on its readability checks. `bug` and `scratch-safe-to-ignore` pass | `forgejo-label.sh create` and `rename` refuse the claim label name. A person makes that label by hand, or a later change exempts label names from the readability checks |
 
 ## Decisions
 

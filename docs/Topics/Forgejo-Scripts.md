@@ -33,6 +33,7 @@ the work.
 | Create, retitle, label, close, or comment on an issue. Give an issue a milestone | `forgejo-issue.sh` |
 | Create, edit, mark ready, mark draft, close, merge, or comment on a pull request | `forgejo-pr.sh` |
 | List the comments of an issue with their ids. Edit or delete a comment by id. Release a claim comment | `forgejo-comment.sh` |
+| List the labels of the repo with their ids and colours. Make a label. Rename a label | `forgejo-label.sh` |
 
 The design note lists the scripts that come next, such as `forgejo-pr-status.sh` and
 `forgejo-ci-runs.sh`. Don't name a script that isn't in this table.
@@ -147,6 +148,42 @@ and prints `ok` only when `merged` is true. For a write, `tea` and `curl` mean t
 makes one attempt and never falls back to another tool.
 
 **Use it when:** You open, edit, promote, close, merge, or comment on a pull request.
+
+### `forgejo-label.sh`
+
+**Answers:** Which labels the repo has, and how to make or rename one. The verb is the first
+argument. To put a label on an issue, call `forgejo-issue.sh label`.
+
+**Call:**
+
+```bash
+forgejo-label.sh list [--repo owner/name]
+forgejo-label.sh create <name> <color> [--desc <text>] [--repo owner/name]
+forgejo-label.sh rename <id> <name> [--repo owner/name]
+```
+
+**Output:** Tab-separated, no header.
+
+| Verb | Output |
+|---|---|
+| `list` | One row for each label. Columns: `id`, `name`, `color`, `description`. The color is six hex digits with no leading `#`. The description is empty when the label has none |
+| `create`, `rename` | `ok` |
+
+**Tools:** `tea`, then `curl`, for every verb. Only the raw API covers it. `fj repo labels view`
+shows the colour only as a background colour code, and the clean step strips that code. So the
+script never uses `fj`, and `FORGEJO_TOOL=fj` exits 69. A write makes one attempt. It never
+falls back to another tool. `curl` writes need a `~/.netrc` login.
+
+`create` takes the color with or without a leading `#`. The server accepts a second label with
+the same name. So `create` reads the list first and exits 1 when the name exists.
+
+`create` and `rename` lint the name and the description before any tool runs. A finding exits
+65 and sends nothing. A linter that can't run exits 69. `list` sends no text. Tested live on
+2026-10-04: the readability checks of the real linter fail on the name `⏳in-progress`, so
+`create` and `rename` refuse that name. A plain name, such as `bug`, passes.
+
+**Use it when:** You look up a label id or colour, make a label that a repo lacks, such as
+`⏳in-progress`, or rename one.
 
 ### `forgejo-comment.sh`
 
