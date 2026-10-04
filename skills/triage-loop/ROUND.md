@@ -26,7 +26,10 @@ you spawned, or a status request you sent, doesn't count twice.
 
 0. **Re-read this page.** The page is the plan of record for the round. Memory of it isn't.
 1. **Signals.** Read every handover, final result, and "background task has ended" notice since
-   the last round. A finish signal frees a bed. See [Phase 5](SKILL.md#phase-5-the-ward-round).
+   the last round. A finish signal frees a bed. A merge to `main`, or a closed PR, can free a
+   waiting patient, so treat it as a signal too. That includes a merge that the nurse made in
+   this turn. Recount, and admit each patient the merge freed, before the turn ends. See
+   [Phase 5](SKILL.md#phase-5-the-ward-round).
    A final result that reports a block, or says the worker waits for a message, marks a
    **stuck worker**. Do [A stuck worker](#a-stuck-worker) now, before bead 2. The bead reports
    **Acted** once you resume the worker, and **Waiting** on the user until then.
@@ -45,7 +48,8 @@ you spawned, or a status request you sent, doesn't count twice.
    container stack, and offer to reap it. Don't reap a stack without asking, because a reap
    deletes its volumes. Offer to archive each session that said it's ready to archive.
 4. **Admission.** Run the [wiring gate](SKILL.md#the-wiring-gate-before-any-admission) first.
-   If a check fails, admit nobody, ask the user for the installer command, and report
+   Use the consumer script, or `hooks/check-wiring.sh` in `agent-standards`. Skip the gate only
+   when neither exists. If a check fails, admit nobody, ask the user for the installer command, and report
    **Waiting** on the user. Then count the beds (Phase 2). Admit each isolated patient that
    fits (Phases 3 and 4), one worker at a time. If no bed is free, or nobody is admissible,
    this bead reports **Waiting** or **Nothing**, and the walk goes on to bead 5.
