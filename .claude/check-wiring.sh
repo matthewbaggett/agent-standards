@@ -31,7 +31,9 @@
 #
 # An uninitialised submodule is self-healing: `git submodule update --init --recursive` is
 # read-only with respect to everything except .claude/agent-standards/ itself, safe to run
-# unconditionally, and idempotent, so this attempts it once before reporting anything. Only a
+# unconditionally, and idempotent, so this attempts it before reporting anything. In a linked
+# worktree it first borrows the objects of the main checkout's populated submodule, so the
+# clone is local and fits the hook's time budget. A fresh `git worktree add` is the usual case. Only a
 # failed recovery (offline, no local object cache, dangling symlink pointing past what the
 # pinned commit contains) surfaces as a warning.
 #
@@ -65,7 +67,19 @@ if [ "$self" -eq 0 ]; then
 fi
 
 if [ "$self" -eq 0 ] && [ ! -f .claude/agent-standards/CLAUDE.md ]; then
-    git submodule update --init --recursive -- .claude/agent-standards >/dev/null 2>&1
+    # Never wait on a credential prompt. The hook has no terminal and a 15 second budget.
+    export GIT_TERMINAL_PROMPT=0
+    # A new worktree has its own empty submodule, but the main checkout usually has the
+    # submodule populated. Borrow its objects, so the clone is local and fast. The commit that
+    # the worktree pins may be missing there. Then git fetches it from the submodule URL as usual.
+    main=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
+    if [ -n "$main" ] && [ "$main" != "$root" ] && [ -f "$main/.claude/agent-standards/CLAUDE.md" ]; then
+        git submodule update --init --recursive --reference "$main/.claude/agent-standards" \
+            -- .claude/agent-standards >/dev/null 2>&1
+    fi
+    if [ ! -f .claude/agent-standards/CLAUDE.md ]; then
+        git submodule update --init --recursive -- .claude/agent-standards >/dev/null 2>&1
+    fi
 fi
 
 problems=""

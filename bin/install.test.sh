@@ -121,6 +121,57 @@ expect "bump: check-wiring --ci exits 1" $((rc == 1 ? 0 : 1))
 install "$P" >/dev/null
 check "$P" >/dev/null; expect "bump: install clears it" $?
 
+# --- A new worktree gets its submodule, with no manual step ------------------
+# A real submodule, because a copy under .claude/ is not one. git blocks a local file URL for a
+# submodule clone by default, so these cases allow it for the whole test process.
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=protocol.file.allow GIT_CONFIG_VALUE_0=always
+mkdir -p "$TMP/upstream"
+git -C "$REPO" ls-files -co --exclude-standard -z | tar -C "$REPO" --null -T - -cf - | tar -C "$TMP/upstream" -xf -
+"${GIT[@]}" -C "$TMP/upstream" init -q -b main
+"${GIT[@]}" -C "$TMP/upstream" add -A
+"${GIT[@]}" -C "$TMP/upstream" commit -q -m "Copy the standards"
+
+new_worktree_project() {  # name -> a committed project that holds a real submodule
+    local p="$TMP/$1"
+    mkdir -p "$p"
+    "${GIT[@]}" -C "$p" init -q -b main
+    "${GIT[@]}" -C "$p" submodule add -q "$TMP/upstream" .claude/agent-standards
+    printf '@.claude/agent-standards/CLAUDE.md\n\n## Quality gate\n\n| Check | Command |\n|---|---|\n| test | make test |\n' >"$p/CLAUDE.md"
+    bash "$p/.claude/agent-standards/bin/install.sh" "$p" >/dev/null
+    "${GIT[@]}" -C "$p" add -A
+    "${GIT[@]}" -C "$p" commit -q -m "Adopt the standards"
+    printf '%s' "$p"
+}
+
+P=$(new_worktree_project wt-main)
+"${GIT[@]}" -C "$P" worktree add -q "$TMP/wt-a" -b wt-a
+[ ! -f "$TMP/wt-a/.claude/agent-standards/CLAUDE.md" ]; expect "worktree: the submodule starts empty" $?
+out=$(CLAUDE_PROJECT_DIR="$TMP/wt-a" bash "$TMP/wt-a/.claude/check-wiring.sh"); rc=$?
+expect "worktree: check-wiring exits 0" "$rc"
+[ -z "$out" ]; expect "worktree: check-wiring is silent" $?
+[ -f "$TMP/wt-a/.claude/agent-standards/CLAUDE.md" ]; expect "worktree: check-wiring populates the submodule" $?
+[ -e "$TMP/wt-a/.claude/hooks/vcs-guard.sh" ]; expect "worktree: the hook symlink resolves" $?
+find "$P/.git/worktrees/wt-a/modules" -name alternates | grep -q .; expect "worktree: the clone borrows the main checkout objects" $?
+CLAUDE_PROJECT_DIR="$TMP/wt-a" bash "$TMP/wt-a/.claude/check-wiring.sh" --ci 2>/dev/null; expect "worktree: --ci passes after the heal" $?
+
+# The main checkout holds no submodule either. The heal falls back to the submodule URL.
+"${GIT[@]}" -C "$P" submodule deinit -q -f .claude/agent-standards
+"${GIT[@]}" -C "$P" worktree add -q "$TMP/wt-b" -b wt-b
+out=$(CLAUDE_PROJECT_DIR="$TMP/wt-b" bash "$P/.claude/check-wiring.sh"); rc=$?
+expect "worktree, bare main: check-wiring exits 0" "$rc"
+[ -z "$out" ]; expect "worktree, bare main: check-wiring is silent" $?
+[ -f "$TMP/wt-b/.claude/agent-standards/CLAUDE.md" ]; expect "worktree, bare main: the submodule is populated" $?
+
+# An unreachable submodule URL still warns, and still exits 0.
+P=$(new_worktree_project wt-offline)
+"${GIT[@]}" -C "$P" submodule deinit -q -f .claude/agent-standards
+"${GIT[@]}" -C "$P" config submodule..claude/agent-standards.url "$TMP/nowhere"
+"${GIT[@]}" -C "$P" worktree add -q "$TMP/wt-c" -b wt-c
+out=$(CLAUDE_PROJECT_DIR="$TMP/wt-c" bash "$P/.claude/check-wiring.sh"); rc=$?
+expect "worktree, no source: check-wiring exits 0" "$rc"
+printf '%s' "$out" | grep -q 'could not self-heal'; expect "worktree, no source: it warns" $?
+unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+
 # --- A project outside the convention is refused -----------------------------
 mkdir -p "$TMP/other"
 bash "$REPO/bin/install.sh" "$TMP/other" >/dev/null 2>&1; rc=$?
