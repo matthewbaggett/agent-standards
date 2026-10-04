@@ -36,7 +36,7 @@ you spawned, or a status request you sent, doesn't count twice.
    exists, and `PR#<idx> <branch>` after. Fix each wrong or stale title with `set_session_title`.
    A child can't title itself, so only this bead does it. A fix reports **Acted**.
    Print the [bed table](SKILL.md#the-bed-table-printed-on-each-heartbeat) and the waiting room
-   as [widgets](SKILL.md#widgets-show-questions-act) where the harness has one.
+   as [widgets](SKILL.md#widgets-buttons-send-requests) where the harness has one.
    Then run `TaskList` and check the obs chart. See [Check the chart every
    round](SKILL.md#check-the-chart-every-round). A fault reports **Acted** or **Waiting** on a
    worker. No fault reports `Chart: clean`.
@@ -119,8 +119,8 @@ you spawned, or a status request you sent, doesn't count twice.
     open question in the round's report. List it once per round. This bead never reports
     **Acted**. It reports **Waiting**, on the human. A bed that waits on a timed run reports
     **Waiting** on that run, after you start a safe manual run (bead 5). Where the harness has a
-    widget, render the list as a widget for reading. Then ask a button question to merge. See
-    [Widgets](SKILL.md#widgets-show-questions-act).
+    widget, render the list as a widget with `Merge` and `Open PR` buttons. See
+    [Widgets](SKILL.md#widgets-buttons-send-requests).
 13. **The timer.** Pick the next interval from the round's results (see [The
     timer](#the-timer)). Confirm that the timer runs at that interval. Then print the report
     ([Output](SKILL.md#output)), and run [Before the turn ends](#before-the-turn-ends).

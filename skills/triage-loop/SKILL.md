@@ -947,7 +947,7 @@ is how the user reads it. Print one line of prose around the table, no more.
 - **Render it as a widget where the harness has one.** See *Widgets* below. With no widget, print
   the plain table.
 
-#### Widgets show, questions act
+#### Widgets: Buttons send requests
 
 **Where the harness has `mcp__visualize__show_widget`, render these as widgets, not markdown:**
 
@@ -958,16 +958,16 @@ is how the user reads it. Print one line of prose around the table, no more.
 | Each green, mergeable PR that waits on a human (bead 12) | PR |
 | The bed-count arithmetic | Line of the Phase 2 table |
 
-- **A widget is for reading.** It may hold `Open PR` links. Its `sendPrompt` buttons only fill the
-  user's input box. They don't send. Don't rely on them to start an action.
-- **Every action goes through a button question** (`AskUserQuestion`). Its answer reaches the
-  nurse at once. The actions are merge, admit, reap, resume, and ask status.
-- **Open the question with a one-line recap**, then offer the actions that apply, such as `Merge
-  PR 179` and `Not now`. Offer a merge only for a green, mergeable PR that isn't a draft.
-- **The nurse never merges, admits, or reaps without that answer.** A merge still follows
+- **The widget carries the action buttons:** `Merge`, `Admit`, `Reap`, `Resume`, `Ask status`,
+  and `Open PR`. Put a button only on a row where the action applies. Put `Merge` only on a
+  green, mergeable PR that isn't a draft.
+- **A button calls `sendPrompt` with a plain request**, such as `Merge PR 179`. The text lands in
+  the user's input box, and the user sends it. The nurse acts only when that message arrives.
+  The nurse never merges, admits, or reaps alone. A merge still follows
   [the version control reference](../../docs/Topics/VCS.md).
-- **Markdown is the fallback.** With no widget, print the same tables.
-
+- **Use `AskUserQuestion` only where there is no widget, or for a decision with real options.**
+  Open it with a one-line recap.
+- **Markdown is the fallback.** With no widget, print the same tables with no buttons.
 
 #### Step rows under a bed
 
