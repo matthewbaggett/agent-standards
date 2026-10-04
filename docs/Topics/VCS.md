@@ -103,7 +103,7 @@ declaration means ask-permission mode.
 | Opening the pull request | Ask, at the first push | Automatic, at the first push. Opens as a **draft** (see [Work in progress](#work-in-progress-commit-early-draft-early-ready-on-completion)) |
 | Watching CI, fixing red checks | As directed | Autonomous. Watch to green, fix failures, push fixes |
 | Updating the pull request | Ask before any push | Automatic. **New commits on top**, or a guarded rebase onto `main` (see [Updating a branch from `main`](#updating-a-branch-from-main-merge-first-rebase-allowed)) |
-| Marking the pull request ready (dropping `WIP:`) | Ask | Automatic, once the work is complete and the local gate passes. Doesn't wait for CI |
+| Marking the pull request ready (dropping `WIP:`) | Ask | Automatic, once the work is complete and the local gate passes. Doesn't wait for CI. Pull request mode only |
 | Returning a ready pull request to draft for rework | Ask | Automatic, the moment rework (not a quick fix) shows up. See [Sending a pull request back to draft](#sending-a-ready-pull-request-back-to-draft-rework-isnt-a-quick-fix) |
 | Merging | Ask, or offer automerge on small, low-risk pull requests | Same as ask-permission mode. The mode doesn't automate merging |
 
@@ -945,9 +945,15 @@ Expectations:
 
 ## Work in progress: Commit early, draft early, ready on completion
 
-**Commit early. Push early. Open a draft pull request at the first push.** An unpushed
-branch loses its work when a session dies. A draft pull request is the safe place to park
-incomplete work. Don't wait until you finish the work, or until CI goes green.
+**This workflow applies in [pull request mode](#working-agreement-mode) only.** In
+[ask-permission mode](#working-agreement-mode), the existing rule stays. Ask before every
+commit and push, and ask to open the draft at the first push. The rest of this section
+describes pull request mode.
+
+**In pull request mode, commit early. Push early. Open a draft pull request at the first
+push.** An unpushed branch loses its work when a session dies. A draft pull request is the
+safe place to park incomplete work. Don't wait until you finish the work, or until CI goes
+green.
 
 **Ready means you finished the work.** It doesn't mean CI passed. Mark the pull request ready
 when the work is complete and the project's local quality gate passes. CI is a separate
@@ -1317,7 +1323,7 @@ this section.
 | Check whether this diff is docs-only   | `git diff --name-only main...HEAD \| ./scripts/docs-only-change.sh` (where the repo ships one) |
 | Check whether a merge moved a submodule pin | `git diff --name-only <base> HEAD -- <submodule path>` |
 | Check whether that pin move is forward or backwards | `git -C <submodule> merge-base --is-ancestor <old> <new>`. Exit 0 means forward |
-| Mark draft ready (drop `WIP:`) when the work is complete. Don't wait for CI | `tea pulls edit <index> --ready` (tea 0.14.2 or later, else `--title '<title>'`) |
+| Mark draft ready (drop `WIP:`) when the work is complete. Don't wait for CI. Pull request mode only | `tea pulls edit <index> --ready` (tea 0.14.2 or later, else `--title '<title>'`) |
 | Send a ready pull request back to draft for rework | `tea pulls edit <index> --title 'WIP: <title>'`. See [Sending a pull request back to draft](#sending-a-ready-pull-request-back-to-draft-rework-isnt-a-quick-fix) |
 | Show a pull request's CI state         | `tea pulls <index> --fields state,ci`      |
 | Show a pull request's CI and merge state | `tea pulls <index> --fields state,ci,mergeable` |
