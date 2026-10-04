@@ -71,7 +71,14 @@ reports a missing link or a missing `.claude/settings.json` entry. Add these che
 - Run `echo '{}' | .claude/hooks/headroom.sh; echo $?`. Each script must print `0`. A hook that
   exits non-zero breaks a session start.
 
-State a project with no `bin/refresh-main.sh` in its `agent-standards` as an old pin.
+The installer also links four worktree scripts: `worktree-create.sh`, `worktree-remove.sh`,
+`worktree-fleet.sh`, and `worktree-common.sh`. No hook runs them. Check that each one resolves
+as a symlink into `bin/` of `agent-standards`, and that the target is executable. Run
+`.claude/hooks/worktree-fleet.sh reap --quiet --dry-run </dev/null; echo $?`. It must print `0`
+and nothing else.
+
+State a project with no `bin/refresh-main.sh` in its `agent-standards` as an old pin. State a
+project with no `bin/worktree-fleet.sh` the same way.
 
 ## Step 5: Check the prose-quality lint, if adopted
 

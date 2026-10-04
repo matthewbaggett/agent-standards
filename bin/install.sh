@@ -14,6 +14,10 @@
 #   | .claude/hooks/reap-stacks.sh            | from bin/. They run on            |
 #   | .claude/hooks/headroom.sh               | SessionStart and SessionEnd, and  |
 #   | .claude/hooks/stop-stack.sh             | do nothing with no docker stack   |
+#   | .claude/hooks/worktree-create.sh        | Symlinks the worktree scripts.    |
+#   | .claude/hooks/worktree-remove.sh        | A person runs them, and no hook   |
+#   | .claude/hooks/worktree-fleet.sh         | runs them. reap-stacks.sh finds   |
+#   | .claude/hooks/worktree-common.sh        | worktree-fleet.sh here            |
 #   | .claude/check-wiring.sh                 | Copies it, and copies it again    |
 #   |                                         | when the canonical file changes   |
 #   | .claude/settings.json                   | Merges templates/*.settings.json  |
@@ -65,6 +69,7 @@ STAMP="$ROOT/.claude/agent-standards.stamp"
 HOOKS=(
     hooks/vcs-guard.sh hooks/check-local-credentials.sh hooks/check-workroot-branch.sh
     bin/refresh-main.sh bin/reap-stacks.sh bin/headroom.sh bin/stop-stack.sh
+    bin/worktree-create.sh bin/worktree-remove.sh bin/worktree-fleet.sh bin/worktree-common.sh
 )
 FRAGMENTS=(
     "$SUB/templates/vcs-guard.settings.json" "$SUB/templates/wiring.settings.json"
