@@ -102,19 +102,26 @@ marks stand for the owner and the repo. Every `curl` row uses the call shown in 
 | `tea` command | `fj` replacement | Files that use it |
 |---|---|---|
 | `tea pulls <n> --fields state,mergeable,ci` | `fj pr status <n>`, and `--wait` blocks until checks end | `CLAUDE.md`, `VCS.md`, `babysit-ci`, `triage-loop`, `pr-patrol`, `watch-pr.sh` |
-| `tea pulls list --state ...` | `fj pr search` (verify) | `VCS.md`, `issue-triage`, `resolve-pr-conflicts`, `ask-me-questions`, `file-an-issue`, `triage-loop` |
-| `tea pulls create --base main --title ... --description ...` | `fj pr create` (verify flags) | `VCS.md`, `issue-triage`, `git-hooks/pre-pr` |
+| `tea pulls list --state ...` | `fj pr search [QUERY] --state open\|closed\|all`, with `-l`, `-c`, `-a`. Verified with `--help` on 2026-10-04. It has no `--fields` and no JSON output | `VCS.md`, `issue-triage`, `resolve-pr-conflicts`, `ask-me-questions`, `file-an-issue`, `triage-loop` |
+| `tea pulls create --base main --title ... --description ...` | `fj pr create "<title>" --base main --head <branch> --body "<text>"` or `--body-file <file>`. The flag is `--body`, not `--description`. Verified with `--help` | `VCS.md`, `issue-triage`, `git-hooks/pre-pr` |
 | `tea pulls create --draft`, `tea pulls edit --ready` | No flag. Use the `WIP:` prefix: `fj pr edit <n> title` | `VCS.md` |
 | `tea pulls edit <n> --title ...` | `fj pr edit <n> title` | `VCS.md`, `issue-triage` |
-| `tea pulls merge <n>` | `fj pr merge <n>` (verify) | `VCS.md` |
-| `tea issues <n>` | `fj issue view <n>` (verify) | `ask-me-questions`, `issue-triage` |
-| `tea issues list --state ...` | `fj issue search` (verify) | `VCS.md`, `issue-triage`, `ask-me-questions`, `file-an-issue`, `resolve-pr-conflicts` |
-| `tea issues create --title ... --description ...` | `fj issue create` (verify flags) | `VCS.md`, `issue-triage`, `ask-me-questions`, `file-an-issue`, `weekly-qc` |
-| `tea issues edit <n> -L ... --remove-labels ...` | `fj issue edit <n> labels` (verify the add and remove form) | `VCS.md`, `issue-triage`, `ask-me-questions`, `resolve-pr-conflicts` |
+| `tea pulls merge <n>` | `fj pr merge <n> --method merge\|rebase\|rebase-merge\|squash\|manual`, with `-d` to delete the branch. Verified with `--help` | `VCS.md` |
+| `tea issues <n>` | `fj issue view <n>`. Add `comments` for the comment list. Verified with `--help` | `ask-me-questions`, `issue-triage` |
+| `tea issues list --state ...` | `fj issue search [QUERY] --state open\|closed\|all`, with `-l`, `-c`, `-a`. Verified with `--help`. It has no `--fields` and no JSON output | `VCS.md`, `issue-triage`, `ask-me-questions`, `file-an-issue`, `resolve-pr-conflicts` |
+| `tea issues create --title ... --description ...` | `fj issue create "<title>" --body "<text>"` or `--body-file <file>`. Verified with `--help` | `VCS.md`, `issue-triage`, `ask-me-questions`, `file-an-issue`, `weekly-qc` |
+| `tea issues edit <n> -L ... --remove-labels ...` | `fj issue edit <n> labels --add "<label>" --rm "<label>"`. Verified with `--help` | `VCS.md`, `issue-triage`, `ask-me-questions`, `resolve-pr-conflicts` |
 | `tea issues close <n>` | `fj issue close <n>` | `VCS.md` |
-| `tea comments add <n> ...`, `tea comment <n> ...` | `fj issue comment <n>` (verify) | `VCS.md`, `issue-triage`, `ask-me-questions`, `file-an-issue`, `resolve-pr-conflicts`, `weekly-qc` |
-| `tea labels list`, `tea labels create` | `fj repo labels` | `VCS.md`, `issue-triage`, `file-an-issue` |
+| `tea comments add <n> ...`, `tea comment <n> ...` | `fj issue comment <n> "<text>"` or `--body-file <file>`. `fj pr comment <n>` works the same. Verified with `--help` | `VCS.md`, `issue-triage`, `ask-me-questions`, `file-an-issue`, `resolve-pr-conflicts`, `weekly-qc` |
+| `tea labels list`, `tea labels create` | `fj repo labels view`, `fj repo labels create <name> <color> -d "<text>"`. There is no `list` subcommand. Verified with `--help` | `VCS.md`, `issue-triage`, `file-an-issue` |
 | Prose that names `tea` as the tool | Name `fj` | `CLAUDE.md`, `README.md`, `ASD-STE100.md`, `port-to-sw-agents`, `pr-patrol`, `ward-status`, `self-check`, `dead-code`, the other docs |
+
+Findings from `fj --help` on 2026-10-04, before any login:
+
+- `fj` has no `--fields` and no JSON output. A skill that reads `tea issues list --fields index,title,labels` must read the `fj issue search` text instead. Check the real output after `fj auth login`.
+- `fj issue edit <n> comment` and `fj pr edit <n> comment` exist. Slice 2 can test them for comment edit.
+- `tools/forgejo/watch-pr.sh` calls `tea api` for the pull request, its commit statuses, and the branch protection rule. Those are slice 2 calls. `fj pr status --wait` doesn't give the required-check logic or the exit codes the script gives. Slice 2 owns that script.
+- `fj` had no login on the machine that ran slice 1. The live `fj pr status <n> --wait` run waits for a login.
 
 Slice 1 also needs these guard changes. They aren't `tea` references, but the move breaks them
 if they stay.
