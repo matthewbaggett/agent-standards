@@ -156,6 +156,9 @@ forgejo_api_call() {
 # forgejo_is_error_body <json>: succeeds when the body is Forgejo's error object, such as
 # {"message":"...","url":"...","errors":[]}.
 forgejo_is_error_body() {
+  # An empty body, such as the answer to a DELETE, is not an error object. jq 1.6 exits 0 on
+  # empty input even with -e, so test for it first.
+  [ -n "${1//[[:space:]]/}" ] || return 1
   jq -e 'type == "object" and has("message") and has("url") and has("errors")' <<<"$1" >/dev/null 2>&1
 }
 
