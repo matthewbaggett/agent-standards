@@ -62,6 +62,8 @@ jobs:
         run: bin/ward-table.test.sh
       - name: Find triage loop script
         run: bin/find-triage-loop.test.sh
+      - name: Triage-loop stop hook
+        run: hooks/triage-loop-stop.test.sh
       - name: This repo matches its own install
         run: bin/install.sh --check
 

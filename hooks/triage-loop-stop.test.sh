@@ -1,0 +1,215 @@
+#!/usr/bin/env bash
+# Table test for triage-loop-stop.sh. Each row builds a small transcript, feeds the hook a
+# Stop event for it, and checks the verdict: "block" when the hook holds the stop, "pass"
+# when it says nothing. Run it from anywhere:  hooks/triage-loop-stop.test.sh
+#
+# The transcript rows copy the shape of a real Claude Code transcript (version 2.1.286): a
+# command turn starts with a user entry that holds <command-message> and <command-name>. The
+# skill body follows as a meta entry with no turnPosition. A message from a peer session is a
+# meta entry with turnPosition. A tool result is a user entry that holds only tool_result
+# blocks.
+#
+# Needs jq. It exits 2 when jq is missing, because every row would then pass for the wrong
+# reason (the missing-jq row builds its own PATH).
+#
+# The fail-open rows pass a script text to `bash -c` in single quotes on purpose. The child
+# shell expands the $ names, not this one.
+# shellcheck disable=SC2016
+set -uo pipefail
+
+command -v jq >/dev/null 2>&1 || { echo "triage-loop-stop.test: jq is not installed" >&2; exit 2; }
+
+HERE=$(cd "$(dirname "$0")" && pwd)
+HOOK="$HERE/triage-loop-stop.sh"
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+BASH_BIN=$(command -v bash)
+
+pass=0 fail=0
+n=0
+
+# --- Transcript builders. Each prints one JSONL line. ----------------------------
+tpos=0
+cmd_turn() {  # $1 = command name tag text, default /triage-loop
+    local name=${1:-/triage-loop}
+    tpos=$((tpos + 1))
+    jq -cn --arg c "<command-message>triage-loop</command-message>
+<command-name>$name</command-name>
+<command-args>2 auto</command-args>" --argjson t "$tpos" \
+        '{type:"user",isSidechain:false,message:{role:"user",content:$c},turnPosition:{promptIndex:$t,turnIndex:$t}}'
+}
+chat_turn() {  # $1 = text
+    tpos=$((tpos + 1))
+    jq -cn --arg c "$1" --argjson t "$tpos" \
+        '{type:"user",isSidechain:false,message:{role:"user",content:$c},turnPosition:{promptIndex:$t,turnIndex:$t}}'
+}
+peer_turn() {  # a heartbeat from a worker: a meta entry that carries turnPosition
+    tpos=$((tpos + 1))
+    jq -cn --arg c "Another Claude session sent a message:
+<agent-message from=\"a1\">Running the gate</agent-message>" --argjson t "$tpos" \
+        '{type:"user",isSidechain:false,isMeta:true,origin:{kind:"peer"},message:{role:"user",content:$c},turnPosition:{promptIndex:$t,turnIndex:$t}}'
+}
+skill_body() {  # the skill text injected after a command: meta, no turnPosition
+    jq -cn '{type:"user",isSidechain:false,isMeta:true,message:{role:"user",content:[{type:"text",text:"Base directory for this skill: /x"}]}}'
+}
+tool_use() {
+    jq -cn '{type:"assistant",isSidechain:false,message:{role:"assistant",content:[{type:"tool_use",id:"t1",name:"Bash",input:{}}]}}'
+}
+tool_result() {
+    jq -cn '{type:"user",isSidechain:false,message:{role:"user",content:[{type:"tool_result",tool_use_id:"t1",content:"ok"}]}}'
+}
+say() {  # $1 = assistant text
+    jq -cn --arg t "$1" '{type:"assistant",isSidechain:false,message:{role:"assistant",content:[{type:"text",text:$t}]}}'
+}
+side_say() {  # a subagent's message, in a sidechain
+    jq -cn --arg t "$1" '{type:"assistant",isSidechain:true,message:{role:"assistant",content:[{type:"text",text:$t}]}}'
+}
+
+REPORT_BODY='## Waiting room
+Nobody waits.
+
+## The beads
+- Bead 5: nothing
+- Bead 6: nothing
+
+## Next round
+Back in 30 minutes.'
+TABLE='| Bed | Issue | PR | Description | Status | CI | Updated |
+|---|---|---|---|---|---|---|
+| 1 | #224 | #230 | Stop hook | Running the gate | 3/5 | 2m |'
+
+# run <name> <expect> <transcript-file> [extra jq object merged into the input]
+# expect is "block" or "pass".
+run() {
+    local name=$1 expect=$2 tr=$3 extra=${4:-'{}'} input out got
+    n=$((n + 1))
+    input=$(jq -cn --arg p "$tr" --argjson x "$extra" '{session_id:"s",transcript_path:$p,stop_hook_active:false,hook_event_name:"Stop"} + $x')
+    out=$(printf '%s' "$input" | "$BASH_BIN" "$HOOK" 2>/dev/null)
+    local rc=$?
+    got=pass
+    if [ -n "$out" ]; then
+        printf '%s' "$out" | jq -e '.decision == "block" and (.reason | test("ROUND.md")) and (.reason | test("Beads walked:"))' >/dev/null 2>&1 && got=block || got="bad-output:$out"
+    fi
+    if [ "$got" = "$expect" ] && [ "$rc" -eq 0 ]; then
+        pass=$((pass + 1))
+    else
+        fail=$((fail + 1))
+        printf 'FAIL %2d  %s: expected %s, got %s (exit %s)\n' "$n" "$name" "$expect" "$got" "$rc"
+    fi
+}
+
+# tx <file> <line>...: write one transcript.
+tx() { local f="$TMP/$1"; shift; : >"$f"; local l; for l in "$@"; do printf '%s\n' "$l" >>"$f"; done; printf '%s' "$f"; }
+
+# --- A /triage-loop turn ----------------------------------------------------------
+T=$(tx a1 "$(cmd_turn)" "$(skill_body)" "$(tool_use)" "$(tool_result)" "$(say "$REPORT_BODY
+Beads walked: 0-13")")
+run "round report with the line" pass "$T"
+
+T=$(tx a2 "$(cmd_turn)" "$(skill_body)" "$(tool_use)" "$(tool_result)" "$(say "$REPORT_BODY")")
+run "round report without the line" block "$T"
+
+T=$(tx a3 "$(cmd_turn)" "$(say "$REPORT_BODY
+Beads walked: 0-13
+Next interval 30 minutes.")")
+run "the line is not the last line" block "$T"
+
+T=$(tx a4 "$(cmd_turn)" "$(say "$REPORT_BODY
+Beads walked: none")")
+run "the line names no bead" block "$T"
+
+T=$(tx a5 "$(cmd_turn)" "$(say "$REPORT_BODY
+**Beads walked:** 0, 1, 2, 3")")
+run "the line with Markdown marks" pass "$T"
+
+T=$(tx a6 "$(cmd_turn)" "$(say "Quiet ward. Nothing to do.")")
+run "a short report with no table and no line" block "$T"
+
+T=$(tx a7 "$(cmd_turn)" "$(say "$REPORT_BODY")")
+run "a repeat stop" pass "$T" '{"stop_hook_active":true}'
+
+T=$(tx a8 "$(cmd_turn)" "$(say "$TABLE")")
+run "a heartbeat turn that holds only a bed table" pass "$T"
+
+T=$(tx a9 "$(cmd_turn)" "$(say "$TABLE
+
+$REPORT_BODY")")
+run "a bed table inside a round report, no line" block "$T"
+
+T=$(tx a10 "$(cmd_turn "triage-loop")" "$(say "$REPORT_BODY")")
+run "the command name with no leading slash" block "$T"
+
+T=$(tx a11 "$(cmd_turn "/plugin:triage-loop")" "$(say "$REPORT_BODY")")
+run "the command name with a plugin prefix" block "$T"
+
+T=$(tx a12 "$(cmd_turn)" "$(say "$REPORT_BODY")")
+run "last_assistant_message holds the line, the transcript lags" pass "$T" \
+    "$(jq -cn --arg m "$REPORT_BODY
+Beads walked: 0-13" '{last_assistant_message:$m}')"
+
+T=$(tx a13 "$(cmd_turn)" "$(say "$REPORT_BODY
+Beads walked: 0-13")")
+run "last_assistant_message lacks the line, the transcript has it" block "$T" \
+    "$(jq -cn --arg m "$REPORT_BODY" '{last_assistant_message:$m}')"
+
+# --- Turns that pass untouched ----------------------------------------------------
+T=$(tx b1 "$(cmd_turn)" "$(say "$REPORT_BODY
+Beads walked: 0-13")" "$(chat_turn "Thanks. Now fix the typo in README.")" "$(say "Fixed it.")")
+run "a plain chat turn after a triage-loop turn" pass "$T"
+
+T=$(tx b2 "$(cmd_turn "/ward-status")" "$(say "Beds: 2")")
+run "a turn that another skill started" pass "$T"
+
+T=$(tx b3 "$(cmd_turn)" "$(say "$REPORT_BODY
+Beads walked: 0-13")" "$(cmd_turn "/ward-status")" "$(skill_body)" "$(say "Beds: 2")")
+run "another skill's turn, in a session that ran a triage loop earlier" pass "$T"
+
+T=$(tx b4 "$(cmd_turn)" "$(say "$REPORT_BODY
+Beads walked: 0-13")" "$(peer_turn)" "$(say "Recorded the heartbeat.")")
+run "a worker heartbeat after a triage-loop turn" pass "$T"
+
+T=$(tx b5 "$(chat_turn "What does the stop hook do?")" "$(say "It checks the bead walk.")")
+run "a session that never ran the command" pass "$T"
+
+T=$(tx b6 "$(chat_turn "Quote: <command-message>triage-loop</command-message> <command-name>/triage-loop</command-name>")" "$(say "Noted.")")
+run "a chat message that quotes the tag" pass "$T"
+
+T=$(tx b7 "$(cmd_turn)" "$(side_say "$REPORT_BODY")")
+run "a subagent's sidechain message does not count" pass "$T"
+
+T=$(tx b8 "$(cmd_turn)" "$(say "$REPORT_BODY")")
+run "a subagent stop (agent_id in the input)" pass "$T" '{"agent_id":"a1","agent_type":"general-purpose"}'
+
+: >"$TMP/empty"
+run "an empty transcript" pass "$TMP/empty"
+run "a missing transcript" pass "$TMP/nope"
+printf 'not json\n{"half":\n' >"$TMP/garbage"
+run "a garbage transcript" pass "$TMP/garbage"
+T=$(tx b9 "not json" "$(cmd_turn)" "{broken" "$(say "$REPORT_BODY")")
+run "bad lines around good ones are skipped" block "$T"
+
+# --- Fail-open rows that bypass run() ------------------------------------------
+expect_pass() {  # $1 = name, rest = command
+    local name=$1 out rc
+    shift
+    n=$((n + 1))
+    out=$("$@" 2>/dev/null); rc=$?
+    if [ -z "$out" ] && [ "$rc" -eq 0 ]; then pass=$((pass + 1)); else fail=$((fail + 1)); printf 'FAIL %2d  %s: got %s (exit %s)\n' "$n" "$name" "$out" "$rc"; fi
+}
+T=$(tx c1 "$(cmd_turn)" "$(say "$REPORT_BODY")")
+EVENT=$(jq -cn --arg p "$T" '{session_id:"s",transcript_path:$p,stop_hook_active:false}')
+NOJQ="$TMP/nojq"
+mkdir -p "$NOJQ"
+expect_pass "jq missing" env PATH="$NOJQ" "$BASH_BIN" -c 'printf "%s" "$1" | "$2" "$3"' _ "$EVENT" "$BASH_BIN" "$HOOK"
+expect_pass "empty stdin" "$BASH_BIN" -c ': | "$1" "$2"' _ "$BASH_BIN" "$HOOK"
+expect_pass "stdin that is not JSON" "$BASH_BIN" -c 'printf "garbage" | "$1" "$2"' _ "$BASH_BIN" "$HOOK"
+chmod 000 "$T"
+if [ -r "$T" ]; then
+    : # running as root: the file stays readable, so skip the unreadable row
+else
+    expect_pass "an unreadable transcript" "$BASH_BIN" -c 'printf "%s" "$1" | "$2" "$3"' _ "$EVENT" "$BASH_BIN" "$HOOK"
+fi
+chmod 600 "$T"
+
+printf '%d passed, %d failed\n' "$pass" "$fail"
+[ "$fail" -eq 0 ]
