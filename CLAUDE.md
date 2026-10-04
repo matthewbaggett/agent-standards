@@ -5,10 +5,14 @@
   Keep anything repo-specific (stack tables, paths, commands) in the importing file, not here.
 -->
 
-> **Forgejo (`git.grey.ooo`) is canonical. GitHub is a read-only mirror.** Always use `tea`
-> for issues, PRs, and CI status. Never use `gh`, not even to only read. See
-> [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints), the Version Control System (VCS)
-> reference.
+> **Forgejo (`git.grey.ooo`) is canonical. GitHub is a read-only mirror.** Always use the
+> Forgejo scripts of `tools/forgejo/` to create, edit, comment on, label, milestone, time,
+> merge, or close an issue or PR (`forgejo-issue.sh`, `forgejo-pr.sh`, `forgejo-comment.sh`,
+> `forgejo-label.sh`, `forgejo-milestone.sh`, `forgejo-time.sh`). Each script lints its own
+> text. See [Forgejo-Scripts.md](docs/Topics/Forgejo-Scripts.md). For a read that no script
+> covers, use `fj`. `tea` stays a fallback where `fj` has no command. Never use `gh`, not even
+> to only read. See [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints), the Version
+> Control System (VCS) reference.
 >
 > **Commit and push permission depends on the repo's [working agreement
 > mode](docs/Topics/VCS.md#working-agreement-mode).** Ask-permission mode (the default) asks
@@ -124,13 +128,13 @@ These habits catch a change reported as done before it actually is:
   checks are. A clean local run doesn't guarantee a healthy PR. CI runs on the freshly
   merged result and can surface integration problems with what's landed on `main` since then,
   environment differences, or checks that don't run locally. After you push, check the run
-  rather than assume it passed (`tea pulls <index> --fields state,ci`), and watch it through to
+  rather than assume it passed (`watch-pr.sh <index>`, or `fj pr status <index>`), and watch it through to
   green, fixing anything red, before you hand the work off. **Reproduce it locally with
   `/ci-local` first.** The pipeline defined in `.github/workflows/*.yml` runs on Forgejo Actions
   through `act`, so a local `act` run catches most failures before you ever push. That beats
   relying on a push-and-watch loop.
 - **Green CI isn't the same as mergeable.** Whenever you watch a PR for a check to resolve,
-  watch its merge state at the same time (`tea pulls <index> --fields state,mergeable`, or the
+  watch its merge state at the same time (`fj pr status <index>`, or the
   PR page for conflicts, required review, or protection status). `main` can move underneath the
   branch while CI runs, turning a clean run into a conflicted PR. Keep watching both until they
   hold *at the same time*. If either regresses (new commits on `main` cause a conflict, a
