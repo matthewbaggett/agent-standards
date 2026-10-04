@@ -9,6 +9,7 @@ digraph round_beads {
 
   b0  [label=<<b>0  Re-read ROUND.md</b><br/><font point-size="11" color="#a5b4fc">the plan of record for this round</font>>];
   b1  [label=<<b>1  Signals since the last round</b><br/><font point-size="11" color="#a5b4fc">a finish signal frees a bed. A blocked worker: read it, resume it</font>>];
+  b1b [label=<<b>1b  New issues above the high-water mark?</b><br/><font point-size="11" color="#a5b4fc">list newest first by page, triage each in this turn, then raise the mark</font>>];
   b2  [label=<<b>2  Board and recount (/ward-status)</b><br/><font point-size="11" color="#a5b4fc">re-title each bed whose PR opened</font>>];
   b3  [label=<<b>3  Discharge</b><br/><font point-size="11" color="#a5b4fc">reap safe stacks, offer to archive</font>>];
   b4  [label=<<b>4  Bed free, and a patient admissible?</b><br/><font point-size="11" color="#a5b4fc">wiring gate first, then admit one at a time. If not, walk on to bead 5</font>>];
@@ -29,7 +30,7 @@ digraph round_beads {
   b13 [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
        label=<<b>13  Pick the interval, and check the timer runs</b><br/><font point-size="11" color="#86efac">print the report. The timer check is the last action of every turn.</font>>];
 
-  b0 -> b1 -> b2 -> b3 -> b4 -> b5 -> b6 -> b7 -> b8 -> b9 -> b10 -> b11 -> b12 -> acted;
+  b0 -> b1 -> b1b -> b2 -> b3 -> b4 -> b5 -> b6 -> b7 -> b8 -> b9 -> b10 -> b11 -> b12 -> acted;
   // The two loops are drawn as reversed forward edges, so dot routes them down the side.
   b1 -> acted  [dir=back, tailport=w, headport=w, label="  yes: walk again from bead 1  "];
   acted -> b13 [label="  no"];
