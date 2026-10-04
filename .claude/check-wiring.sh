@@ -138,6 +138,19 @@ if [ ! -f "$installer" ] && ! grep -qF 'vcs-guard.sh' .claude/settings.json 2>/d
     unguarded=".claude/settings.json doesn't register the PreToolUse hook .claude/hooks/vcs-guard.sh"
 fi
 
+# The push hook (git-hooks/pre-push) blocks a push on a lint finding, but only when
+# core.hooksPath points at git-hooks/. Installing it is the user's choice, so this is a
+# session warning only. It never fails --ci. Only agent-standards itself is checked: a
+# consuming project keeps the hook in its submodule, and the project owner decides.
+nohook=""
+if [ "$self" -eq 1 ] && [ -d git-hooks ]; then
+    hp=$(git config --get core.hooksPath 2>/dev/null || true)
+    case "$hp" in
+        git-hooks | */git-hooks) ;;
+        *) nohook="the pre-push hook isn't installed (core.hooksPath is '${hp:-unset}'), so a lint finding won't block a push here. The user installs it with git-hooks/install.sh" ;;
+    esac
+fi
+
 if [ "$ci" -eq 1 ]; then
     [ -n "$unguarded" ] && problems="${problems:+$problems; }$unguarded"
     [ -n "$drift" ] && problems="${problems:+$problems; }$drift"
@@ -164,6 +177,10 @@ No hook enforces the VCS rules (no gh, no force-push, no --no-verify, no commit 
 attribution, ASD-STE100 commit messages). Tell the user. The fix is in
 .claude/agent-standards/README.md, section "Version control guard hook".
 EOF
+fi
+
+if [ -n "$nohook" ]; then
+    echo "NOTE: $nohook. Run git-hooks/pre-push by hand before each push."
 fi
 
 [ -z "$problems" ] && exit 0

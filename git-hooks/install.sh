@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Opt-in installer for the suggested pre-commit and pre-push hooks. Never run automatically —
+# Opt-in installer for the pre-commit (advisory) and pre-push (blocking) hooks. Never run automatically —
 # see docs/Topics/VCS.md's "Suggested git hooks (opt-in)" for why installing a git hook is
 # never something a session does on its own initiative.
 #
@@ -57,5 +57,5 @@ done
 git config core.hooksPath "$HERE"
 echo "install.sh: core.hooksPath set to $HERE"
 echo "  pre-commit and pre-push now run for every worktree of this repo."
-echo "  Both are advisory only — see each script's own header comment."
+echo "  pre-commit is advisory. pre-push blocks a push on a lint finding — see each script's header."
 echo "  Undo with: ./git-hooks/install.sh --uninstall"
