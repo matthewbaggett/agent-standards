@@ -119,6 +119,7 @@ jobs:
       - run: bash --version | head -n1 && jq --version && perl -v | head -n2
       - run: ./tools/forgejo/forgejo-lib.test.sh
       - run: ./tools/forgejo/forgejo-statuses.test.sh
+      - run: ./tools/forgejo/forgejo-issue.test.sh
 
   notify-on-failure:
     name: Failure issue reporter

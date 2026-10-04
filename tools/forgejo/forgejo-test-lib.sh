@@ -69,7 +69,9 @@ if [ "$1 $2" = "auth list" ] && [ "${STUB_FJ_LOGIN:-}" != none ]; then
   printf 'git.grey.ooo\n'
   exit 0
 fi
-exit 1
+# Any other call prints $STUB_FJ_OUT and exits with $STUB_FJ_RC (default 0).
+printf '%s' "${STUB_FJ_OUT:-}"
+exit "${STUB_FJ_RC:-0}"
 STUB
   chmod +x "$FT_WORK/bin/fj"
 }
@@ -84,8 +86,26 @@ if [ "$1 $2" = "login list" ]; then
   exit 0
 fi
 if [ "$1" = api ]; then
+  shift
+  method=GET data="" path=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      -X) method="$2"; shift 2 ;;
+      -d) data="${2#@}"; shift 2 ;;
+      *) path="$1"; shift ;;
+    esac
+  done
   [ "${STUB_TEA_FAIL:-}" = 1 ] && exit 1
-  key="$(printf '%s' "$2" | sed -E 's#^/?(api/v1/)?##; s#[^A-Za-z0-9]+#_#g')"
+  path="${path#/}"
+  path="${path#api/v1/}"
+  echo "REQ $method $path $([ -n "$data" ] && jq -c . "$data")" >>"$FT_WORK/calls.log"
+  # tea api exits 0 on a 404 and prints the error object.
+  if [ "${STUB_TEA_404:-}" = 1 ]; then
+    printf '{"message":"The target couldn'"'"'t be found.","url":"https://git.grey.ooo/api/swagger","errors":[]}\n'
+    exit 0
+  fi
+  key="$(printf '%s' "$path" | sed -E 's#[^A-Za-z0-9]+#_#g')"
+  [ "$method" = GET ] || key="${method}_$key"
   [ -f "$FT_WORK/fix/$key.json" ] || { echo "stub tea: no fixture $key" >&2; exit 1; }
   cat "$FT_WORK/fix/$key.json"
   exit 0
@@ -100,8 +120,20 @@ ft_make_curl() {
 #!/usr/bin/env bash
 echo "curl $*" >>"$FT_WORK/calls.log"
 [ "${STUB_CURL_FAIL:-}" = 1 ] && exit 22
-for url in "$@"; do :; done
-key="$(printf '%s' "$url" | sed -E 's#^https://[^/]+/api/v1/##; s#[^A-Za-z0-9]+#_#g')"
+method=GET data="" url=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    -X) method="$2"; shift 2 ;;
+    --data) data="${2#@}"; shift 2 ;;
+    -H) shift 2 ;;
+    -*) shift ;;
+    *) url="$1"; shift ;;
+  esac
+done
+path="$(printf '%s' "$url" | sed -E 's#^https://[^/]+/api/v1/##')"
+echo "REQ $method $path $([ -n "$data" ] && jq -c . "$data")" >>"$FT_WORK/calls.log"
+key="$(printf '%s' "$path" | sed -E 's#[^A-Za-z0-9]+#_#g')"
+[ "$method" = GET ] || key="${method}_$key"
 [ -f "$FT_WORK/fix/$key.json" ] || { echo "stub curl: no fixture $key" >&2; exit 22; }
 cat "$FT_WORK/fix/$key.json"
 STUB
