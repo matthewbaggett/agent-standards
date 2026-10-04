@@ -77,7 +77,7 @@ HOOKS=(
     bin/worktree-create.sh bin/worktree-remove.sh bin/worktree-fleet.sh bin/worktree-common.sh
 )
 # Scripts that a skill runs as bin/<name>. The link goes in the project's bin/.
-BINS=(bin/ward-table.sh bin/find-triage-loop.sh tools/forgejo/forgejo-statuses.sh)
+BINS=(bin/ward-table.sh bin/find-triage-loop.sh tools/forgejo/forgejo-statuses.sh tools/forgejo/forgejo-issue.sh)
 FRAGMENTS=(
     "$SUB/templates/vcs-guard.settings.json" "$SUB/templates/wiring.settings.json"
     "$SUB/templates/session.settings.json"

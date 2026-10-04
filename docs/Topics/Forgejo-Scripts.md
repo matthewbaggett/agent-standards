@@ -29,6 +29,7 @@ the work.
 | Task | Script |
 |---|---|
 | Read the state of each CI check on one commit | `forgejo-statuses.sh` |
+| Create, retitle, label, close, or comment on an issue. Give an issue a milestone | `forgejo-issue.sh` |
 
 The design note lists the scripts that come next, such as `forgejo-pr-status.sh` and
 `forgejo-ci-runs.sh`. Don't name a script that isn't in this table.
@@ -61,11 +62,51 @@ reads every page of the list.
 a commit sha. For a whole pull request, wait for `forgejo-pr-status.sh`, which a later pull
 request adds.
 
+### `forgejo-issue.sh`
+
+**Answers:** Change one issue, or open a new one. The verb is the first argument.
+
+**Call:**
+
+```bash
+forgejo-issue.sh create <title> --body-file <file> [--repo owner/name]
+forgejo-issue.sh edit <n> [--title <title>] [--milestone <title|id|none>] [--repo owner/name]
+forgejo-issue.sh label <n> [--add <label>]... [--rm <label>]... [--repo owner/name]
+forgejo-issue.sh close <n> [--repo owner/name]
+forgejo-issue.sh comment <n> --body-file <file> [--repo owner/name]
+```
+
+**Output:** Tab-separated, no header.
+
+| Verb | Output |
+|---|---|
+| `create` | `index`, then `url` |
+| `comment` | `comment-id`, then `url`. A claim release needs the id |
+| `edit`, `label`, `close` | `ok` |
+
+**Tools:** The script picks the first tool that covers the whole call.
+
+| Verb | Order |
+|---|---|
+| `create`, `label`, `close`, and `edit` with `--title` only | `fj`, `tea`, `curl` |
+| `edit` with `--milestone` | `tea`, `curl`. `fj` has no milestone command |
+| `comment` | `tea`, `curl`. `fj issue comment` prints no comment id |
+
+For a write, `tea` and `curl` mean the raw API. `fj` acts only on the repo of the origin
+remote. So `--repo` for another repo skips `fj`. A write makes one attempt. It never falls back
+to another tool, because a retry could post twice. `curl` writes need a `~/.netrc` login.
+
+`--milestone` takes a title, a numeric id, or `none` to clear it. `label` finds each name first.
+A name that doesn't exist exits 1 and changes nothing. `fj` exits 0 for a missing label, so the
+script reads its text and fails when it says the label doesn't exist.
+
+**Use it when:** You open, retitle, label, close, or comment on an issue.
+
 ## Text you send
 
 Every script that sends text takes it as `--body-file <path>`. Never pass a body on the
-command line. The guard lints the file. The write scripts come in a later pull request of the
-build order. The read scripts here send no text.
+command line. The guard lints the file. A title is the one text that the command line holds.
+Keep it to one line.
 
 ## Add a script
 

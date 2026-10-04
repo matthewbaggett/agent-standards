@@ -169,32 +169,45 @@ Every skill links to this one page. Its shape:
 ## Build order
 
 Each row is one small PR. Each PR adds its scripts, their tests, and its entries on the
-reference page. PR 1 creates the page.
+reference page. PR 1 created the page. Rows 0 and 1 have merged.
 
 | # | PR | Why here |
 |---|---|---|
 | 0 | PR 184 merges (`install.sh` and CI wiring) | It owns the files the install loop changes |
 | 1 | `forgejo-lib.sh`, the stub test harness, `forgejo-statuses.sh`, and the page | The smallest read. It proves the tool order and the tool line |
-| 2 | `forgejo-ci-runs.sh`, `forgejo-ci-jobs.sh`, `forgejo-ci-log.sh` | The CI log bug started issue #89 |
-| 3 | `forgejo-pr-status.sh`, `forgejo-pr-list.sh`, and `watch-pr.sh` moved onto `forgejo-lib.sh` | The most used reads. `watch-pr.sh` keeps its exit codes and its test |
-| 4 | `forgejo-issue-list.sh`, `forgejo-issue-view.sh`, `forgejo-comment-list.sh`, `forgejo-label-list.sh`, `forgejo-milestone-list.sh` | The rest of the reads that use `--fields` |
-| 5 | `forgejo-time.sh`, `forgejo-time-list.sh`, `forgejo-protection.sh`, `forgejo-runners.sh` | Small and rare |
-| 6 | `forgejo-pr.sh`, `forgejo-issue.sh`, `forgejo-comment.sh`, `forgejo-label.sh`, `forgejo-milestone.sh` | Writes come after reads. A wrong read costs nothing |
-| 7 | Guard lint for the write scripts, and the auto mode text in `Auto-Mode.md` | The guard must lint before a skill sends text through a script |
+| 2 | The write scripts, as several small PRs in this order: `forgejo-issue.sh`, then `forgejo-pr.sh`, then `forgejo-comment.sh`, `forgejo-label.sh`, `forgejo-milestone.sh`, and `forgejo-time.sh`. Decided 2026-10-04 by the user | Writes first. The skills need them most, and the guard must lint them before a skill sends text through a script. Each PR is live-tested on a scratch issue |
+| 3 | Guard lint for the write scripts, and the auto mode text in `Auto-Mode.md` | The guard must lint before a skill sends text through a script |
+| 4 | `forgejo-ci-runs.sh`, `forgejo-ci-jobs.sh`, `forgejo-ci-log.sh` | The CI log bug started issue #89 |
+| 5 | `forgejo-pr-status.sh`, `forgejo-pr-list.sh`, and `watch-pr.sh` moved onto `forgejo-lib.sh` | The most used reads. `watch-pr.sh` keeps its exit codes and its test |
+| 6 | `forgejo-issue-list.sh`, `forgejo-issue-view.sh`, `forgejo-comment-list.sh`, `forgejo-label-list.sh`, `forgejo-milestone-list.sh` | The rest of the reads that use `--fields` |
+| 7 | `forgejo-time-list.sh`, `forgejo-protection.sh`, `forgejo-runners.sh` | Small and rare |
 | 8 | Skills and docs move to the scripts, one PR for each group: the core docs, then the skills with the most lines (`issue-triage`, `resolve-pr-conflicts`), then the rest | Each PR links the page |
 | 9 | `bin/ward-table.sh` calls `forgejo-pr-status.sh` and `forgejo-statuses.sh` | The last `tea api` caller |
 | 10 | The guard refuses a direct `fj` or `tea` tracker write | Only after PRs 183 and 185 merge, as the user decided |
 
-**PRs 183 and 185.** They stay on hold. After PR 6 they stop being "move `tea` to `fj`" and
+**PRs 183 and 185.** They stay on hold. After row 2 they stop being "move `tea` to `fj`" and
 become a move from `tea` to the scripts. The rework for each:
 
 1. Rebase the branch on `main`.
 2. Replace each inline `fj` or `tea` line with the matching script from the table of tasks earlier in this note.
 3. Add the link to `docs/Topics/Forgejo-Scripts.md` and the `allowed-tools` change.
-4. Merge only after the guard of PR 7 lints the script calls.
+4. Merge only after the guard of row 3 lints the script calls.
 
 PR 183 (the four core docs) reworks first. PR 185 (the skills) reworks second. Row 8 then covers
 only the files they don't touch.
+
+### What the first write script taught
+
+Tested live on 2026-10-04, on scratch issues. These facts shape every write script.
+
+| Finding | Rule for the scripts |
+|---|---|
+| `tea api` exits 0 on a 404 and prints the error object | `forgejo_api_call` treats a body with `message`, `url`, and `errors` as a failure |
+| `fj issue comment` prints no comment id | The `comment` verb uses `tea api` or `curl`. `fj` doesn't cover it |
+| `fj issue edit <n> labels --add <name>` exits 0 for a label that doesn't exist | The script reads the text of `fj` and treats "doesn't exist" as a failure |
+| `fj` has no `--repo` flag. It reads the repo from the git remote | `--repo` for another repo skips `fj` |
+| `curl` has no login on a machine with no `~/.netrc` | A write by `curl` fails with exit 1. A read of a public repo still works |
+| A write that fails and then runs on another tool can post twice | A write makes one attempt. It never falls back |
 
 ## Decisions
 

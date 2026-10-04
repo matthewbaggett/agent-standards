@@ -54,6 +54,7 @@ forgejo_resolve_repo() {
   local override="${1:-}" url="" host="" repo=""
   if [ -n "${FORGEJO_HOST:-}" ] && [ -n "$override" ]; then
     FORGEJO_REPO="$override"
+    FORGEJO_REPO_IS_ORIGIN=0
     return 0
   fi
   url="$(git remote get-url origin 2>/dev/null || true)"
@@ -70,6 +71,10 @@ forgejo_resolve_repo() {
   fi
   FORGEJO_HOST="${FORGEJO_HOST:-$host}"
   FORGEJO_REPO="${override:-$repo}"
+  # `fj` has no --repo flag. It reads the repo from the git remote. So `fj` can act only on the
+  # repo of origin.
+  FORGEJO_REPO_IS_ORIGIN=0
+  [ -n "$repo" ] && [ "$FORGEJO_REPO" = "$repo" ] && FORGEJO_REPO_IS_ORIGIN=1
   [ -n "$FORGEJO_HOST" ] || forgejo_die "$FORGEJO_EX_FAIL" "cannot read the host from the origin remote"
   [[ "$FORGEJO_REPO" =~ ^[^/[:space:]]+/[^/[:space:]]+$ ]] \
     || forgejo_die "$FORGEJO_EX_USAGE" "the repo must look like owner/name, got: $FORGEJO_REPO"
@@ -120,15 +125,55 @@ forgejo_pick() {
   forgejo_die "$FORGEJO_EX_NOTOOL" "no usable tool for this task. Needs one of:$covered"
 }
 
-# forgejo_api_call <tool> <path>: one GET on /api/v1/<path>. Prints the body. Fails when the
-# call fails or the server answers with an error status.
+# forgejo_api_call <tool> <path> [method] [json-file]: one call on /api/v1/<path>. The method
+# defaults to GET. A json-file is the request body. Prints the body. Fails when the call fails,
+# when the server answers with an error status, or when the body is an error object.
+# `tea api` exits 0 on a 404 and prints the error object, so the body check matters.
 forgejo_api_call() {
-  local tool="$1" path="$2"
+  local tool="$1" path="$2" method="${3:-GET}" data="${4:-}" out
   case "$tool" in
-    tea) tea api "$path" ;;
-    curl) curl --silent --show-error --fail --netrc "https://$FORGEJO_HOST/api/v1/$path" ;;
+    tea)
+      if [ -n "$data" ]; then
+        out="$(tea api -X "$method" "$path" -d "@$data")" || return 1
+      else
+        out="$(tea api -X "$method" "$path")" || return 1
+      fi
+      ;;
+    curl)
+      if [ -n "$data" ]; then
+        out="$(curl --silent --show-error --fail --netrc -X "$method" \
+          -H 'Content-Type: application/json' --data "@$data" "https://$FORGEJO_HOST/api/v1/$path")" || return 1
+      else
+        out="$(curl --silent --show-error --fail --netrc -X "$method" "https://$FORGEJO_HOST/api/v1/$path")" || return 1
+      fi
+      ;;
     *) return 1 ;;
   esac
+  forgejo_is_error_body "$out" && return 1
+  printf '%s' "$out"
+}
+
+# forgejo_is_error_body <json>: succeeds when the body is Forgejo's error object, such as
+# {"message":"...","url":"...","errors":[]}.
+forgejo_is_error_body() {
+  # An empty body, such as the answer to a DELETE, is not an error object. jq 1.6 exits 0 on
+  # empty input even with -e, so test for it first.
+  [ -n "${1//[[:space:]]/}" ] || return 1
+  jq -e 'type == "object" and has("message") and has("url") and has("errors")' <<<"$1" >/dev/null 2>&1
+}
+
+# forgejo_write <tool> <method> <path> [json-file]: one write on /api/v1/<path>, through the tool
+# that forgejo_pick chose. A write makes one attempt and never falls back to another tool, so a
+# slow answer can't make a duplicate issue. Puts the body in FORGEJO_BODY and the tool in
+# FORGEJO_USED. Exits 1 when the call fails.
+forgejo_write() {
+  local tool="$1" method="$2" path="$3" data="${4:-}"
+  if FORGEJO_BODY="$(forgejo_api_call "$tool" "$path" "$method" "$data" 2>/dev/null)"; then
+    FORGEJO_USED="$tool"
+    return 0
+  fi
+  FORGEJO_USED="$tool"
+  forgejo_die "$FORGEJO_EX_FAIL" "$tool failed on $method $path"
 }
 
 # forgejo_api <path>: GET /api/v1/<path>, where <path> starts with `repos/owner/name/`. It tries
