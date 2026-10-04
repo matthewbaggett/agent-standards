@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SessionStart check: is the agent-standards submodule actually there, and do the symlinks
 # that depend on it resolve? It also reports a project whose .claude/settings.json doesn't
-# register the PreToolUse VCS guard, hooks/vcs-guard.sh.
+# register the PreToolUse VCS guard, hooks/vcs-guard.sh. It names a missing triage-loop stop
+# hook, hooks/triage-loop-stop.sh, through the installer's drift list.
 #
 # This file is COPIED into each consuming repo as .claude/check-wiring.sh, never symlinked
 # into .claude/agent-standards/hooks/ the way the other hooks are. The failure it detects is
@@ -138,6 +139,17 @@ if [ ! -f "$installer" ] && ! grep -qF 'vcs-guard.sh' .claude/settings.json 2>/d
     unguarded=".claude/settings.json doesn't register the PreToolUse hook .claude/hooks/vcs-guard.sh"
 fi
 
+# The triage-loop stop hook (hooks/triage-loop-stop.sh) reminds the nurse to walk the beads. With
+# the installer, the drift list above names a missing link or a missing settings entry. This
+# check covers a pin that has no installer, and it is a session warning only. It never fails
+# --ci. A project that imports the /triage-loop skill is the one that needs the hook, and the
+# hook does nothing for any other turn.
+nostop=""
+if [ ! -f "$installer" ] && [ -e .claude/skills/triage-loop ] &&
+    ! grep -qF 'triage-loop-stop.sh' .claude/settings.json 2>/dev/null; then
+    nostop=".claude/settings.json doesn't register the Stop hook .claude/hooks/triage-loop-stop.sh, so nothing reminds the triage-loop nurse to walk the beads"
+fi
+
 # The push hook (git-hooks/pre-push) blocks a push on a lint finding, but only when
 # core.hooksPath points at git-hooks/. Installing it is the user's choice, so this is a
 # session warning only. It never fails --ci. Only agent-standards itself is checked: a
@@ -177,6 +189,10 @@ No hook enforces the VCS rules (no gh, no force-push, no --no-verify, no commit 
 attribution, ASD-STE100 commit messages). Tell the user. The fix is in
 .claude/agent-standards/README.md, section "Version control guard hook".
 EOF
+fi
+
+if [ -n "$nostop" ]; then
+    echo "NOTE: $nostop. The fix is bin/install.sh in the submodule."
 fi
 
 if [ -n "$nohook" ]; then
