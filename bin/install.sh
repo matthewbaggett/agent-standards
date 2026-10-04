@@ -19,6 +19,8 @@
 #   | .claude/hooks/worktree-remove.sh        | A person runs them, and no hook   |
 #   | .claude/hooks/worktree-fleet.sh         | runs them. reap-stacks.sh finds   |
 #   | .claude/hooks/worktree-common.sh        | worktree-fleet.sh here            |
+#   | bin/ward-table.sh                       | Symlinks it into the project's    |
+#   |                                         | bin/, as for bin/lint-prose.sh    |
 #   | .claude/check-wiring.sh                 | Copies it, and copies it again    |
 #   |                                         | when the canonical file changes   |
 #   | .claude/settings.json                   | Merges templates/*.settings.json  |
@@ -72,6 +74,8 @@ HOOKS=(
     bin/heal-main.sh bin/refresh-main.sh bin/reap-stacks.sh bin/headroom.sh bin/stop-stack.sh
     bin/worktree-create.sh bin/worktree-remove.sh bin/worktree-fleet.sh bin/worktree-common.sh
 )
+# Scripts that a skill runs as bin/<name>. The link goes in the project's bin/.
+BINS=(bin/ward-table.sh)
 FRAGMENTS=(
     "$SUB/templates/vcs-guard.settings.json" "$SUB/templates/wiring.settings.json"
     "$SUB/templates/session.settings.json"
@@ -100,6 +104,27 @@ for entry in "${HOOKS[@]}"; do
         fi
     fi
 done
+
+# --- 1b. Bin symlinks -------------------------------------------------------
+# This repo already holds the real file at bin/, so it needs no link when it installs itself.
+if [ "$SELF" -eq 0 ]; then
+    for entry in "${BINS[@]}"; do
+        b=${entry##*/}
+        link="$ROOT/bin/$b"
+        want="../.claude/agent-standards/$entry"
+        if [ -L "$link" ] && [ "$(readlink "$link")" = "$want" ]; then
+            continue
+        elif [ -e "$link" ] || [ -L "$link" ]; then
+            drift "bin/$b is not a symlink to $want. Replace it by hand. The installer leaves it alone."
+            BLOCKED=1
+        else
+            drift "bin/$b is missing"
+            if [ "$MODE" = install ]; then
+                mkdir -p "$ROOT/bin" && ln -s "$want" "$link" && did "linked bin/$b"
+            fi
+        fi
+    done
+fi
 
 # --- 2. The copy of check-wiring.sh ---------------------------------------
 src="$SUB/hooks/check-wiring.sh"
