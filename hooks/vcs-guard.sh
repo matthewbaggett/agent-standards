@@ -12,7 +12,7 @@
 #
 #   | Rule                                   | Source                         |
 #   |----------------------------------------|--------------------------------|
-#   | `gh`, anywhere in the command          | VCS.md: use tea, never gh      |
+#   | `gh`, anywhere in the command          | VCS.md: use fj, never gh       |
 #   | `git push --force` / `-f` / `+refspec` | VCS.md: never force-push       |
 #   | `--no-verify` (and `git commit -n`)    | VCS.md: no hook bypass         |
 #   | `git commit` on `main` or `master`     | VCS.md: work on a branch       |
@@ -29,8 +29,9 @@
 #   | .vale.ini                   | Skip the prose check. The attribution     |
 #   |                             | check still runs                          |
 #
-# The prose check reads commit messages (`-m`, `-F`) and tea bodies
-# (`--title`, `--description`, and any `$(cat <file>)`). It runs Vale with the
+# The prose check reads commit messages (`-m`, `-F`), tea bodies (`--title`,
+# `--description`, and any `$(cat <file>)`), and fj text (every quoted string,
+# `--body-file`, and any `$(cat <file>)`). It runs Vale with the
 # project's .vale.ini, filtered to the ASD-STE100 style plus Microsoft.Dashes.
 # The other Microsoft and Readability rules stay out on purpose: measured
 # against the last 12 commits on Someones.Computer main, they refused 11. A
@@ -81,9 +82,9 @@ REST='[^;&|]*'
 
 has() { printf '%s' "$CMD" | grep -Eq -- "$1"; }
 
-# --- tea, never gh ---------------------------------------------------------
+# --- fj (or tea), never gh ---------------------------------------------------------
 if has "${B}(sudo[[:space:]]+)?gh[[:space:]]"; then
-    deny "gh talks to the GitHub mirror. Forgejo (git.grey.ooo) is canonical: use tea (tea pulls, tea issues, tea api, tea actions runs logs). VCS.md § Ground rules."
+    deny "gh talks to the GitHub mirror. Forgejo (git.grey.ooo) is canonical: use fj (fj pr, fj issue, fj repo labels), or tea where fj has no command (tea api, tea actions runs logs, tea times). VCS.md § Ground rules."
 fi
 
 # --- no force-push, no hook bypass -----------------------------------------
@@ -203,6 +204,17 @@ fi
 # --- tea writes: PRs, issues, comments -------------------------------------
 if has "${B}tea([[:space:]]+--?[a-z-]+([[:space:]=][^[:space:]-][^[:space:]]*)?)*[[:space:]]+((pulls?|pr|issues?|i)[[:space:]]+(create|c|edit|e)|comments?[[:space:]]+(add|create|c)|comment)([[:space:]]|$)"; then
     collect '-t|--title|-d|--description|--body' ''
+    check_message "Forgejo text"
+fi
+
+# --- fj writes: PRs, issues, comments --------------------------------------
+# fj takes the title and the comment as positional arguments. So this check reads every quoted
+# string in the command, plus --body-file and any $(cat <file>).
+FJ_OPTS='([[:space:]]+(-[HC]|--(host|cwd|style))[[:space:]]+[^[:space:]]+|[[:space:]]+--[a-z-]+)*'
+if has "${B}fj${FJ_OPTS}[[:space:]]+((pr|issue)[[:space:]]+(create|comment|close)|(pr|issue)[[:space:]]+edit[[:space:]]+([^[:space:]]+[[:space:]]+)?(title|body|comment))([[:space:]]|$)"; then
+    collect '--body' '--body-file'
+    perl -0777 -ne '
+        while (/"((?:[^"\\]|\\.)*)"|\x27([^\x27]*)\x27/g) { print((defined $1 ? $1 : $2), "\n\n"); }' <<<"$CMD" >>"$MSG"
     check_message "Forgejo text"
 fi
 
