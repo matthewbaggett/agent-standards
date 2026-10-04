@@ -728,6 +728,8 @@ subagent has none of them. It gets `SendMessage` instead:
   that changed.
 - **Heartbeat before any long wait**, so a bed watching CI for nine minutes doesn't read as a bed
   that died.
+- **Each heartbeat earns a bed table from the nurse.** The nurse keeps the heartbeat time per
+  bed, and prints the table in *The bed table*. The worker's `summary` is the status column.
 - **The `message` body carries what the summary can't**: one or two lines on the index, the PR,
   the failing job, or the question. The summary is the status line. The body is the detail behind
   it.
@@ -921,7 +923,51 @@ bed's task first (its state may have moved since you wrote it), then `TaskUpdate
 |---|---|
 | `activeForm` | The heartbeat's `summary`, verbatim. It's already five words in the right tense. Don't rewrite it, or the chart stops matching what the worker said. |
 | `status` | `in_progress` while it works. `completed` only when the worker returns and its PR is actually open. |
-| `metadata` | What the body carried and the summary couldn't: `{pr: <index>, closes: [...], branch: "…"}` |
+| `metadata` | What the body carried and the summary couldn't: `{pr: <index>, closes: [...], branch: "…"}`. Add `heartbeat_at`, the time the heartbeat arrived. The bed table reads it for the time column |
+
+#### The bed table: Printed on each heartbeat
+
+**On each heartbeat, print one table of the whole ward, after you update the obs row.** The
+table adds to the row update. It doesn't replace it. The row is the state of record. The table
+is how the user reads it. Print one line of prose around the table, no more.
+
+| Column, in order | Holds |
+|---|---|
+| Bed | The bed number |
+| Issue | The primary issue, as a link |
+| PR | The PR, as a link, or `-` before a PR exists |
+| Description | A short description, or the PR title |
+| Status | The last worker status: its latest heartbeat `summary` |
+| Updated | The age of that bed's last heartbeat or handover, such as `4m` |
+
+- **Keep the heartbeat time per bed.** Store it as `heartbeat_at` in the bed's `metadata`. A
+  heartbeat or a handover for a bed resets that bed's time. The other beds keep their times, so
+  the column shows which bed went quiet.
+- **Print every bed, not only the bed that reported.** The reader needs the whole ward.
+- **Render it as a widget where the harness has one.** See *Widgets* below. With no widget, print
+  the plain table.
+
+#### Widgets show, questions act
+
+**Where the harness has `mcp__visualize__show_widget`, render these as widgets, not markdown:**
+
+| What | One row for each |
+|---|---|
+| The ward board and the bed table | Bed |
+| The waiting room | Patient, with the blocking PR |
+| Each green, mergeable PR that waits on a human (bead 12) | PR |
+| The bed-count arithmetic | Line of the Phase 2 table |
+
+- **A widget is for reading.** It may hold `Open PR` links. Its `sendPrompt` buttons only fill the
+  user's input box. They don't send. Don't rely on them to start an action.
+- **Every action goes through a button question** (`AskUserQuestion`). Its answer reaches the
+  nurse at once. The actions are merge, admit, reap, resume, and ask status.
+- **Open the question with a one-line recap**, then offer the actions that apply, such as `Merge
+  PR 179` and `Not now`. Offer a merge only for a green, mergeable PR that isn't a draft.
+- **The nurse never merges, admits, or reaps without that answer.** A merge still follows
+  [the version control reference](../../docs/Topics/VCS.md).
+- **Markdown is the fallback.** With no widget, print the same tables.
+
 
 #### Step rows under a bed
 
@@ -1009,7 +1055,7 @@ each one can make a waiting patient fit for admission.
 | The treating session's own `send_message` handover (Phase 4) | The session said what happened: landed, blocked, or handed back | Read the outcome, then run the steps below |
 | The harness's "background task has ended" notification | The bed's session closed, whether it managed to hand over first or not | Treat it exactly like a handover. It's one, even with no text attached. |
 | A handover that says **ready to archive** | That session has nothing left to do *or to say*. It passed all four tests in Phase 4. | The bed is free now, not once the PR merges. Run the steps below, and see *Archiving a finished session*. |
-| A background worker's **heartbeat** (`SendMessage`) | That bed's state changed. It isn't finished. | Record it on the obs chart and carry on. See *The obs chart*. **Don't run the steps below.** No bed has freed up, and a re-count per heartbeat makes a ward round every thirty seconds. |
+| A background worker's **heartbeat** (`SendMessage`) | That bed's state changed. It isn't finished. | Record it on the obs chart, print the bed table (*The bed table*), and carry on. See *The obs chart*. **Don't run the steps below.** No bed has freed up, and a re-count per heartbeat makes a ward round every thirty seconds. |
 | A background worker's **final result** | The bed's work has ended: landed, blocked, or handed back | Close its obs row (`completed` only if the PR is open), then run the steps below. If it says it's blocked, or that it waits for a message, it's a **stuck worker**. Do [`ROUND.md`, *A stuck worker*](ROUND.md#a-stuck-worker) first |
 | A **consult's report** (`Consult done. Updated issues: …`) | The user answered questions, and the named issues changed. No bed freed. The answers can make a waiting patient fit for admission. | Re-read each named issue. Re-run Phase 1's grouping for those issues only, and trust every other chart. Then run the steps below. Offer a new consult only for the questions under *Still open*. |
 | A **new-issue message** from `/file-an-issue` | Somebody filed an issue, maybe in this repo | Check the repo first. See *A new-issue message*. Run the steps below only if the repo is this ward's |
@@ -1125,6 +1171,28 @@ its beads 1 to 7. The round ends only when a full walk finds nothing to do:
    hold the work of a quiet ward: a failing `main`, a shared runner fault, a sick PR, an idle
    bed, an orphan claim, and a stale story board.
 
+### A run that waits on its timer: Start a safe one now
+
+**When a bed waits on a scheduled run, and the run has a safe manual trigger, start it
+in the same round.** Don't wait for the timer, and don't ask the user. The bed then reports
+**Waiting** on that run. Observed 2026-10-04: a nurse asked the user to choose between a manual
+start and the next daily run, for a run that only read the deployed apps.
+
+A run is safe when all five tests pass:
+
+| Test | Pass when |
+|---|---|
+| Read-only | The workflow only reads |
+| Deploys nothing | No step ships a build |
+| No live credential | No step uses a live secret, and none mints one |
+| No teardown | No step deletes or stops anything |
+| Concurrency guard | The workflow has a `concurrency` group, so a second start can't overlap |
+
+Start it with `tea actions workflows dispatch <workflow>.yml --ref <branch>`. The workflow needs
+a `workflow_dispatch` trigger. **Ask the user only when the run could change a live app, mint a
+credential, or tear something down.** Put the question in the round's report as **Waiting** on the
+user.
+
 ### A new-issue message: Check the repo first
 
 `/file-an-issue` finds this session by its title and by its checkout's `origin`. A sender can
@@ -1237,6 +1305,7 @@ the full list of rules that keep the loop on its plan and running.
 | A treating session: hand over on finishing | `mcp__ccd_session_mgmt__list_sessions`, match the nurse's `cwd`, then `mcp__ccd_session_mgmt__send_message` |
 | Open a bed unattended (auto) | `Agent` with `isolation: "worktree"`, `run_in_background: true` |
 | A background worker: heartbeat | `SendMessage` to `"main"`. `summary` is the five words. |
+| Start a safe manual run of a scheduled workflow | `tea actions workflows dispatch <workflow>.yml --ref <branch>`. See *A run that waits on its timer* |
 | Open a bed's obs row, then keep it | `TaskCreate`, then `TaskGet` plus `TaskUpdate` per heartbeat |
 | Read the whole ward's obs at once | `TaskList` |
 | Find a bed's session by title, branch or PR | `mcp__ccd_session_mgmt__list_sessions` |
@@ -1249,8 +1318,9 @@ the full list of rules that keep the loop on its plan and running.
 **The ward board first** (`/issue-triage`, *The board*), then the bed count from Phase 2 (the
 arithmetic, not the answer). Then:
 
-1. **Admitted.** One line each: title, the presenting complaints as links, the primary complaint,
-   the branch name, and the territory the patient owns. Say which mode admitted them, because
+1. **Admitted.** The bed table from *The bed table*: bed, issue, PR, description, status, and
+   time since the last update. Then one line each: the presenting complaints as links, the
+   branch name, and the territory the patient owns. Say which mode admitted them, because
    "offered" and "already running unattended" aren't the same news.
 2. **Waiting room.** Patients who lost the cross-contamination test, the territory they collided
    with, and a note that they're next in line rather than turned away. This section makes a quiet
