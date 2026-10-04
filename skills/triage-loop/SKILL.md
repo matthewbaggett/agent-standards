@@ -1548,5 +1548,8 @@ arithmetic, not the answer). Then:
 
 Every index, PR, branch, run and path is a link (`/issue-triage`, *Link everything you name*).
 
+End every round report with one line, `Beads walked: <the bead numbers you walked>`, such as
+`Beads walked: 0-13`. The Stop hook holds a round report that lacks it.
+
 Don't narrate the phases, and don't restate the tracker changes Phase 1 already reported. The
 admissions are the artefact: the cards in attended mode, the obs chart in auto.

@@ -128,13 +128,13 @@ These habits catch a change reported as done before it actually is:
   checks are. A clean local run doesn't guarantee a healthy PR. CI runs on the freshly
   merged result and can surface integration problems with what's landed on `main` since then,
   environment differences, or checks that don't run locally. After you push, check the run
-  rather than assume it passed (`watch-pr.sh <index>`, or `fj pr status <index>`), and watch it through to
+  rather than assume it passed (`watch-pr.sh <index>`, or `forgejo-pr-status.sh <index>`), and watch it through to
   green, fixing anything red, before you hand the work off. **Reproduce it locally with
   `/ci-local` first.** The pipeline defined in `.github/workflows/*.yml` runs on Forgejo Actions
   through `act`, so a local `act` run catches most failures before you ever push. That beats
   relying on a push-and-watch loop.
 - **Green CI isn't the same as mergeable.** Whenever you watch a PR for a check to resolve,
-  watch its merge state at the same time (`fj pr status <index>`, or the
+  watch its merge state at the same time (`forgejo-pr-status.sh <index>`, or the
   PR page for conflicts, required review, or protection status). `main` can move underneath the
   branch while CI runs, turning a clean run into a conflicted PR. Keep watching both until they
   hold *at the same time*. If either regresses (new commits on `main` cause a conflict, a

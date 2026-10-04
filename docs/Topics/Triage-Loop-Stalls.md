@@ -171,7 +171,7 @@ closed PR for that message. That's one cause. A failed required check is another
 Read the cause without merging:
 
 ```bash
-tea api '/repos/{owner}/{repo}/pulls/<index>' | jq '{state, merged, mergeable}'
+forgejo-pr-status.sh <index>
 tea api '/repos/{owner}/{repo}/branch_protections' | jq '.[] | {rule_name, status_check_contexts}'
 ```
 
