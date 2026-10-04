@@ -71,6 +71,16 @@ rc=0
 pick fj tea curl >/dev/null 2>&1 || rc=$?
 ft_eq "no tool exits 69" "$rc" 69
 
+# --- forgejo_is_claim_line -----------------------------------------------------------
+FT_CASE="forgejo_is_claim_line"
+is_claim() { printf "%s" "$1" >"$FT_WORK/c.txt"; forgejo_is_claim_line "$FT_WORK/c.txt" && echo yes || echo no; }
+ft_eq "an exact claim line" "$(is_claim "$FT_CLAIM_LINE")" yes
+ft_eq "with one trailing newline" "$(is_claim "$FT_CLAIM_LINE"$'\n')" yes
+ft_eq "with two trailing newlines" "$(is_claim "$FT_CLAIM_LINE"$'\n\n')" no
+ft_eq "with a second line" "$(is_claim "$FT_CLAIM_LINE"$'\nmore')" no
+ft_eq "an empty file" "$(is_claim "")" no
+ft_eq "a missing file" "$(forgejo_is_claim_line "$FT_WORK/none.txt" && echo yes || echo no)" no
+
 # --- forgejo_tool_line ------------------------------------------------------------------
 FT_CASE="forgejo_tool_line"
 ft_eq "names the tool on stderr" "$(forgejo_tool_line tea 2>&1 >/dev/null)" "forgejo: tool=tea"

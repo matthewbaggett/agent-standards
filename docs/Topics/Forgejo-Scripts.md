@@ -218,7 +218,7 @@ The list comes from one request. The server ignores `limit` and `page` for this 
 returns every comment at once.
 
 `edit` lints its text before any tool runs. A finding exits 65 and sends nothing. A linter that
-can't run exits 69. `list` and `delete` send no text.
+can't run exits 69. A comment of one exact claim line skips the lint. See [The claim line](#the-claim-line). `list` and `delete` send no text.
 
 **Use it when:** You need a comment id, you fix a comment, or you release a claim comment.
 
@@ -310,6 +310,29 @@ prose lint on the title, the body, and the comment. The guard lints the same tex
 | A broken linter | A linter that lacks the file, lacks the executable bit, or exits with an error sends nothing and exits 69 |
 | The linter path | `tools/vale/lint-prose.sh`, found from the folder of `forgejo-lib.sh`. `PATH` can't swap it |
 | No off switch | No flag and no variable turns the lint off. Fix the text, or fix the linter install |
+| A claim line | A comment of one exact claim line skips the lint. Every other comment gets the full lint. See [The claim line](#the-claim-line) |
+
+### The claim line
+
+A claim line is four `key=value` fields, not a sentence. The readability checks of the linter fail
+it every time. So `forgejo-issue.sh comment`, `forgejo-pr.sh comment`, and `forgejo-comment.sh
+edit` send it without the lint. The check sits in one place, `forgejo_lint_comment` in
+`forgejo-lib.sh`. The text must match this shape, in the version control page, [Version Control System](VCS.md#the-claim-line):
+
+```text
+⏳ claim host=<h> session=<s> pid=<p> since=<t>
+```
+
+| Rule | Detail |
+|---|---|
+| One line | The text is one line. One newline at the end is fine. A blank line, a second line, or a carriage return sends the whole text to the lint |
+| Exact fields | The four fields appear in this order, each with one space before it. Each value is one token of letters, digits, and `. _ : ? -` |
+| Nothing else | No text before the line, none after it, and no leading or trailing space. A fifth field fails the test |
+| Any miss | The whole text goes to the full lint. A finding exits 65. A missing or broken linter exits 69 |
+| Comments only | An issue body, a pull request body, and a title never skip the lint, even when the text is a claim line |
+| No off switch | No flag and no variable turns the exemption on or changes the shape |
+
+When the guard lints a script call, it must skip the same exact shape. Other tools that lint a claim line must also skip it.
 
 ## Add a script
 
@@ -328,7 +351,7 @@ To write a script:
 |---|---|
 | Place it | `tools/forgejo/forgejo-<noun>[-<question>].sh`, with the executable bit set |
 | Source the library | `. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/forgejo-lib.sh"` |
-| Use the helpers | `forgejo_resolve_repo`, `forgejo_pick` or `forgejo_api`, `forgejo_clean`, `forgejo_tool_line`. A script that sends text also calls `forgejo_stage_body`, `forgejo_lint_file`, and `forgejo_lint_title` before any tool call. Copy the order from `forgejo-pr.sh` |
+| Use the helpers | `forgejo_resolve_repo`, `forgejo_pick` or `forgejo_api`, `forgejo_clean`, `forgejo_tool_line`. A script that sends text also calls `forgejo_stage_body`, then `forgejo_lint_file` or `forgejo_lint_title` before any tool call. A verb that sends a comment calls `forgejo_lint_comment` in place of `forgejo_lint_file`. Copy the order from `forgejo-pr.sh` |
 | Test it | `tools/forgejo/forgejo-<name>.test.sh`. Source `forgejo-test-lib.sh`. It stubs `fj`, `tea`, and `curl` on `PATH`. Cover each tool, the forced tool, a failed call, clean output, and usage errors. Copy `forgejo-statuses.test.sh` |
 | Wire the test | Add a `run:` line to the `forgejo-scripts` job in `.github/workflows/ci.yml` |
 | Link it | Add the path to `BINS` in `bin/install.sh`. The installer links it into a project's `bin/`. The library gets no link |

@@ -109,11 +109,15 @@ trap 'rm -rf "$tmp"' EXIT
 
 # Lint what we send, before any tool runs. Read the body once, lint that copy, and send that same
 # copy. A change to the original file after this point can't reach the tracker. No flag or
-# variable turns the lint off.
+# variable turns the lint off. A comment that is one exact claim line skips it (forgejo_lint_comment).
 if [ -n "$body_file" ]; then
   forgejo_stage_body "$body_file" "$tmp/body.txt"
   body_file="$tmp/body.txt"
-  forgejo_lint_file "$body_file"
+  if [ "$verb" = comment ]; then
+    forgejo_lint_comment "$body_file"
+  else
+    forgejo_lint_file "$body_file"
+  fi
 fi
 [ "$have_title" -eq 0 ] || forgejo_lint_title "$tmp" "$title"
 
