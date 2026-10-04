@@ -114,11 +114,32 @@ check deny  "$GOOD" "tea comments add 12 \"\$(cat $TMP/bad.txt)\""
 check allow "$GOOD" "tea pulls create --base main --title 'Add the guard hook' --description \"\$(cat $TMP/good.md)\""
 check allow "$GOOD" 'tea issues list --state open'
 
+# fj text gets the same checks as tea text
+check deny  "$GOOD" "fj issue comment 12 \"\$(cat $TMP/bad.txt)\""
+check deny  "$GOOD" 'fj issue comment 12 "Utilize the new hook"'
+check deny  "$GOOD" "fj pr comment 12 'Utilize the new hook'"
+check deny  "$GOOD" 'fj pr create "Utilize the hook" --base main --body "Add the guard hook"'
+check deny  "$GOOD" "fj pr create 'Add x' --base main --body-file $TMP/bad.txt"
+check deny  "$GOOD" 'fj issue create "Add x" --body "Utilize the hook"'
+check deny  "$GOOD" 'fj pr edit 12 title "Utilize the hook"'
+check deny  "$GOOD" 'fj issue edit 12 body "Utilize the hook"'
+check deny  "$GOOD" 'fj -H git.grey.ooo issue close 12 --with-msg "Utilize the hook"'
+check deny  "$GOOD" 'fj pr create "Add x" --body "Body
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)"'
+check allow "$GOOD" "fj pr create 'Add the guard hook' --base main --body-file $TMP/good.md"
+check allow "$GOOD" 'fj issue comment 12 "Add the guard hook"'
+check allow "$GOOD" 'fj issue edit 12 labels --add "⏳in-progress"'
+check allow "$GOOD" 'fj pr status 12 --wait'
+check allow "$GOOD" 'fj issue search --state open'
+check deny  "$GOOD" 'cd app && fj pr view 12 && gh pr view 12'
+
 # A project with no branch lint and no .vale.ini: skip those two checks, keep the rest
 PROJECT=$BARE
 check allow "$BAD"  'git commit -m "Add the hook"'
 check allow "$GOOD" "git commit -F $TMP/bad.txt"
 check allow "$GOOD" "tea comments add 12 \"\$(cat $TMP/bad.txt)\""
+check allow "$GOOD" "fj issue comment 12 \"\$(cat $TMP/bad.txt)\""
 check deny  "$MAIN" 'git commit -m "Add the hook"'
 check deny  "$GOOD" "git commit -F $TMP/trailer.md"
 check deny  "$GOOD" 'gh pr view 12'

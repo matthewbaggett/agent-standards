@@ -56,6 +56,8 @@ jobs:
         run: bin/session-scripts.test.sh
       - name: Worktree scripts
         run: bin/worktree-scripts.test.sh
+      - name: Ward table script
+        run: bin/ward-table.test.sh
       - name: This repo matches its own install
         run: bin/install.sh --check
 
