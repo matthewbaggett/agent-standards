@@ -1002,7 +1002,8 @@ mode works. With no widget, print only the counts.
   so dark mode works.
 - **Render the widget inline, with no file route.** Sending an HTML file to the side panel, or
   loading it in the browser pane, doesn't render inline in the chat.
-- **A button calls `sendPrompt` with a plain request**, such as `Merge PR 179`. The text lands in
+- **A button calls `sendPrompt` with a plain request**, such as `Merge PR 179`. End each
+  request with a full stop and a literal `\n`, so each click stays a separate request in the input box. The text lands in
   the user's input box, and the user sends it. The nurse acts only when that message arrives.
   The nurse never merges, admits, or reaps alone. A merge still follows
   [the version control reference](../../docs/Topics/VCS.md).
