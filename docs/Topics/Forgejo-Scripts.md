@@ -179,10 +179,11 @@ falls back to another tool. `curl` writes need a `~/.netrc` login.
 `create` takes the color with or without a leading `#`. The server accepts a second label with
 the same name. So `create` reads the list first and exits 1 when the name exists.
 
-`create` and `rename` lint the name and the description before any tool runs. A finding exits
-65 and sends nothing. A linter that can't run exits 69. `list` sends no text. Tested live on
-2026-10-04: the readability checks of the real linter fail on the name `⏳in-progress`, so
-`create` and `rename` refuse that name. A plain name, such as `bug`, passes.
+`create` lints the description before any tool runs. A finding exits 65 and sends nothing. A
+linter that can't run exits 69. The script doesn't lint a label name, because a name is a tag,
+not prose. So `create` and `rename` send a name such as `⏳in-progress`, which the readability
+checks of the linter reject. No flag or variable turns the lint off for a description. `list`
+sends no text.
 
 **Use it when:** You look up a label id or colour, make a label that a repo lacks, such as
 `⏳in-progress`, or rename one.

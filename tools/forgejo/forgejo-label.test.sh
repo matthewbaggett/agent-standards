@@ -136,15 +136,19 @@ FORGEJO_TOOL=bogus ft_run "bogus tool" "$S" list
 ft_eq "exit 64" "$FT_RC" 64
 
 # === lint =====================================================================
-# `create` and `rename` lint the name, and `create` lints the description, before any tool runs.
-# `list` sends no text. The stub linter sits where the script looks for the real one.
-ft_run "lint clean: create lints the name and the description" "$S" create "Lint name" 00ff00 --desc "Lint description"
+# `create` lints the description before any tool runs. A label name is a tag, not prose, so
+# neither `create` nor `rename` lints it. `list` sends no text. The stub linter sits where the
+# script looks for the real one.
+ft_run "lint clean: create lints the description, not the name" "$S" create "Lint name" 00ff00 --desc "Lint description"
 ft_eq "exit" "$FT_RC" 0
-ft_has "linter read the name" "$(cat "$FT_WORK/linted.log")" "Lint name"
 ft_has "linter read the description" "$(cat "$FT_WORK/linted.log")" "Lint description"
-ft_run "lint clean: rename lints the name" "$S" rename 3 "Lint rename"
+ft_lacks "linter did not read the name" "$(cat "$FT_WORK/linted.log")" "Lint name"
+ft_run "rename doesn't lint" "$S" rename 3 "Lint rename"
 ft_eq "exit" "$FT_RC" 0
-ft_has "linter read the name" "$(cat "$FT_WORK/linted.log")" "Lint rename"
+ft_eq "linter never ran" "$(cat "$FT_WORK/linted.log")" ""
+ft_run "create without a description doesn't lint" "$S" create new 00ff00
+ft_eq "exit" "$FT_RC" 0
+ft_eq "linter never ran" "$(cat "$FT_WORK/linted.log")" ""
 ft_run "list doesn't lint" "$S" list
 ft_eq "linter never ran" "$(cat "$FT_WORK/linted.log")" ""
 
@@ -154,23 +158,31 @@ lint_blocked() {
   ft_eq "no stdout for: $*" "$FT_OUT" ""
   ft_eq "no tool ran for: $*" "$(ft_calls fj)$(ft_calls tea)$(ft_calls curl)" "000"
 }
+# The linter finds a problem in every text. A description still blocks. A name never reaches it,
+# so a name that fails the readability check, such as ⏳in-progress, still sends.
 export STUB_LINT=finding
-lint_blocked create new 00ff00
 lint_blocked create new 00ff00 --desc "Text"
-lint_blocked rename 3 renamed
 ft_has "findings reach stderr" "$FT_ERR" "stub finding"
+ft_run "finding: create sends a name the lint would reject" "$S" create "⏳in-new" 00ff00
+ft_eq "exit 0" "$FT_RC" 0
+ft_eq "ok" "$FT_OUT" ok
+ft_has "request holds the name" "$(log)" 'REQ POST repos/o/r/labels {"name":"⏳in-new","color":"#00ff00"}'
+ft_run "finding: rename sends a name the lint would reject" "$S" rename 3 "⏳in-progress"
+ft_eq "exit 0" "$FT_RC" 0
+ft_has "request holds the name" "$(log)" 'REQ PATCH repos/o/r/labels/3 {"name":"⏳in-progress"}'
+ft_run "finding: a bad name with a bad description still blocks" "$S" create "⏳in-new" 00ff00 --desc "Text"
+ft_eq "exit 65" "$FT_RC" 65
+ft_eq "no POST" "$(grep -cF 'REQ POST' "$FT_WORK/calls.log" || true)" 0
 export STUB_LINT=broken
 lint_unavailable() {
   ft_run "lint unavailable: $*" "$S" "$@"
   ft_eq "exit 69 for: $*" "$FT_RC" 69
   ft_eq "no tool ran for: $*" "$(ft_calls fj)$(ft_calls tea)$(ft_calls curl)" "000"
 }
-lint_unavailable create new 00ff00
-lint_unavailable rename 3 renamed
+lint_unavailable create new 00ff00 --desc "Text"
 unset STUB_LINT
 ft_linter missing
-lint_unavailable create new 00ff00
-lint_unavailable rename 3 renamed
+lint_unavailable create new 00ff00 --desc "Text"
 ft_linter noexec
 lint_unavailable create new 00ff00 --desc "Text"
 ft_linter clean
