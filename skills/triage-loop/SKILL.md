@@ -988,14 +988,34 @@ run. Print the counts beside the bar, such as `17 of 19`.
 Give each segment a `title` attribute with the check name. Use the host CSS variables, so dark
 mode works. With no widget, print only the counts.
 
+- **Every open PR gets a row, with or without a bed.** A PR that no bed owns still shows in the
+  table, with `-` in the Bed column. Its row holds the PR, its issue (from `Refs #n` in the PR
+  body), its CI bar, and a state in the Status column. A waiting PR hides in the tracker until
+  someone looks, so the table must show it. The state is one of:
+
+  | State | Means | Button |
+  |---|---|---|
+  | Ready to merge | Green CI, no conflict, not a draft, not on hold | `Merge`, green |
+  | On hold | The user put it on hold, or it waits for a decision | `Wait`, the reason, and one button for the recommended resolution |
+  | Conflicted | It conflicts with `main` | `Wait`, the conflict, and `Resolve the conflict` |
+  | Draft | The PR isn't ready for review | None |
+  | CI running or CI failing | The checks haven't finished, or one failed | None |
+
+  A PR on hold, or one that waits for a decision, has **no `Merge` button**. The table makes the
+  user wait on it. It offers a button only for the step that unblocks it, such as `Rework onto
+  the scripts` or `Resolve the conflict`. That button asks the nurse to start the fix. It never
+  merges. A hold is whatever the user's hold notice says (see *A hold notice* below). Write the holds that are in force to `<scratchpad>/holds.tsv`: PR
+  index, reason, and recommended resolution, tab-separated. Pass it as the second argument to
+  the script. With no holds, leave the file out.
 - **Keep the heartbeat time per bed.** Store it as `heartbeat_at` in the bed's `metadata`. A
   heartbeat or a handover for a bed resets that bed's time. The other beds keep their times, so
   the column shows which bed went quiet.
 - **Print every bed, not only the bed that reported.** The reader needs the whole ward.
 - **A quiet heartbeat runs the script.** Keep the beds in a tab-separated file in the scratchpad, one line
   for each bed: bed, issues, PR index or `-`, last status, and updated. Run
-  `bin/ward-table.sh <scratchpad>/beds.tsv`. It reads each PR title and CI state, and prints the
-  Markdown table with linked numbers and a CI bar. This costs few tokens.
+  `bin/ward-table.sh <scratchpad>/beds.tsv [<scratchpad>/holds.tsv]`. It reads each PR title and
+  CI state, and prints the Markdown table with linked numbers and a CI bar. After the beds, it
+  adds a row for each open PR that no bed owns. This costs few tokens.
 - **The widget is the richer view.** Render it on a round report, and when something changes: a
   PR opens, CI turns red or green, or a bed gets stuck. See *Widgets* below. On a quiet
   heartbeat, paste the compact table. With no widget, the script's Markdown is the table.
@@ -1006,14 +1026,18 @@ mode works. With no widget, print only the counts.
 
 | What | One row for each |
 |---|---|
-| The ward board and the bed table | Bed |
+| The ward board and the bed table | Bed, and each open PR that no bed owns |
 | The waiting room | Patient, with the blocking PR |
 | Each green, mergeable PR that waits on a human (bead 12) | PR |
 | The bed-count arithmetic | Line of the Phase 2 table |
 
 - **The widget carries the action buttons:** `Merge`, `Admit`, `Reap`, `Resume`, `Ask status`,
   and `Open PR`. Put a button only on a row where the action applies. Put `Merge` only on a
-  green, mergeable PR that isn't a draft.
+  green, mergeable PR that isn't a draft and isn't on hold. A PR on hold, or one that waits for a
+  decision, shows `Wait` (amber), the reason, and one button for the recommended resolution
+  (for example `Rework onto the scripts` or `Resolve the conflict`). That button sends a request
+  to start the fix, such as `Resolve the conflict on PR 188.\n`. It never merges, and the row
+  has no `Merge` button.
 - **Colour each button by meaning, and show a short legend:** green for merge or go, amber for
   resume or wait, red for delete, and blue for ask or read. Use the host CSS variables for each
   colour with its text and border pair (`bg-success`, `bg-warning`, `bg-danger`, `bg-accent`),
@@ -1297,6 +1321,9 @@ names. Reopen one that closed with no closing word in the PR body or its commits
 
 **A hold notice.** When the user puts a PR on hold, comment on the PR (`forgejo-pr.sh comment`)
 and on its issue (`forgejo-issue.sh comment`) with the decision and the condition for release.
+Then add the PR to `holds.tsv` (see *The bed table*), with the reason and the resolution that
+releases it. Remove the line when the hold ends. A held PR stays in the bed table. It shows
+`Wait`, the reason, and one resolution button. It never shows `Merge`.
 
 When the nurse merges a PR, it does these steps before it ends the turn:
 
@@ -1438,7 +1465,7 @@ the full list of rules that keep the loop on its plan and running.
 arithmetic, not the answer). Then:
 
 1. **Admitted.** The bed table from *The bed table*: bed, issue, PR, description, status, and
-   time since the last update. Then one line each: the presenting complaints as links, the
+   time since the last update, with a row for each open PR that no bed owns. Then one line each: the presenting complaints as links, the
    branch name, and the territory the patient owns. Say which mode admitted them, because
    "offered" and "already running unattended" aren't the same news.
 2. **Waiting room.** Patients who lost the cross-contamination test, the territory they collided
