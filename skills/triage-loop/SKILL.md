@@ -735,6 +735,8 @@ subagent has none of them. It gets `SendMessage` instead:
   earns none. The cadence rule matches the ward board's (`/issue-triage`, *The board*), for the
   same reason: a heartbeat every minute saying the same five words is noise that hides the one
   that changed.
+- **Rewrite your own step row's `subject` when you finish that step.** Say what you did and the
+  result, in plain words. Do it once, with `TaskUpdate`. Never touch another row.
 - **Heartbeat before any long wait**, so a bed watching CI for nine minutes doesn't read as a bed
   that died.
 - **Each heartbeat earns a bed table from the nurse.** The nurse keeps the heartbeat time per
@@ -1009,9 +1011,16 @@ as a parent with indented steps. Proved 2026-10-04 in `TaskList` output:
 
 ```text
 #5 [in_progress] Fix the login redirect (nurse) [blocked by #7, #8]
-#6 [completed]    ├─ Cut the branch and write the fix (worker-a)
-#7 [in_progress]    ├─ Run the quality gate (worker-a)
-#8 [pending]    └─ Open the PR and watch CI (worker-a) [blocked by #7]
+#6 [completed]    ├─ login redirect: fix written, 2 files, 3 tests added (worker-a)
+#7 [in_progress]    ├─ login redirect: run the quality gate (worker-a)
+#8 [pending]    └─ login redirect: open the PR and watch CI (worker-a) [blocked by #7]
+```
+
+A finished bed reads like this:
+
+```text
+#9 [completed] PR 172: port the four worktree scripts (closes 168). Green, not merged (nurse)
+#10 [completed]    ├─ 172: gate passed, worktree-scripts.test 96, install 56, shellcheck clean (worker-b)
 ```
 
 Three rules keep the order and stop two writers from colliding:
@@ -1021,14 +1030,31 @@ Three rules keep the order and stop two writers from colliding:
   don't create two beds' rows at once. The id sets the order, and a row can't move later. A
   worker that adds a row lands it at the bottom of the whole list, away from its bed.
 - **Use a fixed set of steps, and prefix each subject.** Start the subject with three
-  spaces, then `├─` and one more space. Use `└─` for the last step. The steps are: `Cut the branch and write the fix`,
-  `Run the quality gate`, `Open the PR and watch CI`, `Make the PR mergeable`. A worker with an
-  extra step shows it in the `activeForm` of the current row. It doesn't add a row.
+  spaces, then `├─` and one more space. Use `└─` for the last step. The steps are: cut the
+  branch and write the fix, run the quality gate, open the PR and watch CI, make the PR
+  mergeable. A worker with an extra step shows it in the `activeForm` of the current row. It
+  doesn't add a row.
+- **Name the bed in every step subject.** After the prefix, write the bed's label, a colon, and
+  the step: `├─ 172: run the quality gate`. The label is the branch's short outcome until
+  the PR exists. After that, it's the PR index. Two beds' rows never read alike.
+- **A finished step names its result.** When a step ends, rewrite its `subject` with the
+  result in plain words: `├─ 172: gate passed, worktree-scripts.test 96, install 56, shellcheck
+  clean`. A bed's row does the same once its PR is open or merged. It reads
+  `PR <index>: <outcome> (closes <issues>). <state>`, such as `PR 172: port the four worktree
+  scripts (closes 168). Green, not merged`.
 - **Each row has one writer.** The nurse writes the bed's row only. Set `owner` on each step to
   the worker's name, and `addBlockedBy` to the step before it. The worker writes its own step
-  rows only: `status` and `activeForm`. It never edits a subject, an owner, or the bed's row.
+  rows only: `status`, `activeForm`, and, once, the `subject` when it finishes that step. It
+  never edits an owner or the bed's row.
   Each row is its own file under `~/.claude/tasks/<session>/`, so two writers on two rows can't
   overwrite each other. Run `TaskGet` before each `TaskUpdate`, as the tool asks.
+
+The two text fields have different jobs:
+
+| Field | While the row is `in_progress` | When the row is `completed` |
+|---|---|---|
+| `activeForm` | The live heartbeat | Not shown |
+| `subject` | The bed's label and the step name | The work the worker did, with the result |
 
 Set `metadata: {parent: "<bed row id>"}` on each step. `TaskList` doesn't show it, but a script
 can read it. A finished step leaves its dependants' `blockedBy` list on its own.
@@ -1050,6 +1076,7 @@ in the round's report. Fix a fault yourself only when the fix is on the bed's ro
 | A bed row is `completed`, but its PR isn't open | Set it back to `in_progress` |
 | A step has `owner` unset, or an owner that isn't the bed's worker | Set `owner` to the worker's name |
 | A row sits at the bottom of the list with a prefix but no bed | A worker created it. Set it to `deleted`, and tell the worker to use the current step's `activeForm` instead |
+| A step or bed row is `completed`, but its subject still holds only the generic step name | Rewrite the subject with the work done and its result. For a step row, ask the worker first. If the worker has exited, write it yourself from its result |
 | Two rows for one bed's step | Keep the lower id. Delete the other with `status: "deleted"` |
 
 A round with no fault reports `Chart: clean`.
