@@ -62,7 +62,7 @@ setup_basic
 
 # --- clean output ---------------------------------------------------------------------------------------------
 ESC=$'\033'
-ft_fixture "$K" "$ESC[31mred$ESC[0m STYLE() ⁨x⁩"$'\nplain\n'
+ft_fixture "$K" "${ESC}[31mred${ESC}[0m STYLE() ⁨x⁩"$'\nplain\n'
 ft_run "clean" "$S" 901
 ft_clean_output "clean"
 ft_eq "colour code gone" "$(sed -n 1p <<<"$FT_OUT")" "red  x"
