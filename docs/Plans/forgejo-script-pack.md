@@ -48,7 +48,7 @@ with `forgejo-`. `{o}/{r}` comes from `git remote get-url origin`, or from `--re
 | `forgejo-comment.sh` | `list <n>`, `edit <comment-id> --body-file`, `delete <comment-id>` | The `list` rows, or `ok` |
 | `forgejo-label.sh` | `list`, `create <name> <color> --desc`, `rename <id> <name>` | The `list` rows, or `ok` |
 | `forgejo-milestone.sh` | `list --state`, `view <id\|title>`, `create <title> --due --desc` | The `list` and `view` rows, or `ok` |
-| `forgejo-time.sh` | `add <n> <duration>`, for example `1h25m` | `ok` and the new total |
+| `forgejo-time.sh` | `add <n> <duration>`, for example `1h25m`, then `list [<n>] [--mine]` and `total [<n>] [--mine]` | `ok` and the new total, or the `list` and `total` rows. `list` adds a fifth column, `issue`, so a list for the whole repo says which issue each entry belongs to |
 
 `comment` verbs in `forgejo-pr.sh` and `forgejo-issue.sh` print the comment id. A claim release needs it.
 
@@ -216,6 +216,8 @@ Tested live on 2026-10-04, on scratch issues. These facts shape every write scri
 | `POST /repos/{o}/{r}/labels` accepts a second label with the same name | `forgejo-label.sh create` reads the list first. It exits 1 when the name exists |
 | The real prose linter fails the label name `⏳in-progress` on its readability checks. `bug` and `scratch-safe-to-ignore` pass | `forgejo-label.sh create` and `rename` refuse the claim label name. A person makes that label by hand, or a later change exempts label names from the readability checks |
 | `POST /repos/{o}/{r}/milestones` accepts a second milestone with the same title. `due_on` needs a full time stamp, so the script sends `T00:00:00Z` | `forgejo-milestone.sh create` reads the list first. It exits 1 when the title exists |
+| The time endpoints need a login, even on a public repo. A read by `curl` with no `~/.netrc` fails | `forgejo-time.sh` works through `tea` here. Only the stub test covers the `curl` path |
+| `tea times list --mine` listed entries of other repos. The repo call `GET /repos/{o}/{r}/times` covers one repo, and it ignores `page` | `forgejo-time.sh --mine` filters the entries of the repo by the logged-in login. The paging loop stops when a page repeats |
 
 ## Decisions
 
