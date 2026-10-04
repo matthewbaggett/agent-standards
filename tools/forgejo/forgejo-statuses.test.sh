@@ -97,6 +97,27 @@ ft_has "kept the newer lint row" "$FT_OUT" "$(printf 'lint\tsuccess')"
 ft_lacks "dropped the older lint row" "$FT_OUT" "failure"
 ft_has "build row" "$FT_OUT" "$(printf 'build\tpending')"
 
+# --- --description ----------------------------------------------------------------
+ft_fixture "$K1" '[
+ {"id":3,"status":"success","target_url":"","context":"lint","description":"Successful in 41s"},
+ {"id":2,"status":"failure","target_url":"","context":"multi","description":"line one\nline\ttwo\r\nline three"},
+ {"id":1,"status":"pending","target_url":"","context":"none"}
+]'
+ft_fixture "$K2" '[]'
+ft_run "description flag" "$S" abc123 --description
+ft_eq "exit" "$FT_RC" 0
+ft_eq "one line for each row" "$(wc -l <<<"$FT_OUT" | tr -d ' ')" 3
+ft_has "description is the last column" "$FT_OUT" "$(printf 'lint\tsuccess\t\tSuccessful in 41s')"
+ft_has "tab and newline flattened" "$FT_OUT" "$(printf 'multi\tfailure\t\tline one line two  line three')"
+ft_has "missing description is an empty column" "$FT_OUT" "$(printf 'none\tpending\t\t')"
+ft_eq "each row has four fields" "$(awk -F'\t' '{print NF}' <<<"$FT_OUT" | sort -u | tr '\n' ' ')" "4 "
+ft_run "flag off" "$S" abc123
+ft_eq "flag off keeps three fields" "$(awk -F'\t' '{print NF}' <<<"$FT_OUT" | sort -u | tr '\n' ' ')" "3 "
+ft_lacks "flag off prints no description" "$FT_OUT" "Successful"
+ft_run "flag with latest" "$S" abc123 --latest --description
+ft_eq "latest and description exit" "$FT_RC" 0
+ft_eq "latest and description rows" "$(wc -l <<<"$FT_OUT" | tr -d ' ')" 3
+
 # --- paging ------------------------------------------------------------------------
 ft_fixture "$K1" "$(jq -n '[range(0;50) | {id:(1000-.), status:"success", target_url:"/o/r/actions/runs/1/jobs/\(.)", context:"job-\(.)"}]')"
 ft_fixture "$K2" "$(jq -n '[range(50;53) | {id:(1000-.), status:"success", target_url:"", context:"job-\(.)"}]')"

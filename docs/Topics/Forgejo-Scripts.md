@@ -58,16 +58,17 @@ Don't name a script that isn't in this table.
 **Call:**
 
 ```bash
-forgejo-statuses.sh <sha> [--latest] [--repo owner/name]
+forgejo-statuses.sh <sha> [--latest] [--description] [--repo owner/name]
 ```
 
-**Output:** Three columns, tab-separated.
+**Output:** Three columns, tab-separated. With `--description`, four.
 
 | Column | Value |
 |---|---|
 | 1 `context` | The check name, such as `CI / Prose lint baseline (push)` |
 | 2 `state` | `success`, `pending`, `failure`, `error`, or `warning` |
 | 3 `target-url` | A full web address. Forgejo gives a path. The script adds the host. Empty when the check has none |
+| 4 `description` | Only with `--description`. The text of the status, such as `Successful in 41s`. The script turns each tab and newline into a space. Empty when the check has none |
 
 The API lists every status ever posted for the commit, newest first. A re-run adds a row. With
 `--latest`, the script keeps the newest row for each context and sorts by context. The script
