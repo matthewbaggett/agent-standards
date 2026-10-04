@@ -19,7 +19,7 @@ whenever a session wants a quick "what's running" without a full ward round.
 | `TaskList` (the obs chart) | Every bed's `owner`, `status`, `activeForm` (last heartbeat), `metadata` (pr/closes/branch) | Don't trust a stale `activeForm` as current truth for CI state. Cross-check it. |
 | `tea pulls list --state open --limit 100 --fields index,title,mergeable,head,ci,labels` | Real-time mergeable/CI/label state per PR a bed owns | Don't re-run `git merge-tree` here. That's a verification step, not a status read. |
 | `git worktree list` | Which beds are actually checked out on this machine right now | Don't assume a task-list row implies a live worktree. A crashed worker can leave one without the other. |
-| `tea issues list --state open --fields index,title,labels,milestone` | What's rejected (`blocked`, `needs-scoping`) and what's `⏳in-progress` elsewhere | Don't re-verify any issue's premise. That's Phase 2's job, not this skill's. |
+| `tea issues list --state open --fields index,title,labels,milestone` | What's rejected (`blocked`, `needs-scoping`) and what's `⏳in-progress` elsewhere | Don't re-verify any issue's premise. That's Phase 2's job, not this skill's. Skip bot-owned tracking issues (`/issue-triage`, *Ignore bot-owned tracking issues*). |
 
 ## Output: Two tables, nothing more
 
