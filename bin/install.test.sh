@@ -69,6 +69,7 @@ jq -e '[.hooks.SessionStart[].hooks[].command] | any(test("check-wiring"))' "$P/
 [ -x "$P/bin/forgejo-statuses.sh" ] && [ -f "$P/.claude/agent-standards/tools/forgejo/forgejo-lib.sh" ]; expect "the pack script can run and its lib is there" $?
 [ "$(readlink "$P/bin/forgejo-issue.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-issue.sh" ]; expect "install links bin/forgejo-issue.sh into the submodule" $?
 [ "$(readlink "$P/bin/forgejo-pr.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-pr.sh" ]; expect "install links bin/forgejo-pr.sh into the submodule" $?
+[ "$(readlink "$P/bin/forgejo-comment.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-comment.sh" ]; expect "install links bin/forgejo-comment.sh into the submodule" $?
 [ "$(readlink "$P/bin/forgejo-label.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-label.sh" ]; expect "install links bin/forgejo-label.sh into the submodule" $?
 [ ! -e "$P/bin/forgejo-lib.sh" ]; expect "the lib gets no link" $?
 

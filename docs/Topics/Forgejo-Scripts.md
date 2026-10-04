@@ -32,6 +32,7 @@ the work.
 | Read the state of each CI check on one commit | `forgejo-statuses.sh` |
 | Create, retitle, label, close, or comment on an issue. Give an issue a milestone | `forgejo-issue.sh` |
 | Create, edit, mark ready, mark draft, close, merge, or comment on a pull request | `forgejo-pr.sh` |
+| List the comments of an issue with their ids. Edit or delete a comment by id. Release a claim comment | `forgejo-comment.sh` |
 | List the labels of the repo with their ids and colours. Make a label. Rename a label | `forgejo-label.sh` |
 
 The design note lists the scripts that come next, such as `forgejo-pr-status.sh` and
@@ -183,6 +184,40 @@ the same name. So `create` reads the list first and exits 1 when the name exists
 
 **Use it when:** You look up a label id or colour, make a label that a repo lacks, such as
 `⏳in-progress`, or rename one.
+
+### `forgejo-comment.sh`
+
+**Answers:** Which comments an issue has, and how to fix or remove one by its id. The verb is the
+first argument. It works for a pull request too, because Forgejo stores a pull request as an
+issue.
+
+**Call:**
+
+```bash
+forgejo-comment.sh list <n> [--repo owner/name]
+forgejo-comment.sh edit <comment-id> --body-file <file> [--repo owner/name]
+forgejo-comment.sh delete <comment-id> [--repo owner/name]
+```
+
+**Output:** Tab-separated, no header.
+
+| Verb | Output |
+|---|---|
+| `list` | One row for each comment, oldest first. Columns: `comment-id`, `user`, `created`, `body`. The body fits on one line. Each newline becomes the two characters `\n`. Each tab becomes a space |
+| `edit`, `delete` | `ok` |
+
+**Tools:** `tea`, then `curl`, for every verb. Only the raw API covers it. `fj` prints no comment
+id, and `fj issue edit <n> comment` takes the position of the comment, not its id. So this
+script never uses `fj`, and `FORGEJO_TOOL=fj` exits 69. A write makes one attempt. It never falls
+back to another tool. `curl` writes need a `~/.netrc` login.
+
+The list comes from one request. The server ignores `limit` and `page` for this call. It
+returns every comment at once.
+
+`edit` lints its text before any tool runs. A finding exits 65 and sends nothing. A linter that
+can't run exits 69. `list` and `delete` send no text.
+
+**Use it when:** You need a comment id, you fix a comment, or you release a claim comment.
 
 ## Text you send
 
