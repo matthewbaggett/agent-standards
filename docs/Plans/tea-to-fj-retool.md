@@ -122,7 +122,7 @@ Findings from `fj --help` on 2026-10-04, before any login:
 - `fj issue edit <n> comment` and `fj pr edit <n> comment` exist. Slice 2 can test them for comment edit.
 - `tools/forgejo/watch-pr.sh` calls `tea api` for the pull request, its commit statuses, and the branch protection rule. Those are slice 2 calls. `fj pr status --wait` doesn't give the required-check logic or the exit codes the script gives. Slice 2 owns that script.
 - Live run on 2026-10-04: `fj pr status 181 --wait` works after `fj auth login`. It prints one line for the state, `Open — Can be merged`, then one line for each check: `- Success — CI / ShellCheck (pull_request)`. Its exit code was 0 on a green PR. Nobody has checked the code for a red PR. It prints no head sha.
-- Piped output has no style codes in it, but it has two faults. Each value sits inside the Unicode isolate marks U+2068 and U+2069. The text `STYLE()` appears in front of each state word. `--style minimal` and `NO_COLOR` don't remove either one. Strip both with `perl -CS -pe 's/[\x{2068}\x{2069}]//g; s/STYLE\(\)//g'`. `fj repo labels view` prints ANSI colour codes even in a pipe. Strip them with `s/\e\[[0-9;]*m//g`.
+- Piped output has no style codes in it, but it has two faults. Each value sits inside the Unicode isolate marks U+2068 and U+2069. The text `STYLE()` appears in front of each state word. `--style minimal` and `NO_COLOR` don't remove either one. Strip both with `perl -CS -pe 's/[\x{2068}\x{2069}]//g; s/STYLE\(\)//g'`. `fj repo labels view` prints terminal colour codes even in a pipe. Strip them with `s/\e\[[0-9;]*m//g`.
 - `fj issue view <n> comments` prints each comment body in full. It prints no comment id. `tea comments delete <id>` stays for a claim release, until slice 2 moves it.
 - `fj pr search` and `fj issue search` print a count line, then `#<n>: <title> (by <user>)`. They print no labels. A reader that needs labels runs `fj issue view <n>`.
 
@@ -132,7 +132,7 @@ if they stay.
 | File | Change |
 |---|---|
 | `hooks/vcs-guard.sh`, `hooks/vcs-guard.test.sh` | The guard lints the text inside a `tea` command. It must lint the text inside an `fj` command too. Do this first. Without it, `fj` text skips the prose lint |
-| `tools/forgejo/watch-pr.sh`, `tools/forgejo/watch-pr.test.sh` | Moved to slice 2. The script calls `tea api`, not a slice 1 command. See the findings above |
+| `tools/forgejo/watch-pr.sh`, `tools/forgejo/watch-pr.test.sh` | Moved to slice 2. The script calls `tea api`, not a slice 1 command. See the findings before this table |
 | `allowed-tools` lines in the skills | `Bash(tea *)` becomes `Bash(fj *)`. Keep `Bash(tea *)` while `tea` stays a fallback |
 
 ### Slice 2: The gaps that need `curl`
