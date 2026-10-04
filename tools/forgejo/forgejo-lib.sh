@@ -14,7 +14,8 @@
 #     and `STYLE()` text.
 #
 # Exit codes: 0 ok, 1 call failed or not found, 64 usage error, 65 the prose lint found a problem,
-# 69 no usable tool or no working linter.
+# 69 no usable tool or no working linter, 77 the server refused the token (a read that sets
+# FORGEJO_ERR_FILE: forgejo-protection.sh and forgejo-runners.sh).
 #
 # This file sets no shell options. The script that sources it owns `set -euo pipefail`.
 
@@ -25,6 +26,7 @@ FORGEJO_EX_FAIL=1
 FORGEJO_EX_USAGE=64
 FORGEJO_EX_LINT=65
 FORGEJO_EX_NOTOOL=69
+FORGEJO_EX_DENIED=77
 
 # The real folder of this file, with symlinks resolved. A consuming project links a script into its
 # bin/, so the folder comes from the file itself, never from the caller or from PATH.
@@ -196,12 +198,37 @@ forgejo_pick() {
   forgejo_die "$FORGEJO_EX_NOTOOL" "no usable tool for this task. Needs one of:$covered"
 }
 
+# forgejo_keep_error <text>: when FORGEJO_ERR_FILE is set, add the text of a failed call to it,
+# one line each. It does nothing when the variable is unset.
+forgejo_keep_error() {
+  [ -z "${FORGEJO_ERR_FILE:-}" ] || printf '%s\n' "$1" >>"$FORGEJO_ERR_FILE"
+}
+
+# forgejo_check_denied <path>: when FORGEJO_ERR_FILE holds an answer that says the token is
+# missing, too weak, or not an admin, exit 77 with one line on stderr. The line names the
+# server's own words. Any other failure leaves the file alone, so the caller reports exit 1.
+forgejo_check_denied() {
+  local msg=""
+  [ -n "${FORGEJO_ERR_FILE:-}" ] && [ -s "$FORGEJO_ERR_FILE" ] || return 0
+  msg="$(jq -rR 'fromjson? | select(type == "object") | .message // empty
+    | select(test("token (is required|does not have)|must be (an? )?(site )?admin|not (an )?admin|forbidden|permission"; "i"))' \
+    <"$FORGEJO_ERR_FILE" 2>/dev/null | head -n1)"
+  msg="${msg//$'\t'/ }"
+  msg="${msg%.}"
+  [ -n "$msg" ] || return 0
+  forgejo_die "$FORGEJO_EX_DENIED" "the server refused the read of ${1%%\?*}: $msg. This read needs a token with the right scope. Nothing was changed"
+}
+
 # forgejo_api_call <tool> <path> [method] [json-file]: one call on /api/v1/<path>. The method
 # defaults to GET. A json-file is the request body. Prints the body. Fails when the call fails,
 # when the server answers with an error status, or when the body is an error object.
 # `tea api` exits 0 on a 404 and prints the error object, so the body check matters.
 forgejo_api_call() {
-  local tool="$1" path="$2" method="${3:-GET}" data="${4:-}" out
+  local tool="$1" path="$2" method="${3:-GET}" data="${4:-}" out fail=--fail
+  # A read that sets FORGEJO_ERR_FILE keeps each error body in that file, so `forgejo_api` can
+  # tell a refused token from another failure. `curl --fail` drops the body of a 4xx answer.
+  # `--fail-with-body` keeps it. Only a script that asks for the file gets that flag.
+  [ -z "${FORGEJO_ERR_FILE:-}" ] || fail=--fail-with-body
   case "$tool" in
     tea)
       if [ -n "$data" ]; then
@@ -212,15 +239,20 @@ forgejo_api_call() {
       ;;
     curl)
       if [ -n "$data" ]; then
-        out="$(curl --silent --show-error --fail --netrc -X "$method" \
-          -H 'Content-Type: application/json' --data "@$data" "https://$FORGEJO_HOST/api/v1/$path")" || return 1
+        out="$(curl --silent --show-error "$fail" --netrc -X "$method" \
+          -H 'Content-Type: application/json' --data "@$data" "https://$FORGEJO_HOST/api/v1/$path")" \
+          || { forgejo_keep_error "$out"; return 1; }
       else
-        out="$(curl --silent --show-error --fail --netrc -X "$method" "https://$FORGEJO_HOST/api/v1/$path")" || return 1
+        out="$(curl --silent --show-error "$fail" --netrc -X "$method" "https://$FORGEJO_HOST/api/v1/$path")" \
+          || { forgejo_keep_error "$out"; return 1; }
       fi
       ;;
     *) return 1 ;;
   esac
-  forgejo_is_error_body "$out" && return 1
+  if forgejo_is_error_body "$out"; then
+    forgejo_keep_error "$out"
+    return 1
+  fi
   # A route that does not exist answers in plain text, and `tea api` exits 0 for it.
   [ "$out" = "404 page not found" ] && return 1
   printf '%s' "$out"
@@ -274,9 +306,13 @@ forgejo_api() {
       return 0
     fi
     # A forced tool that fails is a failure. An unforced one falls through to the next tool.
-    [ -z "${FORGEJO_TOOL:-}" ] || forgejo_die "$FORGEJO_EX_FAIL" "$t failed on $path"
+    if [ -n "${FORGEJO_TOOL:-}" ]; then
+      forgejo_check_denied "$path"
+      forgejo_die "$FORGEJO_EX_FAIL" "$t failed on $path"
+    fi
   done
   [ "$tried" -eq 1 ] || forgejo_die "$FORGEJO_EX_NOTOOL" "no usable tool for $path. Needs tea or curl"
+  forgejo_check_denied "$path"
   forgejo_die "$FORGEJO_EX_FAIL" "no tool could read $path"
 }
 

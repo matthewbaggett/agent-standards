@@ -38,8 +38,8 @@ with `forgejo-`. `{o}/{r}` comes from `git remote get-url origin`, or from `--re
 | `forgejo-ci-log.sh` | `<job-id>`, `--tail <n>` | The plain log text, as the runner wrote it. Built 2026-10-04 |
 | `forgejo-statuses.sh` | `<sha>`, `--latest` | `context`, `state`, `target-url`. `--latest` keeps the newest row for each context |
 | `forgejo-time-list.sh` | `<n>`, `--mine`, `--total` | `time-id`, `user`, `seconds`, `created`. `--total` prints one line: `seconds`, `h-m-s` |
-| `forgejo-protection.sh` | `[branch]` | `branch`, `required-contexts` (comma list), `required-approvals` |
-| `forgejo-runners.sh` | none (admin token) | `id`, `name`, `status`, `labels` |
+| `forgejo-protection.sh` | `[branch]` | `branch`, `required-contexts` (comma list), `required-approvals`, `push`, `admins`. Exit 77 when the server refuses the token. Built 2026-10-04 (issue 241) |
+| `forgejo-runners.sh` | none (admin token) | `id`, `name`, `status`, `labels`, `uuid`, `version`. Exit 77 when the server refuses the token. Built 2026-10-04 (issue 241) |
 
 ### Writes
 
@@ -190,7 +190,7 @@ stopwatch script. Those rows show what that pull request holds.
 | 5 | `forgejo-pr-status.sh` and `forgejo-pr-list.sh`. Built in issue 219. The move of `watch-pr.sh` onto `forgejo-lib.sh` isn't done | The most used reads. `watch-pr.sh` keeps its exit codes and its test |
 | 6 | `forgejo-issue-list.sh`, `forgejo-issue-view.sh`, and `forgejo-issue-timeline.sh`. Built in issue 219. The comment, label, and milestone lists live in `forgejo-comment.sh`, `forgejo-label.sh`, and `forgejo-milestone.sh` | The rest of the reads that use `--fields` |
 | 6b | `forgejo-stopwatch.sh`. Built in issue 219 | The stopwatch check of `VCS.md` |
-| 7 | `forgejo-protection.sh` and `forgejo-runners.sh`. `forgejo-time.sh list` covers the time entries | Small and rare. Still to build |
+| 7 | `forgejo-protection.sh` and `forgejo-runners.sh`. `forgejo-time.sh list` covers the time entries. Built in issue 241 | Small and rare. Both reads now have a script |
 | 8 | Skills and docs move to the scripts, one PR for each group: the core docs, then the skills with the most lines (`issue-triage`, `resolve-pr-conflicts`), then the rest | Each PR links the page |
 | 9 | `bin/ward-table.sh` calls `forgejo-pr-status.sh` and `forgejo-statuses.sh` | The last `tea api` caller |
 | 10 | The guard refuses a direct `fj` or `tea` tracker write | Only after PRs 183 and 185 merge, as the user decided |
@@ -244,6 +244,18 @@ Tested live on 2026-10-04 on `git.grey.ooo`, with reads only. These facts shape 
 | `GET /user/stopwatches` gives 401 to `curl` with no login, and `[]` through `tea` while no stopwatch runs. No stopwatch ran during the test, so the row shape comes from the API documentation, and only the stub test covers it | `forgejo-stopwatch.sh` needs a `~/.netrc` line for `curl`. A live run with a running stopwatch is still to do |
 | Reads of a public repo work through `curl` with no login: runs, jobs, logs, pulls, issues, and timeline | The `curl` path works for every read script except the stopwatch |
 | `fj` has no JSON output, no head sha, no global id, and no raw API | No read script uses `fj`. `FORGEJO_TOOL=fj` exits 69 |
+
+### What the last two reads taught
+
+Tested live on 2026-10-04 on `git.grey.ooo`, with reads only (issue 241).
+
+| Finding | Rule for the scripts |
+|---|---|
+| `GET .../branch_protections` gave one rule, `main`. It requires the contexts `CI / * (pull_request)` and `Lint tracker prose / * (pull_request_target)`, 0 approvals, no direct push, and no force on admins. A context is a pattern and holds spaces. `GET .../branch_protections/nope` gives the error object `The target couldn't be found.`, and `tea api` exits 0 | `forgejo-protection.sh` reads the list, joins the contexts with commas, and filters by branch on its own side. A rule name is a pattern, so a branch matches when the rule equals it or the pattern covers it |
+| The branch protection list gives 401 `token is required` to `curl` with no login, even on a public repo. `tea` with a normal login reads it | A `curl` read needs a `~/.netrc` line, as the stopwatch does. The script exits 77 on the 401 |
+| `GET /admin/actions/runners` gave 5 runners with an admin login. A row has `id`, `uuid`, `name`, `status` (`active`, `idle`), `version`, `labels` (a list of strings), `owner_id`, `repo_id`, `description`, and `ephemeral`. The ids come back out of order. `limit` and `page` work | `forgejo-runners.sh` reads every page and sorts by id. It prints `uuid` and `version` after the four columns of the design, because `ROUND.md` matches a job log to a runner by `uuid` |
+| The repo, org, and user forms of the runners call (`repos/{o}/{r}/actions/runners`, `orgs/{o}/actions/runners`, `user/actions/runners`) all answered `[]` while the admin form listed 5 | The script uses only the admin form. A skill that reads `[]` from another form would read "no runner" wrongly |
+| A second login on this machine (`forgejo-mcp`) has no `read:admin` scope. `GET /admin/actions/runners` gave 403 `token does not have at least one of required scope(s): [read:admin]`, and `tea api` exited 0 with that body. The same login read the branch protection list. The script itself ran refused only through `curl` with no login (401). The vcs-guard hook blocks a `PATH` override on a script run, so the script never ran with the second login. The stub test covers the `tea` 403 path | A script can set `FORGEJO_ERR_FILE`. Then `forgejo_api` keeps each error body in that file. If a body says the token is missing, too weak, or not an admin, the call exits 77 with one stderr line that holds the words of the server. Any other failure still exits 1. `curl` sends `--fail-with-body` only when the file exists as a variable, so no other script changes |
 
 ## Decisions
 

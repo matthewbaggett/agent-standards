@@ -16,7 +16,10 @@
 #   tea   `login list -o simple` prints the host unless STUB_TEA_LOGIN=none. `api <path>` prints
 #         the fixture for the path. STUB_TEA_FAIL=1 makes `api` fail. STUB_TEA_404=1, `text`, or
 #         `short` makes it answer a 404 body with exit 0, in three shapes.
+#         STUB_TEA_403=1 makes it answer a refused-token body with exit 0. `other` gives a 403
+#         about something else.
 #   curl  prints the same fixture for the same path under /api/v1/. STUB_CURL_FAIL=1 fails.
+#         STUB_CURL_HTTP=401 or 403 fails with exit 22 as a refused token does.
 #
 # A fixture key is the API path with every run of non-alphanumeric characters turned into `_`.
 # A path with no fixture fails the call. Every stub call goes to $FT_WORK/calls.log.
@@ -144,6 +147,16 @@ if [ "$1" = api ]; then
     printf '{"message":"resource does not exist","url":"https://git.grey.ooo/api/swagger"}\n'
     exit 0
   fi
+  # STUB_TEA_403=1: a token with too little scope. Forgejo answers 403 with this message, and
+  # `tea api` exits 0 and prints the body. STUB_TEA_403=other gives a 403 about something else.
+  if [ "${STUB_TEA_403:-}" = 1 ]; then
+    printf '{"message":"token does not have at least one of required scope(s): [read:admin]","url":"https://git.grey.ooo/api/swagger"}\n'
+    exit 0
+  fi
+  if [ "${STUB_TEA_403:-}" = other ]; then
+    printf '{"message":"the database is on fire","url":"https://git.grey.ooo/api/swagger","errors":[]}\n'
+    exit 0
+  fi
   if [ "${STUB_TEA_404:-}" = 1 ]; then
     printf '{"message":"The target couldn'"'"'t be found.","url":"https://git.grey.ooo/api/swagger","errors":[]}\n'
     exit 0
@@ -164,6 +177,18 @@ ft_make_curl() {
 #!/usr/bin/env bash
 echo "curl $*" >>"$FT_WORK/calls.log"
 [ "${STUB_CURL_FAIL:-}" = 1 ] && exit 22
+# STUB_CURL_HTTP=401: no login, so the server says a token is required. STUB_CURL_HTTP=403: a
+# token with too little scope. Both exit 22 as `curl --fail` does, and print the body only when
+# the call asks for `--fail-with-body`.
+if [ -n "${STUB_CURL_HTTP:-}" ]; then
+  case "$*" in *--fail-with-body*)
+    case "$STUB_CURL_HTTP" in
+      401) printf '{"message":"token is required","url":"https://git.grey.ooo/api/swagger"}\n' ;;
+      403) printf '{"message":"token does not have at least one of required scope(s): [read:admin]","url":"https://git.grey.ooo/api/swagger"}\n' ;;
+    esac ;;
+  esac
+  exit 22
+fi
 method=GET data="" url=""
 while [ $# -gt 0 ]; do
   case "$1" in
