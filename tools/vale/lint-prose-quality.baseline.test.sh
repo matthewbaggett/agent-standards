@@ -284,5 +284,50 @@ git merge --abort
 # the branch, so nothing blocks, and only the file of the branch is checked.
 check "merge: no merge, the fork point is the base" 0 "1 file(s) checked" php "$lint" --base main --staged
 
+# A conflict that the merge resolves. Both sides change the same line. The resolution writes a
+# new line that neither parent has. A fault in it blocks. A clean resolution passes.
+mkdir "$work/conflict"
+cd "$work/conflict"
+git init -q -b main
+printf 'StylesPath = %s/styles\n\n[*.md]\nBasedOnStyles = ASD-STE100\n' "$here" >.vale.ini
+printf '# Notes\n\nThe shared line says one thing.\n' >doc.md
+commit fixture
+git switch -q -c feature
+printf '# Notes\n\nThe branch says its own thing.\n' >doc.md
+commit "branch edit"
+git switch -q main
+printf '# Notes\n\nMain says its own thing.\n' >doc.md
+commit "main edit"
+git switch -q feature
+git -c user.name=test -c user.email=test@example.com merge -q --no-commit --no-ff main >/dev/null 2>&1 || true
+printf '# Notes\n\nThe resolution joins both; it has a semicolon.\n' >doc.md
+git add doc.md
+check "conflict: a fault in the resolution blocks" 1 "doc.md:3:" php "$lint" --base main --staged
+printf '# Notes\n\nThe resolution joins both sides.\n' >doc.md
+git add doc.md
+check "conflict: a clean resolution passes" 0 "no ASD-STE100 word or semicolon violations" php "$lint" --base main --staged
+git merge --abort
+
+# A .mjs and a .cjs file (#146). Vale 3.21.0 has no comment lexer for them, and a [formats]
+# mapping to js makes Vale report nothing. So the script reads a temporary .js copy. Code lines
+# give no finding. A comment fault still blocks, with the right line number.
+mkdir "$work/esm"
+cd "$work/esm"
+git init -q -b main
+printf 'StylesPath = %s/styles\n\n[*.{js,mjs,cjs}]\nBasedOnStyles = ASD-STE100\n' "$here" >.vale.ini
+printf 'import fs from "fs";\nconst a = fs.read("x;y");\n' >tool.mjs
+cp tool.mjs tool.cjs
+commit fixture
+git switch -q -c esm-change
+printf '// A clean comment.\nimport fs from "fs";\nconst a = fs.read("x;y");\nexport const b = 1;\n' >tool.mjs
+cp tool.mjs tool.cjs
+commit "add a clean comment"
+check "esm: code lines give no finding" 0 "2 file(s) checked" php "$lint" --base main --code
+printf '// A new comment has a fault; it blocks.\nimport fs from "fs";\nconst a = fs.read("x;y");\nexport const b = 1;\n' >tool.mjs
+check "esm: a comment fault blocks, on its own line" 1 "tool.mjs:1:" php "$lint" --base main --code
+git add tool.mjs
+check "esm: the staged blob is read too" 1 "tool.mjs:1:" php "$lint" --base main --staged --code
+check "esm: --file reads a .cjs file by its comments" 0 "no ASD-STE100 word or semicolon violations" php "$lint" --file tool.cjs
+
 printf '%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]

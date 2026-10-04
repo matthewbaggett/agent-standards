@@ -525,6 +525,52 @@ function dropMaskedFindings(string $root, array $byFile): array
 }
 
 /**
+ * Vale 3.21.0 has no comment lexer for `.mjs` and `.cjs`. It reads the whole file as prose, so
+ * every `;` that ends a code line trips ASD-STE100.NoSemicolons (#146). A `[formats]` mapping
+ * of `mjs = js` doesn't fix this. With that mapping Vale reports nothing at all for the file,
+ * comments included. So runVale() hands Vale a temporary copy that has the `.js` extension and
+ * maps each finding back to the real path. The copy has the same text, so every line number
+ * stays right.
+ *
+ * @return array<string, string> The extensions that need a copy, each with the extension of the copy.
+ */
+function valeExtensionAliases(): array
+{
+    return ['mjs' => 'js', 'cjs' => 'js'];
+}
+
+/**
+ * Splits $files into two groups. Vale reads the first group in place. It reads the second
+ * group through a temporary copy. Writes each copy into $dir.
+ *
+ * @param list<string> $files
+ *
+ * @return array{0: list<string>, 1: array<string, string>} The paths for Vale, and a map
+ *                                                          from each copy's path to the real path.
+ */
+function valeAliasCopies(string $root, string $dir, array $files): array
+{
+    $aliases = valeExtensionAliases();
+    $paths = [];
+    $copies = [];
+    foreach ($files as $i => $file) {
+        $ext = pathinfo($file, PATHINFO_EXTENSION);
+        $text = isset($aliases[$ext]) ? @file_get_contents(str_starts_with($file, '/') ? $file : $root . '/' . $file) : false;
+        if (false === $text) {
+            $paths[] = $file;
+
+            continue;
+        }
+        $copy = $dir . '/' . $i . '-' . pathinfo($file, PATHINFO_FILENAME) . '.' . $aliases[$ext];
+        file_put_contents($copy, $text);
+        $paths[] = $copy;
+        $copies[$copy] = $file;
+    }
+
+    return [$paths, $copies];
+}
+
+/**
  * Runs Vale over $files (relative to $root, which is also where .vale.ini lives) and returns its
  * findings, keyed by the same relative path, less the ones dropMaskedFindings() drops. Vale's own
  * exit code is non-zero whenever it finds
@@ -542,8 +588,12 @@ function runVale(string $root, array $files): array
         return [];
     }
 
+    $dir = sys_get_temp_dir() . '/lint-prose-quality-' . bin2hex(random_bytes(6));
+    mkdir($dir, 0700);
+    [$paths, $copies] = valeAliasCopies($root, $dir, $files);
+
     $process = proc_open(
-        array_merge(['vale', '--config', '.vale.ini', '--output=JSON'], $files),
+        array_merge(['vale', '--config', '.vale.ini', '--output=JSON'], $paths),
         [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
         $pipes,
         $root,
@@ -560,12 +610,21 @@ function runVale(string $root, array $files): array
     fclose($pipes[2]);
     proc_close($process);
 
+    array_map('unlink', $copies ? array_keys($copies) : []);
+    @rmdir($dir);
+
     $decoded = json_decode($stdout, true);
     if (!\is_array($decoded)) {
         fwrite(STDERR, "lint-prose-quality: vale did not return valid JSON. Is it installed, and is .vale.ini valid?\n");
         fwrite(STDERR, $stderr);
 
         exit(2);
+    }
+    foreach ($copies as $copy => $real) {
+        if (isset($decoded[$copy])) {
+            $decoded[$real] = $decoded[$copy];
+            unset($decoded[$copy]);
+        }
     }
 
     /** @var array<string, list<array{Line: int, Span?: array{0: int, 1: int}, Check: string, Message: string, Match: string}>> $decoded */
