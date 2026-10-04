@@ -46,7 +46,7 @@ it. Carry its drifted-fact list into Phase 8 unchanged.
 ## Phase 3: Check the live build matches `main`
 
 ```bash
-tea api "/repos/{owner}/{repo}/actions/runs?branch=main&limit=1" | jq '.workflow_runs[0] | {head_sha,status,conclusion}'   # a read, no script yet
+forgejo-ci-runs.sh --branch main --limit 1   # column 5 is the head sha, column 3 the status
 git rev-parse origin/main
 ```
 
@@ -69,11 +69,11 @@ A flaky test fails once, then passes on a retry, with no code change between the
 few CI runs on `main` for a test that failed on one run and passed on the next:
 
 ```bash
-tea api "/repos/{owner}/{repo}/actions/runs?branch=main&limit=10" | jq '.workflow_runs[] | {id,conclusion,created_at}'   # a read, no script yet
+forgejo-ci-runs.sh --branch main --limit 10   # run-id, index, status, branch, head-sha, title, url
 ```
 
-Read the failed run's log for the test name (`tea api
-"/repos/{owner}/{repo}/actions/jobs/<job_id>/logs"`), then check whether a later run, on the
+Read the failed run's log for the test name. Take the job id from `forgejo-ci-jobs.sh <run-id>`,
+then run `forgejo-ci-log.sh <job-id> --tail 200`. Then check whether a later run, on the
 same commit, passed. A test that fails and passes with no code change between the two runs is
 flaky.
 

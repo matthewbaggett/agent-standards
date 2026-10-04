@@ -201,17 +201,17 @@ left on device`, a checkout that stops responding in `git fetch`, or a job that 
 test output.
 
 1. Read the first line of the failing job's log. It gives the runner's `uuid` and its version
-   (a read, and no script covers it yet):
+   (`forgejo-ci-log.sh` reads it):
 
    ```bash
-   tea api "/repos/{owner}/{repo}/actions/jobs/<job-id>/logs" | head -1
+   forgejo-ci-log.sh <job-id> | head -1
    # Runner 2cb9…7283 (version:v12.13.2) received task 90944 of job markdownlint, …
    ```
 
 2. Match that `uuid` to a runner name. The runners API gives the name, `uuid`, version, and
    labels. It
    needs an admin token. The repo and org forms return an empty list for instance-wide runners
-   (no script covers it yet):
+   (no script covers it yet: `forgejo-runners.sh` isn't built):
 
    ```bash
    tea api /admin/actions/runners | jq -r '.[] | "\(.name)\t\(.uuid)\t\(.version)\t\(.status)"'
@@ -277,7 +277,7 @@ going.
 
 | When this happens | Do this |
 |---|---|
-| A tool fails: a script or `fj` 504, no network, a lapsed login, a permission you don't have | Write one line in the report. Skip only the step that needs that tool. Walk on to the next bead. Try the step again on the next walk, or on the next round |
+| A tool fails: a script that exits 1 on a 504, no network, a lapsed login, a permission you don't have | Write one line in the report. Skip only the step that needs that tool. Walk on to the next bead. Try the step again on the next walk, or on the next round |
 | A step blocks the beds: disk full, no reap, the container runtime at its limit | Admit nobody new. Walk every other bead. Beads 5 to 12 need no free bed |
 | The harness compacted the context, or a long side task ran | Read this page and the skill file again before the next action. Start again at bead 0 |
 | A finish signal arrives in the middle of side work | Walk the beads first. Then go back to the side work. A free bed comes before the nurse's own tasks |

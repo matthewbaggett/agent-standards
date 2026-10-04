@@ -65,23 +65,23 @@ not diff-caused.
 | The failure is a specific assertion, a type error, or a test the diff's own files exercise | Regression: fix the diff |
 | Every other check on the same commit is green and only one job clusters unrelated failures (for example, eight E2E specs all fail on the same unrelated redirect) | Usually a shared-fixture or environment problem for that run, not eight coincidental regressions. Re-run before you assume eight bugs |
 
-**Read the log before deciding, every time.** `tea api` reaches job logs directly. You don't
-need a browser session for this part. The status list has a script, `forgejo-statuses.sh`. The
-head sha, the run list, and the job log have no script yet, so those reads stay on `tea api`.
-Every line here is a read. This skill writes nothing to the tracker.
+**Read the log before deciding, every time.** `forgejo-ci-log.sh` reads job logs directly. You
+don't need a browser session for this part. Scripts cover each read: `forgejo-pr-status.sh`
+(head sha), `forgejo-statuses.sh` (the status list), `forgejo-ci-runs.sh` (the run list),
+`forgejo-ci-jobs.sh` (the jobs of a run), and `forgejo-ci-log.sh` (the log of a job). Every line
+here is a read. This skill writes nothing to the tracker.
 
 ```bash
-tea api "/repos/{owner}/{repo}/pulls/<index>" | jq '.head.sha'    # no script yet
+forgejo-pr-status.sh <index>            # column 6 is the head sha
 forgejo-statuses.sh <sha> --latest      # context, state, target-url; one row for each check
-# target_url is a web path like /owner/repo/actions/runs/<index_in_repo>/jobs/<n> — get the real numeric job id first:
-tea api "/repos/{owner}/{repo}/actions/runs/<real_run_id>/jobs" | jq '.[] | select(.name=="<job name>") | .id'
-tea api "/repos/{owner}/{repo}/actions/jobs/<job_id>/logs"
+forgejo-ci-runs.sh --branch '#<index>'  # column 1 is the run-id, column 2 the number in the web address
+forgejo-ci-jobs.sh <run-id>             # column 1 is the job-id, column 2 the job name
+forgejo-ci-log.sh <job-id> --tail 80
 ```
 
-`<real_run_id>` is the run's own `id`. It isn't the `index_in_repo` you see in the web address.
-Passing the web-address number returns a 404 error. To find the real id, match `commit_sha` and
-`index_in_repo` in `GET /repos/{owner}/{repo}/actions/runs?limit=200`, if you only have the web
-path.
+`<run-id>` is column 1 of `forgejo-ci-runs.sh`. It isn't the run index (column 2) that you see in
+the web address. If you only have the web path of a status row, find the run with
+`forgejo-ci-runs.sh --sha <sha>` and match the index in column 2.
 
 ## Re-running one job
 
@@ -146,12 +146,13 @@ This skill is what to do once that check finds one.
 | Confirm a conflict, no checkout | `git merge-tree --write-tree --name-only origin/<base> origin/<head>`: exit code 1 means a real conflict |
 | Resolve it | `/resolve-pr-conflicts <index>` |
 | Wait until a PR's checks and merge state settle | `watch-pr.sh <index>` |
-| A PR's live mergeable and CI state, once | `fj pr status <index>` (no script yet) |
-| Every context's latest status, deduped | `forgejo-statuses.sh <sha> --latest`. Don't use `fj pr status` alone, it might drop a row |
-| Find the real run id behind a web-address index | `tea api "/repos/{owner}/{repo}/actions/runs?limit=200"`, match `index_in_repo` (no script yet) |
-| A job's log | `tea api "/repos/{owner}/{repo}/actions/jobs/<job_id>/logs"` (no script yet) |
+| A PR's live mergeable and CI state, once | `forgejo-pr-status.sh <index>` |
+| Every context's latest status, deduped | `forgejo-statuses.sh <sha> --latest` |
+| Find the real run id behind a web-address index | `forgejo-ci-runs.sh --sha <sha>`, match column 2 |
+| The jobs of a run | `forgejo-ci-jobs.sh <run-id>` |
+| A job's log | `forgejo-ci-log.sh <job-id> --tail 80` |
 | Re-run one job | the run's web page, per-job circular-arrow icon. Use Claude-in-Chrome, not the in-app Browser pane |
-| Check whether `mergeable: false` is real or just a draft | `tea api '/repos/{owner}/{repo}/pulls/<index>' \| jq '{draft, mergeable, conflicted_files}'` (no script yet) |
+| Check whether `mergeable: false` is real or just a draft | `forgejo-pr-status.sh <index>`: column 2 is draft, column 3 mergeable, column 4 conflicted files |
 
 See [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) for the scripts. A step that
 writes to a PR (a comment, a retitle, a merge) calls `forgejo-pr.sh`, not `fj` or `tea`.
