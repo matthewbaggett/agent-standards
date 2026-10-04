@@ -110,6 +110,12 @@ CI. `CLAUDE_PROJECT_DIR` stays as the fallback, for a tree with no `check-wiring
 refusal names the directory it checked, and why it chose it. `hooks/vcs-guard.test.sh` has a
 row for each case.
 
+**A linked worktree never reads `CLAUDE_PROJECT_DIR`.** In a worktree, that variable names the
+main checkout. The guard detects a worktree when `git rev-parse --git-dir` differs from
+`--git-common-dir`. It then uses `git rev-parse --show-toplevel` as the project. A worktree
+with no `check-wiring.sh` of its own skips the wiring check. It doesn't fall back to the main
+checkout. `check-wiring.sh` follows the same rule when it runs inside a worktree.
+
 **The cost, stated plainly.** A stale stamp on `main` now stops every worker tree, not only the
 two checkouts a person fixed. That's correct, because the PR would fail CI. It makes the
 third gate check in the previous section essential.

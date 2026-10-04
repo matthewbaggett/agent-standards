@@ -167,6 +167,52 @@ check deny  "$TREE_STALE" 'git push -u origin feature/ok-tree'
 check deny  "$GOOD" "git -C $TREE_STALE commit -m \"Add the hook\""
 check allow "$GOOD" 'git commit -m "Add the hook"'          # no check-wiring.sh here: the project rules
 
+# A linked worktree session: CLAUDE_PROJECT_DIR names the main checkout, but the guard checks
+# the worktree. $WT_MAIN is a committed tree. Each worktree below adds from that commit.
+WT_MAIN="$TMP/wt-main"
+make_tree "$WT_MAIN"
+git -C "$WT_MAIN" add -A
+git -C "$WT_MAIN" -c user.name=t -c user.email=t@example.test commit -q -m "Add the wiring"
+rm "$WT_MAIN/.claude/agent-standards.stamp"                 # the main checkout has a stale stamp
+WT_OK="$TMP/wt-ok" WT_STALE="$TMP/wt-stale"
+git -C "$WT_MAIN" worktree add -q -b feature/wt-ok "$WT_OK"
+git -C "$WT_MAIN" worktree add -q -b feature/wt-stale "$WT_STALE"
+PROJECT=$WT_MAIN
+check deny  "$WT_MAIN" 'git commit -m "Add the hook"'        # the main checkout is stale
+bash "$REPO/bin/install.sh" "$WT_OK" >/dev/null             # the worktree is fixed, main is not
+rm -f "$WT_STALE/.claude/agent-standards.stamp"             # this worktree is stale
+check allow "$WT_OK" 'git commit -m "Add the hook"'         # worktree correct, main stale: allowed
+check allow "$WT_OK" 'git push -u origin feature/wt-ok'
+check deny  "$WT_STALE" 'git commit -m "Add the hook"'      # worktree stale: still denied
+check deny  "$WT_STALE" 'git push -u origin feature/wt-stale'
+bash "$REPO/bin/install.sh" "$WT_MAIN" >/dev/null           # now main is correct, and the stale worktree is not
+check deny  "$WT_STALE" 'git commit -m "Add the hook"'      # a correct main must not hide a stale worktree
+rm "$WT_MAIN/.claude/agent-standards.stamp"                 # main is stale again, for the script rows
+if (cd "$WT_OK" && CLAUDE_PROJECT_DIR=$WT_MAIN bash "$REPO/hooks/check-wiring.sh" --ci >/dev/null 2>&1); then
+    pass=$((pass + 1))
+else
+    fail=$((fail + 1)); echo "FAIL check-wiring.sh --ci in a worktree read CLAUDE_PROJECT_DIR"
+fi
+if (cd "$WT_STALE" && CLAUDE_PROJECT_DIR=$WT_MAIN bash "$REPO/hooks/check-wiring.sh" --ci >/dev/null 2>&1); then
+    fail=$((fail + 1)); echo "FAIL check-wiring.sh --ci in a stale worktree passed"
+else
+    pass=$((pass + 1))
+fi
+
+# A worktree with no check-wiring.sh of its own (an empty submodule) must not fall back to
+# CLAUDE_PROJECT_DIR. That names the main checkout, and here the main checkout is stale.
+WT_MAIN2="$TMP/wt-main2"
+make_tree "$WT_MAIN2"
+git -C "$WT_MAIN2" add CLAUDE.md .gitmodules
+git -C "$WT_MAIN2" -c user.name=t -c user.email=t@example.test commit -q -m "Add the import"
+rm "$WT_MAIN2/.claude/agent-standards.stamp"
+WT_EMPTY="$TMP/wt-empty"
+git -C "$WT_MAIN2" worktree add -q -b feature/wt-empty "$WT_EMPTY"
+PROJECT=$WT_MAIN2
+check deny  "$WT_MAIN2" 'git commit -m "Add the hook"'
+check allow "$WT_EMPTY" 'git commit -m "Add the hook"'
+PROJECT=$WIRED
+
 # The refusal names the directory it checked.
 reason() {  # cwd, command
     jq -cn --arg c "$2" --arg d "$1" '{tool_name:"Bash",tool_input:{command:$c},cwd:$d}' \

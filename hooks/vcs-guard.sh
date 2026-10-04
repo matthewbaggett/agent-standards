@@ -53,7 +53,18 @@ CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null) |
 [ -n "$CMD" ] || exit 0
 CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null)
 [ -n "$CWD" ] && [ -d "$CWD" ] || CWD=$PWD
-PROJECT=${CLAUDE_PROJECT_DIR:-$CWD}
+
+# A linked worktree has a git dir that differs from the common git dir. In a worktree session,
+# CLAUDE_PROJECT_DIR names the main checkout. That is the wrong tree to check. Use the
+# worktree's own top level, and never CLAUDE_PROJECT_DIR.
+worktree_top() {  # $1 = dir. Prints the top level when $1 is in a linked worktree.
+    local gd cd
+    gd=$(cd "$1" 2>/dev/null && cd "$(git rev-parse --git-dir 2>/dev/null)" 2>/dev/null && pwd -P) || return 1
+    cd=$(cd "$1" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd -P) || return 1
+    [ -n "$gd" ] && [ "$gd" != "$cd" ] || return 1
+    git -C "$1" rev-parse --show-toplevel 2>/dev/null
+}
+PROJECT=$(worktree_top "$CWD") || PROJECT=${CLAUDE_PROJECT_DIR:-$CWD}
 
 deny() {
     jq -cn --arg r "$1" '{hookSpecificOutput: {hookEventName: "PreToolUse",
@@ -151,8 +162,9 @@ $found"
 # worktree runs with its own cwd, but $CLAUDE_PROJECT_DIR can still name the session's project
 # (observed: the nurse's worktree, then the main checkout). Reading that one checked the wrong
 # tree, so an install run in the worker's own tree fixed nothing. $CLAUDE_PROJECT_DIR is the
-# fallback, for a tree with no check-wiring.sh of its own. The refusal names the directory it
-# checked.
+# fallback, for a tree with no check-wiring.sh of its own. A linked worktree never takes that
+# fallback, because there $CLAUDE_PROJECT_DIR names the main checkout. The refusal names the
+# directory it checked.
 DIR=$(perl -ne 'print "$1\n" if /git\s+-C\s+["\x27]?([^"\x27\s]+)/' <<<"$CMD" | head -1)
 case $DIR in "") DIR=$CWD ;; /*) ;; *) DIR="$CWD/$DIR" ;; esac
 
@@ -160,12 +172,13 @@ if [ "${AGENT_STANDARDS_WIRING_GUARD:-on}" != off ] && has "${GIT}(commit|push)(
     wiring_of() { if [ -f "$1/.claude/agent-standards/hooks/check-wiring.sh" ]; then printf "%s" "$1/.claude/agent-standards/hooks/check-wiring.sh"; elif [ ! -e "$1/.claude/agent-standards" ] && [ -f "$1/bin/install.sh" ] && [ -f "$1/hooks/check-wiring.sh" ]; then printf "%s" "$1/hooks/check-wiring.sh"; fi; }
     TREE=$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null || true)
     WHICH="the checkout this command runs in"
-    if [ -z "$TREE" ] || [ -z "$(wiring_of "$TREE")" ]; then
+    # A linked worktree never falls back to the project directory. That names the main checkout.
+    if { [ -z "$TREE" ] || [ -z "$(wiring_of "$TREE")" ]; } && ! worktree_top "${TREE:-$DIR}" >/dev/null; then
         TREE=$PROJECT
         WHICH="the project directory (CLAUDE_PROJECT_DIR), because the checkout this command runs in has no check-wiring.sh"
     fi
     WIRING=$(wiring_of "$TREE")
-    if [ -n "$WIRING" ] && [ -f "$WIRING" ] && ! out=$(CLAUDE_PROJECT_DIR="$TREE" bash "$WIRING" --ci 2>&1); then
+    if [ -n "$WIRING" ] && [ -f "$WIRING" ] && ! out=$(cd "$TREE" && CLAUDE_PROJECT_DIR="$TREE" bash "$WIRING" --ci 2>&1); then
         deny "$out
 Checked: $TREE ($WHICH).
 Fix the wiring in that directory first: run $TREE/.claude/agent-standards/bin/install.sh, read what it changed, and commit .claude/ with any submodule bump. If the message names a missing import or quality gate, fix the root CLAUDE.md instead. A hook refusal is a stop, so quote this message and that directory in your report. README.md § Session-start wiring check."
