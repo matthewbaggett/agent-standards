@@ -96,7 +96,7 @@ literal everywhere in this file.
 | **Bed-blocker** | A discharged patient's stack still up and idle, holding a bed nobody is using |
 | **CI-wait** | A bed whose worker has pushed and is only polling a check: no edits, no compute. It counts free for the next admission. See *Bed lifecycle*. |
 | **Ward round** | One iteration of Phase 5 |
-| **Not fit for admission** | `blocked`, still `needs-scoping`, or claimed by another session |
+| **Not fit for admission** | `blocked`, still `needs-scoping`, or claimed by another session. A bot-owned tracking issue isn't a patient at all. See `/issue-triage`, *Ignore bot-owned tracking issues* |
 
 ---
 
@@ -1261,7 +1261,9 @@ arithmetic, not the answer). Then:
 4. **The ward.** What's running, what's reapable, which sessions have declared themselves ready
    to archive, and whether a leaked-network ceiling is in play.
 5. **Not fit for admission.** `blocked`, `needs-scoping`, or claimed elsewhere, with the counts.
-   Say whether a consult chip waits for these, and how many questions it carries.
+   Say whether a consult chip waits for these, and how many questions it carries. Don't list
+   a bot-owned tracking issue here or in the waiting room (`/issue-triage`, *Ignore bot-owned
+   tracking issues*).
 6. **Next round.** What has to change before another round would admit anybody new.
 7. **The beads.** One line for each of [`ROUND.md`](ROUND.md) beads 5 to 11: acted, waiting (on
    what), or nothing. Name each runner fault, each held re-run, each PR handed on or admitted,
