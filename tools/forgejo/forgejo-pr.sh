@@ -1,0 +1,263 @@
+#!/usr/bin/env bash
+# Write to one pull request: create, edit, ready, draft, close, merge, or comment.
+#
+# Answers: how do I change a pull request without naming a tool? See docs/Topics/Forgejo-Scripts.md.
+#
+# Output, tab-separated, no header:
+#   create    index, url
+#   comment   comment-id, url
+#   edit      ok
+#   ready     ok
+#   draft     ok
+#   close     ok
+#   merge     ok
+#
+# Text always comes from a file, never from the command line. The guard lints the file.
+# A draft is a title that starts with `WIP: `. `fj` has no draft flag. `tea` has `--draft`, but
+# the script writes the prefix itself for every tool, so a draft looks the same whatever tool
+# made it.
+#
+# Tools, tried in this order for each verb. A tool must cover the whole call:
+#   create   fj, tea, curl
+#   edit     fj, tea, curl when only --title is set. tea, curl when --body-file is set.
+#            `fj pr edit body` takes the text on the command line, not from a file
+#   ready    tea, curl. The call reads the title first. `fj` has no raw read of one title
+#   draft    tea, curl. The same reason
+#   close    fj, tea, curl
+#   merge    fj, tea, curl
+#   comment  tea, curl. `fj pr comment` prints no comment id
+# `tea` and `curl` here mean the raw API, with the login of `tea` or `~/.netrc`. `fj` can act
+# only on the repo of the origin remote, so --repo for another repo skips `fj`.
+# FORGEJO_TOOL=fj|tea|curl forces one tool. The script prints `forgejo: tool=<x>` on stderr.
+# A write makes one attempt. It never falls back to another tool after a failure.
+#
+# Usage: forgejo-pr.sh create <title> --body-file <file> [--base <branch>] [--head <branch>] [--draft] [--repo owner/name]
+#        forgejo-pr.sh edit <n> [--title <title>] [--body-file <file>] [--repo owner/name]
+#        forgejo-pr.sh ready <n> [--repo owner/name]
+#        forgejo-pr.sh draft <n> [--repo owner/name]
+#        forgejo-pr.sh close <n> [--repo owner/name]
+#        forgejo-pr.sh merge <n> [--method merge|rebase|rebase-merge|squash] [--delete-branch] [--repo owner/name]
+#        forgejo-pr.sh comment <n> --body-file <file> [--repo owner/name]
+# Exit 0  = done.
+# Exit 1  = the call failed, or the pull request is not found.
+# Exit 64 = usage error.
+# Exit 69 = no usable tool.
+
+set -euo pipefail
+
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+# shellcheck source=tools/forgejo/forgejo-lib.sh
+. "$here/forgejo-lib.sh"
+
+usage() {
+  sed -n 's/^# Usage: /usage: /p; s/^#        /       /p' "${BASH_SOURCE[0]}" >&2
+  exit "$FORGEJO_EX_USAGE"
+}
+
+verb="${1:-}"
+[ $# -gt 0 ] && shift
+case "$verb" in
+  create | edit | ready | draft | close | merge | comment) ;;
+  *) usage ;;
+esac
+
+n=""
+title=""
+have_title=0
+body_file=""
+repo=""
+base_branch=""
+head_branch=""
+draft=0
+method=""
+delete_branch=0
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --repo) repo="${2:?}"; shift 2 ;;
+    --body-file) [ "$verb" = create ] || [ "$verb" = edit ] || [ "$verb" = comment ] || usage; body_file="${2:?}"; shift 2 ;;
+    --title) [ "$verb" = edit ] || usage; title="${2:?}"; have_title=1; shift 2 ;;
+    --base) [ "$verb" = create ] || usage; base_branch="${2:?}"; shift 2 ;;
+    --head) [ "$verb" = create ] || usage; head_branch="${2:?}"; shift 2 ;;
+    --draft) [ "$verb" = create ] || usage; draft=1; shift ;;
+    --method) [ "$verb" = merge ] || usage; method="${2:?}"; shift 2 ;;
+    --delete-branch) [ "$verb" = merge ] || usage; delete_branch=1; shift ;;
+    -*) usage ;;
+    *)
+      if [ "$verb" = create ] && [ -z "$title" ] && [ "$have_title" -eq 0 ]; then
+        title="$1"; have_title=1
+      elif [ "$verb" != create ] && [ -z "$n" ]; then
+        n="$1"
+      else
+        usage
+      fi
+      shift
+      ;;
+  esac
+done
+
+case "$verb" in
+  create)
+    [ "$have_title" -eq 1 ] && [ -n "$title" ] && [ -n "$body_file" ] || usage
+    ;;
+  comment)
+    [[ "$n" =~ ^[0-9]+$ ]] && [ -n "$body_file" ] || usage
+    ;;
+  edit)
+    [[ "$n" =~ ^[0-9]+$ ]] || usage
+    [ "$have_title" -eq 1 ] || [ -n "$body_file" ] || usage
+    [ "$have_title" -eq 0 ] || [ -n "$title" ] || usage
+    ;;
+  merge)
+    [[ "$n" =~ ^[0-9]+$ ]] || usage
+    method="${method:-merge}"
+    case "$method" in merge | rebase | rebase-merge | squash) ;; *) usage ;; esac
+    ;;
+  ready | draft | close)
+    [[ "$n" =~ ^[0-9]+$ ]] || usage
+    ;;
+esac
+if [ -n "$body_file" ]; then
+  [ -r "$body_file" ] && [ -s "$body_file" ] || forgejo_die "$FORGEJO_EX_USAGE" "cannot read a body from $body_file"
+fi
+case "$title" in *$'\n'*) forgejo_die "$FORGEJO_EX_USAGE" "a title must have one line" ;; esac
+
+forgejo_resolve_repo "$repo"
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+fj_tools=""
+[ "$FORGEJO_REPO_IS_ORIGIN" -eq 1 ] && fj_tools="fj"
+
+# Pick the tool for the verb.
+case "$verb" in
+  comment | ready | draft) forgejo_pick tea curl ;;
+  edit)
+    if [ -n "$body_file" ]; then forgejo_pick tea curl; else forgejo_pick $fj_tools tea curl; fi
+    ;;
+  *) forgejo_pick $fj_tools tea curl ;;
+esac
+tool="$FORGEJO_PICKED"
+
+base="https://$FORGEJO_HOST/$FORGEJO_REPO"
+
+# fj_run <args>: run fj. A failure, or an error line, is a failure.
+fj_run() {
+  local out rc=0
+  out="$(fj "$@" 2>&1)" || rc=$?
+  out="$(forgejo_clean <<<"$out")"
+  if [ "$rc" -ne 0 ] || grep -qiE "doesn't exist|does not exist|not found|^error" <<<"$out"; then
+    FORGEJO_USED=fj
+    forgejo_die "$FORGEJO_EX_FAIL" "fj failed: $(head -n1 <<<"$out")"
+  fi
+  FORGEJO_BODY="$out"
+  FORGEJO_USED=fj
+}
+
+# need_pr: the body of a write holds a pull request object.
+need_pr() {
+  jq -e 'type == "object" and has("number")' <<<"$FORGEJO_BODY" >/dev/null 2>&1 \
+    || forgejo_die "$FORGEJO_EX_FAIL" "the server did not return the pull request"
+}
+
+# read_title: print the title of the pull request, read with the picked tool only.
+read_title() {
+  FORGEJO_TOOL="$tool" forgejo_api "repos/$FORGEJO_REPO/pulls/$n"
+  jq -e 'type == "object" and has("title")' <<<"$FORGEJO_BODY" >/dev/null 2>&1 \
+    || forgejo_die "$FORGEJO_EX_FAIL" "the server did not return pull request $n"
+  jq -r '.title' <<<"$FORGEJO_BODY"
+}
+
+# strip_wip <title>: print the title without a leading `WIP:` or `[WIP]`.
+strip_wip() {
+  perl -pe 's/^\s*(?:WIP:|\[WIP\])\s*//i' <<<"$1"
+}
+
+case "$verb" in
+  create)
+    [ "$draft" -eq 0 ] || title="WIP: $title"
+    if [ -z "$head_branch" ]; then
+      head_branch="$(git symbolic-ref --short HEAD 2>/dev/null || true)"
+      [ -n "$head_branch" ] || forgejo_die "$FORGEJO_EX_USAGE" "no current branch. Pass --head <branch>"
+    fi
+    if [ "$tool" = fj ]; then
+      args=(pr create "$title" --head "$head_branch" --body-file "$body_file")
+      [ -z "$base_branch" ] || args+=(--base "$base_branch")
+      fj_run "${args[@]}"
+      idx="$(grep -o '#[0-9][0-9]*' <<<"$FORGEJO_BODY" | head -n1 | tr -d '#')"
+      [ -n "$idx" ] || forgejo_die "$FORGEJO_EX_FAIL" "fj did not print the new pull request number"
+      printf '%s\t%s/pulls/%s\n' "$idx" "$base" "$idx" | forgejo_clean
+    else
+      if [ -z "$base_branch" ]; then
+        FORGEJO_TOOL="$tool" forgejo_api "repos/$FORGEJO_REPO"
+        base_branch="$(jq -r '.default_branch // empty' <<<"$FORGEJO_BODY")"
+        [ -n "$base_branch" ] || forgejo_die "$FORGEJO_EX_FAIL" "cannot read the default branch. Pass --base <branch>"
+      fi
+      jq -n --arg t "$title" --rawfile b "$body_file" --arg base "$base_branch" --arg head "$head_branch" \
+        '{title: $t, body: $b, base: $base, head: $head}' >"$tmp/req.json"
+      forgejo_write "$tool" POST "repos/$FORGEJO_REPO/pulls" "$tmp/req.json"
+      need_pr
+      jq -r '[(.number | tostring), .html_url] | join("\t")' <<<"$FORGEJO_BODY" | forgejo_clean
+    fi
+    ;;
+  edit)
+    if [ "$tool" = fj ]; then
+      fj_run pr edit "$n" title "$title"
+    else
+      has_body=0
+      [ -z "$body_file" ] || has_body=1
+      jq -n --arg t "$title" --argjson ht "$have_title" --rawfile b "${body_file:-/dev/null}" --argjson hb "$has_body" \
+        '(if $ht == 1 then {title: $t} else {} end) + (if $hb == 1 then {body: $b} else {} end)' >"$tmp/req.json"
+      forgejo_write "$tool" PATCH "repos/$FORGEJO_REPO/pulls/$n" "$tmp/req.json"
+      need_pr
+    fi
+    echo ok
+    ;;
+  ready | draft)
+    current="$(read_title)"
+    bare="$(strip_wip "$current")"
+    if [ "$verb" = ready ]; then new="$bare"; else new="WIP: $bare"; fi
+    if [ "$new" != "$current" ]; then
+      jq -n --arg t "$new" '{title: $t}' >"$tmp/req.json"
+      forgejo_write "$tool" PATCH "repos/$FORGEJO_REPO/pulls/$n" "$tmp/req.json"
+      need_pr
+    fi
+    echo ok
+    ;;
+  close)
+    if [ "$tool" = fj ]; then
+      fj_run pr close "$n"
+    else
+      printf '{"state":"closed"}' >"$tmp/req.json"
+      forgejo_write "$tool" PATCH "repos/$FORGEJO_REPO/pulls/$n" "$tmp/req.json"
+      need_pr
+    fi
+    echo ok
+    ;;
+  merge)
+    if [ "$tool" = fj ]; then
+      args=(pr merge "$n" --method "$method")
+      [ "$delete_branch" -eq 0 ] || args+=(--delete)
+      fj_run "${args[@]}"
+    else
+      jq -n --arg d "$method" --argjson del "$delete_branch" \
+        '{Do: $d} + (if $del == 1 then {delete_branch_after_merge: true} else {} end)' >"$tmp/req.json"
+      forgejo_write "$tool" POST "repos/$FORGEJO_REPO/pulls/$n/merge" "$tmp/req.json"
+      # The merge call answers with an empty body, and live it once answered 200 for a draft pull
+      # request that stayed unmerged. So read the pull request back and say ok only when it is merged.
+      FORGEJO_TOOL="$tool" forgejo_api "repos/$FORGEJO_REPO/pulls/$n"
+      jq -e '.merged == true' <<<"$FORGEJO_BODY" >/dev/null 2>&1 \
+        || forgejo_die "$FORGEJO_EX_FAIL" "the merge call answered, but pull request $n is not merged"
+    fi
+    echo ok
+    ;;
+  comment)
+    jq -n --rawfile b "$body_file" '{body: $b}' >"$tmp/req.json"
+    forgejo_write "$tool" POST "repos/$FORGEJO_REPO/issues/$n/comments" "$tmp/req.json"
+    jq -e 'type == "object" and has("id")' <<<"$FORGEJO_BODY" >/dev/null 2>&1 \
+      || forgejo_die "$FORGEJO_EX_FAIL" "the server did not return the comment"
+    jq -r '[(.id | tostring), .html_url] | join("\t")' <<<"$FORGEJO_BODY" | forgejo_clean
+    ;;
+esac
+
+forgejo_tool_line "$tool"

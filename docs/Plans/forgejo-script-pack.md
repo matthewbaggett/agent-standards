@@ -87,7 +87,9 @@ taste. If `fj` can't print a column, the script skips `fj` for that call.
 | `forgejo-pr-status.sh` | `fj pr status` prints state and checks, but no head sha | `tea api` for the PR | Yes | `fj` for the state line, and the sha from `tea api` or `curl` |
 | Single issue view, comments by text | Yes, but no comment id | No | Yes | `fj` for `forgejo-issue-view.sh`. Comment ids need `tea api` or `curl` |
 | List with labels, head, base, CI, milestone | No, it prints only `#n: title (by user)` | `--fields` works | Yes | `tea`, then `curl` |
-| Draft and ready | No flag. The `WIP:` title prefix is the only way | Has `--draft` (verify) | Yes | `fj` with the prefix |
+| Draft and ready | No flag. The `WIP:` title prefix is the only way | Has `--draft` on `create` only. It adds the `WIP:` prefix. Tested 2026-10-04 on `tea` 0.16.0. `fj pr create` also works with the prefix, and `fj pr edit title` or `tea api` toggles it | Yes | `forgejo-pr.sh` writes the prefix itself for every tool. `ready` and `draft` read the title, then write it, through `tea` or `curl` |
+| `fj pr create`, `fj pr edit title`, `fj pr close` output | `create` prints `#<n>` once, which the script reads. `edit title` and `close` print an acknowledgement. Tested live 2026-10-04 | | | `fj` for `create`, `edit --title`, `close`. `fj pr edit body` takes the text as an argument, not a file, so a body edit uses `tea` or `curl` |
+| `merge` on a draft pull request | `fj pr merge` fails with status 405. Tested live 2026-10-04 | `tea api` POST to `/merge` answered with no error and the pull request stayed unmerged | Not tested, no `~/.netrc` login | After a raw merge, the script reads the pull request back. It fails unless `merged` is true. The live test ran no merge of a ready pull request, because nobody can undo a merge |
 | Label list | `fj repo labels view`, with colour codes | Yes | Yes | `fj`, after the colour strip |
 | Comment edit | `fj issue edit <n> comment` exists (verify) | `tea comments edit` | Yes | `fj` if the verify passes |
 | Comment delete, comment ids | No | `tea comments delete` | Yes | `tea`, then `curl` |

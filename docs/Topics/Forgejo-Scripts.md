@@ -30,6 +30,7 @@ the work.
 |---|---|
 | Read the state of each CI check on one commit | `forgejo-statuses.sh` |
 | Create, retitle, label, close, or comment on an issue. Give an issue a milestone | `forgejo-issue.sh` |
+| Create, edit, mark ready, mark draft, close, merge, or comment on a pull request | `forgejo-pr.sh` |
 
 The design note lists the scripts that come next, such as `forgejo-pr-status.sh` and
 `forgejo-ci-runs.sh`. Don't name a script that isn't in this table.
@@ -101,6 +102,49 @@ A name that doesn't exist exits 1 and changes nothing. `fj` exits 0 for a missin
 script reads its text and fails when it says the label doesn't exist.
 
 **Use it when:** You open, retitle, label, close, or comment on an issue.
+
+### `forgejo-pr.sh`
+
+**Answers:** Change one pull request, or open a new one. The verb is the first argument.
+
+**Call:**
+
+```bash
+forgejo-pr.sh create <title> --body-file <file> [--base <branch>] [--head <branch>] [--draft] [--repo owner/name]
+forgejo-pr.sh edit <n> [--title <title>] [--body-file <file>] [--repo owner/name]
+forgejo-pr.sh ready <n> [--repo owner/name]
+forgejo-pr.sh draft <n> [--repo owner/name]
+forgejo-pr.sh close <n> [--repo owner/name]
+forgejo-pr.sh merge <n> [--method merge|rebase|rebase-merge|squash] [--delete-branch] [--repo owner/name]
+forgejo-pr.sh comment <n> --body-file <file> [--repo owner/name]
+```
+
+**Output:** Tab-separated, no header.
+
+| Verb | Output |
+|---|---|
+| `create` | `index`, then `url` |
+| `comment` | `comment-id`, then `url` |
+| `edit`, `ready`, `draft`, `close`, `merge` | `ok` |
+
+**Tools:** The script picks the first tool that covers the whole call.
+
+| Verb | Order |
+|---|---|
+| `create`, `close`, `merge`, and `edit` with `--title` only | `fj`, `tea`, `curl` |
+| `edit` with `--body-file` | `tea`, `curl`. `fj pr edit body` takes the text on the command line |
+| `ready`, `draft` | `tea`, `curl`. The call reads the title first, then writes it |
+| `comment` | `tea`, `curl`. `fj pr comment` prints no comment id |
+
+A draft is a title that starts with `WIP:` and a space. `fj` has no draft flag. `tea` has `--draft`, but
+the script writes the prefix itself for every tool. `ready` removes a `WIP:` or `[WIP]` prefix
+and `draft` adds `WIP:`. Either one on a pull request already in that state changes nothing.
+`create` defaults `--head` to the current branch and `--base` to the default branch of the repo.
+`merge` defaults `--method` to `merge`. For `tea` and `curl`, `merge` reads the pull request back
+and prints `ok` only when `merged` is true. For a write, `tea` and `curl` mean the raw API. A write
+makes one attempt and never falls back to another tool.
+
+**Use it when:** You open, edit, promote, close, merge, or comment on a pull request.
 
 ## Text you send
 
