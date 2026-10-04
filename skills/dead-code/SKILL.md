@@ -2,7 +2,7 @@
 name: dead-code
 description: Find dead code in a PHP or Go project, including the dead code a baseline hides. Sort each finding into delete, keep with a reason, or false positive. In fix mode, delete the confirmed dead code on a branch and make the baseline smaller
 argument-hint: "[report|fix]  report (the default) only reads. fix deletes the confirmed dead code on a branch"
-allowed-tools: Bash(git *), Bash(fj *), Bash(tea *), Bash(composer *), Bash(docker *), Bash(go *), Bash(vendor/bin/*), Bash(bin/deadcode-gate.sh *), Read, Grep, Glob, Edit
+allowed-tools: Bash(git *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(composer *), Bash(docker *), Bash(go *), Bash(vendor/bin/*), Bash(bin/deadcode-gate.sh *), Read, Grep, Glob, Edit
 ---
 
 Find the dead code in this project, and decide what to do with each finding. The gates in
@@ -110,8 +110,10 @@ agreement mode decides whether to ask before a commit or a push.
 
    The new baseline must be smaller than the old one, or the same size. A baseline that gets
    bigger means that the branch added dead code. Find it and fix it.
-6. Commit one batch in each commit. Open the pull request. State each deleted item in the body,
-   so a reviewer can find it.
+6. Commit one batch in each commit. Open the pull request with `forgejo-pr.sh create
+   '<title>' --base main --body-file <file>`. State each deleted item in the body, so a
+   reviewer can find it. The script lints the text first. See
+   [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#forgejo-prsh).
 
 ## Output
 

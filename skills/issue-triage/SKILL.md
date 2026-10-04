@@ -2,7 +2,7 @@
 name: issue-triage
 description: Triage the Forgejo tracker. Check each issue with the code. Order the backlog into waves. Group issues that belong in one change. Apply milestones and labels. File what the tracker is missing. Unstick open PRs that conflict with main. Start the top group and open its PR. Print a linked build, work, and progress board as you go. Then offer a chip for any work still open.
 argument-hint: "[scope] optional: a milestone, label, or issue index to retriage instead of the whole tracker"
-allowed-tools: Bash(fj *), Bash(tea *), Bash(git *), Bash(rg *), Bash(composer *), Bash(php *), Bash(make *), Bash(date *), Bash(curl *), Read, Grep, Glob, Edit, Write, Skill, AskUserQuestion, SendUserFile, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
+allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(fj *), Bash(tea *), Bash(git *), Bash(rg *), Bash(composer *), Bash(php *), Bash(make *), Bash(date *), Read, Grep, Glob, Edit, Write, Skill, AskUserQuestion, SendUserFile, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
 
 Triage the whole tracker, then **act on it**. A triage pass that only reads titles and sorts
@@ -27,8 +27,14 @@ not better. So a triage pass **unsticks conflicted PRs before it starts anything
 The mechanics live in `.claude/skills/resolve-pr-conflicts/SKILL.md`. This skill runs that one
 per index.
 
-**Forgejo (`git.grey.ooo`) is canonical. Use `fj`, never `gh`, not even for a read-only check.**
-The GitHub mirror shows stale or missing issue and CI state. See the Version Control Standards (VCS) doc, `.claude/agent-standards/docs/Topics/VCS.md`.
+**Forgejo (`git.grey.ooo`) is canonical. Never use `gh`, not even for a read-only check.**
+The GitHub mirror shows stale or missing issue and CI state. Every write to an issue, a
+label, a milestone, a comment, a PR, or a time entry goes through a script of
+`tools/forgejo/`: `forgejo-issue.sh`, `forgejo-pr.sh`, `forgejo-comment.sh`,
+`forgejo-label.sh`, `forgejo-milestone.sh`, or `forgejo-time.sh`. Each script lints its own
+text before it sends anything. A read that no script covers yet uses `fj`, then `tea`, and the
+text says so. See [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) and the Version
+Control Standards (VCS) doc, `.claude/agent-standards/docs/Topics/VCS.md`.
 
 **This skill needs the project's own quality gate to prove the group it starts.** Phase 6 runs
 it before opening a PR. This repo doesn't hardcode what that gate is. See agent-standards'
@@ -44,7 +50,7 @@ not as a diff left in a worktree. Every other part of the rule stays unchanged:
 
 | Allowed, on Phase 6's branch | Still forbidden |
 |---|---|
-| `git commit`, `git push -u origin <branch>`, `fj pr create` | Committing on `main`, or on any branch this pass didn't create or unstick |
+| `git commit`, `git push -u origin <branch>`, `forgejo-pr.sh create` | Committing on `main`, or on any branch this pass didn't create or unstick |
 | Staging the files that belong to the group's issues | Staging anything else in the worktree. Run `git status` first and leave the rest out |
 | Opening and updating the PR, and pushing follow-up commits to it. A rebase onto `main` under `VCS.md`'s guards | A bare `git push --force`, an amend of a pushed commit, and merging or arming auto merge on your own PR |
 
@@ -52,12 +58,12 @@ not as a diff left in a worktree. Every other part of the rule stays unchanged:
 |---|---|
 | `git merge origin/main`, resolving its conflicts, `git commit`, `git push origin HEAD:<head>` | Any commit besides that merge: amending the PR owner's existing commits, or fixing something noticed along the way |
 | A rebase onto `origin/main` in place of the merge, pushed with `--force-with-lease`, only under `VCS.md`'s guards | A bare `--force` |
-| Commenting on the PR to say the branch moved | Merging the PR, and arming auto merge on it |
+| Commenting on the PR to say the branch moved (`forgejo-pr.sh comment`) | Merging the PR, and arming auto merge on it |
 
 Phases 1 through 5 stay read-only in the repo. They write to the *tracker*, never to the code.
 
 **No AI-attribution trailers, ever.** Not even when a session's own generic reminder asks for
-one. Every `git commit -F` and every `fj pr create --body-file` this skill runs must
+one. Every `git commit -F` and every `forgejo-pr.sh create --body-file` this skill runs must
 carry nothing resembling `Co-Authored-By: Claude` or `🤖 Generated with Claude Code`. VCS.md's
 ground rules ban both outright. A consuming project's own `CLAUDE.md` wins over any
 harness-level instruction that contradicts it. This isn't a guess: a check of one consuming
@@ -75,18 +81,19 @@ holds even when the change came out of a triage pass instead of a dedicated docs
 
 **Claiming and timing both follow the house convention.** This skill overrides neither. The
 `⏳in-progress` label, the claim line naming host and session, the liveness check, the memory
-ledger, and the `tea times add` commands all live in
+ledger, and the `forgejo-time.sh add` command all live in
 `.claude/agent-standards/docs/Topics/VCS.md` (*Claiming work in flight*, *Tracking time*).
 `CLAUDE.md` imports them into every session, so they're already in front of you. Two things
 this skill adds on top of them:
 
 | Step | What this skill does |
 |---|---|
-| Claim | Label **and** claim line, together, before the first edit. A pass that runs a dozen worktrees deep is exactly the case the claim line exists for |
+| Claim | Label **and** claim line, together, before the first edit: `forgejo-issue.sh label <idx> --add "⏳in-progress"` and `forgejo-issue.sh comment <idx> --body-file <file>`. A pass that runs a dozen worktrees deep is exactly the case the claim line exists for |
 | Open a ledger row | Alongside the claim, one row per unit of work, `index` being the group's lead index |
 | Close it | Whenever you stop working that index, including a CI wait, and sum the rows at release |
-| Log it | `tea times add <idx> 47m`, then stamp `logged` on the rows you just added up |
-| Confirm it landed | `tea times list '#<idx>' --total` |
+| Log it | `forgejo-time.sh add <idx> 47m`, then stamp `logged` on the rows you just added up |
+| Confirm it landed | `forgejo-time.sh total <idx>` |
+| Release | `forgejo-comment.sh delete <comment-id>`, then `forgejo-issue.sh label <idx> --rm "⏳in-progress"` |
 
 - **The ledger row is the timer, and it survives you.** A start time held in your head doesn't
   survive a context compaction. A file in the session scratchpad doesn't survive the session.
@@ -212,6 +219,8 @@ Two things to get right, both of which produce a link that 404s or lands on the 
   `git remote -v` (`origin`, not a GitHub mirror). When in doubt, ask the API for the
   canonical address rather than assembling one:
 
+  This is a read, and no script covers it yet:
+
   ```bash
   tea api '/repos/{owner}/{repo}/issues/172' | python3 -c 'import sys,json; print(json.load(sys.stdin)["html_url"])'
   ```
@@ -246,7 +255,7 @@ rather than noise.
 | Every CI poll while watching a run | Reprint instead of emitting a bare "still running" line. |
 | End of the pass | The final board opens the report. |
 
-Nothing else earns one. A board between two `fj issue edit` calls is noise. The cadence is
+Nothing else earns one. A board between two `forgejo-issue.sh` calls is noise. The cadence is
 *state changed*, not *time passed*.
 
 ### What
@@ -275,7 +284,7 @@ stops two sessions colliding, so it lists other people's claims, not only yours.
 | [#33](…/issues/33) Rate-limit the API | another session | 3h | `⏳in-progress`, skipped |
 ```
 
-**Progress**: milestone counts straight off `tea` (milestones are a slice 2 gap), plus what this pass has actually done.
+**Progress**: milestone counts straight off `forgejo-milestone.sh list --state all`, plus what this pass has actually done.
 
 ```markdown
 | Milestone | Open | Closed | Δ |
@@ -290,10 +299,10 @@ This pass: 12 issues verified (7 trusted from a current comment), 3 comments add
 ### How
 
 ```bash
-tea pulls list --state open --limit 100 --fields index,title,mergeable,head,ci,labels
-tea issues list --state open --fields index,title,labels
-tea milestones list --state all --fields title,items_open,items_closed
-tea times list --mine --total
+tea pulls list --state open --limit 100 --fields index,title,mergeable,head,ci,labels   # no script yet
+tea issues list --state open --fields index,title,labels                                # no script yet
+forgejo-milestone.sh list --state all      # id, title, state, open, closed, due
+forgejo-time.sh total --mine               # seconds, then h-m-s
 ```
 
 `main`'s build state is the one thing the tracker won't give you. The Actions API answers, but
@@ -344,8 +353,9 @@ has to sequence themselves isn't a substitute.
   the PR. Use `SendUserFile` so they render inline.
 - **Getting them to render on Forgejo**: commit them under `docs/**/images/<topic>/` (or
   wherever the project's own docs keep media), and embed them by commit-pinned raw-branch address.
-  Or upload them as PR attachments through the API (`fj` has no attachment command). See
-  VCS.md's *Pull requests* section for the attachment endpoint.
+  Or upload them as PR attachments through the API. No script covers an attachment upload
+  yet, and the guard refuses a direct `curl` write to `git.grey.ooo`, so commit the media
+  instead. See VCS.md's *Pull requests* section.
 - **Non-visual changes are exempt, and should say so.** One line in the report ("no UI
   surface") beats silence, which reads as an omission.
 
@@ -357,7 +367,8 @@ Work through this before Phase 1. If a box doesn't hold, stop and resolve it. St
 pass on an unresolved box is how this skill lands a diff it had no permission for, or misses a
 live claim and duplicates someone's work.
 
-- [ ] **Forgejo through `fj`, never `gh`**, not even for a read-only check.
+- [ ] **Every tracker write goes through a `forgejo-*.sh` script, never `gh`, `fj`, or `tea`**.
+      Never use `gh`, not even for a read-only check.
 - [ ] **You've decided the scope.** `$1` names a milestone, label, or index (a PR index
       narrows to unsticking that one PR). Otherwise the pass covers the whole tracker, open and
       closed, plus every open PR.
@@ -380,7 +391,7 @@ live claim and duplicates someone's work.
       *Ask rather than guess: Use the dialog*, earlier.
 - [ ] **You're primed to write every issue, comment, and PR body in ASD-STE100 style**: short
       sentences, one fact each, plain words. Lint each one with
-      `bin/lint-prose-quality.php --file <path>` before it reaches `fj` (Phase 5, Phase 6).
+      `bin/lint-prose-quality.php --file <path>` before it reaches a script (Phase 5, Phase 6).
 
 ## The pipeline
 
@@ -414,17 +425,19 @@ Pull both states. Closed issues matter: they're what makes a milestone show real
 rather than a bar stuck at zero.
 
 ```bash
-tea issues list --state open   --fields index,title,labels,milestone
-tea issues list --state closed --fields index,title,labels,milestone
-tea milestones list --state all --fields title,items_open,items_closed
-fj repo labels view
+tea issues list --state open   --fields index,title,labels,milestone   # no script yet
+tea issues list --state closed --fields index,title,labels,milestone   # no script yet
+forgejo-milestone.sh list --state all      # id, title, state, open, closed, due
+forgejo-label.sh list                      # id, name, color, description
 ```
 
-The two `tea issues list` lines stay on `tea`, because `fj issue search` prints no labels or milestone.
+The two `tea issues list` lines stay on `tea`, because `fj issue search` prints no labels or
+milestone, and no script lists issues yet.
 
 Then read every issue in full: **the body *and* its comments** (`fj issue view <idx>`,
-`fj issue view <idx> comments`), not just the list output. The comments are where previous passes
-left their verification, and Phase 2 skips work on the strength of them. Note as you go which
+`fj issue view <idx> comments`), not just the list output. These are reads, and no script
+views an issue yet. For the comment ids, use `forgejo-comment.sh list <idx>`. The comments are
+where previous passes left their verification, and Phase 2 skips work on the strength of them. Note as you go which
 issues are **title-only or underspecified**. Those get `needs-scoping` later, and sizing them,
 not solving them, is the first job.
 
@@ -432,7 +445,7 @@ not solving them, is the first job.
 directions: it lists issues a PR has already fixed as outstanding, and it misses a stuck PR.
 
 ```bash
-tea pulls list --state open --limit 100 --fields index,title,mergeable,head,base,ci,labels
+tea pulls list --state open --limit 100 --fields index,title,mergeable,head,base,ci,labels   # no script yet
 git fetch --prune origin
 ```
 
@@ -556,7 +569,7 @@ By *dependency and signal quality*, not by severity alone.
 The wave shape is generic. The *names* below are illustrative, not a fixed taxonomy. A repo's
 actual backlog domains should replace "dependencies and infra" and "feature work" with whatever
 it's actually building. What's load-bearing is the ordering principle, not the label text.
-Detect milestones already in use with `tea milestones list` and **extend, never duplicate** (a
+Detect milestones already in use with `forgejo-milestone.sh list --state all` and **extend, never duplicate** (a
 second milestone with a near-identical title splits the progress bar):
 
 | Wave (illustrative) | Holds |
@@ -584,9 +597,13 @@ On a repo with no milestones yet, create the numbered waves plus the parking lot
 what this repo is actually building. Add waves as the backlog earns them:
 
 ```bash
-tea milestones create -t "Wave 1: Signals and dev environment" -d "Broken signals and dev-env friction, everything that invalidates or slows the work around it"
-tea milestones create -t "Wave X: Deferred and gated" -d "Blocked on something external, or postponed by choice"
+forgejo-milestone.sh create "Wave 1: Signals and dev environment" --desc "Broken signals and dev-env friction, everything that invalidates or slows the work around it"
+forgejo-milestone.sh create "Wave X: Deferred and gated" --desc "Blocked on something external, or postponed by choice"
 ```
+
+The script reads the list first and exits 1 when the title exists. It lints the title and the
+description, and sends nothing on a finding. See
+[Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#forgejo-milestonesh).
 
 ### Group issues that belong together
 
@@ -642,29 +659,27 @@ of. The type and status columns are project-agnostic:
 | Axis | Labels |
 |---|---|
 | Type | `bug`, `feature`, `docs`, `chore`, `security` |
-| Area | Whatever domains this repo's code falls into. Check `fj repo labels view` for what's already in use before you mint new ones |
+| Area | Whatever domains this repo's code falls into. Check `forgejo-label.sh list` for what's already in use before you mint new ones |
 | Status | `needs-scoping` (title-only or underspecified), `blocked` (waiting on something external), `⏳in-progress` (claimed by a live session, never applied in bulk here, only to the issues of the group you start in Phase 6) |
-| Bot-owned | Labels that a bot applies, such as Renovate's `dependencies`. Find them in `fj repo labels view` and in the bot's config. Never add, remove, or rename them, and don't count one as the area. The bot applies them again and undoes your change |
+| Bot-owned | Labels that a bot applies, such as Renovate's `dependencies`. Find them in `forgejo-label.sh list` and in the bot's config. Never add, remove, or rename them, and don't count one as the area. The bot applies them again and undoes your change |
 
-Run `fj repo labels view` first. Create only what's genuinely missing. Reusing a near-match beats
+Run `forgejo-label.sh list` first. Create only what's genuinely missing. Reusing a near-match beats
 minting a synonym. But a cluster of four or more issues that no existing area describes has
 earned its own label. Leaving it under a vaguer one is how a whole programme of work becomes
 findable only by reading titles.
 
 ```bash
-fj repo labels create observability 1D76DB --description "Logging, metrics, health and anything that reports state"
-tea issues edit 12 14 19 -m "Wave 1: Signals and dev environment"    # milestone: stays on tea until slice 2
-fj issue edit 12 labels --add bug                                    # --add adds, never replaces
-fj issue edit 12 labels --rm blocked                                 # --rm takes one off
+forgejo-label.sh create observability 1D76DB --desc "Logging, metrics, health and anything that reports state"
+forgejo-issue.sh edit 12 --milestone "Wave 1: Signals and dev environment"    # one issue for each call
+forgejo-issue.sh edit 14 --milestone "Wave 1: Signals and dev environment"
+forgejo-issue.sh label 12 --add bug --add observability                       # --add adds, never replaces
+forgejo-issue.sh label 12 --rm blocked                                        # --rm takes one off
 ```
 
-**`--add` takes one label.** Run it once for each label. Nobody has tested a comma list or a
-repeated flag with `fj`. Across many issues the labels API is easier to get right, and is
-additive the same way:
-
-```bash
-tea api -X POST '/repos/{owner}/{repo}/issues/<n>/labels' -d '{"labels":["bug","observability"]}'
-```
+**`--add` and `--rm` repeat in one call.** `forgejo-issue.sh label` finds each name first. A
+name that doesn't exist exits 1 and changes nothing. `--milestone` takes a title, a numeric
+id, or `none` to clear it. Call `edit` once for each issue. See
+[Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#forgejo-issuesh).
 
 **`tea api` expands `{owner}` and `{repo}` from `$PWD`.** Run it from anywhere outside the
 repo, such as a scratch directory you `cd`'d to because that's where the output was going, and
@@ -676,11 +691,12 @@ instead.
 intended final labels leaves any extras in place. Dropping a label (`blocked` once an issue
 becomes ready to act on, `needs-scoping` once it's scoped) needs `--rm`. An issue that gains one
 label and loses another takes two flags, or two commands. Re-read the issue afterward with
-`fj issue view <idx>`. `fj issue edit` prints nothing, so its output isn't confirmation.
+`fj issue view <idx>` (a read, and no script views an issue yet). The script prints `ok`, but
+only the re-read confirms the labels.
 
-Assign **every** issue a milestone, closed ones included. That's what makes `items_open` and
-`items_closed` reflect reality. Verify with
-`tea milestones list --state all --fields title,items_open,items_closed` when you're done.
+Assign **every** issue a milestone, closed ones included. That's what makes the `open` and
+`closed` columns reflect reality. Verify with `forgejo-milestone.sh list --state all` when
+you're done.
 
 **A group shares one milestone.** Where the grouping crosses waves, the whole group takes the
 *earliest* wave of any member. That's when the work actually happens, and leaving a member
@@ -736,8 +752,8 @@ the same `apply` run, once the claim label is on.
 run, and why. The ward's next round runs it again.
 
 **Reading a failing run's log needs no browser, on `tea` ≥ 0.15.1.** `tea actions runs logs
---job <job-id> <run-id>` reads it directly (see VCS.md's *Pull requests* section for the
-id-discovery steps). Check `tea --version` before labelling an issue `blocked` for this reason.
+--job <job-id> <run-id>` reads it directly. That's a read, and no script covers it yet. See
+VCS.md's *Pull requests* section for the id-discovery steps. Check `tea --version` before labelling an issue `blocked` for this reason.
 Reserve `blocked` for a genuine external decision, or for a `tea` version that predates this
 command. Say which reason applies in a comment, so the next reader doesn't burn a cycle
 rediscovering the boundary.
@@ -768,21 +784,21 @@ Name the commit you checked (`git rev-parse --short origin/main`) and the paths 
 comment without it gets re-verified from scratch next pass. See the Phase 2 table.
 
 ```bash
-fj issue comment 17 --body-file "$SCRATCH/comment-17.md"
-tea comments list 17 --output json         # entries have no `user` key, don't index into one
-tea comments edit <comment-id> "$(cat "$SCRATCH/comment-17.md")"
+forgejo-issue.sh comment 17 --body-file "$SCRATCH/comment-17.md"       # prints the comment id and the address
+forgejo-comment.sh list 17                                             # comment-id, user, created, body
+forgejo-comment.sh edit <comment-id> --body-file "$SCRATCH/comment-17.md"
 ```
 
-**Send every multi-line body to a file first, and pass it as `"$(cat <file>)"`.** Inline
+**Send every multi-line body to a file first, and pass it as `--body-file`.** Inline
 heredocs and quoted `--body` strings break on apostrophes, backticks, and `$(...)`.
 This is a hard rule in the working agreement, and issue prose is exactly the text that
 contains all three. Write the files to the session scratchpad, not into the repo.
 
 **Write every issue body and comment in ASD-STE100 style, then lint it before it reaches
-`fj`.** Short sentences. One fact per sentence. Plain, active verbs. This is the same style
+a script.** The script lints it again, and sends nothing on a finding (exit 65). Short sentences. One fact per sentence. Plain, active verbs. This is the same style
 `CLAUDE.md`'s own "Documentation style" section already asks for in `docs/**`. A tracker entry
 an agent must act on later deserves the same clarity a doc does. Check the file before the
-`fj` call, if this project has the linter wired up (agent-standards README, *Vale-based
+script call, if this project has the linter wired up (agent-standards README, *Vale-based
 ASD-STE100 linting*):
 
 ```bash
@@ -827,6 +843,11 @@ reader knows they came from the person who filed it, not from the code:
 
 What you didn't get to ask goes under `## What is *not* established` as an open question, not
 as a guess. `needs-scoping` stays on until it's answered.
+
+No script rewrites an issue body yet, because `forgejo-issue.sh edit` takes only `--title` and
+`--milestone`. Until one does, a body rewrite uses `fj issue edit <idx> body "$(cat <file>)"`
+(no script yet), after you lint the file. Record the same decision in a comment with
+`forgejo-issue.sh comment`, which the script lints for you.
 
 **Board here too.** The write-back is the point at which milestone counts stop being whatever a
 previous pass left and start reflecting this one, so Progress finally has a `Δ` worth reading.
@@ -908,6 +929,8 @@ What this pass narrows:
    **is** the work.
 2. **Claim every member and open the ledger row.** Put the `⏳in-progress` label *and* the
    claim line naming this host and session on each index (VCS.md, *Claiming work in flight*).
+   Use `forgejo-issue.sh label <idx> --add "⏳in-progress"` and `forgejo-issue.sh comment <idx>
+   --body-file <file>` for each member.
    Add one row in `time-ledger.md` for the group, under its lead index. Do both before the
    branch and before the first edit. A claim staked after the fact prevents nothing. A start
    time written down when you remember it's a guess, not a measurement. An unclaimed member is
@@ -944,17 +967,20 @@ What this pass narrows:
 
    # Which of these you run is decided by the diff, not by how done it feels:
    git diff --name-only main...HEAD | ./scripts/docs-only-change.sh   # if the repo ships one; else apply VCS.md's rule by hand
-   fj pr create 'WIP: …' --base main --body-file "$SCRATCH/pr-body.md"
-   fj pr create '…'      --base main --body-file "$SCRATCH/pr-body.md"   # docs-only
+   forgejo-pr.sh create 'WIP: …' --base main --body-file "$SCRATCH/pr-body.md"
+   forgejo-pr.sh create '…'      --base main --body-file "$SCRATCH/pr-body.md"   # docs-only
    ```
+
+   The script lints the title and the body, and sends nothing on a finding (exit 65). See
+   [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#forgejo-prsh).
 
    | | |
    |---|---|
-   | Draft | Start the title with `WIP:`. `fj` has no draft flag. Open the draft **at the first push**, not when you finish the work. A draft parks incomplete work. A branch stays Work In Progress (WIP) until the work is complete and the local gate passes (VCS.md, *Work in progress*). **In pull request mode only:** ready is the signal that you finished the work. It doesn't wait for CI. Track CI and mergeable on their own, because they gate the merge. In ask-permission mode, the existing rule stays. Ask before every commit and push. |
+   | Draft | Start the title with `WIP:`. `forgejo-pr.sh create` writes the title as you give it, and `forgejo-pr.sh draft <index>` puts the prefix back later. Open the draft **at the first push**, not when you finish the work. A draft parks incomplete work. A branch stays Work In Progress (WIP) until the work is complete and the local gate passes (VCS.md, *Work in progress*). **In pull request mode only:** ready is the signal that you finished the work. It doesn't wait for CI. Track CI and mergeable on their own, because they gate the merge. In ask-permission mode, the existing rule stays. Ask before every commit and push. |
    | **Unless the diff is pure docs** | Then it can go **ready as soon as the text is complete and the lint passes locally** (VCS.md, *Pure-docs pull requests*). If it's already complete and linted at the first push, open it ready, with no `WIP:` prefix. The whole gate is a markdown lint, and CI's docs-only path runs that same lint and nothing else. Classify the diff with the repo's own script where it has one. Don't eyeball the file list. **Never pair it with `[skip ci]`**, which leaves the PR with no run, no green, and no way out of draft even if you wanted one. A scoping decision mid-implementation can turn a code PR into a docs-only one. Re-run the classifier rather than trusting the shape you started with. |
    | Title | The outcome the change delivers, in one imperative line. It becomes the squash-merge subject, not a list of the issues it closes. The body has those. |
-   | Body | **Screenshots or a recording first** if anything visual changed, at the top of the body, before the prose (*Show the work*). Then what changed and why, how you verified it, and **a `Closes #<idx>` line for every issue in the group** (one per line, since Forgejo closes only what it can parse). A grouped PR opens with one sentence on *why these landed together*, so a reviewer doesn't read the extra scope as scope creep. Write it in ASD-STE100 style and lint it before the `fj pr create` call, same as a comment (Phase 5). |
-   | Then | Watch the run (`fj pr status <index> --wait`) and fix what's red. **Each poll reprints the board** rather than emitting a bare "still running," so the wait is legible instead of silent. **In pull request mode, ready doesn't wait for CI.** Drop the `WIP:` prefix (`fj pr edit <index> title '…'`) when you finish the work, then keep watching the run. In ask-permission mode, ask first. That also starts any checks the CI config gates on `draft != true`. A leftover `WIP:` becomes the merge subject. |
+   | Body | **Screenshots or a recording first** if anything visual changed, at the top of the body, before the prose (*Show the work*). Then what changed and why, how you verified it, and **a `Closes #<idx>` line for every issue in the group** (one per line, since Forgejo closes only what it can parse). A grouped PR opens with one sentence on *why these landed together*, so a reviewer doesn't read the extra scope as scope creep. Write it in ASD-STE100 style and lint it before the `forgejo-pr.sh create` call, same as a comment (Phase 5). |
+   | Then | Watch the run (`watch-pr.sh <index>`) and fix what's red. **Each poll reprints the board** rather than emitting a bare "still running," so the wait is legible instead of silent. **In pull request mode, ready doesn't wait for CI.** Drop the `WIP:` prefix (`forgejo-pr.sh ready <index>`) when you finish the work, then keep watching the run. In ask-permission mode, ask first. That also starts any checks the CI config gates on `draft != true`. A leftover `WIP:` becomes the merge subject. |
    | Not yours | **Merging.** Don't merge it, don't arm auto merge, and don't ask CI to do either. Review is someone else's job, and the PR is where they do it. |
 
    **Unfinished work still gets the PR.** Running out of scope, hitting a blocker, or getting
@@ -973,13 +999,14 @@ What this pass narrows:
 
    | Group of | Ledger |
    |---|---|
-   | One issue | The whole summed time to that index: `tea times add <idx> 47m`, then stamp `logged` on the rows. |
+   | One issue | The whole summed time to that index: `forgejo-time.sh add <idx> 47m`, then stamp `logged` on the rows. |
    | Several | **Apportion the one measured total across the members** by the share of the work each accounts for. Floor it at `1m` so no member reads zero, and make the split add up to the total. Say in the report that you apportioned the figures from a single measured total rather than measuring them individually. This pass works a group as one thing, so per-member rows would be fiction either way. An apportioned figure you flagged is honest. An unflagged one isn't. |
 
    The `⏳in-progress` label **and its claim line** come off **every** member on every one of
    those paths. A released lead with a still-claimed sibling is the exact dead claim the
-   convention exists to prevent. `tea times list '#<idx>' --total` showing the entry on each,
-   with no ledger row left open, is what closes the pass.
+   convention exists to prevent. Release with `forgejo-comment.sh delete <comment-id>` and
+   `forgejo-issue.sh label <idx> --rm "⏳in-progress"`. `forgejo-time.sh total <idx>` showing
+   the entry on each, with no ledger row left open, is what closes the pass.
 
 ## Phase 7: Offer the next pass
 
@@ -988,8 +1015,8 @@ If anything worth acting on is still open, hand it forward as a background-task 
 than as a sentence in the report that nobody can select:
 
 ```bash
-tea issues list --state open --fields index,title,labels,milestone
-tea pulls list --state open --limit 100 --fields index,title,mergeable,ci
+tea issues list --state open --fields index,title,labels,milestone   # no script yet
+tea pulls list --state open --limit 100 --fields index,title,mergeable,ci   # no script yet
 ```
 
 Spawn **one** chip (`spawn_task`) when at least one open issue remains that this pass didn't
@@ -1013,44 +1040,50 @@ starts no second triage on its own and needs no permission. Superseding an earli
 this session means `spawn_task` first, then `dismiss_task` the old id, never the reverse, or a
 selection lands on nothing between the two.
 
-## `fj` and `tea` cookbook
+## Script cookbook
+
+See [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) for the call form and the output
+of each script. A row marked "no script yet" is a read that keeps `fj` or `tea`.
 
 | Task | Command |
 |---|---|
-| List issues | `tea issues list --state open --fields index,title,labels,milestone`. `fj issue search` prints no labels or milestone |
-| Read one issue | `fj issue view <idx>` |
-| Set milestone (n issues) | `tea issues edit <idx> [<idx>...] -m "<milestone>"` |
-| Add a label (**never** replaces) | `fj issue edit <idx> labels --add "bug"`. One label for each `--add` |
-| Remove labels | `fj issue edit <idx> labels --rm "blocked"` |
-| Create issue | `fj issue create "…" --body-file <file>` |
-| Create milestone | `tea milestones create -t "…" -d "…"` |
-| Milestone progress | `tea milestones list --state all --fields title,items_open,items_closed` |
-| Create label | `fj repo labels create X RRGGBB --description "…"` |
-| List labels | `fj repo labels view` |
-| Add comment | `fj issue comment <idx> --body-file <file>` |
-| List comments | `tea comments list <idx> --output json`. No `user` key on entries. |
-| Edit comment | `tea comments edit <id> "$(cat <file>)"` |
+| List issues | `tea issues list --state open --fields index,title,labels,milestone` (no script yet). `fj issue search` prints no labels or milestone |
+| Read one issue | `fj issue view <idx>` (no script yet) |
+| Set milestone (one issue) | `forgejo-issue.sh edit <idx> --milestone "<milestone>"` |
+| Add a label (**never** replaces) | `forgejo-issue.sh label <idx> --add "bug"`. `--add` repeats |
+| Remove labels | `forgejo-issue.sh label <idx> --rm "blocked"` |
+| Create issue | `forgejo-issue.sh create "…" --body-file <file>` |
+| Close an issue | `forgejo-issue.sh close <idx>` |
+| Create milestone | `forgejo-milestone.sh create "…" --desc "…"` |
+| Milestone progress | `forgejo-milestone.sh list --state all` |
+| Create label | `forgejo-label.sh create X RRGGBB --desc "…"` |
+| List labels | `forgejo-label.sh list` |
+| Add comment | `forgejo-issue.sh comment <idx> --body-file <file>` |
+| List comments | `forgejo-comment.sh list <idx>` |
+| Edit comment | `forgejo-comment.sh edit <id> --body-file <file>` |
 | Check whether a previous verification is still current | `git log --oneline <sha-from-comment>..origin/main -- <cited paths>`. Empty means trust it, don't re-verify (Phase 2). |
 | The commit to stamp a comment with | `git rev-parse --short origin/main` |
-| Open PRs, mergeability, and claims | `tea pulls list --state open --limit 100 --fields index,title,mergeable,head,base,ci,labels` |
+| Open PRs, mergeability, and claims | `tea pulls list --state open --limit 100 --fields index,title,mergeable,head,base,ci,labels` (no script yet) |
 | Confirm a conflict (no checkout) | `git merge-tree --write-tree --name-only origin/<base> origin/<head>` → exit 1 means a real conflict |
 | The conflicting paths | Same, without `>/dev/null`. Names print before the blank line. |
 | Resolve one | `/resolve-pr-conflicts <index>`. Mechanics live in `.claude/skills/resolve-pr-conflicts/SKILL.md`, not here. |
-| Open the issue's PR (draft) | `fj pr create "WIP: …" --base main --body-file <file>` |
+| Open the issue's PR (draft) | `forgejo-pr.sh create "WIP: …" --base main --body-file <file>` |
 | Check whether the diff is pure docs | `git diff --name-only main...HEAD \| ./scripts/docs-only-change.sh` (where the repo ships one) → `true` means it goes **ready** once complete and linted (VCS.md, *Pure-docs pull requests*) |
-| Promote it when the work finishes (pull request mode only) | `fj pr edit <index> title '<title without WIP:>'` |
-| A PR's CI state | `fj pr status <index>` |
-| Actions runs | `tea api "repos/{owner}/{repo}/actions/runs"`. The list works, `?limit=` doesn't, `status` is the verdict, and you match on `prettyref`. |
-| A run's log | `tea actions runs logs --job <job-id> <run-id>` (`tea` ≥ 0.15.1). Get `<run-id>` and `<job-id>` from `tea api .../actions/runs` and `.../actions/runs/<run-id>/jobs` first, see VCS.md's *Pull requests* section. |
+| Promote it when the work finishes (pull request mode only) | `forgejo-pr.sh ready <index>` |
+| Wait for a PR's checks and merge state | `watch-pr.sh <index>` |
+| A PR's CI state, once | `fj pr status <index>` (no script yet) |
+| The checks of one commit | `forgejo-statuses.sh <sha> --latest` |
+| Actions runs | `tea api "repos/{owner}/{repo}/actions/runs"` (no script yet). The list works, `?limit=` doesn't, `status` is the verdict, and you match on `prettyref`. |
+| A run's log | `tea actions runs logs --job <job-id> <run-id>` (`tea` ≥ 0.15.1, no script yet). Get `<run-id>` and `<job-id>` from `tea api .../actions/runs` and `.../actions/runs/<run-id>/jobs` first, see VCS.md's *Pull requests* section. |
 | Start timing a group | Open a `time-ledger.md` row under the lead index, `started` = `date -u +%FT%TZ` |
-| Log the elapsed time | `tea times add <idx> 47m`, then `tea times list '#<idx>' --total`. One entry per group member (Phase 6). |
+| Log the elapsed time | `forgejo-time.sh add <idx> 47m`, then `forgejo-time.sh total <idx>`. One entry per group member (Phase 6). |
 | Claims, the claim line, the liveness check | VCS.md, *Claiming work in flight*. Not repeated here. |
-| Board, build state of every PR | `tea pulls list --state open --limit 100 --fields index,title,mergeable,head,ci,labels` |
-| Board, build state of `main` | `tea api "repos/{owner}/{repo}/actions/runs?limit=20"`. Say `unknown` if it doesn't answer, never blank. |
-| Board, progress | `tea milestones list --state all --fields title,items_open,items_closed`, `tea times list --mine --total` |
+| Board, build state of every PR | `tea pulls list --state open --limit 100 --fields index,title,mergeable,head,ci,labels` (no script yet) |
+| Board, build state of `main` | `tea api "repos/{owner}/{repo}/actions/runs?limit=20"` (no script yet). Say `unknown` if it doesn't answer, never blank. |
+| Board, progress | `forgejo-milestone.sh list --state all`, `forgejo-time.sh total --mine` |
 | Owner/repo for links | `git remote -v` → `origin`. Case-sensitive, and not necessarily the directory name. |
-| Canonical web address for an index | `tea api '/repos/{owner}/{repo}/issues/<idx>'` → `.html_url`. Resolves `/issues/` or `/pulls/` for you. |
-| Attach a screenshot to a PR | `curl` multipart to `/repos/{owner}/{repo}/issues/<idx>/assets`. `fj` has no attachment command |
+| Canonical web address for an index | `tea api '/repos/{owner}/{repo}/issues/<idx>'` → `.html_url` (no script yet). Resolves `/issues/` or `/pulls/` for you. |
+| Attach a screenshot to a PR | No script covers an upload yet, and the guard refuses a direct `curl` write to `git.grey.ooo`. Commit the media instead (VCS.md, *Pull requests*) |
 
 ## Output
 
