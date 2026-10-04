@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# Stop hook. It reminds the triage-loop nurse to walk the beads. A rule in
+# skills/triage-loop/SKILL.md says the nurse re-reads skills/triage-loop/ROUND.md each round
+# and walks every bead. The nurse skipped bead 0 in most rounds, because a rule in prose
+# depends on memory. This hook is the enforcement point. See issue 224.
+#
+# Canonical copy: agent-standards/hooks/triage-loop-stop.sh. A consuming project symlinks it
+# into .claude/hooks/ and registers it as a Stop hook. bin/install.sh does both, from
+# templates/triage-loop.settings.json. Docs: docs/Topics/Triage-Loop-Stalls.md.
+#
+# The hook acts on one kind of turn only: a turn that the /triage-loop command started. It
+# reads transcript_path and finds the user message that began the current turn. That message
+# must start with a <command-message> tag and hold <command-name>triage-loop</command-name>.
+# The command name may carry a leading slash or a plugin prefix. Any other first message
+# means the hook does nothing:
+#
+#   | Turn                                                    | Verdict            |
+#   |---------------------------------------------------------|--------------------|
+#   | Started by another skill or command                     | Pass               |
+#   | A plain chat turn                                       | Pass               |
+#   | A subagent (agent_id in the input, or a sidechain)      | Pass               |
+#   | A session that never ran /triage-loop                   | Pass               |
+#   | A worker heartbeat or handover, also after a triage run | Pass               |
+#   | stop_hook_active is true (a repeat stop)                | Pass               |
+#   | /triage-loop turn, last message is a bed table only     | Pass (heartbeat)   |
+#   | /triage-loop turn, last line is `Beads walked: <beads>` | Pass               |
+#   | /triage-loop turn, any other last message               | Block, once        |
+#
+# A worker heartbeat reaches the nurse as a new user message. That message starts its own
+# turn, so the earlier /triage-loop message is not the start of that turn, and the hook
+# passes it. A heartbeat turn that the command itself started ends in a bed table with none
+# of the round report sections (Waiting room, The beads, Next round, Waiting on a human).
+# That shape is exempt.
+#
+# The line check reads the last non-empty line of the last assistant message. The line must
+# start with `Beads walked:` (leading Markdown marks are fine) and hold at least one digit,
+# the number of a bead. The input field last_assistant_message is the text when the harness
+# sends it. The hook reads the transcript otherwise.
+#
+# The block reason tells the nurse to re-read skills/triage-loop/ROUND.md, walk the beads,
+# and print the line. The hook never blocks twice in a row: stop_hook_active is true on the
+# stop that follows a block, and the hook lets that one pass.
+#
+# It fails open on every fault: no jq, bad stdin, a missing or unreadable transcript, or any
+# error in the checks. A Stop hook that blocks on its own fault can wedge a session.
+#
+# Cases the hook cannot see:
+#   - A /triage-loop turn whose last message is a bed table in a round report that has none
+#     of the section names above. The hook reads that as a heartbeat.
+#   - A transcript that the harness has not flushed yet, with no last_assistant_message in
+#     the input. The hook then reads the previous message of the turn.
+#   - A line that names beads the nurse did not walk. The hook checks the line, not the walk.
+#   - A turn that begins with a message of a different shape, such as a /triage-loop command
+#     that arrives with the tag but not at the start of the message.
+#
+# Test table: hooks/triage-loop-stop.test.sh.
+#
+# stdin:  {"session_id":"...","transcript_path":"...","stop_hook_active":bool,...}
+# stdout: {"decision":"block","reason":"..."} to hold the stop once, or nothing (exit 0).
+set -uo pipefail
+
+command -v jq >/dev/null 2>&1 || exit 0
+
+INPUT=$(cat 2>/dev/null || true)
+[ -n "$INPUT" ] || exit 0
+
+# A repeat stop, or a subagent: let the turn end.
+[ "$(printf '%s' "$INPUT" | jq -r '.stop_hook_active // false' 2>/dev/null)" = "false" ] || exit 0
+[ -z "$(printf '%s' "$INPUT" | jq -r '.agent_id // empty' 2>/dev/null)" ] || exit 0
+
+TRANSCRIPT=$(printf '%s' "$INPUT" | jq -r '.transcript_path // empty' 2>/dev/null) || exit 0
+[ -n "$TRANSCRIPT" ] && [ -r "$TRANSCRIPT" ] || exit 0
+
+# One read of the transcript. It finds the user message that began the current turn. A turn
+# starter is a user entry outside a sidechain that is not a bare tool result. A meta entry
+# counts only when it carries turnPosition, as a message from a peer session does. The skill
+# body that a command injects is a meta entry with no turnPosition, so it does not count.
+# jq prints {"cmd":bool,"text":"..."}: cmd says that the starter is a /triage-loop command,
+# and text is the last assistant text after the starter.
+# shellcheck disable=SC2016  # the $ names are jq variables
+PROGRAM='
+  def txt: if type == "string" then . else (map(select(.type == "text") | .text) | join("\n")) end;
+  def toolonly: type == "array" and length > 0 and all(.[]; .type == "tool_result");
+  [ .[] | select((.type == "user" or .type == "assistant") and .isSidechain != true) ] as $e
+  | ([range(0; $e | length)] | map(select(
+        $e[.] as $x | $x.type == "user"
+        and ($x.message.content | toolonly | not)
+        and (($x.isMeta != true) or ($x.turnPosition != null))
+      )) | last) as $s
+  | if $s == null then {cmd: false, text: ""} else
+      ($e[$s].message.content | txt) as $first
+      | {cmd: ($first | test("^\\s*<command-message>[^<]*</command-message>[\\s\\S]*<command-name>/?([A-Za-z0-9_-]+:)?triage-loop</command-name>")),
+         text: ([$e[($s + 1):][] | select(.type == "assistant") | .message.content | txt | select(length > 0)] | last // "")}
+    end
+'
+RESULT=$(jq -nR '[inputs | fromjson?] | '"$PROGRAM" "$TRANSCRIPT" 2>/dev/null) || exit 0
+[ "$(printf '%s' "$RESULT" | jq -r '.cmd' 2>/dev/null)" = "true" ] || exit 0
+
+TEXT=$(printf '%s' "$INPUT" | jq -r '.last_assistant_message // empty' 2>/dev/null)
+[ -n "$TEXT" ] || TEXT=$(printf '%s' "$RESULT" | jq -r '.text' 2>/dev/null) || exit 0
+[ -n "$TEXT" ] || exit 0
+
+# The line that the round report must end with.
+LAST=$(printf '%s\n' "$TEXT" | awk 'NF { l = $0 } END { print l }')
+printf '%s\n' "$LAST" | grep -Eq '^[[:space:]>*_]*Beads walked:.*[0-9]' && exit 0
+
+# A heartbeat turn: a bed table and no round report section.
+if printf '%s\n' "$TEXT" | grep -Eiq '^[[:space:]]*\|[[:space:]]*Bed[[:space:]]*\|' &&
+    ! printf '%s\n' "$TEXT" | grep -Eiq '^[[:space:]#*_]*(Waiting room|The beads|Next round|Waiting on a human)'; then
+    exit 0
+fi
+
+REASON='This turn ran /triage-loop, and the round report has no closing "Beads walked:" line. Re-read skills/triage-loop/ROUND.md now, bead 0 first. Walk every bead in order, also when the ward looks quiet. Fix any bead you skipped. Then end the report with one line: "Beads walked: " and the bead numbers you walked, such as "Beads walked: 0-13".'
+jq -cn --arg r "$REASON" '{decision: "block", reason: $r}' 2>/dev/null || exit 0
+exit 0

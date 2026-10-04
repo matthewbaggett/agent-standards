@@ -52,7 +52,7 @@ printf '%s' "$out" | grep -q 'vcs-guard.sh is missing'; expect "fresh: the repor
 
 install "$P" >/dev/null; rc=$?
 expect "install exits 0" "$rc"
-for h in vcs-guard.sh check-local-credentials.sh check-workroot-branch.sh; do
+for h in vcs-guard.sh check-local-credentials.sh check-workroot-branch.sh triage-loop-stop.sh; do
     [ -e "$P/.claude/hooks/$h" ] && [ -L "$P/.claude/hooks/$h" ]; expect "install links $h" $?
 done
 cmp -s "$P/.claude/check-wiring.sh" "$REPO/hooks/check-wiring.sh"; expect "install copies check-wiring.sh" $?
@@ -60,6 +60,7 @@ cmp -s "$P/.claude/check-wiring.sh" "$REPO/hooks/check-wiring.sh"; expect "insta
 jq -e '.permissions.deny | index("Bash(gh *)")' "$P/.claude/settings.json" >/dev/null; expect "settings: deny list merged" $?
 jq -e '.hooks.PreToolUse[0].hooks[0].command | test("vcs-guard")' "$P/.claude/settings.json" >/dev/null; expect "settings: vcs-guard registered" $?
 jq -e '[.hooks.SessionStart[].hooks[].command] | any(test("check-wiring"))' "$P/.claude/settings.json" >/dev/null; expect "settings: check-wiring registered" $?
+jq -e '[.hooks.Stop[].hooks[].command] | any(test("triage-loop-stop"))' "$P/.claude/settings.json" >/dev/null; expect "settings: triage-loop-stop registered as a Stop hook" $?
 [ "$(tr -d '[:space:]' <"$P/.claude/agent-standards.stamp")" = "$(git -C "$P/.claude/agent-standards" rev-parse HEAD)" ]; expect "the stamp holds the submodule commit" $?
 
 [ "$(readlink "$P/bin/ward-table.sh")" = "../.claude/agent-standards/bin/ward-table.sh" ]; expect "install links bin/ward-table.sh into the submodule" $?
@@ -111,7 +112,7 @@ cat >"$P/.claude/settings.json" <<'EOF'
 {"permissions":{"deny":["Bash(tofu destroy*)","Bash(gh *)"],"allow":["Bash(ls)"]},"model":"opus","hooks":{"Stop":[{"hooks":[{"type":"command","command":"x"}]}]}}
 EOF
 install "$P" >/dev/null
-jq -e '.model == "opus" and .permissions.allow == ["Bash(ls)"] and (.hooks.Stop | length == 1)' "$P/.claude/settings.json" >/dev/null; expect "owned: unrelated keys survive" $?
+jq -e '.model == "opus" and .permissions.allow == ["Bash(ls)"] and (.hooks.Stop | length == 2) and .hooks.Stop[0].hooks[0].command == "x"' "$P/.claude/settings.json" >/dev/null; expect "owned: unrelated keys survive, and a Stop hook of the project stays first" $?
 jq -e '.permissions.deny == ["Bash(tofu destroy*)","Bash(gh *)","Bash(git push --force*)","Bash(git push -f*)","Bash(git push --no-verify*)","Bash(git commit --no-verify*)"]' "$P/.claude/settings.json" >/dev/null; expect "owned: deny list keeps order and adds no duplicate" $?
 
 # --- A stale copy of check-wiring.sh -----------------------------------------
@@ -221,6 +222,12 @@ bash "$S/bin/install.sh" --check "$S" >/dev/null; expect "self: --check passes a
 [ "$(readlink "$S/.claude/hooks/vcs-guard.sh")" = "../../hooks/vcs-guard.sh" ]; expect "self: hook links into the root" $?
 [ ! -e "$S/.claude/agent-standards.stamp" ]; expect "self: no stamp is written" $?
 CLAUDE_PROJECT_DIR="$S" bash "$S/hooks/check-wiring.sh" --ci 2>/dev/null; expect "self: check-wiring --ci passes" $?
+rm "$S/.claude/hooks/triage-loop-stop.sh"
+out=$(CLAUDE_PROJECT_DIR="$S" bash "$S/hooks/check-wiring.sh" 2>&1); rc=$?
+expect "self: a missing stop hook link is reported" $((rc == 0 && $(printf '%s' "$out" | grep -c 'triage-loop-stop.sh is missing') > 0 ? 0 : 1))
+CLAUDE_PROJECT_DIR="$S" bash "$S/hooks/check-wiring.sh" --ci 2>/dev/null; rc=$?
+expect "self: check-wiring --ci fails on the missing stop hook link, as for any hook" $((rc == 1 ? 0 : 1))
+bash "$S/bin/install.sh" "$S" >/dev/null
 rm "$S/.claude/hooks/vcs-guard.sh"
 CLAUDE_PROJECT_DIR="$S" bash "$S/hooks/check-wiring.sh" --ci 2>/dev/null; rc=$?
 expect "self: check-wiring --ci sees a dangling or missing link" $((rc == 1 ? 0 : 1))

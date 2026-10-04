@@ -198,12 +198,52 @@ that one PR.** One yes covers one PR. It doesn't cover the next one. `VCS.md` an
 The story-board bead keeps its rule: with no logged-in browser, it reports **Waiting** on a
 login.
 
+## The bead-walk stop hook
+
+The nurse skipped bead 0 of [`ROUND.md`](../../skills/triage-loop/ROUND.md) in most rounds.
+A rule in prose relies on memory. The Stop hook
+[`hooks/triage-loop-stop.sh`](../../hooks/triage-loop-stop.sh) reminds the nurse when a
+turn ends. Issue 224 holds the decision.
+
+The hook acts on one kind of turn: a turn that `/triage-loop` started. It reads the
+transcript and finds the user message that began the current turn. That message must hold
+the `<command-name>triage-loop</command-name>` tag. Every other turn passes untouched.
+
+| Turn | Verdict |
+|---|---|
+| Started by another skill, also in a session that ran a triage loop earlier | Pass |
+| A plain chat turn, a subagent, or a session that never ran `/triage-loop` | Pass |
+| A worker heartbeat or handover. It starts its own turn | Pass |
+| The stop that follows a block (`stop_hook_active` is true) | Pass |
+| A `/triage-loop` turn that ends in a bed table with no round report section | Pass (heartbeat) |
+| A `/triage-loop` turn whose last line starts `Beads walked:` and holds a bead number | Pass |
+| Any other `/triage-loop` turn | Block once |
+
+The block reason tells the nurse to re-read `ROUND.md`, walk the beads, and print the line.
+The hook fails open on a missing `jq`, an unreadable transcript, or any error.
+`bin/install.sh` links the hook and registers it as a `Stop` hook from
+`templates/triage-loop.settings.json`. `hooks/check-wiring.sh` reports a missing link or
+entry through the installer's drift list. The test is `hooks/triage-loop-stop.test.sh`.
+
+What the hook can't see:
+
+- It checks the line, not the walk. A line that names beads the nurse didn't walk passes.
+- A round report with a bed table and none of the section names (Waiting room, The beads,
+  Next round, Waiting on a human) looks like a heartbeat, so it passes.
+- It reads the last message in the transcript when the Stop input has no
+  `last_assistant_message`. A transcript that lags can show the previous message.
+
+The skill's Output section must tell the nurse to end each round report with the line. That
+change waits for the open PR on `SKILL.md`.
+
 ## What changes enforcement
 
 | Change | Type |
 |---|---|
 | `hooks/vcs-guard.sh` checks the commit's own tree, and names the directory in its refusal | Enforcement |
 | `hooks/vcs-guard.test.sh` has rows for the new behavior | Test |
+| `hooks/triage-loop-stop.sh` holds a `/triage-loop` turn that has no `Beads walked:` line (see below) | Enforcement |
+| `hooks/triage-loop-stop.test.sh` has a row for each verdict | Test |
 | The wiring gate, the stuck-worker step, the admission-note rules, and the fallbacks | Skill text. The nurse follows it. Nothing enforces it |
 | The merge note in `VCS.md` | Docs |
 
