@@ -57,6 +57,22 @@ version by hand. Check that
 `hooks/check-workroot-branch.sh` resolves as a symlink, if the project adopted it. Read
 `.claude/settings.json` for both under `SessionStart`.
 
+## Step 4b: Check the session scripts
+
+The installer also wires four session scripts. See
+[Session-Scripts.md](../../docs/Topics/Session-Scripts.md). The `--check` run in Step 4 already
+reports a missing link or a missing `.claude/settings.json` entry. Add these checks by hand:
+
+- `.claude/hooks/refresh-main.sh`, `reap-stacks.sh`, `headroom.sh`, and `stop-stack.sh` each
+  resolve as a symlink into `bin/` of `agent-standards`, and the target is executable. A real
+  file at one of those paths is a failure, for the same reason as in Step 5.
+- `.claude/settings.json` runs the first three under `SessionStart`, and `stop-stack.sh` under
+  `SessionEnd`. Each entry has a `timeout`.
+- Run `echo '{}' | .claude/hooks/headroom.sh; echo $?`. Each script must print `0`. A hook that
+  exits non-zero breaks a session start.
+
+State a project with no `bin/refresh-main.sh` in its `agent-standards` as an old pin.
+
 ## Step 5: Check the prose-quality lint, if adopted
 
 Check that the project's `bin/lint-prose-quality.php`, `bin/lint-prose.sh` and `.vale.ini` all
