@@ -2,7 +2,7 @@
 name: file-an-issue
 description: Take a freetext issue report. Refine it, confirm it with the user, lint every string it will persist for ASD-STE100 compliance, file it in Forgejo, then wake a triage-loop worker already running in this project, or start one in a fresh work chip.
 argument-hint: "<freetext>  the issue, in your own words. Refine and confirm it before you file it."
-allowed-tools: AskUserQuestion, Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(fj *), Bash(tea *), Bash(git *), Bash(./bin/lint-prose.sh *), Bash(bin/find-triage-loop.sh *), Bash(printf *), Bash(date *), Read, Write, Grep, Glob, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
+allowed-tools: AskUserQuestion, Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(./bin/lint-prose.sh *), Bash(bin/find-triage-loop.sh *), Bash(printf *), Bash(date *), Read, Write, Grep, Glob, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
 
 `$ARGUMENTS` is a freetext report: a paragraph, a stack trace, or a one-line complaint. Filed
@@ -21,7 +21,7 @@ claims it and times it, in its own turn, per `VCS.md`'s *Claiming work in flight
 through a script of `tools/forgejo/`: `forgejo-issue.sh`, and `forgejo-comment.sh` for a
 comment id. Each script lints its own text before it sends anything. See
 [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) and `docs/Topics/VCS.md`. A read
-that no script covers yet uses `fj`, then `tea`.
+goes through a read script: `forgejo-issue-list.sh`, `forgejo-pr-list.sh`, or `forgejo-issue-view.sh`.
 
 **Needs, beyond the universal git+Forgejo baseline:** one symlink,
 `bin/lint-prose.sh` → `.claude/agent-standards/tools/vale/lint-prose.sh`. That script is the
@@ -56,8 +56,8 @@ what's wrong before doing anything else. There is nothing to refine yet.
 wastes the exact attention this skill exists to protect:
 
 ```bash
-fj issue search --state all    # a read, and no script lists issues yet
-fj pr search --state all       # a read, and no script lists pull requests yet
+forgejo-issue-list.sh --state all --query "<key words>"
+forgejo-pr-list.sh --state all
 ```
 
 A close title match, or a PR that clearly targets the same symptom, is a stop. Show it to the
@@ -227,8 +227,8 @@ again, and sends nothing on a finding (exit 65). See
   misordering the issue relative to work this pass never looked at.
 - **Put it on the story board you picked.** There's no API for boards. Use the add route in a
   logged-in Claude-in-Chrome tab, with the issue's internal `.id`, not its `#N`. The create
-  script doesn't print the `.id`. Read it with `tea api '/repos/{owner}/{repo}/issues/<idx>' |
-  jq .id` (a read, and no script yet). [Story-Boards.md](../../docs/Topics/Story-Boards.md)
+  script doesn't print the `.id`. Read it from column 6 of the header row of
+  `forgejo-issue-view.sh <idx>`. [Story-Boards.md](../../docs/Topics/Story-Boards.md)
   has the route. The card lands
   in Backlog. Don't move it. Only the triage session moves cards. With no logged-in tab, say
   so in the output. The ward's next board check finds the issue and places it.

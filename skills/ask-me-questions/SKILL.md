@@ -2,7 +2,7 @@
 name: ask-me-questions
 description: Harvest the open decisions out of the Forgejo tracker and the codebase, put them to the user as multiple-choice questions, and write the answers back so the issues become buildable
 argument-hint: "[scope]  optional: an issue/PR index, label, or milestone to search instead of the whole tracker"
-allowed-tools: AskUserQuestion, Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(fj *), Bash(git *), Bash(rg *), Bash(date *), Read, Grep, Glob, Edit, Write, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message
+allowed-tools: AskUserQuestion, Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(date *), Read, Grep, Glob, Edit, Write, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message
 ---
 
 Find the decisions nobody has made yet and get them made. The tracker is full of work that
@@ -21,8 +21,8 @@ to replace. Phase 3 is the craft.
 
 **Forgejo (`git.grey.ooo`) is canonical. Never use `gh`.** A write to the tracker goes
 through a script of `tools/forgejo/` (`forgejo-issue.sh`, `forgejo-comment.sh`,
-`forgejo-time.sh`). Each script lints its own text. A read that no script covers yet uses
-`fj`, and the text says so. See
+`forgejo-time.sh`). Each script lints its own text. A read goes through a read script, such as
+`forgejo-issue-list.sh`, `forgejo-issue-view.sh`, or `forgejo-pr-list.sh`. See
 [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) and
 `.claude/agent-standards/docs/Topics/VCS.md`, the project's Version Control System (VCS) doc.
 
@@ -96,10 +96,10 @@ the issue body under a fixed heading, on purpose, for this skill to pick up.
 
 | Source | How to find it |
 |---|---|
-| **`## What is *not* established`** sections in issue bodies | `fj issue view <idx>` across the tracker (a read, no script yet). This is the direct handoff from `/issue-triage`, already stated as decisions. |
-| `needs-scoping` issues | `fj issue search --state open --labels needs-scoping` (no script yet). This lists titles only. The unknown is the whole body. |
+| **`## What is *not* established`** sections in issue bodies | `forgejo-issue-view.sh <idx>` across the tracker. This is the direct handoff from `/issue-triage`, already stated as decisions. |
+| `needs-scoping` issues | `forgejo-issue-list.sh --label needs-scoping`. This lists titles only. The unknown is the whole body. |
 | `blocked` issues | The label says "waiting on something external." Read the comment: sometimes the block is a **decision**, and this pass unblocks it. |
-| Open PRs | `fj pr search --state open` (no script yet), plus `## What's left` sections and review comments whose question never got an answer. |
+| Open PRs | `forgejo-pr-list.sh`, plus `## What's left` sections and review comments whose question never got an answer. |
 | A TODO/backlog doc, where the repo keeps one | Unchecked items whose text carries an open design choice ("still open for bring-your-own endpoints: per-swarm credentials, timeouts, circuit-breaking"). |
 | Code | `rg -n 'TODO\|FIXME\|@todo\|for now\|anticipated\|assume' <src dirs>`. Docblocks hedging a design are unknowns someone wrote down and walked away from. |
 | Dead-end abstractions | An enum case nothing writes, a nullable column nothing sets, an interface with one implementation, and a comment about the second. The shape says someone deferred a decision. |
@@ -232,15 +232,14 @@ decision prose contains all three. Write to the session scratchpad, never into t
 
 ```bash
 forgejo-issue.sh comment <idx> --body-file "$SCRATCH/comment-<idx>.md"
-fj issue edit <idx> body "$(cat "$SCRATCH/body-<idx>.md")"   # no script rewrites a body yet
+forgejo-issue.sh edit <idx> --body-file "$SCRATCH/body-<idx>.md"   # replaces the whole body
 ```
 
-`forgejo-issue.sh comment` lints the file and sends nothing on a finding (exit 65). No script
-rewrites an issue body yet, because `forgejo-issue.sh edit` takes only `--title` and
-`--milestone`. Until a script adds `--body-file`, the body rewrite keeps `fj`. The script lint
-doesn't cover it, so lint the file yourself first, as the next step says.
+`forgejo-issue.sh comment` and `forgejo-issue.sh edit --body-file` lint the file and send
+nothing on a finding (exit 65). `edit --body-file` replaces the whole body, so write the full
+new body, not a patch.
 
-**Write each file in ASD-STE100 style, then lint it, before the script or the `fj` call runs.**
+**Write each file in ASD-STE100 style, then lint it, before the script runs.**
 Short sentences. One fact per sentence. Plain, active verbs.
 
 ```bash
@@ -252,7 +251,7 @@ wired up, read the file once, using `docs/Topics/ASD-STE100.md`'s word table and
 semicolons" rule instead. `docs/Topics/Prose-Primer.md` is the one-page form of both, to read
 before you draft.
 
-Re-read each issue afterwards with `fj issue view <idx>` (no script views an issue yet).
+Re-read each issue afterwards with `forgejo-issue-view.sh <idx>`.
 `forgejo-issue.sh label` prints `ok`, but only the re-read shows that a label came off.
 
 ## Phase 6: Offer the next pass
@@ -279,15 +278,15 @@ nurse offers the next consult. A second chip from here is a consult the nurse ca
 
 | Task | Command |
 |---|---|
-| Issues by label | `fj issue search --state open --labels needs-scoping` (no script yet). It prints `#<idx>: <title>`, with no labels |
-| Read one issue in full | `fj issue view <idx>` (no script yet) |
+| Issues by label | `forgejo-issue-list.sh --label needs-scoping`. It prints index, title, state, labels, and milestone |
+| Read one issue in full | `forgejo-issue-view.sh <idx>` |
 | Its comments, with ids | `forgejo-comment.sh list <idx>` (id in column 1, body in column 4) |
-| Rewrite a body | `fj issue edit <idx> body "$(cat "$SCRATCH/body-<idx>.md")"` (no script yet) |
+| Rewrite a body | `forgejo-issue.sh edit <idx> --body-file "$SCRATCH/body-<idx>.md"` |
 | Record a decision as a comment | `forgejo-issue.sh comment <idx> --body-file <file>` |
 | Drop a label | `forgejo-issue.sh label <idx> --rm "needs-scoping"` |
 | File what an answer opened up | `forgejo-issue.sh create "…" --body-file <file>` |
 | Put a new issue in a milestone | `forgejo-issue.sh edit <idx> --milestone "<title>"` |
-| Open PRs and their bodies | `fj pr search --state open`, then `fj pr view <idx>` (no script yet) |
+| Open PRs and their bodies | `forgejo-pr-list.sh`, then `forgejo-issue-view.sh <idx>` (it reads a pull request body too) |
 | Today's date for provenance | `date -u +%F` |
 | Timing and claims | VCS.md, *Tracking time* (a `time-ledger.md` row) and *Claiming work in flight* |
 

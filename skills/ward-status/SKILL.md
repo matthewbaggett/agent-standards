@@ -17,9 +17,9 @@ whenever a session wants a quick "what's running" without a full ward round.
 | Source | What it gives | Never |
 |---|---|---|
 | `TaskList` (the obs chart) | Every bed's `owner`, `status`, `activeForm` (last heartbeat), `metadata` (pr/closes/branch) | Don't trust a stale `activeForm` as current truth for CI state. Cross-check it. |
-| `tea pulls list --state open --limit 100 --fields index,title,mergeable,head,ci,labels` (a read, no script yet) | Real-time mergeable/CI/label state per PR a bed owns | Don't re-run `git merge-tree` here. That's a verification step, not a status read. |
+| `forgejo-pr-list.sh --ci --limit 100` | Real-time mergeable/CI/label state per PR a bed owns | Don't re-run `git merge-tree` here. That's a verification step, not a status read. |
 | `git worktree list` | Which beds are actually checked out on this machine right now | Don't assume a task-list row implies a live worktree. A crashed worker can leave one without the other. |
-| `tea issues list --state open --fields index,title,labels,milestone` (a read, no script yet) | What's rejected (`blocked`, `needs-scoping`) and what's `⏳in-progress` elsewhere | Don't re-verify any issue's premise. That's Phase 2's job, not this skill's. Skip bot-owned tracking issues (`/issue-triage`, *Ignore bot-owned tracking issues*). |
+| `forgejo-issue-list.sh --state open` | What's rejected (`blocked`, `needs-scoping`) and what's `⏳in-progress` elsewhere | Don't re-verify any issue's premise. That's Phase 2's job, not this skill's. Skip bot-owned tracking issues (`/issue-triage`, *Ignore bot-owned tracking issues*). |
 
 ## Output: Two tables, nothing more
 
@@ -74,6 +74,6 @@ moment one opens. That's the one piece of judgement this skill adds on top of a 
 | Task | Command |
 |---|---|
 | Every bed's obs-chart state | `TaskList` |
-| Live PR state for a bed's patient | `tea pulls list --state open --limit 100 --fields index,title,mergeable,head,ci,labels` (no script yet) |
+| Live PR state for a bed's patient | `forgejo-pr-list.sh --ci --limit 100` |
 | Which worktrees actually exist | `git worktree list` |
-| Rejected/blocked/needs-scoping counts | `tea issues list --state open --fields index,title,labels,milestone` (no script yet) |
+| Rejected/blocked/needs-scoping counts | `forgejo-issue-list.sh --state open` |

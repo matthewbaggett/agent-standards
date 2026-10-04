@@ -2,7 +2,7 @@
 name: triage-loop
 description: Triage the tracker the way /issue-triage does. Then run the backlog as a ward. Measure how many beds (worktree stacks) this machine can carry, admit that many patients (issue groups) whose treatment can't touch the same files, and hand each to its own worker. Attended by default (one work chip per patient), or auto (background workers heartbeating onto the task list). A re-run tops the ward back up.
 argument-hint: "[n] [auto]  optional: cap the beds. `auto` admits to background workers instead of work chips"
-allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(fj *), Bash(tea *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(bin/find-triage-loop.sh *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
+allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(tea *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(bin/find-triage-loop.sh *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
 
 `/issue-triage` reads the tracker, orders it, starts the top group, and hands everything else
@@ -59,7 +59,9 @@ tells it to, in the admission notes.
 **Forgejo (`git.grey.ooo`) is canonical. Never use `gh`.** Every write to an issue or a PR goes
 through a script of `tools/forgejo/` (`forgejo-issue.sh`, `forgejo-pr.sh`, `forgejo-comment.sh`,
 `forgejo-label.sh`, `forgejo-milestone.sh`, `forgejo-time.sh`). Each script lints its own text.
-A read that no script covers yet uses `fj`, then `tea`, and the text says so. See
+A read goes through a read script, such as `forgejo-pr-status.sh`, `forgejo-pr-list.sh`,
+`forgejo-issue-list.sh`, `forgejo-issue-view.sh`, or `forgejo-ci-runs.sh`. Two reads have no
+script yet: branch protection and the runner list. They use `tea api`, and the text says so. See
 [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) and
 `.claude/agent-standards/docs/Topics/VCS.md`.
 
@@ -707,8 +709,8 @@ The notes tell an attended session three more things:
 
   | Condition | Checked with |
   |---|---|
-  | CI green on the PR's head commit. | `fj pr status <index>` (no script yet) plus `forgejo-statuses.sh <sha> --latest` as the commit-statuses cross-check (`VCS.md`, *Pull requests*). |
-  | Mergeable: no conflict, no outstanding required review. | `fj pr status <index>` (no script yet). Its first line says whether Forgejo can merge. |
+  | CI green on the PR's head commit. | `forgejo-pr-status.sh <index>` (column 5) plus `forgejo-statuses.sh <sha> --latest` as the commit-statuses cross-check (`VCS.md`, *Pull requests*). |
+  | Mergeable: no conflict, no outstanding required review. | `forgejo-pr-status.sh <index>`. Column 3 says whether Forgejo can merge. |
   | Nothing left to discuss: no question waiting on the user, no known follow-up unfiled. | Its own turn. |
   | The claim released and the minutes logged. | `forgejo-time.sh total <idx>`, and the label gone. |
   | Nothing left uncommitted in its own worktree that isn't already in the PR. | `/all-good` reports "All good." |
@@ -930,7 +932,7 @@ round, also when no bed is free and nobody is admissible. Each box is one bead o
 **The nurse, per bed, per round:**
 
 - [ ] Determine whether this bed is still **Treating**, or has pushed and gone quiet. Check with
-      `fj pr status <index>`, or read its last heartbeat.
+      `forgejo-pr-status.sh <index>`, or read its last heartbeat.
 - [ ] If it pushed and is quiet, confirm `conflicted_files: null` before trusting "mergeable."
       A draft alone also reads `mergeable: false` (`VCS.md`, *`mergeable: false` isn't the same
       as "conflicted"*).
@@ -1275,8 +1277,10 @@ its beads 1 to 7. The round ends only when a full walk finds nothing to do:
     workers before any new issue. With no bed free, put it first in the waiting room, and name it in the
     report.
 3b. **Re-check every open PR's real CI state each round, not just the admitted patients'.** Never
-    trust `tea pulls list --fields ci` or `fj pr status` alone. That table has known gaps (a job's row can go
-    missing entirely) and can read stale compared with a PR's *current* head. Pull each open PR's
+    trust a combined status view alone. That view has known gaps (a job's row can go
+    missing entirely) and can read stale compared with a PR's *current* head.
+    `forgejo-pr-status.sh` and `forgejo-pr-list.sh --ci` read the commit statuses, so their
+    `ci` word is safe. To see the rows, pull each open PR's
     head commit hash, its Secure Hash Algorithm (SHA). Read the statuses of that commit
     directly with `forgejo-statuses.sh <sha> --latest`. Do this before deciding a check reads red, green, or merely `CI-wait`.
     Observed directly: a nurse relied on the summary table and a single earlier snapshot, and
@@ -1293,11 +1297,11 @@ its beads 1 to 7. The round ends only when a full walk finds nothing to do:
     `AccessGateSettingsController.php` each explained most of the open queue's red state at once.
     **Root-cause it and fix it once, directly on `main` via its own small PR**, rather than
     admitting a bed per affected PR. Every other PR clears for free the moment it merges `main`
-    back in. Read one full job log (`tea actions runs logs --job <id> <run-id>`) before assuming
-    two failing PRs share a cause (a read, and no script yet). A shared context name is a strong hint, not proof.
+    back in. Read one full job log (`forgejo-ci-log.sh <job-id>`) before assuming
+    two failing PRs share a cause. A shared context name is a strong hint, not proof.
 
     **`mergeable: false` in the summary table isn't evidence of a conflict on its own.** Check
-    `conflicted_files` via the API, and cross-check with `git merge-tree` (3a, earlier) before
+    `conflicted_files` (column 4 of `forgejo-pr-status.sh`), and cross-check with `git merge-tree` (3a, earlier) before
     reporting a PR as conflicted. A draft PR, or one waiting on a required review, reads
     `mergeable: false` with `conflicted_files: null` and no real conflict at all.
 
@@ -1404,7 +1408,7 @@ accident, or a slug typed by hand. So check the message before you act on it:
 |---|---|
 | The slugs match | Run the steps in *The ward round* now. No bed became free, but the waiting room grew by one |
 | The slugs differ | Do nothing to this tracker. Don't read, label, or admit the index. An index number means nothing in a different repo. Reply to the sender with `send_message`, and name both slugs. Tell the user in one line |
-| The message has no slug | Don't guess. Look up the index in this repo with `fj issue view <idx>` (a read, and no script yet). Act only if the title matches the title in the message. Otherwise treat it as a mismatch |
+| The message has no slug | Don't guess. Look up the index in this repo with `forgejo-issue-view.sh <idx>`. Act only if the title matches the title in the message. Otherwise treat it as a mismatch |
 
 ### Archiving a finished session
 
@@ -1495,7 +1499,7 @@ the full list of rules that keep the loop on its plan and running.
 | Check the install before an admission | `<script> --ci`, in the nurse's checkout and the main checkout. `<script>` is the consumer path, or `hooks/check-wiring.sh` in `agent-standards`. See *The wiring gate* |
 | Read a worker that returned blocked | `ListAgents`, then `git status` and `git log` in its worktree, then its last message. Resume it with `SendMessage`. See [`ROUND.md`](ROUND.md#a-stuck-worker) |
 | Why a round stalled, and what stops it | [Triage-Loop-Stalls.md](../../docs/Topics/Triage-Loop-Stalls.md) |
-| Name the runner that ran a failed job | `tea api "/repos/{owner}/{repo}/actions/jobs/<job-id>/logs" \| head -1`, then match the `uuid` in `tea api /admin/actions/runners` (reads, no script yet) |
+| Name the runner that ran a failed job | `forgejo-ci-log.sh <job-id> \| head -1`, then match the `uuid` in `tea api /admin/actions/runners` (the runner list has no script yet: `forgejo-runners.sh` isn't built) |
 | Get the handover address | `pwd`. A session can't learn its own id. `get_session` and `set_session_title` both refuse `"self"`, and `$CLAUDE_CODE_SESSION_ID` is the *transcript* id, a different namespace. |
 | Title a bed (**the nurse does this, not the bed**) | `mcp__ccd_session_mgmt__set_session_title` by id. It refuses `"self"`, so a worker can't title itself. |
 | A treating session: hand over on finishing | `mcp__ccd_session_mgmt__list_sessions`, pipe it through `bin/find-triage-loop.sh "<the nurse's pwd>"`, then `mcp__ccd_session_mgmt__send_message` to the one id it prints |

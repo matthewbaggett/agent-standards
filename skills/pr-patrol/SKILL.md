@@ -2,7 +2,7 @@
 name: pr-patrol
 description: A patrol that never ends. Each pass fixes a red main first. Then it finds every open PR with red CI or a merge conflict, works each one to green and mergeable in parallel, one background worker per PR, then starts the next pass. When a pass finds nothing to fix, it sleeps about an hour and patrols again. Only the user can stop it.
 argument-hint: "[once] [prs=2020,2049] [max]  optional: once runs one pass with no loop. prs= limits the pass to those PRs. max is the most workers at once (default 4)"
-allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(fj *), Bash(tea *), Bash(gh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Read, Grep, Glob, Edit, Write, Skill, Agent, ScheduleWakeup, TaskCreate, TaskList, TaskUpdate
+allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(tea *), Bash(gh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Read, Grep, Glob, Edit, Write, Skill, Agent, ScheduleWakeup, TaskCreate, TaskList, TaskUpdate
 ---
 
 Find the open PRs that can't merge, fix them, and then look again. Forever.
@@ -22,12 +22,13 @@ review. One carries a claim from another live session. One carries a park for it
 
 **Red is a property of one job on one commit.** A PR, or `main`, counts as red when at least
 one of its jobs counts as red on its live head. Read it from the commit statuses API, never from
-a one-call view such as `fj pr status`, which might drop a row (`VCS.md`).
+a one-call view such as the combined status, which might drop a row (`VCS.md`).
+`forgejo-pr-status.sh` reads the commit statuses, so its `ci` word is safe.
 
 1. **Read every status on the commit**: `forgejo-statuses.sh <sha>`. Its columns are the
    context, the state, and the target address. It has no description column. For a
    `failure` row that you must sort by its description, read the raw list once with
-   `tea api "/repos/{owner}/{repo}/commits/<sha>/statuses"` (no script yet).
+   `tea api "/repos/{owner}/{repo}/commits/<sha>/statuses"` (no script prints the description).
 2. **Keep only the newest row per context.** A context gets one row per state change, and a
    re-run adds more. An old `failure` under a newer `success` is history, not red.
 3. **Sort that newest row** with this table:
@@ -72,7 +73,7 @@ anyone asking.
 | **A pass finishes with work done** | Start the next pass at once, in the same turn. A push can change what's sick, and `main` has moved while the workers ran |
 | **A pass finds nothing sick** | Call `ScheduleWakeup` with `delaySeconds: 3600`. The next pass starts in about an hour |
 | **Workers are still running** | End the turn with a `ScheduleWakeup` of 3600 as the fallback. A worker's completion notice wakes you sooner |
-| **A tool fails** (a `fj` 504, no network, a login that lapsed) | Note it in one line and call `ScheduleWakeup` with `delaySeconds: 900`. A failure is a reason to try again soon. It's never a reason to stop |
+| **A tool fails** (a script that exits 1 on a 504, no network, a login that lapsed) | Note it in one line and call `ScheduleWakeup` with `delaySeconds: 900`. A failure is a reason to try again soon. It's never a reason to stop |
 | **You think the work is complete** | It isn't. Schedule the next pass |
 | **Stopping** | Only when the user says so in chat. Then call `ScheduleWakeup` with `stop: true` |
 
@@ -109,7 +110,7 @@ to skip the list walk. It combines with `once` and with `max`:
 
 In scoped mode:
 
-- **Skip the list of open PRs.** Read only the named PRs with `fj pr view <index>` (a read, and no script yet). Run Step 1's
+- **Skip the list of open PRs.** Read only the named PRs with `forgejo-pr-status.sh <index>`. Run Step 1's
   sort on those alone.
 - **Still verify each one.** The caller's verdict is a hint, not proof. Run the same
   `git merge-tree` and live-head status checks. A named PR that turns out healthy, waiting on
@@ -154,20 +155,20 @@ Read the host from `git remote get-url origin`.
 
 | Host | Client | Rule |
 |---|---|---|
-| A Forgejo or Gitea host (for example `git.grey.ooo`) | The `forgejo-*.sh` scripts for every write. `fj`, then `tea`, for a read that no script covers yet | **Never `gh`, not even to read.** A GitHub copy of a Forgejo repo is a mirror. Its CI never runs, and its PR list is stale. See `VCS.md`, *Ground rules* |
+| A Forgejo or Gitea host (for example `git.grey.ooo`) | The `forgejo-*.sh` scripts for every write and every read. `tea api`, for a read that no script covers yet: the status description, branch protection, and the runner list | **Never `gh`, not even to read.** A GitHub copy of a Forgejo repo is a mirror. Its CI never runs, and its PR list is stale. See `VCS.md`, *Ground rules* |
 | `github.com` | `gh` | Use `gh` only when `origin` itself is GitHub. That makes GitHub canonical for this repo |
 
 | Task | Forgejo (scripts) | GitHub (`gh`) |
 |---|---|---|
-| Open PRs | `tea pulls list --state open --limit 100 --fields index,title,head,base,labels` (no script yet) | `gh pr list --state open --limit 100 --json number,title,headRefName,baseRefName,labels,isDraft` |
-| Live head sha | `tea api "/repos/{owner}/{repo}/pulls/<n>" \| jq -r .head.sha` (no script yet) | `gh pr view <n> --json headRefOid -q .headRefOid` |
+| Open PRs | `forgejo-pr-list.sh --limit 100` (columns: index, title, head, base, mergeable, ci, labels, milestone) | `gh pr list --state open --limit 100 --json number,title,headRefName,baseRefName,labels,isDraft` |
+| Live head sha | `forgejo-pr-status.sh <n>` (column 6) | `gh pr view <n> --json headRefOid -q .headRefOid` |
 | CI state of that sha | `forgejo-statuses.sh <sha> --latest`, or `watch-pr.sh <n>` to wait until the checks end | `gh pr checks <n> --json name,state` |
-| A failing job's log | `tea actions runs logs --job <job-id> <run-id>` (no script yet, see `VCS.md`) | `gh run view <run-id> --log-failed` |
+| A failing job's log | `forgejo-ci-runs.sh --branch '#<n>'`, then `forgejo-ci-jobs.sh <run-id>`, then `forgejo-ci-log.sh <job-id> --tail 80` | `gh run view <run-id> --log-failed` |
 | Re-run one failed job | The web page's per-job re-run icon, see `/babysit-ci` | `gh run rerun <run-id> --failed` |
 | Comment | `forgejo-pr.sh comment <n> --body-file <file>` | `gh pr comment <n> --body-file <file>` |
 | Claim label | `forgejo-issue.sh label <n> --add "⏳in-progress"` | `gh pr edit <n> --add-label "⏳in-progress"` |
 
-The rest of this file writes the Forgejo form. Swap in the right column on GitHub. The PR list stays on `tea`, because `fj pr search` prints no head, base, or labels. See
+The rest of this file writes the Forgejo form. Swap in the right column on GitHub. `forgejo-pr-list.sh` prints the head, base, and labels. See
 [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) for the scripts.
 
 ## One pass
@@ -202,7 +203,7 @@ first commit where that job is green or red, as [What "red" means](#what-red-mea
 Skip running, not run, and `skipped`, because a docs-only merge skips the heavy jobs.
 
 This loop reads the status description. `forgejo-statuses.sh` doesn't print it, so the loop
-keeps `tea api` (a read, and no script yet).
+keeps `tea api` (a read that no script covers).
 
 ```bash
 for c in $(git log --first-parent --format=%H origin/main -15); do

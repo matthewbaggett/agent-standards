@@ -2,7 +2,7 @@
 name: resolve-pr-conflicts
 description: Find open PRs that conflict with main or turn red because they lag it, then resolve each in its own scratch worktree via a background worker, merging main in and pushing the result back to the PR branch
 argument-hint: "[index]  optional: one PR index to resolve instead of sweeping every open PR"
-allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(fj *), Bash(tea *), Bash(git *), Bash(rg *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Bash(date *), Bash(hostname *), Bash(python3 *), Bash(cp *), Bash(./bin/lint-prose.sh *), Read, Grep, Glob, Edit, Write, Agent
+allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(git *), Bash(rg *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Bash(date *), Bash(hostname *), Bash(python3 *), Bash(cp *), Bash(./bin/lint-prose.sh *), Read, Grep, Glob, Edit, Write, Agent
 ---
 
 Sweep the open PRs for the two things **merging `main` in fixes**, and push that merge back to
@@ -40,8 +40,9 @@ background worker for one PR buys nothing when you're already the one asked to d
 
 **Forgejo (`git.grey.ooo`) is canonical. Never use `gh`.** Every write to a PR or an issue goes
 through a script of `tools/forgejo/`: `forgejo-pr.sh`, `forgejo-issue.sh`, `forgejo-comment.sh`,
-or `forgejo-time.sh`. Each script lints its own text before it sends anything. A read that no
-script covers yet uses `fj`, then `tea`, and the text says so. See
+or `forgejo-time.sh`. Each script lints its own text before it sends anything. A read goes
+through a read script, such as `forgejo-pr-list.sh`, `forgejo-pr-status.sh`, or
+`forgejo-issue-view.sh`. See
 [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) and
 `.claude/agent-standards/docs/Topics/VCS.md`.
 
@@ -146,7 +147,7 @@ Starting Phase 1 on an unresolved box is how this skill merges the wrong branch 
 live claim.
 
 - [ ] **Every write goes through a `forgejo-*.sh` script, never `gh`, `fj`, or `tea`.** A read
-      that no script covers yet uses `fj`, then `tea`.
+      goes through a read script (`forgejo-pr-list.sh`, `forgejo-pr-status.sh`, and the others).
 - [ ] **You've decided the scope.** `$1` names one PR index (no fan-out), or the sweep covers
       every open PR (Phase 3 dispatches one worker each).
 - [ ] **You know the project's quality gate.** Phase 7 needs it, and `allowed-tools` already
@@ -198,21 +199,19 @@ flowchart TD
 
 ## Phase 1: Find the pull requests a merge would fix
 
-`tea` is the first-pass filter, not the verdict. Ask it for CI state and mergeability both.
-The red runs are half the job. This is a read, and no script lists pull requests with these
-fields yet, so it keeps `tea`:
+`forgejo-pr-list.sh` is the first-pass filter, not the verdict. Ask it for CI state and
+mergeability both. The red runs are half the job:
 
 ```bash
-tea pulls list --state open --limit 100 --fields index,title,mergeable,head,base,ci,labels
+forgejo-pr-list.sh --ci --limit 100
 ```
 
-**Read the `ci` field's outcome phrases**: `Successful in`, `Failing after`, `Has been
-skipped`, `Has started running`, one per job. Don't grep the whole `tea pulls` output for
-`error` or `fail`. It prints the PR *body* too, so a PR that merely discusses an exception
-reads as a red run. Skipped isn't failed, and running isn't either. A job still in flight
-means come back, not "in scope."
+**Read the `ci` column (column 6)**: `failure`, `pending`, `warning`, `success`, or `none`. It
+is the worst status of the head commit, one word for each PR. Don't grep the rows for `error`
+or `fail`, because the title can hold those words too. `pending` isn't failed. A job still in
+flight means come back, not "in scope."
 
-`labels` is in that list so the claim check happens in the same pass. Anything already carrying
+`labels` (column 7) is in that list so the claim check happens in the same pass. Anything already carrying
 `⏳in-progress` has another session working it, and drops out of the sweep before you spend
 a `git merge-tree` on it.
 
@@ -265,20 +264,17 @@ git log --oneline origin/<head>..origin/main        # ...and is anything in ther
 
 Then read the actual failure, because "behind main" is common and mostly harmless. **Get the
 log from the API.** The run page is JS-rendered and not worth scraping, and an
-unauthenticated browser 404s on a private repo where `tea` works fine. These are reads, and no
-script covers the run list, the job list, or a job log yet:
+unauthenticated browser 404s on a private repo where the scripts work fine. Three scripts read
+the run list, the job list, and a job log:
 
 ```bash
-tea api "repos/<owner>/<repo>/actions/runs?limit=50" \
-  | python3 -c "import json,sys; [print(r['id'], r['status'], r['title'][:60]) for r in json.load(sys.stdin)['workflow_runs']]"
-tea api "repos/<owner>/<repo>/actions/runs/<run_id>/jobs" \
-  | python3 -c "import json,sys; d=json.load(sys.stdin); [print(j['id'], j['name'], j['status']) for j in (d.get('jobs') or d)]"
-tea api "repos/<owner>/<repo>/actions/jobs/<job_id>/logs" | grep -iE 'FAIL|Failed asserting|Tests: '
+forgejo-ci-runs.sh --branch '#<index>' --limit 5
+forgejo-ci-jobs.sh <run-id>
+forgejo-ci-log.sh <job-id> | grep -iE 'FAIL|Failed asserting|Tests: '
 ```
 
-Note the run id from the API isn't the `#N` in the address bar. Match on title or head sha
-instead, and remember the jobs endpoint returns a bare list on some versions and
-`{"jobs": [...]}` on others.
+Note the `run-id` in column 1 isn't the run index in column 2, which is the `#N` in the address
+bar. Match on head sha instead, with `forgejo-ci-runs.sh --sha <sha>`.
 
 With the failing assertion in hand, one command answers whether the thing the test wants exists
 on `main` but not on the branch:
@@ -297,17 +293,17 @@ worktree of its own just to throw away.
 
 ## Phase 2: Read what the pull request's owner wrote
 
-**Phase 1's field list omits the body on purpose, and `tea pulls list` won't print it.** (`fj` prints no list fields, so the list stays on `tea`.)
+**Phase 1's field list omits the body on purpose, and `forgejo-pr-list.sh` won't print it.**
 A sweep that stops there never sees a word the owner wrote. Before you merge into someone
-else's branch, read the body *and* the comments for each PR you're about to touch. These are
-reads, and no script views a PR yet:
+else's branch, read the body *and* the comments for each PR you're about to touch:
 
 ```bash
-fj pr view <index> body
-fj pr view <index> comments
+forgejo-issue-view.sh <index>
+forgejo-comment.sh list <index>
 ```
 
-For a comment id, run `forgejo-comment.sh list <index>` instead. `fj` prints no comment id.
+`forgejo-issue-view.sh` reads a PR too, and prints the body after its header row.
+`forgejo-comment.sh list` prints the comment ids.
 
 PR owners leave notes that change this job, often under a heading asking you to read them:
 
@@ -680,8 +676,9 @@ As each worker's report comes in:
 of cleanup that only makes sense once, after every worker, not per-PR:
 
 ```bash
-tea issues list --state open --fields index,title,labels     # no ⏳in-progress left behind (a read, no script yet)
-forgejo-time.sh list --mine                                  # every dispatched PR appears
+forgejo-issue-list.sh --label "⏳in-progress"   # no ⏳in-progress left behind
+forgejo-pr-list.sh --label "⏳in-progress"      # the same check on pull requests
+forgejo-time.sh list --mine                     # every dispatched PR appears
 ```
 
 Read the claim comments too, on anything still labelled, with `forgejo-comment.sh list <idx>`. A label with no claim line, or a
@@ -698,10 +695,10 @@ ledger, from the open row where there is one. Flag it as estimated where there i
 
 | Task | Command |
 |---|---|
-| Open PRs + mergeability + claims | `tea pulls list --state open --limit 100 --fields index,title,mergeable,head,base,labels` (no script yet) |
-| One PR as JSON | `tea pulls <index> --output json` (no script yet). `fj` has no JSON output |
-| PR body (what the owner wrote) | `fj pr view <index> body` (no script yet) |
-| PR comments | `fj pr view <index> comments` (no script yet). For ids: `forgejo-comment.sh list <index>` |
+| Open PRs + mergeability + claims | `forgejo-pr-list.sh --ci --limit 100` |
+| One PR: state, draft, mergeable, conflicted files, CI, head sha | `forgejo-pr-status.sh <index>` |
+| PR body (what the owner wrote) | `forgejo-issue-view.sh <index>` |
+| PR comments | `forgejo-comment.sh list <index>` (id in column 1, body in column 4) |
 | Conflict test (no checkout) | `git merge-tree --write-tree --name-only origin/main origin/<head>` → exit 1 = conflict |
 | Conflicting paths | same, without `>/dev/null` (names print before the blank line) |
 | Who has the branch | `git worktree list` |
@@ -712,15 +709,15 @@ ledger, from the open row where there is one. Flag it as estimated where there i
 | Marker sweep | `rg -n '^(<{7}\|={7}\|>{7})' -- .` |
 | Abandon a bad merge | `git merge --abort` |
 | Push to the PR branch | `git push origin HEAD:<head>` |
-| PR's CI state, once | `fj pr status <index>` (no script yet) |
+| PR's CI state, once | `forgejo-pr-status.sh <index>` |
 | Wait until the checks end | `watch-pr.sh <index>` |
 | Statuses on one commit (catches a run that never queued) | `forgejo-statuses.sh <sha> --latest` |
 | How far behind main | `git rev-list --count origin/<head>..origin/main` |
 | What the branch is missing | `git log --oneline origin/<head>..origin/main` |
 | Which commit introduced a line | `git log --oneline -S'<text>' origin/main -- <file>` |
-| List action runs | `tea api "repos/<o>/<r>/actions/runs?limit=50"` (no script yet) |
-| Jobs of a run | `tea api "repos/<o>/<r>/actions/runs/<run_id>/jobs"` (no script yet) |
-| A job's log | `tea api "repos/<o>/<r>/actions/jobs/<job_id>/logs"` (no script yet) |
+| List action runs | `forgejo-ci-runs.sh --limit 50` |
+| Jobs of a run | `forgejo-ci-jobs.sh <run-id>` |
+| A job's log | `forgejo-ci-log.sh <job-id> --tail 80` |
 | Claim a PR before dispatch | `forgejo-issue.sh label <idx> --add "⏳in-progress"`, plus `forgejo-issue.sh comment <idx> --body-file <file>` with the claim line. **Orchestrator**, Phase 3. |
 | The claim line | `⏳ claim host=$(hostname -s) session=$CLAUDE_CODE_SESSION_ID pid=$CLAUDE_PID since=$(date -u +%FT%TZ)` |
 | A worktree's own private git-dir | `git -C <path> rev-parse --git-dir` (where the worker's commit-body and comment-body files live) |
@@ -728,7 +725,7 @@ ledger, from the open row where there is one. Flag it as estimated where there i
 | Log the summed minutes | `forgejo-time.sh add <idx> 47m`, then `forgejo-time.sh total <idx>` |
 | Release a claim | `forgejo-comment.sh delete <id>`, then `forgejo-issue.sh label <idx> --rm "⏳in-progress"`. **Worker**, Phase 9. |
 | Claims, the claim line, the liveness check | `VCS.md`, *Claiming work in flight* (not repeated here) |
-| Who holds a claim | `tea pulls list --state open --fields index,title,labels` (no script yet) |
+| Who holds a claim | `forgejo-pr-list.sh --label "⏳in-progress"` |
 | Read a claim line (full body + id) | `forgejo-comment.sh list <idx>` (id in column 1, body in column 4) |
 
 ## Output

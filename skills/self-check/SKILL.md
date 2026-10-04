@@ -113,7 +113,7 @@ For each row, check three facts:
 - A workflow in `.github/workflows/` runs it. Search for the script name.
 - The project's branch protection requires the job. List the rules with
   `tea api '/repos/{owner}/{repo}/branch_protections'` (a read, and no script reads it
-  yet). A job that no rule requires is a failure, not a pass.
+  yet: `forgejo-protection.sh` isn't built). A job that no rule requires is a failure, not a pass.
 
 Also check the `Bash` hook gap. `hooks/vcs-guard.sh` doesn't read a call to the Forgejo
 Model Context Protocol tool. If the project uses that tool, the attribution rows in the

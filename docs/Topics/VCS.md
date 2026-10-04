@@ -25,9 +25,9 @@ source of truth. Never push to it, comment on it, or open an issue or pull reque
   (mirrored CI doesn't run there). Don't use `gh`, not even to only read. If a task seems
   to need `gh`, reach for a script in `tools/forgejo/` instead. That isn't a reason to make
   an exception. Every script lints its own text before it sends anything. See
-  [Forgejo-Scripts.md](Forgejo-Scripts.md) for the script of each task. Where no script
-  reads what you need, use `fj`. Where `fj` has no command, `tea` stays as the fallback.
-  See [`tea` vs `fj`](#tea-vs-fj-forgejo-cli) for the gaps.
+  [Forgejo-Scripts.md](Forgejo-Scripts.md) for the script of each task. Two reads have no
+  script yet: branch protection and the runner list. For those, use `tea api`. See
+  [`tea` vs `fj`](#tea-vs-fj-forgejo-cli) for the gaps.
 - **Don't commit secrets.** `.env` carries dev defaults. Real secrets belong in
   `.env.local` or the deploy host's `prod.env`. Never put them in a tracked file.
 - **Never pick the "for all later sessions" option for a command that holds a literal
@@ -84,10 +84,18 @@ form and the output of each one.
 | List, view, or make a milestone | `forgejo-milestone.sh list`, `view`, `create` |
 | Log, list, or total time | `forgejo-time.sh add`, `list`, `total` |
 | Read the CI checks of a commit | `forgejo-statuses.sh` |
+| Read one pull request: state, draft, mergeable, conflicted files, CI word, head sha, web address | `forgejo-pr-status.sh <n>` |
+| List pull requests, with an optional label, milestone, or CI word | `forgejo-pr-list.sh` |
+| List or search issues. Find the issues with a label | `forgejo-issue-list.sh` |
+| Read one issue: its global id, web address, and body | `forgejo-issue-view.sh <n>` |
+| Read the events of an issue or pull request | `forgejo-issue-timeline.sh <n>` |
+| List CI runs. List the jobs of a run. Read the log of a job | `forgejo-ci-runs.sh`, `forgejo-ci-jobs.sh`, `forgejo-ci-log.sh` |
+| Check for a stopwatch that still runs | `forgejo-stopwatch.sh --check` |
 | Wait on one pull request | `watch-pr.sh` |
 
 The rest of this section describes the tools under the scripts. Read it to learn why a
-script picks a tool. Read-only commands that no script covers yet still use `fj`, then `tea`.
+script picks a tool. Two reads have no script yet: branch protection and the runner list.
+Those two still use `tea api`.
 
 `fj` is the tool for the commands it covers. The team moved to `fj` (Homebrew `forgejo-cli`,
 binary name `fj`, <https://codeberg.org/forgejo-contrib/forgejo-cli>) after a `tea` bug
@@ -114,15 +122,15 @@ fj pr status <n> | perl -CS -pe 's/[\x{2068}\x{2069}]//g; s/STYLE\(\)//g'
 endpoint returns a bare array. `tea`'s Gitea SDK expects it wrapped as
 `{"workflow_jobs": [...]}`. This is a real API-shape divergence in this Forgejo build, not a
 `tea` version lag: 0.16.0 is already the latest release. Workaround: get real job IDs from
-`GET /repos/{owner}/{repo}/actions/runs/<run-id>/jobs` directly. Then
-`tea actions runs logs <run-id> --job <job-id>` works.
+`GET /repos/{owner}/{repo}/actions/runs/<run-id>/jobs` directly. `forgejo-ci-jobs.sh` does
+that call, and `forgejo-ci-log.sh` reads the log of a job.
 
 **Coverage comparison** (checked with `fj` 0.6.0's own `--help` tree and source):
 
 | Capability | `tea` | `fj` |
 |---|---|---|
 | Issue/PR create, edit, comment, close, assign | yes | yes |
-| PR mergeability + CI state in one call | `tea pulls <n> --fields state,mergeable,ci` | `fj pr status <n>` (`--wait` to block) |
+| PR mergeability + CI state in one call | The raw API, read by `forgejo-pr-status.sh <n>` and `forgejo-pr-list.sh` | `fj pr status <n>` (`--wait` to block) |
 | Labels | yes | `fj repo labels view\|create`, `fj issue edit <n> labels --add\|--rm` |
 | Wiki | no | `fj wiki` |
 | PR checkout from a fork's parent repo | no dedicated flag | `fj pr checkout ^<n>` |
@@ -146,7 +154,9 @@ analysis. It also has the proposed retool plan: a `curl`-based recipe, authentic
 token read from a credential file instead of typed inline, standing in for everything
 `tea api` does today. The script pack of
 [issue 165](https://git.grey.ooo/Grey.ooo/agent-standards/issues/165) now holds that plan.
-Where a read has no script yet, keep using `tea` for the gap until its script lands.
+Two reads have no script yet: branch protection (`forgejo-protection.sh`, not built) and the
+runner list (`forgejo-runners.sh`, not built). Keep using `tea api` for those two until their
+scripts land.
 
 ## Working agreement mode
 
@@ -602,9 +612,8 @@ guess at an undocumented field. Two traps follow from this:
   closed the pull request already, for example in the UI while you were about to merge it.
   Branch protection may also refuse
   it, for example when a required status check hasn't passed. The error text can hide which. Check
-  `fj pr status <index>` for the state first. If that doesn't say, read the pull request
-  with `tea api '/repos/{owner}/{repo}/pulls/<index>'` for `.state` and `.merged`. No script
-  reads a pull request yet. Then read the rule: `tea api
+  `forgejo-pr-status.sh <index>` for the state first. Column 1 says `open`, `closed`, or
+  `merged`. Then read the rule: `tea api
   '/repos/{owner}/{repo}/branch_protections'` lists `status_check_contexts`. Both reads
   change nothing. A call to `forgejo-pr.sh merge` states the exact reason, but it merges the
   pull request when the rules let it. Call it only when you mean to merge. The API has a
@@ -645,7 +654,7 @@ tools/forgejo/forgejo-issue.sh close <idx>
 local pass doesn't guarantee CI passes. It runs on the freshly merged result and can
 hit integration problems with what's landed on `main` since, environment differences, or
 checks `act` and local commands don't cover. After pushing, check state rather than
-assuming (`fj pr status <index>`). Stay with it until both the
+assuming (`forgejo-pr-status.sh <index>`). Stay with it until both the
 checks resolve *and* the pull request is mergeable, fixing anything red, before calling
 the work done.
 
@@ -717,11 +726,11 @@ The loop, whenever you're watching a pull request at all:
 **A draft pull request reports `mergeable: false` because it's a draft.** So does a
 conflicted one, and so does one waiting on a required review. One field, three causes, and
 the usual mistake is to explain the first `false` away with whichever cause is already on
-your mind. Ask the API instead of reasoning about it. No script reads a pull request yet,
-so this read stays a raw call:
+your mind. Ask the API instead of reasoning about it. `forgejo-pr-status.sh` prints the
+three fields in columns 2, 3, and 4:
 
 ```bash
-tea api '/repos/{owner}/{repo}/pulls/<index>' | jq '{draft, mergeable, conflicted_files}'
+forgejo-pr-status.sh <index>
 ```
 
 **A `conflicted_files: null` result doesn't prove the merge is clean.** This Forgejo returns `null` for a
@@ -762,13 +771,11 @@ request bumps the same pin. Whichever lands first conflicts the other.
 - Git often resolves this for you by fast-forwarding the submodule. It saying so in the
   merge output isn't the check. Run the check.
 
-**A one-call CI view isn't fully authoritative. `tea pulls <index> --fields ci` could drop a
+**A one-call CI view isn't fully authoritative. The combined view of a commit could drop a
 job's row entirely** (a pull request read all-green while `CI / E2E (Playwright)` had already
-failed and simply wasn't in the table). Nobody has checked whether `fj pr status` does the
-same. Its lines read `- <State> — <check name>`, with the Unicode marks and `STYLE()` text
-that [Reading `fj` output](#tea-vs-fj-forgejo-cli) describes. Strip those first. Match the
-state at the start of the line, never a colon. Before calling a PR green off `fj pr status`
-alone, cross-check the commit statuses, which don't drop rows:
+failed and simply wasn't in the table). So `forgejo-pr-status.sh` doesn't use the combined
+view. Its `ci` word (column 5) comes from the commit statuses of the head sha, which don't
+drop rows. To see the rows behind the word, take the head sha from column 6:
 
 ```bash
 forgejo-statuses.sh <sha> --latest
@@ -792,36 +799,30 @@ pane, which has no session on a private Forgejo and renders "Page not found" ins
 the run, without saying why. That authenticated-browser requirement is only for
 *selecting the re-run button*. It doesn't apply to *reading* the log. Diagnose before
 re-running rather than reflexively retrying. Read the failing step's log first, with
-`tea` (see the cookbook entry below), so a genuine regression doesn't get waved off as a
+`forgejo-ci-log.sh` (see the entry below), so a genuine regression doesn't get waved off as a
 flake. A `net/http: TLS handshake timeout` fetching an anonymous Docker Hub token, or
 anything else that's plainly the runner's network rather than the diff, is exactly what
 re-running one job is for.
 
-**Reading a job's log needs no browser. `tea actions runs logs` does it, on `tea` version
-0.15.1 or later.** The raw Representational State Transfer (REST) endpoints still 404 on
-a token (`/actions/jobs/{id}/logs` and friends), which is what led earlier revisions of
-this file to call log access browser-only. That claim is stale. Confirmed working
-end-to-end on 2026-09-16:
+**Reading a job's log needs no browser.** Three scripts do it. The raw job log route
+(`/actions/jobs/{id}/logs`) answers in plain text, to a token and to `curl` with no login. An
+earlier revision of this file said those routes answer 404, and called log access
+browser-only. That claim was stale.
 
 ```bash
-# 1. Get the run's numeric id: the API's own "id" field, not the PR's "#79"-style prettyref
-#    the web address and `fj pr status` show (that is a different, smaller counter).
-tea api "repos/{owner}/{repo}/actions/runs" \
-  | jq '.workflow_runs[] | select(.prettyref=="#<pr-number>") | {id, status, html_url}'
+# 1. Find the run of the pull request. Column 1 is the run-id. Column 2 is the number in the web address.
+forgejo-ci-runs.sh --branch '#<pr-number>' --limit 5
 
-# 2. List that run's jobs to get each job's numeric id. `tea actions runs view <run-id>` itself
-#    errors on a multi-job run (a client-side JSON unmarshal bug). Go to the API instead.
-tea api "repos/{owner}/{repo}/actions/runs/<run-id>/jobs" | jq '.[] | {id, name, status}'
+# 2. List that run's jobs. Column 1 is the job-id.
+forgejo-ci-jobs.sh <run-id>
 
-# 3. Read the failing job's full log.
-tea actions runs logs --job <job-id> <run-id>
+# 3. Read the end of the failing job's log.
+forgejo-ci-log.sh <job-id> --tail 80
 ```
 
-`--job` takes that per-job numeric `id`, not the job's name (`--job e2e` errors:
-`` "invalid job ID: e2e" ``) and not the `task_id` field next to it in the same JSON
-object (a different id space that 404s). Check `tea --version` before assuming this path
-stays blocked. A `blocked` label or a hand-back that only cites "needs a browser session
-for the log" is wrong on `tea` 0.15.1 or later.
+`forgejo-ci-log.sh` takes the per-job `job-id` from column 1 of `forgejo-ci-jobs.sh`, not the
+job name and not the `task_id`. A `blocked` label or a hand-back that only cites "needs a
+browser session for the log" is wrong.
 
 **The per-job button genuinely needs a selection in the browser, not a scriptable call.**
 Network-inspected it. The icon fires `POST
@@ -852,7 +853,7 @@ minute after someone prioritized it, while all three kept going.
 |---|---|
 | **When to use it** | A run that other work waits on sits queued behind unrelated runs. A fix that turns `main` green again is the clear case. So is a hotfix |
 | **When not to** | By habit. Every prioritized run delays everybody else's, and a flag on every run means a flag on none. Clear the flag with `Do not prioritize run` once the reason goes away |
-| **Which run number** | The run index the list and the address show (`#10603`), not the instance-wide `id` that `tea api .../actions/runs` returns |
+| **Which run number** | The run index the list and the address show (`#10603`), not the instance-wide `run-id` in column 1 of `forgejo-ci-runs.sh`. Column 2 holds the run index |
 
 It's a web route, and a token can't reach it, the same as the per-job re-run. Selecting
 `Prioritize run` fires `POST /{owner}/{repo}/actions/runs/{run-index}/prioritize`. `tea api
@@ -884,14 +885,13 @@ select a re-run without asking you for it.
 | A status report during a long wait | The address again, so the user never scrolls far back to find it |
 | The run resolves | The address, beside the result, so the user can read the log |
 
-Get the address from the run's own `html_url`. Find the run whose `commit_sha` is the pull
-request's live head sha. This Forgejo leaves `head_sha` null, so a match on it finds nothing.
-One commit can start more than one run, one for each workflow. Give the user each one. No script reads runs yet, so this read stays a raw call:
+Get the address from column 7 of `forgejo-ci-runs.sh`. Find the runs of the pull request's
+live head sha. `forgejo-pr-status.sh` prints that sha in column 6. One commit can start more
+than one run, one for each workflow. Give the user each one:
 
 ```bash
-sha=$(tea api "/repos/{owner}/{repo}/pulls/<index>" | jq -r '.head.sha')
-tea api "/repos/{owner}/{repo}/actions/runs?limit=50" \
-  | jq -r --arg sha "$sha" '.workflow_runs[] | select(.commit_sha==$sha) | "\(.workflow_id)\t\(.html_url)"'
+forgejo-pr-status.sh <index>
+forgejo-ci-runs.sh --sha <head-sha>
 ```
 
 A commit status's `target_url` also works, for a link to one job. It's a web path, so put
@@ -908,7 +908,7 @@ another empty turn. That repeated three times before someone caught it and stopp
 hand, each cycle re-loading the agent's full context (about 150,000 tokens) to say
 nothing. A background agent that needs to watch a pull request to green must **poll
 inside its own turn**. Run `watch-pr.sh <index>` in the foreground until it exits, or a
-shell loop calling `fj pr status <index>` (with `sleep` and retry) until the run
+shell loop calling `forgejo-pr-status.sh <index>` (with `sleep` and retry) until the run
 resolves, then actually stop. Don't end the turn on an
 assumption that a later turn will resume it. If polling in-turn is genuinely too slow for
 the task, run the wait in the *parent* session (which does have `Monitor`) instead of the
@@ -1075,13 +1075,13 @@ steps on request. In that mode, ask to open the draft at the first push, not at 
   state. Watch both until they hold on the same commit, because `main` can move while
   you wait on CI.
   - **CI:** `.github/workflows/ci.yml` is green on the pushed commit. After pushing,
-    check the run rather than assuming. `fj pr status <index>` shows the pull request's CI
-    state (no script reads it yet). To wait until the checks end, run `watch-pr.sh <index>`.
+    check the run rather than assuming. `forgejo-pr-status.sh <index>` shows the pull request's CI
+    state in column 5. To wait until the checks end, run `watch-pr.sh <index>`.
     `/ci-local` reproduces the pipeline with `act` before you ever push.
   - **Mergeable:** the pull request has no conflicts with `main`, no outstanding
-    required reviews, and no branch-protection rule blocking it. Use `fj pr status <index>`
-    (its first line says whether Forgejo can merge the pull request) or the pull request
-    page. No script reads this state yet. Check it alongside CI.
+    required reviews, and no branch-protection rule blocking it. Use `forgejo-pr-status.sh <index>`
+    (column 3 says whether Forgejo can merge the pull request) or the pull request
+    page. Check it alongside CI.
 
 ### Sending a ready pull request back to draft: Rework isn't a quick fix
 
@@ -1172,7 +1172,7 @@ forgejo-label.sh rename <id> "⏳in-progress"
 
 | Step | Command |
 |---|---|
-| Check before starting | `fj issue search --state open --labels "⏳in-progress"` (no script lists issues yet), then read the claim comment (below) on each hit |
+| Check before starting | `forgejo-issue-list.sh --label "⏳in-progress"`, then read the claim comment (below) on each hit |
 | Claim: label | `forgejo-issue.sh label <idx> --add "⏳in-progress"` |
 | Claim: comment | `forgejo-issue.sh comment <idx> --body-file <file>`. It prints the comment id. See below |
 | Release: comment | `forgejo-comment.sh delete <comment-id>` |
@@ -1258,7 +1258,7 @@ ps -p <pid> -o command=             # empty, or a command that isn't claude, = g
   these hold.** Check, don't judge:
 
   ```bash
-  tea api '/repos/{owner}/{repo}/issues/<idx>/timeline'   # label, comment, commit events. No script reads it yet
+  forgejo-issue-timeline.sh <idx>   # label, comment, commit events. Column 2 is the time, column 3 the type
   ```
 
   1. The `label` event that applied `⏳in-progress` is **more than 24 hours old**, and
@@ -1275,8 +1275,7 @@ ps -p <pid> -o command=             # empty, or a command that isn't claude, = g
   dead claim as live work.
 - **`--add` adds and `--rm` removes.** `forgejo-issue.sh label` prints `ok` when the label
   call worked, and exits 1 for a label name that doesn't exist. To check the result, run
-  `fj issue view <idx>` (no script views an issue yet). It prints the label line under the
-  title.
+  `forgejo-issue-view.sh <idx>`. Column 4 of its header row lists the labels.
 - **Never mark a claim in the title.** Pull request titles go into the permanent
   merge commit subject (see [Pull requests](#pull-requests)), so a marker left in one
   leaks into history exactly the way a stray `WIP:` does. The emoji lives *in the label
@@ -1297,15 +1296,15 @@ unrecoverable after the fact.
 **This project doesn't use Forgejo's stopwatch.** There's one stopwatch per user for the
 whole instance. With a dozen worktree sessions running at once, starting a timer
 anywhere stopped and logged whichever timer was already running, without saying so. That
-dumped one session's elapsed time, in full, onto an index it had walked away from. `tea
-api /user/stopwatches` reports only your own timers, so nothing could see the collision
+dumped one session's elapsed time, in full, onto an index it had walked away from. The
+stopwatch list shows only your own timers, so nothing could see the collision
 coming, and nothing could detect it afterward. A ledger you keep per session has no
 shared state to collide over.
 
 **Stop a stopwatch that's still running.** An older session, or a person, can leave one
-running. It adds time to an index that nobody works on. Before a sweep, run `tea api
-/user/stopwatches`. The result must be `[]`. If it isn't, stop each stopwatch it lists, and
-say which index it was on.
+running. It adds time to an index that nobody works on. Before a sweep, run
+`forgejo-stopwatch.sh --check`. It must print no rows and exit 0. Exit 2 means a stopwatch
+runs. Then stop each stopwatch it lists, and say which index it was on.
 
 ### The ledger
 
@@ -1402,9 +1401,11 @@ this section.
 | Check whether that pin move is forward or backwards | `git -C <submodule> merge-base --is-ancestor <old> <new>`. Exit 0 means forward |
 | Mark draft ready (drop `WIP:`) when the work is complete. Don't wait for CI. Pull request mode only | `forgejo-pr.sh ready <index>` |
 | Send a ready pull request back to draft for rework | `forgejo-pr.sh draft <index>`. See [Sending a pull request back to draft](#sending-a-ready-pull-request-back-to-draft-rework-isnt-a-quick-fix) |
-| Show a pull request's CI state         | `fj pr status <index>` (no script yet)     |
-| Show a pull request's CI and merge state | `fj pr status <index>` (no script yet). To wait on one pull request, use `watch-pr.sh <index>` |
-| Find why it's unmergeable: draft, conflict, or review | `tea api '/repos/{owner}/{repo}/pulls/<index>' \| jq '{draft, mergeable, conflicted_files}'` |
+| Show a pull request's CI state         | `forgejo-pr-status.sh <index>` (column 5)  |
+| Show a pull request's CI and merge state | `forgejo-pr-status.sh <index>`. To wait on one pull request, use `watch-pr.sh <index>` |
+| Find why it's unmergeable: draft, conflict, or review | `forgejo-pr-status.sh <index>` (columns 2, 3, and 4: draft, mergeable, conflicted files) |
+| List the open pull requests            | `forgejo-pr-list.sh`                        |
+| Find the CI run, jobs, and log of a pull request | `forgejo-ci-runs.sh --branch '#<index>'`, `forgejo-ci-jobs.sh <run-id>`, `forgejo-ci-log.sh <job-id> --tail 80` |
 | Fix your own conflict                  | `git fetch origin main && git merge origin/main`, resolve, push. See [Fix your own conflicts](#fix-your-own-conflicts-proactively-not-when-someone-points-at-them) |
 | Reproduce CI locally                   | `/ci-local` (`act`)                        |
 | Move a queued run to the front         | Actions list, the row's `Options`, then `Prioritize run`. Browser only, no `tea` path |
@@ -1416,4 +1417,4 @@ this section.
 | Read claims (full bodies and ids)      | `forgejo-comment.sh list <idx>` (id in column 1, body in column 4) |
 | Release it                             | `forgejo-comment.sh delete <id>` then `forgejo-issue.sh label <idx> --rm "⏳in-progress"` |
 | Check whether the claiming session is still alive | `find ~/.claude/projects -maxdepth 2 -name '<session>.jsonl'` plus `ps -p <pid>`. See [Whether the claiming session is still alive](#whether-the-claiming-session-is-still-alive) |
-| Check whether a foreign host's claim is stale | `tea api '/repos/{owner}/{repo}/issues/<idx>/timeline'`. See [Claiming work in flight](#claiming-work-in-flight) |
+| Check whether a foreign host's claim is stale | `forgejo-issue-timeline.sh <idx>`. See [Claiming work in flight](#claiming-work-in-flight) |
