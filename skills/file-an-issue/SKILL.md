@@ -2,7 +2,7 @@
 name: file-an-issue
 description: Take a freetext issue report. Refine it, confirm it with the user, lint every string it will persist for ASD-STE100 compliance, file it in Forgejo, then wake a triage-loop worker already running in this project, or start one in a fresh work chip.
 argument-hint: "<freetext>  the issue, in your own words. Refine and confirm it before you file it."
-allowed-tools: AskUserQuestion, Bash(fj *), Bash(tea *), Bash(git *), Bash(./bin/lint-prose.sh *), Bash(date *), Read, Write, Grep, Glob, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
+allowed-tools: AskUserQuestion, Bash(fj *), Bash(tea *), Bash(git *), Bash(./bin/lint-prose.sh *), Bash(bin/find-triage-loop.sh *), Bash(printf *), Bash(date *), Read, Write, Grep, Glob, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
 
 `$ARGUMENTS` is a freetext report: a paragraph, a stack trace, or a one-line complaint. Filed
@@ -228,41 +228,43 @@ fj issue create "<linted title>" --body-file "$SCRATCH/issue-body.md"
 **One worker treats the tracker for this project at a time. This phase makes sure the new
 issue reaches it instead of sitting until the next scheduled sweep.**
 
-**Match on the repository the issue went to, not on the directory this session runs in.** The
-issue can go to a different project than the one this session runs in. A path prefix can also
-match the wrong checkout, for example a sibling directory with a longer name. The Forgejo
-`<owner>/<repo>` is the only identity that can't drift.
+**Find the triage loop that runs in the same working directory as this session. Message that one
+session and no other.** The script `bin/find-triage-loop.sh` makes that choice. It matches a
+session on its project root, the `cwd` with any `.claude/worktrees/<name>` suffix removed. The
+repository slug is a second check inside the script and is never the match. A slug match picks
+every checkout and every worktree of one repository. That's how one message went to every
+triage-loop session on the machine. Never list sessions and pick one on your own.
 
 1. **Take the target repo from the create response.** The full address from Phase 5 holds it:
    `https://git.grey.ooo/<owner>/<repo>/issues/<idx>`. Call this the *target slug*.
-2. **List the candidate sessions.** Call `mcp__ccd_session_mgmt__list_sessions`. Raise `limit`
-   if the default doesn't cover enough history. Keep the entries whose title matches
-   `/triage.?loop/i` (attended or `auto`), or whose branch matches `/triage-loop/i`.
-3. **Prove each candidate's repo.** Compute the candidate's project root from its `cwd`. A
-   worktree session's `cwd` is `<project-root>/.claude/worktrees/<name>`. Strip that suffix. A
-   `cwd` with no `.claude/worktrees/` segment is the main checkout, so use it as it is. Then
-   read the remote:
+2. **Choose the project root.** Use this session's own working directory when its `origin`
+   remote has the target slug. When the issue went to a different project, use the root of a
+   local checkout of that project instead. Find that checkout as step 5 describes. The script
+   reads the slug with `git remote get-url origin`.
+3. **List the sessions, and feed them to the script.** Call
+   `mcp__ccd_session_mgmt__list_sessions`. Raise `limit` if the default doesn't cover enough
+   history. Write one line for each session, with five tab-separated fields: `id`, `cwd`,
+   `title`, `branch`, `lastActivityAt`. Pipe the lines to the script:
 
    ```bash
-   git -C "<project-root>" remote get-url origin
+   printf '%s\t%s\t%s\t%s\t%s\n' ... | bin/find-triage-loop.sh "<project root>"
    ```
 
-   Reduce the address to `<owner>/<repo>`. Drop the `ssh://`, `https://`, or `git@` prefix, the
-   host, and a trailing `.git`. Compare it to the target slug, case-insensitively. Keep only the
-   candidates that match. Drop a candidate whose root no longer exists, or whose remote isn't on
-   `git.grey.ooo`. A title that matches and a repo that doesn't is a different project's
-   worker. Never message it.
-4. **If one or more match, message the most recently active one (`lastActivityAt`).** Send the
-   target slug, the index, and the title only. Never send the body. The worker re-reads the
-   tracker itself on its next round. A second copy of the report in a chat message is exactly
-   the duplication this skill's own Phase 1 checked for. The worker uses the slug to check that
-   the message is for its own repo. See `/triage-loop`'s *A new-issue message* section.
+   The script prints one session id, or nothing. With two matches it prints the latest and says
+   `chose 1 of 2` on stderr. Mention that in your output.
+4. **If the script printed an id, message that session and only that one.** Send the target
+   slug, the index, and the title only. Never send the body. The worker re-reads the tracker
+   itself on its next round. A second copy of the report in a chat message is exactly the
+   duplication this skill's own Phase 1 checked for. The worker uses the slug to check that the
+   message is for its own repo. See `/triage-loop`'s *A new-issue message* section.
 
    ```text
    mcp__ccd_session_mgmt__send_message
-     session_id: <the matched session>
+     session_id: <the id the script printed>
      message: "New issue filed in <owner>/<repo>: #<idx> <refined title>: <full URL>. Pick it up on your next ward round."
    ```
+
+   One `send_message` call for each filed issue. Never loop over the other sessions.
 
    A matching session that isn't currently `isRunning` is still the right target.
    `send_message` queues behind its current turn, or the next time its `/loop` fires, rather
@@ -274,7 +276,7 @@ match the wrong checkout, for example a sibling directory with a longer name. Th
    hasn't adopted `/triage-loop`. Say that you filed the issue, and that this project runs
    nothing else to pick it up automatically. Skip it too when no local checkout of the target
    repo exists. The project root for the chip is a checkout whose `origin` matches the target
-   slug, by the same test as step 3. Say that you found no checkout, and start nothing.
+   slug: `git -C "<root>" remote get-url origin` ends in `<owner>/<repo>` or `<owner>/<repo>.git`. Say that you found no checkout, and start nothing.
 
    ```text
    mcp__ccd_session__spawn_task
@@ -299,10 +301,9 @@ Lead with what actually happened, not the phases run to get there:
    was already ready to file" when Phase 2 asked nothing.
 3. **Linted:** clean, or what got fixed, or "nothing to run" if this project has no
    untracked-prose check.
-4. **Notified:** the matched triage-loop session (link it) and confirmation that you messaged
-   it the slug, the index, and the title only. **Or** the new work chip's title. **Or** that
+4. **Notified:** the one session id the script printed (link it) and confirmation that you
+   messaged it the slug, the index, and the title only. Say so when the script chose 1 of 2. **Or** the new work chip's title. **Or** that
    this project hasn't adopted `/triage-loop`, or has no local checkout. These are different
-   outcomes, and the user needs to tell them apart. Name any triage-loop session you skipped
-   because its repo didn't match.
+   outcomes, and the user needs to tell them apart.
 
 Don't recap the phases themselves. The four lines here are the report.

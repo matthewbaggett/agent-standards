@@ -56,6 +56,10 @@ jobs:
         run: bin/session-scripts.test.sh
       - name: Worktree scripts
         run: bin/worktree-scripts.test.sh
+      - name: Ward table script
+        run: bin/ward-table.test.sh
+      - name: Find triage loop script
+        run: bin/find-triage-loop.test.sh
       - name: This repo matches its own install
         run: bin/install.sh --check
 
@@ -105,6 +109,16 @@ jobs:
       # The watcher needs `git merge-tree --write-tree`, from git 2.38.
       - run: git --version && jq --version
       - run: ./tools/forgejo/watch-pr.test.sh
+
+  forgejo-scripts:
+    name: Forgejo script pack
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The scripts need jq and perl. The tests stub fj, tea, and curl.
+      - run: bash --version | head -n1 && jq --version && perl -v | head -n2
+      - run: ./tools/forgejo/forgejo-lib.test.sh
+      - run: ./tools/forgejo/forgejo-statuses.test.sh
 
   notify-on-failure:
     name: Failure issue reporter

@@ -191,6 +191,8 @@ Slice 2 must check three things:
 
 Slice 2 also settles the two open questions. It does so after the live test.
 
+The design of the scripts that carry slice 2 is in [the script pack plan](forgejo-script-pack.md).
+
 ## Out of scope
 
 An upstream change to `fj` that adds the log reader is separate work. The `forgejo-api` crate

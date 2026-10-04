@@ -2,7 +2,7 @@
 name: triage-loop
 description: Triage the tracker the way /issue-triage does. Then run the backlog as a ward. Measure how many beds (worktree stacks) this machine can carry, admit that many patients (issue groups) whose treatment can't touch the same files, and hand each to its own worker. Attended by default (one work chip per patient), or auto (background workers heartbeating onto the task list). A re-run tops the ward back up.
 argument-hint: "[n] [auto]  optional: cap the beds. `auto` admits to background workers instead of work chips"
-allowed-tools: Bash(fj *), Bash(tea *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
+allowed-tools: Bash(fj *), Bash(tea *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(bin/find-triage-loop.sh *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
 
 `/issue-triage` reads the tracker, orders it, starts the top group, and hands everything else
@@ -157,8 +157,11 @@ handover to an address that doesn't resolve. The nurse then waits out the `/loop
 reports that already went out.
 
 **So address the nurse by its worktree. That's unambiguous and self-describing.** Take `pwd`
-now, and have each card tell its worker to run `list_sessions` and pick the entry whose `cwd`
-matches. Both fields are in every listing, so the worker needs nothing else.
+now, and have each card tell its worker to run `list_sessions` and pipe the listing through
+`bin/find-triage-loop.sh "<the nurse's pwd>"`. The script matches the project root, so a
+nurse in a worktree and a nurse in the main checkout both resolve. It prints one session id or
+nothing. The worker messages that id and no other. It never lists sessions and picks on its own.
+Both fields are in every listing, so the worker needs nothing else.
 
 **Run `/issue-triage`'s Phases 1 to 5 unchanged. Don't restate them here.** Gather issues,
 comments, and open PRs with mergeability. Verify each claim by reading the code. Order into
@@ -249,8 +252,9 @@ The consult's `prompt` carries these:
   clears it. It lints each body in ASD-STE100 style before it reaches `fj`.
 - **The handover address, as the nurse's worktree path** (Phase 1 says why).
 - **The report, after the consult updates the issues, and never before.** The consult runs
-  `list_sessions`, picks the entry whose `cwd` is the nurse's worktree, and sends it one message
-  with `mcp__ccd_session_mgmt__send_message`. The message names the updated issues and nothing
+  `list_sessions`, pipes the listing through `bin/find-triage-loop.sh "<the nurse's pwd>"`, and
+  sends the one id it prints one message with `mcp__ccd_session_mgmt__send_message`. It sends
+  nothing when the script prints nothing, and it never picks a session itself. The message names the updated issues and nothing
   more:
 
   ```text
@@ -648,17 +652,19 @@ The notes tell an attended session three more things:
   worker spends a call discovering the refusal.
 - **The handover address, as a worktree path rather than an id** (Phase 1 says why), **and when
   to use it.** On finishing (draft PR opened, blocked, or handed back), the worker runs
-  `list_sessions` and picks the entry whose `cwd` is the nurse's worktree. It then sends that
-  session the outcome and the closed index or indexes, with `mcp__ccd_session_mgmt__send_message`.
+  `list_sessions` and pipes the listing through `bin/find-triage-loop.sh "<the nurse's pwd>"`.
+  The script prints the id of the one triage-loop session in the nurse's project, or nothing.
+  The worker then sends that one session the outcome and the closed index or indexes, with `mcp__ccd_session_mgmt__send_message`.
   That's what lets the nurse re-count the beds without waiting out a full `/loop` interval. It's
   unavailable in unattended sessions (scheduled-task runs, remote-dispatched). Those fall back to
   the timer, which is why Phase 5 still recounts from the tracker rather than trusting handovers
   alone.
 
-  **A worker that can't resolve the address still hands over. It doesn't give up.** Falling back
-  to the most recently active session running this skill has worked in practice. Tell it to say
-  in the handover that it fell back, so a broken address gets noticed instead of the report
-  vanishing without a trace.
+  **A worker that can't resolve the address doesn't guess.** The script printed nothing, so the
+  worker sends no message. It puts the full handover in its own final output and says that the
+  script found no nurse. Don't fall back to the most recently active session running this skill.
+  That session can belong to another project. The nurse recounts from the tracker on its next
+  round, so no report vanishes.
 - **Say when it's finished with itself.** A treating session declares itself **ready to
   archive**, in the handover, and as the last line of its own visible output. It may only do so
   when every one of these holds at once:
@@ -726,6 +732,12 @@ The notes tell a background worker to report differently, because it has no sess
 `set_session_title`, `send_message`, and `archive_session` all belong to the desktop app, and a
 subagent has none of them. It gets `SendMessage` instead:
 
+- **A background worker reaches its nurse with `SendMessage` to `"main"`, and with nothing
+  else.** `"main"` is the in-process name of the session that spawned the worker, and the bare
+  in-process name always wins over a session of the same name. A subagent's send goes out under
+  its parent's address, so the nurse is the only recipient. Never address a background worker's
+  message to a session id or a session found with `list_sessions`. Those tools belong to the
+  desktop app, and a subagent has none of them.
 - **Heartbeat on every change of state**, with `SendMessage` to `"main"`. The `summary` field is
   the heartbeat: **five words, present continuous, no indexes and no paths**, such as `Running
   the coverage gate`, `Waiting on CI`, or `Resolving a conflict with main`. It renders as the
@@ -735,6 +747,8 @@ subagent has none of them. It gets `SendMessage` instead:
   earns none. The cadence rule matches the ward board's (`/issue-triage`, *The board*), for the
   same reason: a heartbeat every minute saying the same five words is noise that hides the one
   that changed.
+- **Rewrite your own step row's `subject` when you finish that step.** Say what you did and the
+  result, in plain words. Do it once, with `TaskUpdate`. Never touch another row.
 - **Heartbeat before any long wait**, so a bed watching CI for nine minutes doesn't read as a bed
   that died.
 - **Each heartbeat earns a bed table from the nurse.** The nurse keeps the heartbeat time per
@@ -938,7 +952,11 @@ bed's task first (its state may have moved since you wrote it), then `TaskUpdate
 
 **On each heartbeat, print one table of the whole ward, after you update the obs row.** The
 table adds to the row update. It doesn't replace it. The row is the state of record. The table
-is how the user reads it. Print one line of prose around the table, no more.
+is how the user reads it. **The table stands alone, with no prose before or after it, except one
+short line when the user must act.**
+
+**A Bash result reaches the nurse, not the user.** Paste the script's table into the reply.
+Until then, the user has seen nothing.
 
 | Column, in order | Holds |
 |---|---|
@@ -973,8 +991,8 @@ mode works. With no widget, print only the counts.
   `bin/ward-table.sh <scratchpad>/beds.tsv`. It reads each PR title and CI state, and prints the
   Markdown table with linked numbers and a CI bar. This costs few tokens.
 - **The widget is the richer view.** Render it on a round report, and when something changes: a
-  PR opens, CI turns red or green, or a bed gets stuck. See *Widgets* below. With no widget, the
-  script's Markdown is the table.
+  PR opens, CI turns red or green, or a bed gets stuck. See *Widgets* below. On a quiet
+  heartbeat, paste the compact table. With no widget, the script's Markdown is the table.
 
 #### Widgets: Buttons send requests
 
@@ -994,7 +1012,10 @@ mode works. With no widget, print only the counts.
   resume or wait, red for delete, and blue for ask or read. Use the host CSS variables for each
   colour with its text and border pair (`bg-success`, `bg-warning`, `bg-danger`, `bg-accent`),
   so dark mode works.
-- **A button calls `sendPrompt` with a plain request**, such as `Merge PR 179`. The text lands in
+- **Render the widget inline, with no file route.** Sending an HTML file to the side panel, or
+  loading it in the browser pane, doesn't render inline in the chat.
+- **A button calls `sendPrompt` with a plain request**, such as `Merge PR 179`. End each
+  request with a full stop and a literal `\n`, so each button press stays a separate request in the input box. The text lands in
   the user's input box, and the user sends it. The nurse acts only when that message arrives.
   The nurse never merges, admits, or reaps alone. A merge still follows
   [the version control reference](../../docs/Topics/VCS.md).
@@ -1009,9 +1030,16 @@ as a parent with indented steps. Proved 2026-10-04 in `TaskList` output:
 
 ```text
 #5 [in_progress] Fix the login redirect (nurse) [blocked by #7, #8]
-#6 [completed]    ├─ Cut the branch and write the fix (worker-a)
-#7 [in_progress]    ├─ Run the quality gate (worker-a)
-#8 [pending]    └─ Open the PR and watch CI (worker-a) [blocked by #7]
+#6 [completed]    ├─ login redirect: fix written, 2 files, 3 tests added (worker-a)
+#7 [in_progress]    ├─ login redirect: run the quality gate (worker-a)
+#8 [pending]    └─ login redirect: open the PR and watch CI (worker-a) [blocked by #7]
+```
+
+A finished bed reads like this:
+
+```text
+#9 [completed] PR 172: port the four worktree scripts (closes 168). Green, not merged (nurse)
+#10 [completed]    ├─ 172: gate passed, worktree-scripts.test 96, install 56, shellcheck clean (worker-b)
 ```
 
 Three rules keep the order and stop two writers from colliding:
@@ -1021,14 +1049,31 @@ Three rules keep the order and stop two writers from colliding:
   don't create two beds' rows at once. The id sets the order, and a row can't move later. A
   worker that adds a row lands it at the bottom of the whole list, away from its bed.
 - **Use a fixed set of steps, and prefix each subject.** Start the subject with three
-  spaces, then `├─` and one more space. Use `└─` for the last step. The steps are: `Cut the branch and write the fix`,
-  `Run the quality gate`, `Open the PR and watch CI`, `Make the PR mergeable`. A worker with an
-  extra step shows it in the `activeForm` of the current row. It doesn't add a row.
+  spaces, then `├─` and one more space. Use `└─` for the last step. The steps are: cut the
+  branch and write the fix, run the quality gate, open the PR and watch CI, make the PR
+  mergeable. A worker with an extra step shows it in the `activeForm` of the current row. It
+  doesn't add a row.
+- **Name the bed in every step subject.** After the prefix, write the bed's label, a colon, and
+  the step: `├─ 172: run the quality gate`. The label is the branch's short outcome until
+  the PR exists. After that, it's the PR index. Two beds' rows never read alike.
+- **A finished step names its result.** When a step ends, rewrite its `subject` with the
+  result in plain words: `├─ 172: gate passed, worktree-scripts.test 96, install 56, shellcheck
+  clean`. A bed's row does the same once its PR is open or merged. It reads
+  `PR <index>: <outcome> (closes <issues>). <state>`, such as `PR 172: port the four worktree
+  scripts (closes 168). Green, not merged`.
 - **Each row has one writer.** The nurse writes the bed's row only. Set `owner` on each step to
   the worker's name, and `addBlockedBy` to the step before it. The worker writes its own step
-  rows only: `status` and `activeForm`. It never edits a subject, an owner, or the bed's row.
+  rows only: `status`, `activeForm`, and, once, the `subject` when it finishes that step. It
+  never edits an owner or the bed's row.
   Each row is its own file under `~/.claude/tasks/<session>/`, so two writers on two rows can't
   overwrite each other. Run `TaskGet` before each `TaskUpdate`, as the tool asks.
+
+The two text fields have different jobs:
+
+| Field | While the row is `in_progress` | When the row is `completed` |
+|---|---|---|
+| `activeForm` | The live heartbeat | Not shown |
+| `subject` | The bed's label and the step name | The work the worker did, with the result |
 
 Set `metadata: {parent: "<bed row id>"}` on each step. `TaskList` doesn't show it, but a script
 can read it. A finished step leaves its dependants' `blockedBy` list on its own.
@@ -1050,6 +1095,7 @@ in the round's report. Fix a fault yourself only when the fix is on the bed's ro
 | A bed row is `completed`, but its PR isn't open | Set it back to `in_progress` |
 | A step has `owner` unset, or an owner that isn't the bed's worker | Set `owner` to the worker's name |
 | A row sits at the bottom of the list with a prefix but no bed | A worker created it. Set it to `deleted`, and tell the worker to use the current step's `activeForm` instead |
+| A step or bed row is `completed`, but its subject still holds only the generic step name | Rewrite the subject with the work done and its result. For a step row, ask the worker first. If the worker has exited, write it yourself from its result |
 | Two rows for one bed's step | Keep the lower id. Delete the other with `status: "deleted"` |
 
 A round with no fault reports `Chart: clean`.
@@ -1236,6 +1282,15 @@ nurse merged three PRs on the user's word. It then said that the next 30-minute 
 admit the two patients they had blocked. Beds were free. The nurse admitted nobody. The user had to
 point it out.
 
+**If the PR is still a draft, mark it ready first.** A PR titled `WIP:` reads `mergeable: false`.
+When the user asks the nurse to merge it, the nurse removes the `WIP:` prefix, then merges.
+
+**A merge can close an issue by mistake.** After each merge, read the state of each issue the PR
+names. Reopen one that closed with no closing word in the PR body or its commits.
+
+**A hold notice.** When the user puts a PR on hold, comment on the PR and on its issue with the
+decision and the condition for release.
+
 When the nurse merges a PR, it does these steps before it ends the turn:
 
 1. **Run the recount.** Read the waiting room. Find each entry whose blocking PR is the one that
@@ -1320,7 +1375,7 @@ needed is still doing its job. A stopped one isn't.
 
 **Reset to the base interval the moment real work appears.** On the next round that finds an
 admission, a discharge, a landed merge, a new issue, or any bead that acted, drop straight back
-to the 30-minute base cadence. A ward that just came back to life is exactly when a short interval matters most.
+to the 30-minute base cadence. A merge counts as real work, whether the user or the nurse made it. A ward that just came back to life is exactly when a short interval matters most.
 
 **Only two reasons ever justify stopping the loop.** The user explicitly asks for it to stop, or
 the tracker is permanently empty in a way no future event can change (someone has archived the
@@ -1359,7 +1414,7 @@ the full list of rules that keep the loop on its plan and running.
 | Name the runner that ran a failed job | `tea api "/repos/{owner}/{repo}/actions/jobs/<job-id>/logs" \| head -1`, then match the `uuid` in `tea api /admin/actions/runners` |
 | Get the handover address | `pwd`. A session can't learn its own id. `get_session` and `set_session_title` both refuse `"self"`, and `$CLAUDE_CODE_SESSION_ID` is the *transcript* id, a different namespace. |
 | Title a bed (**the nurse does this, not the bed**) | `mcp__ccd_session_mgmt__set_session_title` by id. It refuses `"self"`, so a worker can't title itself. |
-| A treating session: hand over on finishing | `mcp__ccd_session_mgmt__list_sessions`, match the nurse's `cwd`, then `mcp__ccd_session_mgmt__send_message` |
+| A treating session: hand over on finishing | `mcp__ccd_session_mgmt__list_sessions`, pipe it through `bin/find-triage-loop.sh "<the nurse's pwd>"`, then `mcp__ccd_session_mgmt__send_message` to the one id it prints |
 | Open a bed unattended (auto) | `Agent` with `isolation: "worktree"`, `run_in_background: true` |
 | A background worker: heartbeat | `SendMessage` to `"main"`. `summary` is the five words. |
 | Start a safe manual run of a scheduled workflow | `tea actions workflows dispatch <workflow>.yml --ref <branch>`. See *A run that waits on its timer* |

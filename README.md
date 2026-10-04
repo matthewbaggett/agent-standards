@@ -720,7 +720,7 @@ watch the job fail. A job that passes on a bad input proves nothing.
 ## Install and update
 
 `bin/install.sh` is the one place that says what "installed" means. It manages the recommended
-baseline: the three hook symlinks, the copy of `check-wiring.sh`, the entries in
+baseline: the three hook symlinks, the `bin/ward-table.sh` and `bin/find-triage-loop.sh` symlinks that `triage-loop` runs, the copy of `check-wiring.sh`, the entries in
 `.claude/settings.json` from `templates/vcs-guard.settings.json` and
 `templates/wiring.settings.json`, and the stamp. The skills, the slash commands, the Vale lint,
 the task-list hook, and the language and framework layers stay manual. Each has its own section

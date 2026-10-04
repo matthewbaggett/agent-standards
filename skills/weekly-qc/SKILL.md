@@ -1,8 +1,8 @@
 ---
 name: weekly-qc
-description: Run a QC pass on a fixed schedule that a per-push check doesn't cover (full test suite on main, a docs audit, a live-build check, a dependency scan, a flaky-test scan, and a dead-code sweep), and file each regression it finds as a new Forgejo issue
+description: Run a QC pass on a fixed schedule that a per-push check doesn't cover (full test suite on main, a docs audit, a live-build check, a dependency scan, a flaky-test scan, a dead-code sweep, and a check for new tea and fj features), and file each regression it finds as a new Forgejo issue
 argument-hint: "(no arguments, runs the full pass on main)"
-allowed-tools: Bash(git *), Bash(fj *), Bash(tea *), Bash(composer *), Bash(npm *), Read, Grep, Glob
+allowed-tools: Bash(git *), Bash(fj *), Bash(tea *), Bash(composer *), Bash(npm *), WebFetch, Read, Grep, Glob
 ---
 
 Run a QC pass that a check on each push doesn't cover. A per-push check only tests the change
@@ -41,7 +41,7 @@ An example: a flaky test that happened to pass on its last push.
 ## Phase 2: Audit the docs
 
 Run `/audit-docs`, with no argument, so it checks every doc. It reports drift. It doesn't fix
-it. Carry its drifted-fact list into Phase 7 unchanged.
+it. Carry its drifted-fact list into Phase 8 unchanged.
 
 ## Phase 3: Check the live build matches `main`
 
@@ -80,16 +80,75 @@ flaky.
 ## Phase 6: Sweep for dead code
 
 Run `/dead-code report`. It lists the dead code that the baseline hides, and it sorts each
-finding into a group. Carry its "Delete" group into Phase 7 as one issue for each package or
+finding into a group. Carry its "Delete" group into Phase 8 as one issue for each package or
 directory, not one issue for each finding. Skip this phase on a project with no PHP or Go code.
 
 Note the baseline size in the output line, so that the next pass can compare. A baseline that
 got bigger since the last pass is a regression. File it.
 
-## Phase 7: File what this pass found
+## Phase 7: Check what the `tea` and `fj` projects shipped
+
+This repo moves its tracker work onto small scripts that wrap `fj`, `tea`, and `curl`. See
+[the script pack design](../../docs/Plans/forgejo-script-pack.md). Both projects keep adding
+commands. A new command can replace a script step. A removed or changed command can break
+one. This phase finds both. It changes no script.
+
+The source of news is the upstream project. The installed client isn't the source. Read the
+upstream pages with `WebFetch`. Add `WebFetch` to the `allowed-tools` line if it isn't there.
+
+| Client | Project | Releases | Default branch |
+|---|---|---|---|
+| `tea` | `https://gitea.com/gitea/tea` | `/releases` | `/commits/branch/main`, and `/pulls?state=closed` |
+| `fj` | `https://codeberg.org/forgejo-contrib/forgejo-cli` | `/releases` | `/commits/branch/main`, and `/pulls?state=closed` |
+
+Do these reads, in this order:
+
+1. Find the last release or commit that an earlier pass reviewed. It sits in the "Reviewed up
+   to" line of the last pass (see Output) or in the footer of an issue that pass filed. With
+   no such line, review the five newest releases of each project.
+2. Read the release notes and the changelog of every release newer than that point.
+3. Read the commits and the merged pull requests on the default branch since the last
+   reviewed release. This shows features that no release carries yet.
+4. Read the open upstream issues and pull requests that touch a gap in
+   [the script pack design](../../docs/Plans/forgejo-script-pack.md). Search each project for
+   the gap names in that file. Examples are JSON output, a `--fields` option, raw API calls,
+   time tracking, branch protection, milestones, and comment edit. Report an open pull
+   request as a finding to watch. It isn't ready to use.
+
+Report three kinds of finding:
+
+- A new command or flag that could replace a script step. Name the step it replaces.
+- A change that could break a script. Name the scripts and docs that use the command or flag.
+- A command or flag that went away. Name the scripts and docs that use it.
+
+Find the users of a command with `grep` over `skills/`, `docs/Topics/`, `bin/`, and `tools/`.
+This phase reads those files. It doesn't edit them.
+
+Treat the installed version as a side note. Run `tea --version` and `fj version`. Say whether
+each installed client is behind the newest release. Say what an upgrade would add, from the
+notes already read. Don't read `--help` as the source of news.
+
+Then test each line marked "verify" in
+[the script pack design](../../docs/Plans/forgejo-script-pack.md). Run the command on the
+installed clients. When an upgrade is cheap, run it on the newer client too. Use a read-only
+target. Use `--help` where a real run would write. Record each line as passed, failed, or not
+testable, with the command and the client version. A line that passes is a finding when its
+table row still holds the word verify. Say so. The design note can then drop the word.
+
+If nothing new shipped since the last reviewed point, and each "verify" line gives the same
+result as before, this phase files nothing. Say so in one line.
+
+## Phase 8: File what this pass found
 
 File one new issue per regression, not one issue for the whole pass. A pass that finds three
 unrelated problems and files them as one issue makes each one harder to close on its own.
+
+From Phase 7, file one issue for each finding that needs work. Three findings need work: a new command that could replace a script step, a changed or removed command that a
+script uses, and a "verify" line that failed. Cite the release note, the commit, or the
+upstream pull request under the first heading of the issue. End the issue with the line
+`Reviewed up to: tea <release or commit>, fj <release or commit>`. A finding that needs no
+work, such as a new command no script step can use, goes in the output line and not in an
+issue. An unchanged pass files nothing.
 
 ```bash
 fj issue create "<the regression, as a short statement>" --body "$(cat <<'EOF'
@@ -117,6 +176,8 @@ weekly-qc pass."`
 
 ## Output
 
-One line per phase, stating what it checked and what it found, or that it found nothing. Then a
-short list of the issues filed or commented on this pass, each with a link. A pass that finds
+One line per phase, stating what it checked and what it found, or that it found nothing. For
+Phase 7, end the line with `Reviewed up to: tea <release or commit>, fj <release or commit>`.
+The next pass starts from that point. Also state whether each installed client is behind the
+newest release, and the result of each "verify" line. Then a short list of the issues filed or commented on this pass, each with a link. A pass that finds
 nothing new says so in one line, rather than a silent report of five checks that all passed.

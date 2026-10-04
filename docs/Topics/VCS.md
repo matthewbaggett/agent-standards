@@ -115,10 +115,10 @@ declaration means ask-permission mode.
 |---|---|---|
 | Intermediate commits | Ask before every `git commit` | Automatic |
 | Pushing the branch | Ask before every `git push` | Automatic, once there's something to share |
-| Opening the pull request | Ask, at the first push | Automatic, at the first push. Opens as a **draft** (see [Work in progress](#work-in-progress-not-ready-until-all-green-and-mergeable)) |
+| Opening the pull request | Ask, at the first push | Automatic, at the first push. Opens as a **draft** (see [Work in progress](#work-in-progress-commit-early-draft-early-ready-on-completion)) |
 | Watching CI, fixing red checks | As directed | Autonomous. Watch to green, fix failures, push fixes |
 | Updating the pull request | Ask before any push | Automatic. **New commits on top**, or a guarded rebase onto `main` (see [Updating a branch from `main`](#updating-a-branch-from-main-merge-first-rebase-allowed)) |
-| Marking the pull request ready (dropping `WIP:`) | Ask | Automatic, once the work is complete and all-green and mergeable hold together |
+| Marking the pull request ready (dropping `WIP:`) | Ask | Automatic, once the work is complete and the local gate passes. Doesn't wait for CI. Pull request mode only |
 | Returning a ready pull request to draft for rework | Ask | Automatic, the moment rework (not a quick fix) shows up. See [Sending a pull request back to draft](#sending-a-ready-pull-request-back-to-draft-rework-isnt-a-quick-fix) |
 | Merging | Ask, or offer automerge on small, low-risk pull requests | Same as ask-permission mode. The mode doesn't automate merging |
 
@@ -158,8 +158,9 @@ force-push, and is safe for anyone else who has the branch checked out.
   anyway. On a `merge`-style repo (see [Merge style](#pull-requests)), a rebase keeps the
   branch's own history linear in `main`.
 
-**Merging is never automated by the mode.** Reaching all-green and mergeable in pull
-request mode authorizes marking the pull request ready, not merging it. Merging still
+**Merging is never automated by the mode.** Finishing the work in pull
+request mode authorizes marking the pull request ready, not merging it. A merge also
+needs CI green and the pull request mergeable. Merging still
 follows the existing rule. Offer automerge via a button on small, low-risk pull requests.
 Always get a human to merge anything substantial (a multi-file feature, a migration,
 anything touching auth, security, or billing). That holds in either mode.
@@ -357,8 +358,7 @@ aren't interchangeable. One of them makes a pull request unmergeable:
 
 **`[skip ci]` on a pull request head is a trap, and an expensive one.** A skipped run
 isn't a green run. The checks sit *pending* rather than passing, so the pull request can
-never satisfy [Work in progress](#work-in-progress-not-ready-until-all-green-and-mergeable)
-and can never leave draft. If branch protection requires the checks, it can't merge at
+never pass the merge gate. If branch protection requires the checks, it can't merge at
 all. Whatever you save disappears wherever `ci.yml` already attenuates a docs-only run.
 Classify the diff once, gate the expensive jobs on the verdict, and what remains is the
 Markdown lint and seconds of runner time. You skip a run that was going to be one lint,
@@ -948,34 +948,41 @@ Expectations:
   next is safe to start. Maybe the combined diff has grown too large to review as one
   unit. "It's tidier this way" isn't a reason.
 
-## Work in progress: Not ready until all-green and mergeable
+## Work in progress: Commit early, draft early, ready on completion
 
-**A draft pull request parks incomplete work.** Work that will become a pull request
-starts as a draft, at the first push. Don't wait until you finish the work, or until CI
-goes green.
+**This workflow applies in [pull request mode](#working-agreement-mode) only.** In
+[ask-permission mode](#working-agreement-mode), the existing rule stays. Ask before every
+commit and push, and ask to open the draft at the first push. The rest of this section
+describes pull request mode.
 
-**Ready is a signal.** It tells a reviewer that the work is complete and tested. A branch
-stays Work In Progress (WIP) until the work is complete, and local checks, CI, and
-mergeability are all green. Until then, the pull request stays a draft.
+**In pull request mode, commit early. Push early. Open a draft pull request at the first
+push.** An unpushed branch loses its work when a session dies. A draft pull request is the
+safe place to park incomplete work. Don't wait until you finish the work, or until CI goes
+green.
+
+**Ready means you finished the work.** It doesn't mean CI passed. Mark the pull request ready
+when the work is complete and the project's local quality gate passes. CI is a separate
+signal. It can be pending, red, or green while the pull request is ready. Mergeable is
+also separate. Merging is the step that needs CI green and no conflicts.
 
 | State | Means | Enter it when |
 |---|---|---|
 | Draft (`WIP:`) | The work is incomplete, or not yet tested | The first push of work that targets a pull request |
-| Ready | The work is complete and tested. Review can start | The work is complete, and all-green and mergeable hold on the same commit |
+| Ready | The work is complete and passes the local quality gate. Review can start | You finish the task's full scope. Don't wait for CI |
 
 An eager draft gives these results:
 
 - Work in flight is visible on the tracker, not only on a local branch.
+- A session that dies doesn't lose its work. Another session can find the branch and
+  continue it.
 - CI runs on each push, so a fault shows early.
-- A parked branch has a home. Another session can find it and continue it.
 - A ready pull request always means that the work is complete. It never means only that
   someone opened it.
 
-**In [pull request mode](#working-agreement-mode), opening the draft, watching it to
-green, and stripping `WIP:` once the work is complete, all-green, and mergeable are all
-automatic.** The steps below still happen. They just don't wait for a per-step ask.
-Ask-permission mode runs the same steps on request. In that mode, ask to open the draft
-at the first push, not at the end.
+**In [pull request mode](#working-agreement-mode), committing early, opening the draft,
+and stripping `WIP:` once the work is complete are all automatic.** The steps below
+still happen. They just don't wait for a per-step ask. Ask-permission mode runs the same
+steps on request. In that mode, ask to open the draft at the first push, not at the end.
 
 - **Open the draft at the first push.** Push the first commit that has the task's
   direction, then open the draft. A partial change is correct here. Park work that you
@@ -983,30 +990,30 @@ at the first push, not at the end.
 - **Mechanics:** `fj` has no draft flag. Start the title with `WIP:` and a space, as in
   `fj pr create "WIP: <subject>" --base main --body-file <file>`. Forgejo treats a
   `WIP:`-prefixed pull request as a draft. Nobody can merge a draft.
-- **Take the `WIP:` off before merge.** The pull request title goes into the merge
-  commit's subject, or becomes the whole subject on a squash repo (see [Merge
-  style](#pull-requests)). Either way, a leftover `WIP:` prefix leaks into permanent
-  history. Once the work is
-  complete and the branch is all-green and mergeable, strip it with `fj pr edit <index> title '<final title>'`
-  (or use the pull request page). That's what marks the draft ready.
-- **Green isn't the same as complete.** An early draft can go green on a partial change.
+- **Take the `WIP:` off when you finish the work.** Strip it with `fj pr edit <index>
+  title '<final title>'` (or use the pull request page). The pull request title goes
+  into the merge commit's subject, or becomes the whole subject on a squash repo (see
+  [Merge style](#pull-requests)). A leftover `WIP:` prefix leaks into permanent history,
+  so it must not survive to merge.
+- **Complete isn't the same as green.** An early draft can go green on a partial change.
   Keep it a draft until you complete the task's full scope. Green CI on half the work doesn't make
   it ready.
-- **All-green means local, CI, and mergeable together, not merely a couple of them.** A
-  local run can be green while CI fails. CI can be green on code you never ran locally.
-  Both can be green while the pull request itself can't merge (conflict with `main`, a
-  required review, a branch-protection rule). All three must hold on the same commit
-  before the branch leaves this state. Since `main` can move while you wait on CI,
-  re-check mergeable state after CI resolves, not only before.
-  - **Local:** the project's quality gate passes in full. Every check the diff earns
-    (see [Before you commit](#before-you-commit)).
+- **Ready doesn't wait for CI.** Don't hold a finished pull request in draft until CI
+  passes. Mark it ready, then keep watching CI. A red check on a ready pull request
+  is a fix to push, not a reason to return it to draft (see [Sending a ready pull
+  request back to draft](#sending-a-ready-pull-request-back-to-draft-rework-isnt-a-quick-fix)).
+- **Ready needs the local gate.** The project's quality gate passes in full. Every
+  check the diff earns (see [Before you commit](#before-you-commit)).
+- **Track CI and mergeable on their own.** They gate the merge, not the ready
+  state. Watch both until they hold on the same commit, because `main` can move while
+  you wait on CI.
   - **CI:** `.github/workflows/ci.yml` is green on the pushed commit. After pushing,
     check the run rather than assuming. `fj pr status <index>` shows the
     pull request's CI state. Add `--wait` to block until the checks end. `/ci-local` reproduces the pipeline with `act` before you ever push.
   - **Mergeable:** the pull request has no conflicts with `main`, no outstanding
     required reviews, and no branch-protection rule blocking it. Use `fj pr status <index>`
-    (its first line says whether Forgejo can merge the pull request) or the pull request page. Check it alongside CI, not as an
-    afterthought once CI is already green.
+    (its first line says whether Forgejo can merge the pull request) or the pull request
+    page. Check it alongside CI.
 
 ### Sending a ready pull request back to draft: Rework isn't a quick fix
 
@@ -1022,14 +1029,13 @@ pull request sitting "ready" while it's actually not.
 - **How:** `fj pr edit <index> title 'WIP: <title>'`, the same mechanism as opening
   draft in the first place, since a Forgejo draft here *is* the `WIP:` prefix, not a
   distinct API field (see [the draft
-  mechanics](#work-in-progress-not-ready-until-all-green-and-mergeable)). There's no
+  mechanics](#work-in-progress-commit-early-draft-early-ready-on-completion)). There's no
   separate "un-ready" call.
 - **Why it matters:** a pull request sitting "ready" while it actually needs another
-  pass invites a reviewer to re-review work that isn't finished. "All-green and
-  mergeable" doesn't distinguish "waiting on CI" from "waiting on a rewrite." The `WIP:`
-  prefix does.
-- **Strip it again once the rework finishes and all-green and mergeable hold**, using
-  the same criteria and the same command as the first time the pull request left draft.
+  pass invites a reviewer to re-review work that isn't finished. A red CI check doesn't
+  distinguish "waiting on a small fix" from "waiting on a rewrite." The `WIP:` prefix does.
+- **Strip it again once the rework finishes**, using the same criteria and the same
+  command as the first time the pull request left draft.
 
 ### Pure-docs pull requests: Ready once the lint passes
 
@@ -1037,8 +1043,8 @@ pull request sitting "ready" while it's actually not.
 Incomplete docs are incomplete work. The difference is the test. For a docs-only change,
 "tested" means `make lint-markdown` passes. That lint runs in full on your machine, and
 CI's docs-only path runs that same lint and nothing else. So mark it ready as soon as the
-text is complete and the lint passes locally. You don't need to wait for a second opinion
-from CI.
+text is complete and the lint passes locally. This is the general rule, with the lint as
+the whole local gate.
 
 - **Docs finished in one pass can open ready.** When the text is already complete and
   linted at the first push, there's no incomplete state to park. Leave off the `WIP:` prefix:
@@ -1048,14 +1054,13 @@ from CI.
   ```
 
 - **Run the lint before you mark it ready**, not after. `make lint-markdown`
-  (`bin/lint-markdown.sh`) is the local half of all-green. For this kind of change, it's
-  the whole of it.
+  (`bin/lint-markdown.sh`) is the local gate. For this kind of change, it's the whole of it.
 - **Still let CI run.** See [Skipping automated checks](#skipping-automated-checks-on-docs-only-changes).
   `docs_only` already gates the expensive jobs off. Don't pair a pull request with
-  `[skip ci]`. Then there's no run to be green.
+  `[skip ci]`. Then there's no run to merge on.
 - **Classify the diff, don't eyeball it.** See
   [Skipping automated checks](#skipping-automated-checks-on-docs-only-changes) for what counts, and for the
-  classifier this repo ships. A mixed diff waits for the full all-green, however small
+  classifier this repo ships. A mixed diff needs the full local gate, however small
   the code half is. A one-line `Makefile` tweak alongside a page of prose is a code
   change.
 
@@ -1319,7 +1324,7 @@ this section.
 | Check whether this diff is docs-only   | `git diff --name-only main...HEAD \| ./scripts/docs-only-change.sh` (where the repo ships one) |
 | Check whether a merge moved a submodule pin | `git diff --name-only <base> HEAD -- <submodule path>` |
 | Check whether that pin move is forward or backwards | `git -C <submodule> merge-base --is-ancestor <old> <new>`. Exit 0 means forward |
-| Mark draft ready (drop `WIP:`) when complete and all-green | `fj pr edit <index> title '<title>'` |
+| Mark draft ready (drop `WIP:`) when the work is complete. Don't wait for CI. Pull request mode only | `fj pr edit <index> title '<title>'` |
 | Send a ready pull request back to draft for rework | `fj pr edit <index> title 'WIP: <title>'`. See [Sending a pull request back to draft](#sending-a-ready-pull-request-back-to-draft-rework-isnt-a-quick-fix) |
 | Show a pull request's CI state         | `fj pr status <index>`                     |
 | Show a pull request's CI and merge state | `fj pr status <index>` (add `--wait` to block until the checks end) |
