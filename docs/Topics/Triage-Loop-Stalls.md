@@ -53,9 +53,16 @@ The gate runs in bead 4, before each admission. It checks three facts:
 
 | Check | Command, run from the checkout | What a failure means |
 |---|---|---|
-| The nurse's own checkout | `.claude/agent-standards/hooks/check-wiring.sh --ci` | The install is out of date here |
+| The nurse's own checkout | `<script> --ci` | The install is out of date here |
 | The main checkout, the first row of `git worktree list` | The same command, run from there | `CLAUDE_PROJECT_DIR` can name it for a worker |
 | The pin on `origin/main`, and its stamp | `git ls-tree origin/main .claude/agent-standards`, then `git show origin/main:.claude/agent-standards.stamp` | Every new worktree starts stale |
+
+Find `<script>` the way `wiring_of` in `hooks/vcs-guard.sh` does. The consumer path
+`.claude/agent-standards/hooks/check-wiring.sh` comes first. When the checkout has no
+`.claude/agent-standards` folder and has `bin/install.sh`, use `hooks/check-wiring.sh`. Skip the
+check only when neither script exists. Observed 2026-10-04: in this repository, the nurse ran
+the consumer path, got a missing-file error, and reported the gate as skipped. The guard checked
+the tree the whole time.
 
 `--ci` is the same check the guard runs, so a pass here means the guard passes. The plain
 `check-wiring.sh` call always exits 0, so it can't gate anything.
