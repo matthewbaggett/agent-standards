@@ -720,6 +720,12 @@ The notes tell an attended session three more things:
   catch something a fast-moving worker forgot. That could be a debug file it meant to remove, or
   a config edit that never made it into the commit. It also catches a local environment file (an
   `env.local`) a worker created for a local test and would otherwise walk away from.
+- **Archive itself after a clean `/all-good`, without asking.** When the other tests in this list hold
+  and `/all-good` prints `All good`, with no question waiting on the user, the treating session
+  calls `mcp__ccd_session_mgmt__archive_session` with `session_id: "self"` as its last step. Any
+  other `/all-good` result is a finding to act on, so the session stays open. **The nurse never
+  archives itself.** It's the session that started with `/triage-loop`, or that has a
+  triage-loop timer, so it skips this step, and a treating session never archives the nurse.
 
 Superseding a card from an earlier round means running `spawn_task` first, then `dismiss_task`
 on the old id. Never the reverse, or a selection lands on nothing between them. Withdraw a card
@@ -997,12 +1003,19 @@ Until then, the user has seen nothing.
 | Column, in order | Holds |
 |---|---|
 | Bed | The bed number |
-| Issue | The primary issue, as a link to `https://git.grey.ooo/<owner>/<repo>/issues/<n>` |
-| PR | The PR, as a link to `https://git.grey.ooo/<owner>/<repo>/pulls/<n>`, or `-` before a PR exists |
+| PR | The PR, as a link to `https://git.grey.ooo/<owner>/<repo>/pulls/<n>`, or `none yet` before a PR exists |
+| Issue | The issue number, as a link to `https://git.grey.ooo/<owner>/<repo>/issues/<n>`, then the issue title read from the tracker. A bed with more than one issue shows each, joined with `;` |
 | Description | A short description, or the PR title |
 | Status | The last worker status: its latest heartbeat `summary` |
 | Updated | The age of that bed's last heartbeat or handover, such as `4m` |
 | CI | Added after the six columns, when the nurse knows the PR's CI state. See below |
+
+**In every table the nurse prints, the PR number leads the issue.** The PR column comes before
+the Issue column. A bed with no PR yet shows `none yet` in the PR column.
+
+**Every table the nurse prints names each issue by number and title.** This covers the bed
+table, the waiting room, the ready-to-merge list (bead 12), the round report, and every widget
+row. A number alone doesn't say what the issue is. A row that has no issue shows `-`.
 
 **The CI column is a segmented bar, in a widget.** Take the data from the commit statuses of the
 PR's head commit, the latest status for each context. Draw one segment for each check in the
@@ -1019,8 +1032,8 @@ Give each segment a `title` attribute with the check name. Use the host CSS vari
 mode works. With no widget, print only the counts.
 
 - **Every open PR gets a row, with or without a bed.** A PR that no bed owns still shows in the
-  table, with `-` in the Bed column. Its row holds the PR, its issue (from `Refs #n` in the PR
-  body), its CI bar, and a state in the Status column. A waiting PR hides in the tracker until
+  table, with `-` in the Bed column. Its row holds the PR, its issue and the issue title (from
+  `Refs #n` in the PR body), its CI bar, and a state in the Status column. A waiting PR hides in the tracker until
   someone looks, so the table must show it. The state is one of:
 
   | State | Means | Button |
@@ -1043,8 +1056,8 @@ mode works. With no widget, print only the counts.
 - **Print every bed, not only the bed that reported.** The reader needs the whole ward.
 - **A quiet heartbeat runs the script.** Keep the beds in a tab-separated file in the scratchpad, one line
   for each bed: bed, issues, PR index or `-`, last status, and updated. Run
-  `bin/ward-table.sh <scratchpad>/beds.tsv [<scratchpad>/holds.tsv]`. It reads each PR title and
-  CI state, and prints the Markdown table with linked numbers and a CI bar. After the beds, it
+  `bin/ward-table.sh <scratchpad>/beds.tsv [<scratchpad>/holds.tsv]`. It reads each PR title, each
+  issue title (one read for each distinct issue), and each CI state, and prints the Markdown table with linked numbers and a CI bar. After the beds, it
   adds a row for each open PR that no bed owns. This costs few tokens.
 - **The widget is the richer view.** Render it on a round report, and when something changes: a
   PR opens, CI turns red or green, or a bed gets stuck. See *Widgets* below. On a quiet
@@ -1061,6 +1074,9 @@ mode works. With no widget, print only the counts.
 | Each green, mergeable PR that waits on a human (bead 12) | PR |
 | The bed-count arithmetic | Line of the Phase 2 table |
 
+- **A widget row shows the PR first, then the issue title, not only the number.** Each row that
+  names an issue carries the PR, then the issue number as a link with the title beside it. This holds for the bed table, the
+  waiting room, and the ready-to-merge list.
 - **The widget carries the action buttons:** `Merge`, `Admit`, `Reap`, `Resume`, `Ask status`,
   and `Open PR`. Put a button only on a row where the action applies. Put `Merge` only on a
   green, mergeable PR that isn't a draft and isn't on hold. A PR on hold, or one that waits for a
@@ -1403,9 +1419,10 @@ the thing to close, not a session.
 
 | Rule | Why |
 |---|---|
-| **Only a session that declared itself ready to archive** (Phase 4's four tests) | Anything else still has something to do or to say, and a session is where a review comment or an unanswered question lands |
-| **The user confirms, every time.** The tool prompts on its own, and nobody calls it speculatively. | It ends a process and removes a worktree. Name the session and the PR in the offer, not just "archive it?" |
-| **Either side may make the call.** The treating session can, with `session_id: "self"` once the user agrees, or the triage nurse can, by id, on a later round. | A session with nothing left to say doesn't need to stay open waiting for the ward round to notice it |
+| **Only a session that declared itself ready to archive** (Phase 4's tests) | Anything else still has something to do or to say, and a session is where a review comment or an unanswered question lands |
+| **A treating session archives itself on a clean `/all-good`, and doesn't ask.** It passes the other tests first: CI green, no conflict, the claim released, the minutes logged. Then it runs `/all-good`. On the clean verdict, with no question waiting on the user, it calls `archive_session` with `session_id: "self"`. See [the all-good skill](../all-good/SKILL.md#archive-the-session-after-a-clean-verdict). | The user decided this on 2026-10-04. A clean verdict means the session has nothing to save and nothing to ask, so a confirmation adds only noise |
+| **The nurse never archives itself.** A session that started with `/triage-loop`, or that has a triage-loop timer, skips the self-archive step. Nothing archives it. | The nurse keeps the bed table and the timer. Archiving it ends both |
+| **The nurse asks the user before it archives another session by id.** It names the session and the PR in the offer, not just "archive it?" The tool prompts on its own, and nobody calls it speculatively. | It ends a process and removes a worktree, in a session the nurse doesn't own |
 | **Say so once and move on.** | Repeating the offer on every round is noise. If the user wants this to happen by itself, point them at the **`Auto-archive on PR close`** preference in Settings instead of re-offering. |
 
 Pair this with `/loop` for the timer, rather than building one here: `/loop 30m /triage-loop`.
@@ -1488,7 +1505,7 @@ the full list of rules that keep the loop on its plan and running.
 | Open a bed's obs row, then keep it | `TaskCreate`, then `TaskGet` plus `TaskUpdate` per heartbeat |
 | Read the whole ward's obs at once | `TaskList` |
 | Find a bed's session by title, branch or PR | `mcp__ccd_session_mgmt__list_sessions` |
-| Discharge a session that said it's ready | `mcp__ccd_session_mgmt__archive_session`, after the user agrees. Use `"self"` from the treating session. |
+| Discharge a session that said it's ready | `mcp__ccd_session_mgmt__archive_session`. The treating session uses `"self"` after a clean `/all-good`, with no question. The nurse asks the user first, then archives by id. The nurse never archives itself. |
 | Make a `needs-scoping` backlog fit for admission | A consult chip: `mcp__ccd_session__spawn_task`. It runs `/ask-me-questions`. |
 | A consult: tell the nurse which issues changed | The same as a handover. Send the updated issue links. |
 
@@ -1497,13 +1514,14 @@ the full list of rules that keep the loop on its plan and running.
 **The ward board first** (`/issue-triage`, *The board*), then the bed count from Phase 2 (the
 arithmetic, not the answer). Then:
 
-1. **Admitted.** The bed table from *The bed table*: bed, issue, PR, description, status, and
-   time since the last update, with a row for each open PR that no bed owns. Then one line each: the presenting complaints as links, the
-   branch name, and the territory the patient owns. Say which mode admitted them, because
+1. **Admitted.** The bed table from *The bed table*. It has these columns: bed, PR, issue
+   (number and title), description, status, and time since the last update. Add a row for each open PR
+   that no bed owns. Then one line each: the presenting complaints as links, the branch name, and the territory
+   the patient owns. Say which mode admitted them, because
    "offered" and "already running unattended" aren't the same news.
-2. **Waiting room.** Patients who lost the cross-contamination test, the territory they collided
-   with, and a note that they're next in line rather than turned away. Name the open PR that
-   blocks each entry, as `#<idx>`. A recount after a merge reads that name to find the patients
+2. **Waiting room.** Patients who lost the cross-contamination test, each named by the blocking
+   PR first, then the issue number and title. Add the territory they collided with. Add a note that they're next in line,
+   not turned away. Name the open PR that blocks each entry, as `#<idx>`. A recount after a merge reads that name to find the patients
    the merge freed. An entry with no blocking PR waits for a bed, and says so. This section
    makes a quiet ward legible instead of looking like an omission.
 3. **Empty beds.** Beds the ward could hold that no isolated patient could fill, or patients the
@@ -1520,7 +1538,8 @@ arithmetic, not the answer). Then:
    what), or nothing. Name each runner fault, each held re-run, each PR handed on or admitted,
    each status request, each claim released, and each card placed or moved. This section is
    mandatory, also on a quiet round.
-8. **Waiting on a human.** Each green, mergeable PR, as a link, once per round (bead 12). Then
+8. **Waiting on a human.** Each green, mergeable PR, as a link, with its issue number and title after it,
+   once per round (bead 12). Then
    the next interval, and why.
 
 Every index, PR, branch, run and path is a link (`/issue-triage`, *Link everything you name*).
