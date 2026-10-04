@@ -21,6 +21,8 @@
 #   | .claude/hooks/worktree-common.sh        | worktree-fleet.sh here            |
 #   | bin/ward-table.sh                       | Symlinks it into the project's    |
 #   |                                         | bin/, as for bin/lint-prose.sh    |
+#   | tools/forgejo/forgejo-*.sh              | Symlinks each pack script into    |
+#   |                                         | bin/. The lib stays in place      |
 #   | .claude/check-wiring.sh                 | Copies it, and copies it again    |
 #   |                                         | when the canonical file changes   |
 #   | .claude/settings.json                   | Merges templates/*.settings.json  |
@@ -75,7 +77,7 @@ HOOKS=(
     bin/worktree-create.sh bin/worktree-remove.sh bin/worktree-fleet.sh bin/worktree-common.sh
 )
 # Scripts that a skill runs as bin/<name>. The link goes in the project's bin/.
-BINS=(bin/ward-table.sh)
+BINS=(bin/ward-table.sh tools/forgejo/forgejo-statuses.sh)
 FRAGMENTS=(
     "$SUB/templates/vcs-guard.settings.json" "$SUB/templates/wiring.settings.json"
     "$SUB/templates/session.settings.json"

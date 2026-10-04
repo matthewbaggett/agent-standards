@@ -1,0 +1,92 @@
+# Forgejo scripts: Ask the tracker through a script
+
+A skill asks the Forgejo tracker a question through a script. It never names `fj`, `tea`, or
+`curl`. Each script picks the tool, cleans the output, and says which tool it used.
+
+The [design note](../Plans/forgejo-script-pack.md) holds the full list of scripts and the
+build order. This page lists the scripts that exist now. It grows with each pull request of
+the build order. Issue [#165](https://git.grey.ooo/Grey.ooo/agent-standards/issues/165) tracks
+the work.
+
+## Ground rules
+
+| Rule | Detail |
+|---|---|
+| Tool order | `fj`, then `tea`, then `curl --netrc`. A script uses the first tool that exists on the machine, has a login for the host, and covers every column the script prints |
+| Coverage decides | If `fj` can't print a column, the script skips `fj` for that call. `fj` reads no commit statuses, so `forgejo-statuses.sh` starts with `tea` |
+| Raw API calls | `tea api` and `curl` share one helper, `forgejo_api`. It tries `tea api`, then `curl --netrc` |
+| Login check | `fj auth list` and `tea login list` must name the host. `curl` needs only the binary. A public repo needs no login, and `--netrc` sends one when `~/.netrc` has it |
+| The tool line | The script prints `forgejo: tool=fj`, `forgejo: tool=tea`, or `forgejo: tool=curl` on stderr when it ends |
+| Force a tool | `FORGEJO_TOOL=fj`, `tea`, or `curl`. A forced tool that can't do the job exits 69. A forced tool that fails doesn't fall back |
+| Find the repo | From `git remote get-url origin`. `--repo owner/name` overrides the repo. The host always comes from the remote |
+| Output | Plain text. Tab-separated. One row on each line. No header. A skill reads a column by position |
+| Clean text | No terminal colour code, no U+2068, no U+2069, and no `STYLE()` text. One function, `forgejo_clean`, strips all three. A tab or a newline inside a field becomes a space |
+| Messages | Messages and the tool line go to stderr. Stdout holds data only |
+| Exit codes | 0 ok. 1 the call failed or the item isn't found. 64 usage error. 69 no usable tool |
+
+## Which script to call
+
+| Task | Script |
+|---|---|
+| Read the state of each CI check on one commit | `forgejo-statuses.sh` |
+
+The design note lists the scripts that come next, such as `forgejo-pr-status.sh` and
+`forgejo-ci-runs.sh`. Don't name a script that isn't in this table.
+
+## One entry for each script
+
+### `forgejo-statuses.sh`
+
+**Answers:** The state of each CI check on one commit.
+
+**Call:**
+
+```bash
+forgejo-statuses.sh <sha> [--latest] [--repo owner/name]
+```
+
+**Output:** Three columns, tab-separated.
+
+| Column | Value |
+|---|---|
+| 1 `context` | The check name, such as `CI / Prose lint baseline (push)` |
+| 2 `state` | `success`, `pending`, `failure`, `error`, or `warning` |
+| 3 `target-url` | A full web address. Forgejo gives a path. The script adds the host. Empty when the check has none |
+
+The API lists every status ever posted for the commit, newest first. A re-run adds a row. With
+`--latest`, the script keeps the newest row for each context and sorts by context. The script
+reads every page of the list.
+
+**Use it when:** You need to know which checks passed, which failed, and which still run, for
+a commit sha. For a whole pull request, wait for `forgejo-pr-status.sh`, which a later pull
+request adds.
+
+## Text you send
+
+Every script that sends text takes it as `--body-file <path>`. Never pass a body on the
+command line. The guard lints the file. The write scripts come in a later pull request of the
+build order. The read scripts here send no text.
+
+## Add a script
+
+1. Find the task in [Which script to call](#which-script-to-call). If a script does it, call
+   the script.
+2. Never write `fj`, `tea`, `tea api`, or `curl` for the tracker in a skill or a doc. Name the
+   script.
+3. If no script does the task, don't write a one-off line. File an issue to add a
+   script. Then use the new script.
+4. Put `Bash(forgejo-*)` and `Bash(watch-pr.sh *)` in the skill's `allowed-tools`. Drop
+   `Bash(tea *)` and `Bash(fj *)` when no other line needs them.
+
+To write a script:
+
+| Step | Detail |
+|---|---|
+| Place it | `tools/forgejo/forgejo-<noun>[-<question>].sh`, with the executable bit set |
+| Source the library | `. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/forgejo-lib.sh"` |
+| Use the helpers | `forgejo_resolve_repo`, `forgejo_pick` or `forgejo_api`, `forgejo_clean`, `forgejo_tool_line` |
+| Test it | `tools/forgejo/forgejo-<name>.test.sh`. Source `forgejo-test-lib.sh`. It stubs `fj`, `tea`, and `curl` on `PATH`. Cover each tool, the forced tool, a failed call, clean output, and usage errors. Copy `forgejo-statuses.test.sh` |
+| Wire the test | Add a `run:` line to the `forgejo-scripts` job in `.github/workflows/ci.yml` |
+| Link it | Add the path to `BINS` in `bin/install.sh`. The installer links it into a project's `bin/`. The library gets no link |
+| Document it | Add a row to [Which script to call](#which-script-to-call) and an entry with the four fixed lines |
+| Run it live | Run it on `git.grey.ooo` with each tool that applies. Force each with `FORGEJO_TOOL`. Record the result in the pull request |
