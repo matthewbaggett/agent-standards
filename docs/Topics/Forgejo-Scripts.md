@@ -30,6 +30,7 @@ the work.
 |---|---|
 | Read the state of each CI check on one commit | `forgejo-statuses.sh` |
 | Create, retitle, label, close, or comment on an issue. Give an issue a milestone | `forgejo-issue.sh` |
+| List the labels of the repo with their ids and colours. Make a label. Rename a label | `forgejo-label.sh` |
 
 The design note lists the scripts that come next, such as `forgejo-pr-status.sh` and
 `forgejo-ci-runs.sh`. Don't name a script that isn't in this table.
@@ -101,6 +102,37 @@ A name that doesn't exist exits 1 and changes nothing. `fj` exits 0 for a missin
 script reads its text and fails when it says the label doesn't exist.
 
 **Use it when:** You open, retitle, label, close, or comment on an issue.
+
+### `forgejo-label.sh`
+
+**Answers:** Which labels the repo has, and how to make or rename one. The verb is the first
+argument. To put a label on an issue, call `forgejo-issue.sh label`.
+
+**Call:**
+
+```bash
+forgejo-label.sh list [--repo owner/name]
+forgejo-label.sh create <name> <color> [--desc <text>] [--repo owner/name]
+forgejo-label.sh rename <id> <name> [--repo owner/name]
+```
+
+**Output:** Tab-separated, no header.
+
+| Verb | Output |
+|---|---|
+| `list` | One row for each label. Columns: `id`, `name`, `color`, `description`. The color is six hex digits with no leading `#`. The description is empty when the label has none |
+| `create`, `rename` | `ok` |
+
+**Tools:** `tea`, then `curl`, for every verb. Only the raw API covers it. `fj repo labels view`
+shows the colour only as a background colour code, and the clean step strips that code. So the
+script never uses `fj`, and `FORGEJO_TOOL=fj` exits 69. A write makes one attempt. It never
+falls back to another tool. `curl` writes need a `~/.netrc` login.
+
+`create` takes the color with or without a leading `#`. The server accepts a second label with
+the same name. So `create` reads the list first and exits 1 when the name exists.
+
+**Use it when:** You look up a label id or colour, make a label that a repo lacks, such as
+`⏳in-progress`, or rename one.
 
 ## Text you send
 
