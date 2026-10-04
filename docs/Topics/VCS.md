@@ -42,6 +42,30 @@ source of truth. Never push to it, comment on it, or open an issue or pull reque
 `Bash` call, in every permission mode. See the [README](../../README.md#version-control-guard-hook-recommended)
 for how to register it.
 
+### Two refusals behind the Forgejo write scripts
+
+The write scripts in `tools/forgejo/forgejo-*.sh` lint every title, body, and comment before
+they send it. The guard is the second layer. It refuses two ways round that lint. See
+[Forgejo-Scripts.md](Forgejo-Scripts.md) for the scripts.
+
+| The guard refuses | Why | What to do |
+|---|---|---|
+| A direct `curl` write aimed at `git.grey.ooo`. A write is `-X POST`, `-X PUT`, `-X PATCH`, `-X DELETE` (also `--request`), or any of `-d`, `--data*`, `-F`, `--form*`, `-T`, `--upload-file`, `--json` | The text skips the prose lint | Use the script for the call. The refusal names it, for example `forgejo-comment.sh` for a comment address |
+| A call to a `forgejo-*.sh` or `tools/forgejo/*.sh` script in a command that also sets `PATH` (`PATH=...`, `env PATH=...`, `export PATH=...`) or runs `env -i` | The scripts find the linter by a path from their own folder. A changed `PATH` could still swap in a fake `vale`, `curl`, `fj`, or `tea` | Run the script with no `PATH` change |
+
+A `curl` GET to `git.grey.ooo` stays allowed. So does `curl -G -d` (the data goes in the
+query), and a `curl` write to any other host. The guard reads only the Bash command text. The
+`curl` that a script runs inside its own file never reaches it, so the scripts' own `curl`
+fallback works.
+
+The guard can't see three things. A `curl` address built in a variable that an earlier Bash call
+set. A `curl -K` config file that names the host. A script that another script writes and
+runs.
+
+A direct `fj` or `tea` tracker write still passes. The guard lints its text. A later change
+refuses it, after PRs 183 and 185 (the skills and docs moved onto the scripts) merge. The
+hook marks the place.
+
 ## `tea` vs `fj` (forgejo-cli)
 
 `tea` stays canonical for now. The team evaluated `fj` (Homebrew `forgejo-cli`, binary name
