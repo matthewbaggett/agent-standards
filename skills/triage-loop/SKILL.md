@@ -2,7 +2,7 @@
 name: triage-loop
 description: Triage the tracker the way /issue-triage does. Then run the backlog as a ward. Measure how many beds (worktree stacks) this machine can carry, admit that many patients (issue groups) whose treatment can't touch the same files, and hand each to its own worker. Attended by default (one work chip per patient), or auto (background workers heartbeating onto the task list). A re-run tops the ward back up.
 argument-hint: "[n] [auto]  optional: cap the beds. `auto` admits to background workers instead of work chips"
-allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
+allowed-tools: Bash(tea *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(bin/find-triage-loop.sh *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
 
 `/issue-triage` reads the tracker, orders it, starts the top group, and hands everything else
@@ -157,8 +157,11 @@ handover to an address that doesn't resolve. The nurse then waits out the `/loop
 reports that already went out.
 
 **So address the nurse by its worktree. That's unambiguous and self-describing.** Take `pwd`
-now, and have each card tell its worker to run `list_sessions` and pick the entry whose `cwd`
-matches. Both fields are in every listing, so the worker needs nothing else.
+now, and have each card tell its worker to run `list_sessions` and pipe the listing through
+`bin/find-triage-loop.sh "<the nurse's pwd>"`. The script matches the project root, so a
+nurse in a worktree and a nurse in the main checkout both resolve. It prints one session id or
+nothing. The worker messages that id and no other. It never lists sessions and picks on its own.
+Both fields are in every listing, so the worker needs nothing else.
 
 **Run `/issue-triage`'s Phases 1 to 5 unchanged. Don't restate them here.** Gather issues,
 comments, and open PRs with mergeability. Verify each claim by reading the code. Order into
@@ -249,8 +252,9 @@ The consult's `prompt` carries these:
   clears it. It lints each body in ASD-STE100 style before it reaches `tea`.
 - **The handover address, as the nurse's worktree path** (Phase 1 says why).
 - **The report, after the consult updates the issues, and never before.** The consult runs
-  `list_sessions`, picks the entry whose `cwd` is the nurse's worktree, and sends it one message
-  with `mcp__ccd_session_mgmt__send_message`. The message names the updated issues and nothing
+  `list_sessions`, pipes the listing through `bin/find-triage-loop.sh "<the nurse's pwd>"`, and
+  sends the one id it prints one message with `mcp__ccd_session_mgmt__send_message`. It sends
+  nothing when the script prints nothing, and it never picks a session itself. The message names the updated issues and nothing
   more:
 
   ```text
@@ -648,17 +652,19 @@ The notes tell an attended session three more things:
   worker spends a call discovering the refusal.
 - **The handover address, as a worktree path rather than an id** (Phase 1 says why), **and when
   to use it.** On finishing (draft PR opened, blocked, or handed back), the worker runs
-  `list_sessions` and picks the entry whose `cwd` is the nurse's worktree. It then sends that
-  session the outcome and the closed index or indexes, with `mcp__ccd_session_mgmt__send_message`.
+  `list_sessions` and pipes the listing through `bin/find-triage-loop.sh "<the nurse's pwd>"`.
+  The script prints the id of the one triage-loop session in the nurse's project, or nothing.
+  The worker then sends that one session the outcome and the closed index or indexes, with `mcp__ccd_session_mgmt__send_message`.
   That's what lets the nurse re-count the beds without waiting out a full `/loop` interval. It's
   unavailable in unattended sessions (scheduled-task runs, remote-dispatched). Those fall back to
   the timer, which is why Phase 5 still recounts from the tracker rather than trusting handovers
   alone.
 
-  **A worker that can't resolve the address still hands over. It doesn't give up.** Falling back
-  to the most recently active session running this skill has worked in practice. Tell it to say
-  in the handover that it fell back, so a broken address gets noticed instead of the report
-  vanishing without a trace.
+  **A worker that can't resolve the address doesn't guess.** The script printed nothing, so the
+  worker sends no message. It puts the full handover in its own final output and says that the
+  script found no nurse. Don't fall back to the most recently active session running this skill.
+  That session can belong to another project. The nurse recounts from the tracker on its next
+  round, so no report vanishes.
 - **Say when it's finished with itself.** A treating session declares itself **ready to
   archive**, in the handover, and as the last line of its own visible output. It may only do so
   when every one of these holds at once:
@@ -726,6 +732,12 @@ The notes tell a background worker to report differently, because it has no sess
 `set_session_title`, `send_message`, and `archive_session` all belong to the desktop app, and a
 subagent has none of them. It gets `SendMessage` instead:
 
+- **A background worker reaches its nurse with `SendMessage` to `"main"`, and with nothing
+  else.** `"main"` is the in-process name of the session that spawned the worker, and the bare
+  in-process name always wins over a session of the same name. A subagent's send goes out under
+  its parent's address, so the nurse is the only recipient. Never address a background worker's
+  message to a session id or a session found with `list_sessions`. Those tools belong to the
+  desktop app, and a subagent has none of them.
 - **Heartbeat on every change of state**, with `SendMessage` to `"main"`. The `summary` field is
   the heartbeat: **five words, present continuous, no indexes and no paths**, such as `Running
   the coverage gate`, `Waiting on CI`, or `Resolving a conflict with main`. It renders as the
@@ -1402,7 +1414,7 @@ the full list of rules that keep the loop on its plan and running.
 | Name the runner that ran a failed job | `tea api "/repos/{owner}/{repo}/actions/jobs/<job-id>/logs" \| head -1`, then match the `uuid` in `tea api /admin/actions/runners` |
 | Get the handover address | `pwd`. A session can't learn its own id. `get_session` and `set_session_title` both refuse `"self"`, and `$CLAUDE_CODE_SESSION_ID` is the *transcript* id, a different namespace. |
 | Title a bed (**the nurse does this, not the bed**) | `mcp__ccd_session_mgmt__set_session_title` by id. It refuses `"self"`, so a worker can't title itself. |
-| A treating session: hand over on finishing | `mcp__ccd_session_mgmt__list_sessions`, match the nurse's `cwd`, then `mcp__ccd_session_mgmt__send_message` |
+| A treating session: hand over on finishing | `mcp__ccd_session_mgmt__list_sessions`, pipe it through `bin/find-triage-loop.sh "<the nurse's pwd>"`, then `mcp__ccd_session_mgmt__send_message` to the one id it prints |
 | Open a bed unattended (auto) | `Agent` with `isolation: "worktree"`, `run_in_background: true` |
 | A background worker: heartbeat | `SendMessage` to `"main"`. `summary` is the five words. |
 | Start a safe manual run of a scheduled workflow | `tea actions workflows dispatch <workflow>.yml --ref <branch>`. See *A run that waits on its timer* |
