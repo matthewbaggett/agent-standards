@@ -68,6 +68,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: actionlint -version
       - run: actionlint -color
+      - name: Lint the workflow templates for consuming projects
+        run: actionlint -color templates/workflows/*.yml
 
   frontmatter:
     name: Skill/command frontmatter

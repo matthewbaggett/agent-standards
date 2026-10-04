@@ -67,8 +67,9 @@ can't run the installer, for the reasons in the next section.
 The third check matters most. The installer writes the stamp in the working copy. That clears
 the guard on that checkout. The committed stamp on `main` stays stale, so each new worktree
 starts stale, and CI fails the PR on the same check. A fix that lives only in a working copy
-hides the fault. The durable fix is one commit on `main` that carries the stamp, or a Renovate
-rule that runs the installer after a bump.
+hides the fault. The durable fix is one commit on `main` that carries the stamp. A project gets
+that commit from `templates/workflows/restamp-agent-standards.yml`. See
+[Session-Scripts.md](Session-Scripts.md#a-pin-bump-with-a-stale-stamp).
 
 ## Why the nurse can't run the installer (stall 4)
 
