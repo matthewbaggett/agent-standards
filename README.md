@@ -58,7 +58,7 @@ across **two or more repos**. A single project's quirk belongs in that project's
 | `hooks/check-workroot-branch.sh` | `SessionStart` hook: warns when the main checkout (not a worktree) has drifted off its default branch. Every `git worktree add` in the project forks from whatever that checkout currently has checked out. Symlink it. See [Session-start workroot-branch check](#session-start-workroot-branch-check-recommended). Fully generic. No dependencies. |
 | `tools/worktree-fleet/` | `WorktreeCreate`/`WorktreeRemove`/`SessionStart`/`SessionEnd` hooks. They create, tear down, and reap a per-task worktree's own dev stack and port claim. See [Worktree-Fleet.md](docs/Topics/Worktree-Fleet.md). A reference implementation from a PHP/Symfony + Docker Compose project, not a drop-in. Copy it, then work through its own "Before you adapt this" checklist. |
 | `git-hooks/` | Advisory real git hooks. `pre-commit` checks for conflict markers, a branch-discipline reminder, and a large-file nudge. `pre-push` runs the prose lint, markdownlint, ShellCheck, and the attribution check on the exact range it's pushing, plus a branch-naming reminder. `pre-pr` prompts for a PR title and body and lints both with `bin/lint-prose.sh`. Git has no PR event, so a person or a session runs `pre-pr` by hand. Installing them is opt-in for the user: run `git-hooks/install.sh` once. A session never installs them, but it must run `pre-push` and `pre-pr` by hand. It does this with the hooks off, too. See [VCS.md, *Suggested git hooks*](docs/Topics/VCS.md#suggested-git-hooks-opt-in). |
-| `hooks/vcs-guard.sh`, `hooks/vcs-guard.test.sh` | `PreToolUse` hook for `Bash`: refuses `gh`, a force-push, `--no-verify`, a commit on `main` or a nonconforming branch, an AI-attribution line, and ASD-STE100 faults in commit, `tea`, and `fj` text. It also refuses a `git commit` or `git push` while `check-wiring.sh --ci` finds a fault. Symlink it. The second file is its test table. See [Version control guard hook](#version-control-guard-hook-recommended). Needs `jq` and `perl`. |
+| `hooks/vcs-guard.sh`, `hooks/vcs-guard.test.sh` | `PreToolUse` hook for `Bash`: refuses `gh`, a force-push, `--no-verify`, a commit on `main` or a nonconforming branch, an AI-attribution line, and ASD-STE100 faults in commit, `tea`, and `fj` text. It also refuses a direct `tea` or `fj` write to an issue or a pull request. Each refusal names the script to use. It lints the text of each call to a `forgejo-*.sh` write script, and skips that lint for a comment of one exact claim line. It also refuses a `git commit` or `git push` while `check-wiring.sh --ci` finds a fault. Symlink it. The second file is its test table. See [Version control guard hook](#version-control-guard-hook-recommended). Needs `jq` and `perl`. |
 | `hooks/check-local-credentials.sh` | `SessionStart` hook: warns when a worktree's `.claude/settings.local.json` holds a credential. It names the file and never prints the value. Symlink it. See [Session-start credential check](#session-start-credential-check-recommended). |
 | `templates/vcs-guard.settings.json` | The `permissions.deny` list and the hook registrations for the two hooks in the earlier rows. Merge it into a project's `.claude/settings.json`. |
 | `docs/Topics/Auto-Mode.md` | Where the auto mode classifier reads its rules, and a user `autoMode` template for `~/.claude/settings.json`. |
@@ -577,6 +577,17 @@ refuses the commands that break [VCS.md](docs/Topics/VCS.md#ground-rules-hard-co
 - A commit on a branch that fails the project's `scripts/lint-branch-name.sh`.
 - An AI-attribution line in a commit message or in `tea` or `fj` text.
 - ASD-STE100 words, semicolons, and dashes in a commit message or in `tea` or `fj` text.
+- A direct `tea` or `fj` command that writes to an issue or a pull request. Each refusal names
+  the script to use, for example `forgejo-pr.sh merge` for `tea pulls merge`. The full list of
+  refused commands is in
+  [VCS.md](docs/Topics/VCS.md#direct-tea-and-fj-writes-the-guard-refuses-them).
+- A call to `forgejo-issue.sh`, `forgejo-pr.sh`, `forgejo-comment.sh`, `forgejo-label.sh`, or
+  `forgejo-milestone.sh` whose text fails the prose lint. This is the script lint. The refusal
+  prints the findings.
+
+The script lint skips one text: a `--body-file` of a comment verb that holds one exact claim
+line, in the form `⏳ claim host=<h> session=<s> pid=<p> since=<t>`. A title and a body never
+skip. See [The claim line](docs/Topics/VCS.md#the-claim-line).
 
 A `permissions.deny` pattern matches only the start of a command. The hook reads the full text,
 so `git -C x push --force` can't get past it.
