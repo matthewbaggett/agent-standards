@@ -10,6 +10,9 @@
 #   create  ok
 #   rename  ok
 #
+# The script lints the name and the description before any tool runs. A finding, or a linter
+# that can't run, sends nothing (exit 65 or 69).
+#
 # Tools, tried in this order: tea, curl. `tea` and `curl` here mean the raw API, with the login
 # of `tea` or `~/.netrc`. `fj` is not tried. `fj repo labels view` prints the label colour only
 # as a background colour code, and the clean step strips that code. So `fj` can't fill the
@@ -22,7 +25,8 @@
 # Exit 0  = done.
 # Exit 1  = the call failed, the label exists already, or the id is not found.
 # Exit 64 = usage error.
-# Exit 69 = no usable tool.
+# Exit 65 = the prose lint found a problem.
+# Exit 69 = no usable tool, or the linter can't run.
 
 set -euo pipefail
 
@@ -70,10 +74,18 @@ for text in ${pos[@]+"${pos[@]}"} "$desc"; do
   case "$text" in *$'\n'*) forgejo_die "$FORGEJO_EX_USAGE" "a name or a description must have one line" ;; esac
 done
 
-forgejo_resolve_repo "$repo"
-
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+
+# Lint what we send, before any tool runs. No flag or variable turns the lint off. A color and an
+# id are not prose.
+case "$verb" in
+  create) forgejo_lint_title "$tmp" "${pos[0]}" ;;
+  rename) forgejo_lint_title "$tmp" "${pos[1]}" ;;
+esac
+[ -z "$desc" ] || forgejo_lint_title "$tmp" "$desc"
+
+forgejo_resolve_repo "$repo"
 
 forgejo_pick tea curl
 tool="$FORGEJO_PICKED"

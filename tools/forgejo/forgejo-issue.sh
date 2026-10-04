@@ -10,7 +10,8 @@
 #   label     ok
 #   close     ok
 #
-# Text always comes from a file, never from the command line. The guard lints the file.
+# Text always comes from a file, never from the command line. The script lints the title and the
+# body before any tool runs. A finding, or a linter that can't run, sends nothing (exit 65 or 69).
 #
 # Tools, tried in this order for each verb. A tool must cover the whole call:
 #   create   fj, tea, curl
@@ -31,7 +32,8 @@
 # Exit 0  = done.
 # Exit 1  = the call failed, or a label or milestone is not found.
 # Exit 64 = usage error.
-# Exit 69 = no usable tool.
+# Exit 65 = the prose lint found a problem.
+# Exit 69 = no usable tool, or the linter can't run.
 
 set -euo pipefail
 
@@ -100,15 +102,22 @@ case "$verb" in
     [[ "$n" =~ ^[0-9]+$ ]] || usage
     ;;
 esac
-if [ -n "$body_file" ]; then
-  [ -r "$body_file" ] && [ -s "$body_file" ] || forgejo_die "$FORGEJO_EX_USAGE" "cannot read a body from $body_file"
-fi
 case "$title" in *$'\n'*) forgejo_die "$FORGEJO_EX_USAGE" "a title must have one line" ;; esac
-
-forgejo_resolve_repo "$repo"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+
+# Lint what we send, before any tool runs. Read the body once, lint that copy, and send that same
+# copy. A change to the original file after this point can't reach the tracker. No flag or
+# variable turns the lint off.
+if [ -n "$body_file" ]; then
+  forgejo_stage_body "$body_file" "$tmp/body.txt"
+  body_file="$tmp/body.txt"
+  forgejo_lint_file "$body_file"
+fi
+[ "$have_title" -eq 0 ] || forgejo_lint_title "$tmp" "$title"
+
+forgejo_resolve_repo "$repo"
 
 fj_tools=""
 [ "$FORGEJO_REPO_IS_ORIGIN" -eq 1 ] && fj_tools="fj"

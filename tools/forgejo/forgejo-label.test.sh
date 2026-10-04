@@ -135,4 +135,44 @@ usage_case rename 3 renamed --desc x
 FORGEJO_TOOL=bogus ft_run "bogus tool" "$S" list
 ft_eq "exit 64" "$FT_RC" 64
 
+# === lint =====================================================================
+# `create` and `rename` lint the name, and `create` lints the description, before any tool runs.
+# `list` sends no text. The stub linter sits where the script looks for the real one.
+ft_run "lint clean: create lints the name and the description" "$S" create "Lint name" 00ff00 --desc "Lint description"
+ft_eq "exit" "$FT_RC" 0
+ft_has "linter read the name" "$(cat "$FT_WORK/linted.log")" "Lint name"
+ft_has "linter read the description" "$(cat "$FT_WORK/linted.log")" "Lint description"
+ft_run "lint clean: rename lints the name" "$S" rename 3 "Lint rename"
+ft_eq "exit" "$FT_RC" 0
+ft_has "linter read the name" "$(cat "$FT_WORK/linted.log")" "Lint rename"
+ft_run "list doesn't lint" "$S" list
+ft_eq "linter never ran" "$(cat "$FT_WORK/linted.log")" ""
+
+lint_blocked() {
+  ft_run "lint: $*" "$S" "$@"
+  ft_eq "exit 65 for: $*" "$FT_RC" 65
+  ft_eq "no stdout for: $*" "$FT_OUT" ""
+  ft_eq "no tool ran for: $*" "$(ft_calls fj)$(ft_calls tea)$(ft_calls curl)" "000"
+}
+export STUB_LINT=finding
+lint_blocked create new 00ff00
+lint_blocked create new 00ff00 --desc "Text"
+lint_blocked rename 3 renamed
+ft_has "findings reach stderr" "$FT_ERR" "stub finding"
+export STUB_LINT=broken
+lint_unavailable() {
+  ft_run "lint unavailable: $*" "$S" "$@"
+  ft_eq "exit 69 for: $*" "$FT_RC" 69
+  ft_eq "no tool ran for: $*" "$(ft_calls fj)$(ft_calls tea)$(ft_calls curl)" "000"
+}
+lint_unavailable create new 00ff00
+lint_unavailable rename 3 renamed
+unset STUB_LINT
+ft_linter missing
+lint_unavailable create new 00ff00
+lint_unavailable rename 3 renamed
+ft_linter noexec
+lint_unavailable create new 00ff00 --desc "Text"
+ft_linter clean
+
 ft_summary
