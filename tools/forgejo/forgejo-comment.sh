@@ -10,7 +10,8 @@
 #   edit    ok
 #   delete  ok
 #
-# Text always comes from a file, never from the command line. The guard lints the file.
+# Text always comes from a file, never from the command line. The script lints the body before
+# any tool runs. A finding, or a linter that can't run, sends nothing (exit 65 or 69).
 #
 # Tools, tried in this order: tea, curl. `tea` and `curl` here mean the raw API, with the login
 # of `tea` or `~/.netrc`. `fj` is not tried. It prints no comment id, and it has no command to
@@ -23,7 +24,8 @@
 # Exit 0  = done.
 # Exit 1  = the call failed, or the comment is not found.
 # Exit 64 = usage error.
-# Exit 69 = no usable tool.
+# Exit 65 = the prose lint found a problem.
+# Exit 69 = no usable tool, or the linter can't run.
 
 set -euo pipefail
 
@@ -48,8 +50,8 @@ body_file=""
 repo=""
 while [ $# -gt 0 ]; do
   case "$1" in
-    --repo) repo="${2:?}"; shift 2 ;;
-    --body-file) [ "$verb" = edit ] || usage; body_file="${2:?}"; shift 2 ;;
+    --repo) [ $# -ge 2 ] || usage; repo="$2"; shift 2 ;;
+    --body-file) [ "$verb" = edit ] && [ $# -ge 2 ] || usage; body_file="$2"; shift 2 ;;
     -*) usage ;;
     *)
       [ -z "$id" ] || usage
@@ -61,14 +63,19 @@ done
 
 [[ "$id" =~ ^[0-9]+$ ]] || usage
 [ "$verb" != edit ] || [ -n "$body_file" ] || usage
-if [ -n "$body_file" ]; then
-  [ -r "$body_file" ] && [ -s "$body_file" ] || forgejo_die "$FORGEJO_EX_USAGE" "cannot read a body from $body_file"
-fi
-
-forgejo_resolve_repo "$repo"
 
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+
+# Lint what we send, before any tool runs. Read the body once, lint that copy, and send that same
+# copy. No flag or variable turns the lint off.
+if [ -n "$body_file" ]; then
+  forgejo_stage_body "$body_file" "$tmp/body.txt"
+  body_file="$tmp/body.txt"
+  forgejo_lint_file "$body_file"
+fi
+
+forgejo_resolve_repo "$repo"
 
 forgejo_pick tea curl
 tool="$FORGEJO_PICKED"

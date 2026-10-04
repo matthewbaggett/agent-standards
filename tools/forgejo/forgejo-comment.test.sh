@@ -136,4 +136,44 @@ usage_case edit 555 --body-file "$FT_WORK/missing.txt"
 FORGEJO_TOOL=bogus ft_run "bogus tool" "$S" delete 555
 ft_eq "exit 64" "$FT_RC" 64
 
+# === lint =====================================================================
+# `edit` lints its body before any tool runs. `list` and `delete` send no text, so they don't
+# lint. The stub linter sits where the script looks for the real one. See ft_linter.
+LB="$FT_WORK/lintbody.txt"
+printf 'Original text.\n' >"$LB"
+
+ft_run "lint clean: edit sends" "$S" edit 555 --body-file "$LB"
+ft_eq "exit" "$FT_RC" 0
+ft_has "linter read the body" "$(cat "$FT_WORK/linted.log")" "Original text."
+ft_run "list and delete don't lint" "$S" delete 555
+ft_eq "exit" "$FT_RC" 0
+ft_eq "linter never ran" "$(cat "$FT_WORK/linted.log")" ""
+
+export STUB_LINT=finding
+ft_run "lint finding: edit" "$S" edit 555 --body-file "$LB"
+ft_eq "exit 65" "$FT_RC" 65
+ft_eq "no stdout" "$FT_OUT" ""
+ft_eq "no tool ran" "$(ft_calls fj)$(ft_calls tea)$(ft_calls curl)" "000"
+ft_has "findings reach stderr" "$FT_ERR" "stub finding"
+export STUB_LINT=broken
+ft_run "lint broken: edit" "$S" edit 555 --body-file "$LB"
+ft_eq "exit 69" "$FT_RC" 69
+ft_eq "no tool ran" "$(ft_calls fj)$(ft_calls tea)$(ft_calls curl)" "000"
+unset STUB_LINT
+ft_linter missing
+ft_run "lint missing: edit" "$S" edit 555 --body-file "$LB"
+ft_eq "exit 69" "$FT_RC" 69
+ft_eq "no tool ran" "$(ft_calls fj)$(ft_calls tea)$(ft_calls curl)" "000"
+ft_linter noexec
+ft_run "lint not executable: edit" "$S" edit 555 --body-file "$LB"
+ft_eq "exit 69" "$FT_RC" 69
+ft_linter clean
+
+# A change to the file after the lint is not what goes out.
+STUB_LINT_MUTATE="$LB" ft_run "the file changes during the lint" "$S" edit 555 --body-file "$LB"
+ft_eq "exit" "$FT_RC" 0
+ft_eq "the original file did change" "$(tail -n1 "$LB")" "TAMPERED"
+ft_eq "the sent body is the linted text" "$(log | grep '^REQ PATCH repos/o/r/issues/comments/555 ' | cut -d' ' -f4- | jq -r .body)" "Original text."
+printf 'Original text.\n' >"$LB"
+
 ft_summary
