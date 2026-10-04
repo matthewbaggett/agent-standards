@@ -32,6 +32,9 @@ the work.
 | Read the state of each CI check on one commit | `forgejo-statuses.sh` |
 | Create, retitle, label, close, or comment on an issue. Give an issue a milestone | `forgejo-issue.sh` |
 | Create, edit, mark ready, mark draft, close, merge, or comment on a pull request | `forgejo-pr.sh` |
+| List the comments of an issue with their ids. Edit or delete a comment by id. Release a claim comment | `forgejo-comment.sh` |
+| List the labels of the repo with their ids and colours. Make a label. Rename a label | `forgejo-label.sh` |
+| List the milestones of the repo with their progress. View one. Make a milestone | `forgejo-milestone.sh` |
 | Log time on an issue. List the time entries. Total the time of an issue, or your own time | `forgejo-time.sh` |
 
 The design note lists the scripts that come next, such as `forgejo-pr-status.sh` and
@@ -147,6 +150,110 @@ and prints `ok` only when `merged` is true. For a write, `tea` and `curl` mean t
 makes one attempt and never falls back to another tool.
 
 **Use it when:** You open, edit, promote, close, merge, or comment on a pull request.
+
+### `forgejo-label.sh`
+
+**Answers:** Which labels the repo has, and how to make or rename one. The verb is the first
+argument. To put a label on an issue, call `forgejo-issue.sh label`.
+
+**Call:**
+
+```bash
+forgejo-label.sh list [--repo owner/name]
+forgejo-label.sh create <name> <color> [--desc <text>] [--repo owner/name]
+forgejo-label.sh rename <id> <name> [--repo owner/name]
+```
+
+**Output:** Tab-separated, no header.
+
+| Verb | Output |
+|---|---|
+| `list` | One row for each label. Columns: `id`, `name`, `color`, `description`. The color is six hex digits with no leading `#`. The description is empty when the label has none |
+| `create`, `rename` | `ok` |
+
+**Tools:** `tea`, then `curl`, for every verb. Only the raw API covers it. `fj repo labels view`
+shows the colour only as a background colour code, and the clean step strips that code. So the
+script never uses `fj`, and `FORGEJO_TOOL=fj` exits 69. A write makes one attempt. It never
+falls back to another tool. `curl` writes need a `~/.netrc` login.
+
+`create` takes the color with or without a leading `#`. The server accepts a second label with
+the same name. So `create` reads the list first and exits 1 when the name exists.
+
+`create` and `rename` lint the name and the description before any tool runs. A finding exits
+65 and sends nothing. A linter that can't run exits 69. `list` sends no text. Tested live on
+2026-10-04: the readability checks of the real linter fail on the name `⏳in-progress`, so
+`create` and `rename` refuse that name. A plain name, such as `bug`, passes.
+
+**Use it when:** You look up a label id or colour, make a label that a repo lacks, such as
+`⏳in-progress`, or rename one.
+
+### `forgejo-comment.sh`
+
+**Answers:** Which comments an issue has, and how to fix or remove one by its id. The verb is the
+first argument. It works for a pull request too, because Forgejo stores a pull request as an
+issue.
+
+**Call:**
+
+```bash
+forgejo-comment.sh list <n> [--repo owner/name]
+forgejo-comment.sh edit <comment-id> --body-file <file> [--repo owner/name]
+forgejo-comment.sh delete <comment-id> [--repo owner/name]
+```
+
+**Output:** Tab-separated, no header.
+
+| Verb | Output |
+|---|---|
+| `list` | One row for each comment, oldest first. Columns: `comment-id`, `user`, `created`, `body`. The body fits on one line. Each newline becomes the two characters `\n`. Each tab becomes a space |
+| `edit`, `delete` | `ok` |
+
+**Tools:** `tea`, then `curl`, for every verb. Only the raw API covers it. `fj` prints no comment
+id, and `fj issue edit <n> comment` takes the position of the comment, not its id. So this
+script never uses `fj`, and `FORGEJO_TOOL=fj` exits 69. A write makes one attempt. It never falls
+back to another tool. `curl` writes need a `~/.netrc` login.
+
+The list comes from one request. The server ignores `limit` and `page` for this call. It
+returns every comment at once.
+
+`edit` lints its text before any tool runs. A finding exits 65 and sends nothing. A linter that
+can't run exits 69. `list` and `delete` send no text.
+
+**Use it when:** You need a comment id, you fix a comment, or you release a claim comment.
+
+### `forgejo-milestone.sh`
+
+**Answers:** Which milestones the repo has, how far each one is, and how to make one. The verb is
+the first argument. To put an issue in a milestone, call `forgejo-issue.sh edit --milestone`.
+
+**Call:**
+
+```bash
+forgejo-milestone.sh list [--state open|closed|all] [--repo owner/name]
+forgejo-milestone.sh view <id|title> [--repo owner/name]
+forgejo-milestone.sh create <title> [--due YYYY-MM-DD] [--desc <text>] [--repo owner/name]
+```
+
+**Output:** Tab-separated, no header.
+
+| Verb | Output |
+|---|---|
+| `list` | One row for each milestone. Columns: `id`, `title`, `state`, `open`, `closed`, `due`. `open` and `closed` count issues. `due` is `YYYY-MM-DD`, or empty. The default state is `open` |
+| `view` | One row with the same six columns, then `description`. The description fits on one line. Each newline becomes the two characters `\n`. It finds a closed milestone too |
+| `create` | `ok` |
+
+**Tools:** `tea`, then `curl`, for every verb. Only the raw API covers it. `fj` has no milestone
+command, so `FORGEJO_TOOL=fj` exits 69. A write makes one attempt. It never falls back to
+another tool. `curl` writes need a `~/.netrc` login.
+
+The server accepts a second milestone with the same title. So `create` reads the list first and
+exits 1 when the title exists.
+
+`create` lints the title and the description before any tool runs. A finding exits 65 and sends
+nothing. A linter that can't run exits 69. `list` and `view` send no text.
+
+**Use it when:** You look up a milestone id or its progress, or you make a milestone that a repo
+lacks.
 
 ### `forgejo-time.sh`
 

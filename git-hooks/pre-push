@@ -1,7 +1,13 @@
 #!/usr/bin/env bash
-# Suggested pre-push hook. Advisory only — every path below exits 0, so this never blocks a
-# push on its own. See docs/Topics/VCS.md's "Suggested git hooks (opt-in)" for what that means
-# and how to graduate one check to a hard gate once it has proven itself.
+# Pre-push hook. It BLOCKS a push when the prose quality lint, markdownlint, shellcheck, or the
+# attribution check finds a problem on the pushed files. It prints each finding and names the
+# check that blocked. It exits 1 after it has run every check, so one push shows every finding.
+#
+# A check whose tool is missing prints one "UNRUN" line and does not block. A new machine can
+# still push, and CI stays the gate for the check that went unrun. The layout checks that run
+# only inside agent-standards (frontmatter, doc paths, SVG, tree sync) and the branch-name
+# reminder stay advisory. pre-commit stays advisory too, because a hard block there would stop
+# a hotfix. See docs/Topics/VCS.md's "Suggested git hooks (opt-in)".
 #
 # git calls a pre-push hook with each ref being pushed on stdin as four fields:
 #   <local ref> <local sha1> <remote ref> <remote sha1>
@@ -19,7 +25,11 @@ HERE="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 STD="$(cd -- "$HERE/.." && pwd -P)"
 root="$(cd -- "$root" && pwd -P)"
 
-note() { printf '%s\n' "  pre-push (suggested): $*"; }
+note() { printf '%s\n' "  pre-push: $*"; }
+
+# Names of the checks that found a problem. A non-empty list blocks the push.
+blocked=()
+block() { blocked+=("$1"); note "BLOCKED by $1 on $2:"; }
 
 zero="0000000000000000000000000000000000000000"
 
@@ -37,13 +47,15 @@ while read -r local_ref local_sha _remote_ref remote_sha; do
         out=$(php "$root/bin/lint-prose-quality.php" --base "$base" 2>&1)
         status=$?
         if [ "$status" -eq 1 ]; then
-            note "prose lint found blocking findings on $local_ref (informational — push still proceeds):"
+            block "the prose quality lint" "$local_ref"
             printf '%s\n' "$out" | sed 's/^/    /'
         fi
+    elif [ -x "$root/bin/lint-prose-quality.php" ]; then
+        note "UNRUN: the prose quality lint, because php isn't here"
     fi
 
     # The other linters CI runs, scoped to the files this push changes. Each one runs only if
-    # its tool is here, and each one only informs, like the prose lint above.
+    # its tool is here. A missing tool prints an UNRUN line and doesn't block.
     changed=$(git diff --name-only --diff-filter=d "$base" "$local_sha" 2>/dev/null)
 
     md=$(printf '%s\n' "$changed" | grep -E '\.md$' || true)
@@ -60,26 +72,33 @@ while read -r local_ref local_sha _remote_ref remote_sha; do
         if [ "${#mdlint[@]}" -gt 0 ]; then
             # shellcheck disable=SC2086  # one argument for each changed file, no spaces in a name
             out=$("${mdlint[@]}" $md 2>&1) || {
-                note "markdownlint found problems on $local_ref (informational):"
+                block "markdownlint" "$local_ref"
                 printf '%s\n' "$out" | grep -E 'error' | sed 's/^/    /'
             }
         else
-            note "markdownlint-cli2 isn't here, so Markdown structure went unchecked"
+            note "UNRUN: markdownlint, because markdownlint-cli2 isn't here"
         fi
     fi
 
     sh_files=$(printf '%s\n' "$changed" | grep -E '\.sh$' || true)
-    if [ -n "$sh_files" ] && command -v shellcheck >/dev/null 2>&1; then
-        # shellcheck disable=SC2086
-        out=$(shellcheck $sh_files 2>&1) || {
-            note "shellcheck found problems on $local_ref (informational):"
-            printf '%s\n' "$out" | sed 's/^/    /'
-        }
+    if [ -n "$sh_files" ]; then
+        if command -v shellcheck >/dev/null 2>&1; then
+            # shellcheck disable=SC2086
+            out=$(shellcheck $sh_files 2>&1) || {
+                block "shellcheck" "$local_ref"
+                printf '%s\n' "$out" | sed 's/^/    /'
+            }
+        else
+            note "UNRUN: shellcheck, because shellcheck isn't here"
+        fi
     fi
 
     if [ -x "$HERE/../scripts/check-commit-attribution.sh" ]; then
-        out=$("$HERE/../scripts/check-commit-attribution.sh" "$base" "$local_sha" 2>&1) || {
-            note "a commit carries an AI-attribution trailer (informational):"
+        # The script changes into the standards checkout. GIT_DIR keeps its git log on the
+        # pushed repository, so a project that imports the standards still gets a real check.
+        out=$(GIT_DIR=$(git rev-parse --absolute-git-dir) \
+            "$HERE/../scripts/check-commit-attribution.sh" "$base" "$local_sha" 2>&1) || {
+            block "the attribution check" "$local_ref"
             printf '%s\n' "$out" | sed 's/^/    /'
         }
     fi
@@ -104,6 +123,12 @@ while read -r local_ref local_sha _remote_ref remote_sha; do
         *) note "'$branch' doesn't match <type>/<short-description> — see docs/Topics/VCS.md" ;;
     esac
 done
+
+if [ "${#blocked[@]}" -gt 0 ]; then
+    list=$(printf '%s, ' "${blocked[@]}")
+    note "push blocked by: ${list%, }. Fix each finding, then push again."
+    exit 1
+fi
 
 note "a PR title and body get their own lint. Run git-hooks/pre-pr before tea pulls create"
 note "reproduce CI locally first with /ci-local, and watch the pushed run to completion"
