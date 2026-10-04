@@ -24,7 +24,7 @@ with `forgejo-`. `{o}/{r}` comes from `git remote get-url origin`, or from `--re
 | Script | Inputs | Output, one line per row |
 |---|---|---|
 | `forgejo-pr-status.sh` | `<n>` | One line: `state`, `draft`, `mergeable`, `conflicted_files`, `ci`, `head-sha`, `url`. `ci` is `failure`, `pending`, `warning`, `success`, or `none`. Built 2026-10-04 (issue 219) |
-| `watch-pr.sh` | `<n>`, and the flags it has today | Its change lines and its RESULT line. Exit codes 0 to 4 stay |
+| `watch-pr.sh` | `<n>`, and the flags it has today | Its change lines and its RESULT line. Exit codes 0 to 4 stay. Moved onto `forgejo-lib.sh` in issue 239 |
 | `forgejo-pr-list.sh` | `--state open\|closed\|all`, `--label`, `--milestone`, `--ci`, `--limit` | `index`, `title`, `head`, `base`, `mergeable`, `ci`, `labels`, `milestone`. `ci` stays empty without `--ci`, because it costs one request for each row. Built 2026-10-04 |
 | `forgejo-issue-list.sh` | `--state`, `--label`, `--milestone`, `--query <text>`, `--limit` | `index`, `title`, `state`, `labels`, `milestone`. Built 2026-10-04 |
 | `forgejo-issue-view.sh` | `<n>` | Header line: `index`, `title`, `state`, `labels`, `milestone`, `id`, `url`. Then a blank line, then the body. Built 2026-10-04 |
@@ -187,7 +187,7 @@ stopwatch script. Those rows show what that pull request holds.
 | 2 | The write scripts, as several small PRs in this order: `forgejo-issue.sh`, then `forgejo-pr.sh`, then `forgejo-comment.sh`, `forgejo-label.sh`, `forgejo-milestone.sh`, and `forgejo-time.sh`. Decided 2026-10-04 by the user | Writes first. The skills need them most, and the guard must lint them before a skill sends text through a script. Each PR is live-tested on a scratch issue |
 | 3 | Guard lint for the write scripts, and the auto mode text in `Auto-Mode.md` | The guard must lint before a skill sends text through a script |
 | 4 | `forgejo-ci-runs.sh`, `forgejo-ci-jobs.sh`, `forgejo-ci-log.sh`. Built in issue 219 | The CI log bug started issue #89 |
-| 5 | `forgejo-pr-status.sh` and `forgejo-pr-list.sh`. Built in issue 219. The move of `watch-pr.sh` onto `forgejo-lib.sh` isn't done | The most used reads. `watch-pr.sh` keeps its exit codes and its test |
+| 5 | `forgejo-pr-status.sh` and `forgejo-pr-list.sh`. Built in issue 219. `watch-pr.sh` moved onto `forgejo-lib.sh` in issue 239 | The most used reads. `watch-pr.sh` keeps its exit codes and its test |
 | 6 | `forgejo-issue-list.sh`, `forgejo-issue-view.sh`, and `forgejo-issue-timeline.sh`. Built in issue 219. The comment, label, and milestone lists live in `forgejo-comment.sh`, `forgejo-label.sh`, and `forgejo-milestone.sh` | The rest of the reads that use `--fields` |
 | 6b | `forgejo-stopwatch.sh`. Built in issue 219 | The stopwatch check of `VCS.md` |
 | 7 | `forgejo-protection.sh` and `forgejo-runners.sh`. `forgejo-time.sh list` covers the time entries. Built in issue 241 | Small and rare. Both reads now have a script |
@@ -256,6 +256,18 @@ Tested live on 2026-10-04 on `git.grey.ooo`, with reads only (issue 241).
 | `GET /admin/actions/runners` gave 5 runners with an admin login. A row has `id`, `uuid`, `name`, `status` (`active`, `idle`), `version`, `labels` (a list of strings), `owner_id`, `repo_id`, `description`, and `ephemeral`. The ids come back out of order. `limit` and `page` work | `forgejo-runners.sh` reads every page and sorts by id. It prints `uuid` and `version` after the four columns of the design, because `ROUND.md` matches a job log to a runner by `uuid` |
 | The repo, org, and user forms of the runners call (`repos/{o}/{r}/actions/runners`, `orgs/{o}/actions/runners`, `user/actions/runners`) all answered `[]` while the admin form listed 5 | The script uses only the admin form. A skill that reads `[]` from another form would read "no runner" wrongly |
 | A second login on this machine (`forgejo-mcp`) has no `read:admin` scope. `GET /admin/actions/runners` gave 403 `token does not have at least one of required scope(s): [read:admin]`, and `tea api` exited 0 with that body. The same login read the branch protection list. The script itself ran refused only through `curl` with no login (401). The vcs-guard hook blocks a `PATH` override on a script run, so the script never ran with the second login. The stub test covers the `tea` 403 path | A script can set `FORGEJO_ERR_FILE`. Then `forgejo_api` keeps each error body in that file. If a body says the token is missing, too weak, or not an admin, the call exits 77 with one stderr line that holds the words of the server. Any other failure still exits 1. `curl` sends `--fail-with-body` only when the file exists as a variable, so no other script changes |
+
+### What the watcher move taught
+
+Built in issue 239. The watcher was the one script that didn't use the lib.
+
+| Finding | Rule for the script |
+|---|---|
+| The old watcher read the combined view, `commits/{sha}/status?limit=100`. That view can drop a row. In the read scripts test, it showed 20 contexts where the list held 64 rows | `watch-pr.sh` reads every status through `forgejo_status_rows`. It keeps the newest row of each context, so a re-run check counts once |
+| `forgejo_api` ends a failed read with `exit`. The old protection read had a fallback to an empty rule | The protection read runs in a subshell, and the fallback sits outside it. A failed read, or a 404 for an unprotected branch, means no required check |
+| `forgejo_resolve_repo` read only `origin`, and the watcher has a `--remote` flag | `forgejo_resolve_repo` takes the remote name as a second argument. The default stays `origin` |
+| The old watcher called `$TEA` for each read. The new one needs a host name for the lib, and a remote that's a folder gives none | A caller sets `FORGEJO_HOST` when the remote has no host. The test does so. The script no longer reads `TEA` |
+| A lib read made outside a subshell keeps `FORGEJO_USED` | `finish` prints the tool line once, after the RESULT line, for exits 0 to 4. A usage error prints none |
 
 ## Decisions
 

@@ -120,19 +120,20 @@ forgejo_lint_title() {
   forgejo_lint_file "$1/title.txt"
 }
 
-# forgejo_resolve_repo [owner/name]
-# Sets FORGEJO_REPO (owner/name) and FORGEJO_HOST (the web host name). The argument overrides
-# `git remote get-url origin`. The host always comes from the remote, or from FORGEJO_HOST.
+# forgejo_resolve_repo [owner/name [remote]]
+# Sets FORGEJO_REPO (owner/name) and FORGEJO_HOST (the web host name). The first argument
+# overrides the repo that `git remote get-url <remote>` gives. The remote is `origin` unless the
+# second argument names another. The host always comes from the remote, or from FORGEJO_HOST.
 forgejo_resolve_repo() {
-  local override="${1:-}" url="" host="" repo=""
+  local override="${1:-}" remote="${2:-origin}" url="" host="" repo=""
   if [ -n "${FORGEJO_HOST:-}" ] && [ -n "$override" ]; then
     FORGEJO_REPO="$override"
     FORGEJO_REPO_IS_ORIGIN=0
     return 0
   fi
-  url="$(git remote get-url origin 2>/dev/null || true)"
+  url="$(git remote get-url "$remote" 2>/dev/null || true)"
   if [ -z "$url" ] && [ -z "$override" ]; then
-    forgejo_die "$FORGEJO_EX_FAIL" "no origin remote. Pass --repo owner/name"
+    forgejo_die "$FORGEJO_EX_FAIL" "no $remote remote. Pass --repo owner/name"
   fi
   if [ -n "$url" ]; then
     if [[ "$url" =~ ^(https?|ssh)://([^@/]+@)?([^/:]+)(:[0-9]+)?/ ]]; then
@@ -340,6 +341,16 @@ forgejo_api_pages() {
   FORGEJO_BODY="$rows"
 }
 
+# forgejo_status_rows <sha>: the newest status of each context of a commit, as one JSON array in
+# FORGEJO_BODY. Each row is {context, status, target_url}. The rows come from the list of every
+# status, not the combined view, because a one-call view can drop a row. Call it without a
+# subshell. FORGEJO_USED holds the tool.
+forgejo_status_rows() {
+  forgejo_api_pages "repos/$FORGEJO_REPO/commits/$1/statuses"
+  FORGEJO_BODY="$(jq -c 'sort_by(.id) | reverse | unique_by(.context)
+    | map({context, status, target_url})' <<<"$FORGEJO_BODY")"
+}
+
 # forgejo_ci_summary <sha>: one word for the CI state of a commit, in FORGEJO_CI. It reads every
 # commit status, keeps the newest row for each context, and takes the worst:
 #   failure  any context is failure or error
@@ -349,9 +360,9 @@ forgejo_api_pages() {
 #   none     the commit has no statuses
 # It reads the statuses, not the combined view, because a one-call view can drop a row.
 forgejo_ci_summary() {
-  forgejo_api_pages "repos/$FORGEJO_REPO/commits/$1/statuses"
+  forgejo_status_rows "$1"
   FORGEJO_CI="$(jq -r '
-    (sort_by(.id) | reverse | unique_by(.context) | map(.status)) as $s
+    (map(.status)) as $s
     | if ($s | length) == 0 then "none"
       elif any($s[]; . == "failure" or . == "error") then "failure"
       elif any($s[]; . == "pending") then "pending"

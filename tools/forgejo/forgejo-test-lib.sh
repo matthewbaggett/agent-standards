@@ -81,7 +81,7 @@ STUB
 # Link the plain tools that the scripts need. Everything else stays off PATH.
 ft_plain_tools() {
   local t p
-  for t in env bash jq perl sed tr grep git cat dirname readlink head tail wc sort mktemp rm printf date; do
+  for t in env bash jq perl sed tr grep git cat dirname readlink head tail wc sort mktemp rm printf date sleep; do
     p="$(command -v "$t" 2>/dev/null || true)"
     case "$p" in /*) [ -e "$FT_WORK/bin/$t" ] || ln -s "$p" "$FT_WORK/bin/$t" ;; esac
   done
