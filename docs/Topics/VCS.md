@@ -284,12 +284,15 @@ git diff --staged     # staged
 
 ### Suggested git hooks (opt-in)
 
-`git-hooks/pre-commit`, `git-hooks/pre-push`, and `git-hooks/pre-pr` are advisory checks. They
-catch what CI would catch, before the push, so a failed run doesn't cost a CI cycle.
+`git-hooks/pre-commit`, `git-hooks/pre-push`, and `git-hooks/pre-pr` catch what CI would
+catch, before the push, so a failed run doesn't cost a CI cycle. `pre-push` blocks. The other
+two are advisory.
 
 - `pre-push` runs the prose lint, markdownlint, ShellCheck, and the attribution check. It scopes
-  each one to the files and commits in the push. Inside `agent-standards`, it also runs the
-  frontmatter, doc-path, SVG, and tree-sync checks.
+  each one to the files and commits in the push. **A finding from one of these four blocks the
+  push.** The hook runs every check first, prints each finding, and names each check that
+  blocked. Inside `agent-standards`, it also runs the frontmatter, doc-path, SVG, and tree-sync
+  checks. Those stay advisory.
 - `pre-pr` lints a PR title and body. Git has no PR event, so a person or a session runs it by
   hand before `tea pulls create`.
 
@@ -304,10 +307,20 @@ it the push range on standard input, in the form git uses: `<local ref> <local s
 <remote sha>`. Before `tea pulls create`, run `git-hooks/pre-pr` on the title and body. Fix each
 finding first. A CI run is for what only CI can show.
 
-**Advisory means advisory.** Every one of them exits 0 on its own. A finding prints. It never
-blocks a commit or a push. That's deliberate. A repo graduates one to a hard gate only after
-real use has proven it, not on day one. Do that by editing the script's own exit code, or by
-wiring the equivalent check into CI.
+**`pre-push` blocks. `pre-commit` and `pre-pr` stay advisory.** `pre-push` exits 1 when a
+check finds a problem. A push is the point where a finding costs a CI cycle and a red PR. The
+vcs-guard refuses `--no-verify`, so a session can't skip the block. A session must fix each
+finding.
+
+- **A missing tool doesn't block.** The hook prints one `UNRUN` line that names the check.
+  A new machine can still push, and CI stays the gate for that check. Install the tool to
+  get the block.
+- **`pre-commit` stays advisory on purpose.** A hard block there would stop a hotfix. The
+  prose lint lives in `pre-push`, where a real base exists.
+- **`pre-pr` stays advisory.** A person or a session runs it by hand.
+- **The wiring check reports a missing install.** In `agent-standards` itself,
+  `hooks/check-wiring.sh` warns at session start when `core.hooksPath` doesn't point at
+  `git-hooks/`. It never fails `--ci`, because the install is the user's choice.
 
 ## Commit messages
 
