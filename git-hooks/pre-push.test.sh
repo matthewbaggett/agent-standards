@@ -38,6 +38,7 @@ mkdir -p "$TOOLS"
 stub "$TOOLS" php STUB_PHP
 stub "$TOOLS" shellcheck STUB_SHELLCHECK
 stub "$TOOLS" markdownlint-cli2 STUB_MDLINT
+stub "$TOOLS" vale STUB_VALE # the hook only checks that vale is here
 # markdownlint output only counts when a line holds the word error.
 printf '#!/bin/sh\necho "doc.md:1 MD001 error stub"\nexit "${STUB_MDLINT:-0}"\n' >"$TOOLS/markdownlint-cli2"
 
@@ -121,10 +122,41 @@ HEAD_SHA=$(git -C "$R" rev-parse HEAD~1)
 
 run ""
 rc=$?
-[ "$rc" -eq 0 ] && saw "UNRUN: the prose quality lint, because php isn't here" \
-    && saw "UNRUN: markdownlint" && saw "UNRUN: shellcheck"
-expect "missing tools print one UNRUN line each and don't block" $?
-[ "$(grep -c 'UNRUN: shellcheck' "$OUT")" -eq 1 ]; expect "the missing shellcheck prints exactly one line" $?
+[ "$rc" -eq 1 ] && saw "MISSING TOOL: php" && saw "MISSING TOOL: vale" \
+    && saw "MISSING TOOL: markdownlint-cli2" && saw "MISSING TOOL: shellcheck" \
+    && saw "push blocked by: missing php"
+expect "every tool missing blocks and names each tool" $?
+grep -c 'MISSING TOOL: shellcheck' "$OUT" | grep -qx 1
+expect "the missing shellcheck prints exactly one line" "${PIPESTATUS[1]}"
+
+# without <tool> -- a tools directory that holds every stub except <tool>.
+without() {
+    rm -rf "$TMP/w-$1"
+    mkdir -p "$TMP/w-$1"
+    for f in "$TOOLS"/*; do
+        [ "$(basename "$f")" = "$1" ] || ln -s "$f" "$TMP/w-$1/"
+    done
+}
+
+for t in vale php markdownlint-cli2 shellcheck; do
+    without "$t"
+    run "$TMP/w-$t"
+    rc=$?
+    [ "$rc" -eq 1 ] && saw "MISSING TOOL: $t. Install it with:" && saw "push blocked by: missing $t"
+    expect "a missing $t blocks, names the tool, and says how to install it" $?
+done
+
+# A tool counts as needed only when the push holds a file it checks.
+git -C "$R" checkout -q -b onlytxt "$BASE_SHA"
+echo more >>"$R/README.txt"
+git -C "$R" commit -q -am "Change the text file"
+HEAD_SHA=$(git -C "$R" rev-parse HEAD)
+BASE_SHA_SAVE=$BASE_SHA
+BASE_SHA=$(git -C "$R" rev-parse HEAD~1)
+run "$TMP/w-shellcheck"
+rc=$?
+exited 0; expect "a missing shellcheck doesn't block a push with no shell file" $?
+BASE_SHA=$BASE_SHA_SAVE
 
 echo
 echo "pre-push.test: $pass passed, $fail failed"

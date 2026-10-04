@@ -290,8 +290,8 @@ two are advisory.
 
 - `pre-push` runs the prose lint, markdownlint, ShellCheck, and the attribution check. It scopes
   each one to the files and commits in the push. **A finding from one of these four blocks the
-  push.** The hook runs every check first, prints each finding, and names each check that
-  blocked. Inside `agent-standards`, it also runs the frontmatter, doc-path, SVG, and tree-sync
+  push, and so does a missing tool.** The hook runs every check first, prints each finding,
+  and names each check that blocked. Inside `agent-standards`, it also runs the frontmatter, doc-path, SVG, and tree-sync
   checks. Those stay advisory.
 - `pre-pr` lints a PR title and body. Git has no PR event, so a person or a session runs it by
   hand before `tea pulls create`.
@@ -312,9 +312,11 @@ check finds a problem. A push is the point where a finding costs a CI cycle and 
 vcs-guard refuses `--no-verify`, so a session can't skip the block. A session must fix each
 finding.
 
-- **A missing tool doesn't block.** The hook prints one `UNRUN` line that names the check.
-  A new machine can still push, and CI stays the gate for that check. Install the tool to
-  get the block.
+- **A missing tool blocks.** The hook prints one `MISSING TOOL` line for each missing tool.
+  The line names the tool and gives the install command. A new machine can't push until the
+  user installs `vale`, `php`, `markdownlint-cli2` (or Docker), and `shellcheck`. A tool counts
+  as needed only when the push holds a file it checks. A push with no Markdown file doesn't
+  need `markdownlint-cli2`. A push with no shell file doesn't need `shellcheck`.
 - **`pre-commit` stays advisory on purpose.** A hard block there would stop a hotfix. The
   prose lint lives in `pre-push`, where a real base exists.
 - **`pre-pr` stays advisory.** A person or a session runs it by hand.
