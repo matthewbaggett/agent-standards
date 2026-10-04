@@ -13,8 +13,15 @@ trap 'rm -rf "$TMP"' EXIT
 mkdir -p "$TMP/fakebin"
 cat >"$TMP/fakebin/tea" <<'EOF'
 #!/usr/bin/env bash
-# Fake tea: only `tea api <path>` is supported.
+# Fake tea: only `tea api <path>` is supported. It logs each path in $TEA_LOG.
+echo "$2" >>"$TEA_LOG"
 case "$2" in
+    /repos/\{owner\}/\{repo\}/issues/178) echo '{"title":"Teach the nurse | the pipes"}' ;;
+    /repos/\{owner\}/\{repo\}/issues/180) echo '{"title":"Second bed issue"}' ;;
+    /repos/\{owner\}/\{repo\}/issues/190) echo '{"title":"Cut the branch"}' ;;
+    /repos/\{owner\}/\{repo\}/issues/193) echo '{"title":"Ready issue"}' ;;
+    /repos/\{owner\}/\{repo\}/issues/194) echo '{"title":"Clash issue"}' ;;
+    /repos/\{owner\}/\{repo\}/issues/195) echo '{"title":"Held issue"}' ;;
     /repos/\{owner\}/\{repo\}) echo '{"html_url":"https://git.example.test/o/r"}' ;;
     /repos/\{owner\}/\{repo\}/pulls/7) echo '{"title":"Fix the thing","head":{"sha":"abc"}}' ;;
     /repos/\{owner\}/\{repo\}/commits/abc/statuses)
@@ -33,7 +40,9 @@ esac
 EOF
 chmod +x "$TMP/fakebin/tea"
 
-printf '1\t178,180\t7\tWaiting on CI\t4m\n2\t190\t-\tCutting the branch\t1m\n' >"$TMP/beds.tsv"
+printf '1\t178,180\t7\tWaiting on CI\t4m\n2\t190\t-\tCutting the branch\t1m\n3\t178\t-\tReading\t2m\n' >"$TMP/beds.tsv"
+export TEA_LOG="$TMP/tea.log"
+: >"$TEA_LOG"
 printf '12\tNeeds a rework\tRework onto the scripts\n' >"$TMP/holds.tsv"
 out=$(PATH="$TMP/fakebin:$PATH" "$REPO/bin/ward-table.sh" "$TMP/beds.tsv" "$TMP/holds.tsv" 2>&1)
 
@@ -41,12 +50,16 @@ pass=0 fail=0
 check() { # name, fixed string that must appear
     if grep -qF -- "$2" <<<"$out"; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL $1: missing '$2'"; fi
 }
-check "header" "| Bed | Issue | PR | Description | Status | CI | Updated |"
+check "header" "| Bed | Issue | Issue title | PR | Description | Status | CI | Updated |"
 check "issue links" "[178](https://git.example.test/o/r/issues/178) [180](https://git.example.test/o/r/issues/180)"
-check "pr link and title" "[7](https://git.example.test/o/r/pulls/7) | Fix the thing"
+check "bed with a PR: issue titles, PR link, PR title" "| #178 Teach the nurse \\| the pipes; #180 Second bed issue | [7](https://git.example.test/o/r/pulls/7) | Fix the thing |"
 check "latest status per context" "🟩🟩🟨🟥 2/4"
-check "bed without a PR" "| 2 | [190](https://git.example.test/o/r/issues/190) | none |"
-check "ready PR with no bed" "| - | [193](https://git.example.test/o/r/issues/193) | [9](https://git.example.test/o/r/pulls/9) | Ready one | ready to merge | 🟩 1/1 |"
+check "bed without a PR" "| 2 | [190](https://git.example.test/o/r/issues/190) | Cut the branch | none |"
+check "single issue shows the bare title" "| 3 | [178](https://git.example.test/o/r/issues/178) | Teach the nurse \\| the pipes | none |"
+check "ready PR with no bed" "| - | [193](https://git.example.test/o/r/issues/193) | Ready issue | [9](https://git.example.test/o/r/pulls/9) | Ready one | ready to merge | 🟩 1/1 |"
+check "conflicted PR title" "| Clash issue | [10](https://git.example.test/o/r/pulls/10) | Clashing one"
+check "held PR title" "| Held issue | [12](https://git.example.test/o/r/pulls/12) | Held one"
+check "PR with no issue" "| - | - | - | [11](https://git.example.test/o/r/pulls/11) | WIP: Draft one"
 check "conflicted PR" "| Clashing one | conflicted: conflicts with main / Resolve the conflict |"
 check "draft PR" "| WIP: Draft one | draft |"
 check "held PR" "| Held one | on hold: Needs a rework / Rework onto the scripts |"
@@ -54,6 +67,13 @@ if grep -qF "[7](https://git.example.test/o/r/pulls/7)" <<<"$out" && [ "$(grep -
     fail=$((fail + 1)); echo "FAIL owned PR: PR 7 appears twice"
 else
     pass=$((pass + 1))
+fi
+
+reads=$(grep -c 'issues/178$' "$TEA_LOG")
+if [ "$reads" -eq 1 ]; then
+    pass=$((pass + 1))
+else
+    fail=$((fail + 1)); echo "FAIL one read for each issue: issue 178 read $reads times"
 fi
 
 echo "ward-table.test: $pass passed, $fail failed"

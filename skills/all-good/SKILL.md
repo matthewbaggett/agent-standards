@@ -1,6 +1,6 @@
 ---
 name: all-good
-description: Sweep the current checkout for anything uncommitted, such as staged or unstaged edits, untracked files, gitignored-but-present secrets or config, and stray stashes. Say whether to salvage each finding into a PR, discard it, or back it up somewhere durable before the checkout disappears. It prints a plain "All good" or a list worth reading. It's read-only. It reports and never acts.
+description: Sweep the current checkout for anything uncommitted, such as staged or unstaged edits, untracked files, gitignored-but-present secrets or config, and stray stashes. Say whether to salvage each finding into a PR, discard it, or back it up somewhere durable before the checkout disappears. It prints a plain "All good" or a list worth reading. It's read-only. It reports and never acts. On a clean verdict, the calling session archives itself, unless it's the triage nurse.
 argument-hint: "(no arguments. Checks the current checkout: cd first to point it elsewhere)"
 allowed-tools: Bash(git *), Bash(find *), Bash(ls *), Bash(stat *), Bash(du *), Read
 ---
@@ -14,7 +14,9 @@ standalone whenever you want the answer. It doesn't need a bigger workflow aroun
 
 **Read-only. It reports. It doesn't commit, discard, stash, or back anything up itself.** The
 human or the calling skill decides whether to act on a finding: committing it, deleting it, or
-copying a secret somewhere safe. That's the same rule `ward-cleanup` follows.
+copying a secret somewhere safe. That's the same rule `ward-cleanup` follows. The one step that
+follows a clean verdict, [the self archive](#archive-the-session-after-a-clean-verdict), belongs
+to the calling session. This skill doesn't take it.
 
 ## What "uncommitted" covers here
 
@@ -94,6 +96,30 @@ discard / stash-needs-owner):
 
 Close with one line per non-"All good" row on what you'd do next if asked to act. This skill
 stops at reporting, but the reader shouldn't have to re-derive the obvious next step.
+
+## Archive the session after a clean verdict
+
+**A clean verdict leads to a self archive, with no question.** The verdict is clean when all
+three hold: the output is `All good`, no question waits on the user, and the session has
+nothing to save. The calling session then archives itself. It calls `mcp__ccd_session_mgmt__archive_session`
+with `session_id: "self"`. The user decided this on 2026-10-04.
+
+**The skill stays read-only. The step belongs to the session that called it.** The skill never
+calls the archive tool. It prints the verdict. The calling session reads the verdict and takes
+the step. Any other result, such as a finding or a waiting question, keeps the session open.
+
+**The triage nurse never archives itself.** The nurse is a session that started with
+`/triage-loop`, or one that has a triage-loop timer (`CronList` shows it). The nurse skips this
+step. Nothing archives the nurse. It keeps the bed table and the timer. The `/triage-loop` skill
+has the rule for a nurse that archives another session. See [Archiving a finished
+session](../triage-loop/SKILL.md#archiving-a-finished-session).
+
+| Session | On a clean verdict |
+|---|---|
+| A treating session, attended | Archives itself, with no question, after the other tests in the triage-loop skill hold |
+| A plain session that ran `/all-good` | Archives itself, with no question |
+| The triage nurse | Skips the step. It never archives itself |
+| A background worker | Has no session to archive. It ends when it returns |
 
 ## What this isn't
 
