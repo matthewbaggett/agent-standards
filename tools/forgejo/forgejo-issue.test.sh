@@ -236,6 +236,15 @@ ft_linter noexec
 lint_unavailable comment 7 --body-file "$LB"
 ft_linter clean
 
+# A comment that is one exact claim line skips the lint (issue 217). The cases are in forgejo-test-lib.sh.
+ft_claim_cases "$S" comment 7
+printf "%s\n" "$FT_CLAIM_LINE" >"$FT_CLAIM_FILE"
+STUB_LINT=finding ft_run "claim line: the sent body is the claim line" "$S" comment 7 --body-file "$FT_CLAIM_FILE"
+ft_eq "exit" "$FT_RC" 0
+ft_eq "the sent body is the claim line" "$(req_body 'REQ POST repos/o/r/issues/7/comments ' | jq -r .body)" "$FT_CLAIM_LINE"
+FORGEJO_TOOL=tea ft_run "an issue body that is a claim line is still linted" "$S" create "T" --body-file "$FT_CLAIM_FILE"
+ft_has "linter read the body" "$(cat "$FT_WORK/linted.log")" "claim"
+
 # A fake linter on PATH is ignored. The real path decides.
 # shellcheck disable=SC2016
 printf '#!/usr/bin/env bash\necho fake >>"$FT_WORK/fake.log"\nexit 1\n' >"$FT_WORK/bin/lint-prose.sh"

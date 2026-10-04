@@ -232,6 +232,70 @@ ft_clean_output() {
   fi
 }
 
+# ft_claim_cases <script> <arg>...: the claim line cases for a script that sends comment text.
+# The arguments are the verb and its words before `--body-file`, such as `comment 7`. A comment
+# that is one exact claim line skips the lint. Every other text, even one that holds a claim line,
+# gets the full lint, and a finding or a broken linter blocks it. Leaves STUB_LINT unset and the
+# linter clean. Sets FT_CLAIM_FILE and FT_CLAIM_LINE for the caller.
+FT_CLAIM_FILE=""
+FT_CLAIM_LINE='⏳ claim host=MatthewcBookNeo session=9e4bf995-fb4c-4cd5-9bfc-013cc9bcceaf pid=13638 since=2026-10-04T12:54:41Z'
+ft_claim_cases() {
+  local script="$1" sent _nc_args
+  shift
+  FT_CLAIM_FILE="$FT_WORK/claim.txt"
+  local cf="$FT_CLAIM_FILE" line="$FT_CLAIM_LINE"
+  printf '%s\n' "$line" >"$cf"
+  # A linter that would flag, or can't run, must not matter for an exact claim line.
+  STUB_LINT=finding ft_run "claim line: sends with no linter call" "$script" "$@" --body-file "$cf"
+  ft_eq "exit 0" "$FT_RC" 0
+  ft_eq "linter never ran" "$(cat "$FT_WORK/linted.log")" ""
+  ft_eq "a tool ran" "$(( $(ft_calls fj) + $(ft_calls tea) + $(ft_calls curl) > 0 ))" 1
+  STUB_LINT=broken ft_run "claim line: sends with a broken linter" "$script" "$@" --body-file "$cf"
+  ft_eq "exit 0" "$FT_RC" 0
+  ft_linter missing
+  ft_run "claim line: sends with a missing linter" "$script" "$@" --body-file "$cf"
+  ft_eq "exit 0" "$FT_RC" 0
+  ft_linter clean
+  printf '%s' "$line" >"$cf"
+  ft_run "claim line: no trailing newline counts" "$script" "$@" --body-file "$cf"
+  ft_eq "exit 0" "$FT_RC" 0
+  ft_eq "linter never ran" "$(cat "$FT_WORK/linted.log")" ""
+  printf '%s\n' '⏳ claim host=bloop session=? pid=? since=?' >"$cf"
+  ft_run "claim line: question marks count" "$script" "$@" --body-file "$cf"
+  ft_eq "exit 0" "$FT_RC" 0
+  ft_eq "linter never ran" "$(cat "$FT_WORK/linted.log")" ""
+
+  # Each text below is not an exact claim line. The linter reads it. A finding gives exit 65.
+  # A broken linter gives exit 69. Neither sends anything.
+  sent="$line"
+  _nc_args=("$@")
+  # shellcheck disable=SC2317
+  not_claim() {
+    printf '%s' "$2" >"$cf"
+    STUB_LINT=finding ft_run "not a claim line, finding: $1" "$script" "${_nc_args[@]}" --body-file "$cf"
+    ft_eq "exit 65 for: $1" "$FT_RC" 65
+    ft_has "linter read it for: $1" "$(cat "$FT_WORK/linted.log")" "--- lint"
+    ft_eq "no tool ran for: $1" "$(ft_calls fj)$(ft_calls tea)$(ft_calls curl)" "000"
+    STUB_LINT=broken ft_run "not a claim line, broken linter: $1" "$script" "${_nc_args[@]}" --body-file "$cf"
+    ft_eq "exit 69 for: $1" "$FT_RC" 69
+    ft_eq "no tool ran for: $1" "$(ft_calls fj)$(ft_calls tea)$(ft_calls curl)" "000"
+  }
+  not_claim "a second line of prose" "$sent"$'\nTaking this one.\n'
+  not_claim "a blank line after" "$sent"$'\n\n'
+  not_claim "prose before" $'Note:\n'"$sent"$'\n'
+  not_claim "prose after in the line" "$sent and some prose"$'\n'
+  not_claim "a fifth field" "$sent extra=1"$'\n'
+  not_claim "a field with prose in it" '⏳ claim host=a session=b pid=c since=d,e'$'\n'
+  not_claim "a missing field" '⏳ claim host=a session=b pid=c'$'\n'
+  not_claim "no space after the emoji" '⏳claim host=a session=b pid=c since=d'$'\n'
+  not_claim "a leading space" " $sent"$'\n'
+  not_claim "a trailing space" "$sent "$'\n'
+  not_claim "a carriage return" "$sent"$'\r\n'
+  not_claim "fields out of order" '⏳ claim session=b host=a pid=c since=d'$'\n'
+  not_claim "ordinary prose" 'A normal comment.'$'\n'
+  rm -f "$cf"
+}
+
 ft_summary() {
   echo "$FT_PASS passed, $FT_FAIL failed"
   [ "$FT_FAIL" -eq 0 ]

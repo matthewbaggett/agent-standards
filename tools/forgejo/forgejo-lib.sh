@@ -86,6 +86,32 @@ forgejo_lint_file() {
   esac
 }
 
+# forgejo_is_claim_line <file>: succeeds when the whole file is one claim line and nothing else.
+# The shape is the one in docs/Topics/VCS.md, "The claim line":
+#   ⏳ claim host=<h> session=<s> pid=<p> since=<t>
+# Each value is one token of letters, digits, and . _ : ? - only. The file may end with one
+# newline. Any other line, a blank line, a carriage return, a space before or after, or a fifth
+# field fails the test. A comment that fails it is not a claim line, so it gets the lint.
+forgejo_is_claim_line() {
+  local text re LC_ALL=C
+  re='^⏳ claim host=[A-Za-z0-9._:?-]+ session=[A-Za-z0-9._:?-]+ pid=[A-Za-z0-9._:?-]+ since=[A-Za-z0-9._:?-]+$'
+  # `x` keeps the shell from trimming trailing newlines. LC_ALL=C makes the test byte-exact.
+  text="$(cat -- "$1" 2>/dev/null; printf x)"
+  text="${text%x}"
+  text="${text%$'\n'}"
+  case "$text" in *$'\n'* | *$'\r'*) return 1 ;; esac
+  [[ "$text" =~ $re ]]
+}
+
+# forgejo_lint_comment <file>: the lint for the text of a comment. An exact claim line skips the
+# prose lint, because it is four key=value fields, not a sentence (decided 2026-10-04, issue
+# 217). Every other comment goes to forgejo_lint_file, with every rule of it: a finding exits 65,
+# and a missing or broken linter exits 69. No flag or variable changes this. Only the comment
+# verbs call it. A title, an issue body, and a pull request body always get the full lint.
+forgejo_lint_comment() {
+  forgejo_is_claim_line "$1" || forgejo_lint_file "$1"
+}
+
 # forgejo_lint_title <tmpdir> <title>: lint a one-line title.
 forgejo_lint_title() {
   printf '%s\n' "$2" >"$1/title.txt"

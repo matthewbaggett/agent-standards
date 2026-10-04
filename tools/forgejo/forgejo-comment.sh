@@ -72,7 +72,7 @@ trap 'rm -rf "$tmp"' EXIT
 if [ -n "$body_file" ]; then
   forgejo_stage_body "$body_file" "$tmp/body.txt"
   body_file="$tmp/body.txt"
-  forgejo_lint_file "$body_file"
+  forgejo_lint_comment "$body_file"
 fi
 
 forgejo_resolve_repo "$repo"
