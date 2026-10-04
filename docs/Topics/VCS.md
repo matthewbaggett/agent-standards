@@ -47,8 +47,8 @@ for how to register it.
 `fj` is the tool for the commands it covers. The team moved to `fj` (Homebrew `forgejo-cli`,
 binary name `fj`, <https://codeberg.org/forgejo-contrib/forgejo-cli>) after a `tea` bug
 surfaced on this Forgejo instance. `fj` can't cover everything `tea` did here. `tea` stays a
-fallback for the gaps in the table below, until the `curl` recipes of [issue
-#165](https://git.grey.ooo/Grey.ooo/agent-standards/issues/165) replace it. Log in once with
+fallback for the gaps in the table below, until the `curl` recipes of
+[issue 165](https://git.grey.ooo/Grey.ooo/agent-standards/issues/165) replace it. Log in once with
 `fj auth login`.
 
 **Reading `fj` output.** `fj` has no JSON output and no `--fields` flag. Its text has two
@@ -980,7 +980,7 @@ at the first push, not at the end.
 - **Open the draft at the first push.** Push the first commit that has the task's
   direction, then open the draft. A partial change is correct here. Park work that you
   stop before it's complete in the draft, not on an unpushed branch.
-- **Mechanics:** `fj` has no draft flag. Start the title with `WIP: `, as in
+- **Mechanics:** `fj` has no draft flag. Start the title with `WIP:` and a space, as in
   `fj pr create "WIP: <subject>" --base main --body-file <file>`. Forgejo treats a
   `WIP:`-prefixed pull request as a draft. Nobody can merge a draft.
 - **Take the `WIP:` off before merge.** The pull request title goes into the merge
@@ -1041,7 +1041,7 @@ text is complete and the lint passes locally. You don't need to wait for a secon
 from CI.
 
 - **Docs finished in one pass can open ready.** When the text is already complete and
-  linted at the first push, there's no incomplete state to park. Leave off the `WIP: ` prefix:
+  linted at the first push, there's no incomplete state to park. Leave off the `WIP:` prefix:
 
   ```bash
   fj pr create '…' --base main --body-file <file>   # no WIP: prefix
