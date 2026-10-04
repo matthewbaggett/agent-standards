@@ -1,0 +1,260 @@
+#!/usr/bin/env bash
+# Shared code for the Forgejo script pack. A script sources this file. Nobody runs it.
+#
+#   source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/forgejo-lib.sh"
+#
+# See docs/Plans/forgejo-script-pack.md for the design and docs/Topics/Forgejo-Scripts.md for
+# the pack. The rules:
+#
+#   - A script tries `fj`, then `tea`, then `curl --netrc`. It uses the first tool that exists,
+#     has a login for the host, and covers every column the script prints.
+#   - `FORGEJO_TOOL=fj|tea|curl` forces one tool. A forced tool that can't do the job is an error.
+#   - A script prints `forgejo: tool=<x>` on stderr when it ends. Stdout holds data only.
+#   - Output is plain tab-separated text. `forgejo_clean` strips colour codes, U+2068, U+2069,
+#     and `STYLE()` text.
+#
+# Exit codes: 0 ok, 1 call failed or not found, 64 usage error, 65 the prose lint found a problem,
+# 69 no usable tool or no working linter.
+#
+# This file sets no shell options. The script that sources it owns `set -euo pipefail`.
+
+# The sourcing script reads FORGEJO_PICKED, FORGEJO_BODY, and the exit code names.
+# shellcheck disable=SC2034
+
+FORGEJO_EX_FAIL=1
+FORGEJO_EX_USAGE=64
+FORGEJO_EX_LINT=65
+FORGEJO_EX_NOTOOL=69
+
+# The real folder of this file, with symlinks resolved. A consuming project links a script into its
+# bin/, so the folder comes from the file itself, never from the caller or from PATH.
+FORGEJO_LIB_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+
+# The tool that answered the last call. `forgejo_tool_line` prints it.
+FORGEJO_USED=""
+
+forgejo_die() {
+  local code="$1"
+  shift
+  echo "forgejo: $*" >&2
+  exit "$code"
+}
+
+# Strip what a terminal-minded tool adds. Reads stdin, writes stdout. `fj` adds colour codes and
+# bidi isolates. A `--style` quirk leaves `STYLE()` text. Every script pipes its output through
+# this, whatever tool made it, so one test covers all three.
+forgejo_clean() {
+  perl -CS -pe 's/\e\[[0-9;]*m//g; s/[\x{2068}\x{2069}]//g; s/STYLE\(\)//g'
+}
+
+# forgejo_field: turn a value into one safe tab-field. Reads stdin. A tab, a newline, or a
+# carriage return becomes a space.
+forgejo_field() {
+  tr '\t\n\r' '   '
+}
+
+# forgejo_stage_body <src> <dest>: read a body file once into <dest>. The script lints <dest> and
+# sends <dest>, so a change to <src> after this call can't reach the tracker. Exits 64 when <src>
+# can't be read or holds no text.
+forgejo_stage_body() {
+  cat -- "$1" >"$2" 2>/dev/null || forgejo_die "$FORGEJO_EX_USAGE" "cannot read a body from $1"
+  [ -s "$2" ] || forgejo_die "$FORGEJO_EX_USAGE" "cannot read a body from $1"
+}
+
+# forgejo_lint_file <file>: run the ASD-STE100 prose lint on a file. A finding prints on stderr
+# and exits 65. A linter that is missing, not executable, or exits with any other code exits 69.
+# Nothing turns it off. No flag, no variable, and no PATH entry changes which linter runs: the
+# path comes from the folder of this file, `tools/vale/lint-prose.sh`. That path is right in the
+# agent-standards repo and in a consuming project's submodule alike.
+# Every script that sends text calls this on every title, body, and comment, before any tool call.
+forgejo_lint_file() {
+  local file="$1" linter="$FORGEJO_LIB_DIR/../vale/lint-prose.sh" out rc=0
+  if [ ! -f "$linter" ] || [ ! -x "$linter" ]; then
+    forgejo_die "$FORGEJO_EX_NOTOOL" "the prose linter is missing or not executable: $linter. Nothing was sent"
+  fi
+  out="$("$linter" "$file" 2>&1)" || rc=$?
+  case "$rc" in
+    0) return 0 ;;
+    1)
+      printf '%s\n' "$out" >&2
+      forgejo_die "$FORGEJO_EX_LINT" "the prose lint found problems. Nothing was sent"
+      ;;
+    *)
+      printf '%s\n' "$out" >&2
+      forgejo_die "$FORGEJO_EX_NOTOOL" "the prose linter could not run (exit $rc). Nothing was sent"
+      ;;
+  esac
+}
+
+# forgejo_lint_title <tmpdir> <title>: lint a one-line title.
+forgejo_lint_title() {
+  printf '%s\n' "$2" >"$1/title.txt"
+  forgejo_lint_file "$1/title.txt"
+}
+
+# forgejo_resolve_repo [owner/name]
+# Sets FORGEJO_REPO (owner/name) and FORGEJO_HOST (the web host name). The argument overrides
+# `git remote get-url origin`. The host always comes from the remote, or from FORGEJO_HOST.
+forgejo_resolve_repo() {
+  local override="${1:-}" url="" host="" repo=""
+  if [ -n "${FORGEJO_HOST:-}" ] && [ -n "$override" ]; then
+    FORGEJO_REPO="$override"
+    FORGEJO_REPO_IS_ORIGIN=0
+    return 0
+  fi
+  url="$(git remote get-url origin 2>/dev/null || true)"
+  if [ -z "$url" ] && [ -z "$override" ]; then
+    forgejo_die "$FORGEJO_EX_FAIL" "no origin remote. Pass --repo owner/name"
+  fi
+  if [ -n "$url" ]; then
+    if [[ "$url" =~ ^(https?|ssh)://([^@/]+@)?([^/:]+)(:[0-9]+)?/ ]]; then
+      host="${BASH_REMATCH[3]}"
+    elif [[ "$url" =~ ^[^@/]+@([^:]+): ]]; then
+      host="${BASH_REMATCH[1]}"
+    fi
+    repo="$(sed -E 's#^(https?://[^/]+/|ssh://[^/]+/|[^@]+@[^:]+:)##; s#\.git$##' <<<"$url")"
+  fi
+  FORGEJO_HOST="${FORGEJO_HOST:-$host}"
+  FORGEJO_REPO="${override:-$repo}"
+  # `fj` has no --repo flag. It reads the repo from the git remote. So `fj` can act only on the
+  # repo of origin.
+  FORGEJO_REPO_IS_ORIGIN=0
+  [ -n "$repo" ] && [ "$FORGEJO_REPO" = "$repo" ] && FORGEJO_REPO_IS_ORIGIN=1
+  [ -n "$FORGEJO_HOST" ] || forgejo_die "$FORGEJO_EX_FAIL" "cannot read the host from the origin remote"
+  [[ "$FORGEJO_REPO" =~ ^[^/[:space:]]+/[^/[:space:]]+$ ]] \
+    || forgejo_die "$FORGEJO_EX_USAGE" "the repo must look like owner/name, got: $FORGEJO_REPO"
+}
+
+# forgejo_usable <tool>: succeeds when the tool exists and can reach FORGEJO_HOST.
+#   fj    `fj auth list` names the host.
+#   tea   `tea login list` names the host.
+#   curl  the binary exists. A public repo needs no login, so a missing `~/.netrc` line is not
+#         a reason to skip curl. `--netrc` sends the login when there is one.
+forgejo_usable() {
+  case "$1" in
+    fj)
+      command -v fj >/dev/null 2>&1 && fj auth list 2>/dev/null | forgejo_clean | grep -qF -- "$FORGEJO_HOST"
+      ;;
+    tea)
+      command -v tea >/dev/null 2>&1 && tea login list -o simple 2>/dev/null | forgejo_clean | grep -qF -- "$FORGEJO_HOST"
+      ;;
+    curl)
+      command -v curl >/dev/null 2>&1
+      ;;
+    *) return 1 ;;
+  esac
+}
+
+# forgejo_pick <tool>...: choose the tool for one task. The arguments list the tools that
+# cover the task, in order. Sets FORGEJO_PICKED. Exits 69 when none can run.
+forgejo_pick() {
+  local forced="${FORGEJO_TOOL:-}" t covered=" $* "
+  FORGEJO_PICKED=""
+  if [ -n "$forced" ]; then
+    case "$forced" in
+      fj | tea | curl) ;;
+      *) forgejo_die "$FORGEJO_EX_USAGE" "FORGEJO_TOOL must be fj, tea, or curl. Got: $forced" ;;
+    esac
+    [[ "$covered" == *" $forced "* ]] \
+      || forgejo_die "$FORGEJO_EX_NOTOOL" "$forced cannot do this task. Tools that can:$covered"
+    forgejo_usable "$forced" || forgejo_die "$FORGEJO_EX_NOTOOL" "$forced is not installed or has no login for $FORGEJO_HOST"
+    FORGEJO_PICKED="$forced"
+    return 0
+  fi
+  for t in "$@"; do
+    if forgejo_usable "$t"; then
+      FORGEJO_PICKED="$t"
+      return 0
+    fi
+  done
+  forgejo_die "$FORGEJO_EX_NOTOOL" "no usable tool for this task. Needs one of:$covered"
+}
+
+# forgejo_api_call <tool> <path> [method] [json-file]: one call on /api/v1/<path>. The method
+# defaults to GET. A json-file is the request body. Prints the body. Fails when the call fails,
+# when the server answers with an error status, or when the body is an error object.
+# `tea api` exits 0 on a 404 and prints the error object, so the body check matters.
+forgejo_api_call() {
+  local tool="$1" path="$2" method="${3:-GET}" data="${4:-}" out
+  case "$tool" in
+    tea)
+      if [ -n "$data" ]; then
+        out="$(tea api -X "$method" "$path" -d "@$data")" || return 1
+      else
+        out="$(tea api -X "$method" "$path")" || return 1
+      fi
+      ;;
+    curl)
+      if [ -n "$data" ]; then
+        out="$(curl --silent --show-error --fail --netrc -X "$method" \
+          -H 'Content-Type: application/json' --data "@$data" "https://$FORGEJO_HOST/api/v1/$path")" || return 1
+      else
+        out="$(curl --silent --show-error --fail --netrc -X "$method" "https://$FORGEJO_HOST/api/v1/$path")" || return 1
+      fi
+      ;;
+    *) return 1 ;;
+  esac
+  forgejo_is_error_body "$out" && return 1
+  printf '%s' "$out"
+}
+
+# forgejo_is_error_body <json>: succeeds when the body is Forgejo's error object, such as
+# {"message":"...","url":"...","errors":[]}.
+forgejo_is_error_body() {
+  # An empty body, such as the answer to a DELETE, is not an error object. jq 1.6 exits 0 on
+  # empty input even with -e, so test for it first.
+  [ -n "${1//[[:space:]]/}" ] || return 1
+  jq -e 'type == "object" and has("message") and has("url") and has("errors")' <<<"$1" >/dev/null 2>&1
+}
+
+# forgejo_write <tool> <method> <path> [json-file]: one write on /api/v1/<path>, through the tool
+# that forgejo_pick chose. A write makes one attempt and never falls back to another tool, so a
+# slow answer can't make a duplicate issue. Puts the body in FORGEJO_BODY and the tool in
+# FORGEJO_USED. Exits 1 when the call fails.
+forgejo_write() {
+  local tool="$1" method="$2" path="$3" data="${4:-}"
+  if FORGEJO_BODY="$(forgejo_api_call "$tool" "$path" "$method" "$data" 2>/dev/null)"; then
+    FORGEJO_USED="$tool"
+    return 0
+  fi
+  FORGEJO_USED="$tool"
+  forgejo_die "$FORGEJO_EX_FAIL" "$tool failed on $method $path"
+}
+
+# forgejo_api <path>: GET /api/v1/<path>, where <path> starts with `repos/owner/name/`. It tries
+# `tea api`, then `curl --netrc`, and honours FORGEJO_TOOL. Call it without a subshell. It
+# puts the body in FORGEJO_BODY and the tool that answered in FORGEJO_USED.
+forgejo_api() {
+  local path="$1" t tried=0
+  local order=(tea curl)
+  if [ -n "${FORGEJO_TOOL:-}" ]; then
+    case "$FORGEJO_TOOL" in
+      fj | tea | curl) ;;
+      *) forgejo_die "$FORGEJO_EX_USAGE" "FORGEJO_TOOL must be fj, tea, or curl. Got: $FORGEJO_TOOL" ;;
+    esac
+    order=("$FORGEJO_TOOL")
+    [ "$FORGEJO_TOOL" != fj ] || forgejo_die "$FORGEJO_EX_NOTOOL" "fj cannot make this call. It has no raw API. Use tea or curl"
+  fi
+  for t in "${order[@]}"; do
+    forgejo_usable "$t" || continue
+    tried=1
+    if FORGEJO_BODY="$(forgejo_api_call "$t" "$path" 2>/dev/null)"; then
+      FORGEJO_USED="$t"
+      return 0
+    fi
+    # A forced tool that fails is a failure. An unforced one falls through to the next tool.
+    [ -z "${FORGEJO_TOOL:-}" ] || forgejo_die "$FORGEJO_EX_FAIL" "$t failed on $path"
+  done
+  [ "$tried" -eq 1 ] || forgejo_die "$FORGEJO_EX_NOTOOL" "no usable tool for $path. Needs tea or curl"
+  forgejo_die "$FORGEJO_EX_FAIL" "no tool could read $path"
+}
+
+# forgejo_tool_line: print `forgejo: tool=<x>` on stderr. Call it once, before the script ends.
+forgejo_tool_line() {
+  echo "forgejo: tool=${1:-${FORGEJO_USED:-none}}" >&2
+}
+
+# forgejo_url_base: the web address of the host, for turning `/o/r/actions/...` into a link.
+forgejo_url_base() {
+  printf 'https://%s' "$FORGEJO_HOST"
+}

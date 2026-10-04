@@ -62,7 +62,36 @@ jq -e '.hooks.PreToolUse[0].hooks[0].command | test("vcs-guard")' "$P/.claude/se
 jq -e '[.hooks.SessionStart[].hooks[].command] | any(test("check-wiring"))' "$P/.claude/settings.json" >/dev/null; expect "settings: check-wiring registered" $?
 [ "$(tr -d '[:space:]' <"$P/.claude/agent-standards.stamp")" = "$(git -C "$P/.claude/agent-standards" rev-parse HEAD)" ]; expect "the stamp holds the submodule commit" $?
 
+[ "$(readlink "$P/bin/ward-table.sh")" = "../.claude/agent-standards/bin/ward-table.sh" ]; expect "install links bin/ward-table.sh into the submodule" $?
+[ -x "$P/bin/ward-table.sh" ]; expect "the ward table link can run" $?
+
+[ "$(readlink "$P/bin/forgejo-statuses.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-statuses.sh" ]; expect "install links bin/forgejo-statuses.sh into the submodule" $?
+[ -x "$P/bin/forgejo-statuses.sh" ] && [ -f "$P/.claude/agent-standards/tools/forgejo/forgejo-lib.sh" ]; expect "the pack script can run and its lib is there" $?
+[ "$(readlink "$P/bin/forgejo-issue.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-issue.sh" ]; expect "install links bin/forgejo-issue.sh into the submodule" $?
+[ "$(readlink "$P/bin/forgejo-pr.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-pr.sh" ]; expect "install links bin/forgejo-pr.sh into the submodule" $?
+[ "$(readlink "$P/bin/forgejo-comment.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-comment.sh" ]; expect "install links bin/forgejo-comment.sh into the submodule" $?
+[ "$(readlink "$P/bin/forgejo-label.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-label.sh" ]; expect "install links bin/forgejo-label.sh into the submodule" $?
+[ "$(readlink "$P/bin/forgejo-milestone.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-milestone.sh" ]; expect "install links bin/forgejo-milestone.sh into the submodule" $?
+[ "$(readlink "$P/bin/forgejo-time.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-time.sh" ]; expect "install links bin/forgejo-time.sh into the submodule" $?
+[ ! -e "$P/bin/forgejo-lib.sh" ]; expect "the lib gets no link" $?
+
 check "$P" >/dev/null; expect "installed: --check exits 0" $?
+rm "$P/bin/forgejo-statuses.sh"
+out=$(check "$P"); rc=$?
+[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'bin/forgejo-statuses.sh is missing'; expect "--check names a missing pack script link" $?
+install "$P" >/dev/null
+[ -L "$P/bin/forgejo-statuses.sh" ]; expect "install restores the pack script link" $?
+rm "$P/bin/ward-table.sh"
+out=$(check "$P"); rc=$?
+[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'bin/ward-table.sh is missing'; expect "--check names a missing ward table link" $?
+install "$P" >/dev/null
+[ -L "$P/bin/ward-table.sh" ]; expect "install restores the ward table link" $?
+rm "$P/bin/ward-table.sh"
+printf '#!/bin/sh\n' >"$P/bin/ward-table.sh"
+out=$(install "$P"); rc=$?
+[ "$rc" -eq 1 ] && [ ! -L "$P/bin/ward-table.sh" ]; expect "install leaves a real bin/ward-table.sh alone" $?
+rm "$P/bin/ward-table.sh"
+install "$P" >/dev/null
 before=$(cat "$P/.claude/settings.json")
 out=$(install "$P"); rc=$?
 expect "second install exits 0" "$rc"
