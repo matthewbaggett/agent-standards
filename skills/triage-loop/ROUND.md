@@ -38,7 +38,10 @@ you spawned, or a status request you sent, doesn't count twice.
    Then run `TaskList` and check the obs chart. See [Check the chart every
    round](SKILL.md#check-the-chart-every-round). A fault reports **Acted** or **Waiting** on a
    worker. No fault reports `Chart: clean`.
-3. **Discharge.** Let `/ward-cleanup` reap the worktrees it marks safe. List each idle
+3. **Discharge.** Discharge each bed whose PR is mergeable with every check green. Don't wait
+   for a merge. Follow [Discharge](SKILL.md#discharge-one-definition): reap its scratchpad
+   copy, check its logged time, and offer to delete a merged remote branch. Let `/ward-cleanup`
+   reap the worktrees it marks safe. List each idle
    container stack, and offer to reap it. Don't reap a stack without asking, because a reap
    deletes its volumes. Offer to archive each session that said it's ready to archive.
 4. **Admission.** Run the [wiring gate](SKILL.md#the-wiring-gate-before-any-admission) first.

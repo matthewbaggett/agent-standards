@@ -92,7 +92,7 @@ literal everywhere in this file.
 | **Ward board** | The board (`/issue-triage`, *The board*): build, work, progress |
 | **Waiting room** | Patients assessed but not admitted: no free bed, or cross-contamination |
 | **Cross-contamination** | Two patients whose treatment touches the same files |
-| **Discharge** | The patient's PR landed, or the patient got handed back. Reap its stack and turn the bed over. |
+| **Discharge** | The patient's PR is mergeable and every check is green, or the patient got handed back. A merge isn't a condition. Reap its stack and turn the bed over. See *Discharge*. |
 | **Bed-blocker** | A discharged patient's stack still up and idle, holding a bed nobody is using |
 | **CI-wait** | A bed whose worker has pushed and is only polling a check: no edits, no compute. It counts free for the next admission. See *Bed lifecycle*. |
 | **Ward round** | One iteration of Phase 5 |
@@ -697,7 +697,7 @@ the guard lets through. Spawn the `Agent` with no `isolation`, and tell it to ma
 | Local clone | `git clone --local --no-checkout . <scratchpad>/<name>`, then point `origin` at the Forgejo address and `git checkout -b <branch> origin/main` | About 3 seconds and 450MB. No shared lock. Use it when the worktree route races |
 
 Neither route runs `scripts/worktree/create.sh`, so tell the worker to do any submodule or env
-setup it needs. Reap the scratchpad copy on discharge. `/ward-cleanup` doesn't look there. Workers start treating immediately. There's no selection step, so write
+setup it needs. The nurse reaps the scratchpad copy at discharge. `/ward-cleanup` doesn't look there. See *Discharge*. Workers start treating immediately. There's no selection step, so write
 the obs chart row *before* the worker exists, never after.
 
 Per patient, in this order:
@@ -731,8 +731,12 @@ subagent has none of them. It gets `SendMessage` instead:
 - **The `message` body carries what the summary can't**: one or two lines on the index, the PR,
   the failing job, or the question. The summary is the status line. The body is the detail behind
   it.
+- **Log time, and show it before the handover.** The worker logs its time to each issue with
+  `tea times add`. Before it hands over, it runs `tea times list '#<idx>' --total` for each
+  issue. It names any issue with no logged time in its report.
 - **Hand over in the final result.** A background worker's return value *is* its handover: the
-  outcome, the PR index, the indexes it closes, and anything it couldn't finish. There's no
+  outcome, the PR index, the indexes it closes, anything it couldn't finish, and the time it
+  logged. There's no
   separate message to send, and no session to archive. A worker that finishes ends its turn. It
   isn't gone: a `SendMessage` to its name resumes it with its context (see
   [`ROUND.md`](ROUND.md#a-stuck-worker)). The harness cleans up its isolation worktree if it left
@@ -779,7 +783,7 @@ stateDiagram-v2
 |---|---|---|---|
 | **Treating** | Editing, resolving a conflict, running the gate: genuinely using CPU or memory | The worker | Yes |
 | **CI-wait** | Pushed, only a check left to resolve, nothing left for the worker to speed up | The nurse's `Monitor` (or the worker's own, if it armed one) | **No.** Free the bed for the next admission. |
-| **Discharged** | Returned: landed as a PR, or handed back | Nobody. It's over. | No. Reap the stack, per *Discharge*. |
+| **Discharged** | Returned: its PR is mergeable with every check green, or the worker handed it back | Nobody. It's over. | No. Reap the stack, per *Discharge*. |
 
 **A CI-wait bed keeps its worktree and its obs-chart row. Only its claim on the bed count moves.**
 Don't tear down its worktree just because it's free to admit over. The branch still owns it and
@@ -794,6 +798,35 @@ first. Treat this the same as `VCS.md`'s *Fix your own conflicts*: it's the same
 admitted, not a new admission. Re-verify with `git merge-tree` before trusting a worker's "done,"
 and send the worker back to finish rather than resolving it as the nurse. The nurse still treats
 nobody.
+
+### Discharge: One definition
+
+**A bed discharges when its PR is mergeable and every check is green.** The PR has no conflict.
+A merge isn't a condition. The nurse doesn't wait for one. A hand-back also discharges the bed.
+
+At discharge, the nurse frees the bed's compute at once:
+
+1. Release the claim (label and claim comment) and log the time. If the worker did neither, do
+   it directly.
+2. Check for logged time with `tea times list '#<idx>' --total`. If an issue has none, say so
+   in the round report.
+3. Reap the stack. List the worktrees under the session scratchpad with `git worktree list`.
+   Remove each one with a clean tree and a branch on the remote, using `git worktree remove`.
+   Keep a dirty one or one with unpushed commits, and say why in the round report. `/ward-cleanup` doesn't look
+   in the scratchpad, so this step does.
+4. Keep the branch and the PR.
+5. Offer to delete the merged remote branch. The nurse offers once the PR has merged. It never
+   deletes the remote branch without asking the user. The tracker may or may not delete a merged
+   branch by itself, so check with `git ls-remote --heads origin <branch>` first.
+
+**One exception: a dependant.** When another bed or a waiting patient needs this PR on `main`,
+the nurse may hold the discharge until the merge. The round report names the bed that waits
+and the PR it waits for.
+
+**The nurse merges only a PR the user asked it to merge.** Discharge never implies a merge.
+
+A discharged PR can still gain a conflict when `main` moves. Phase 5, step 3a rechecks every
+open PR each round, so it covers discharged PRs too.
 
 ### Checklists: One per role, per lifecycle state
 
@@ -841,9 +874,15 @@ round, also when no bed is free and nobody is admissible. Each box is one bead o
 - [ ] On every `Monitor` event, check whether `main` moved under this bed since it last pushed (a
       fresh `git merge-tree` conflict, not just a red check). If so, it's still Treating. Send the
       worker back. Don't resolve it yourself.
-- [ ] On all-green and mergeable, mark it **Discharged**, reap the stack, and confirm the claim is
-      released and the time logged. If the worker didn't do this before going quiet, do it
-      directly. It's housekeeping, not treatment.
+- [ ] On all-green and mergeable, mark it **Discharged**. Don't wait for a merge. Follow
+      *Discharge*: reap the stack, including the scratchpad copy. Confirm the worker
+      released the claim and logged the time. If the worker didn't do this before going quiet, do it directly.
+      It's housekeeping, not treatment.
+- [ ] If another bed or a waiting patient needs the PR on `main`, you may hold the discharge
+      until the merge. Name the bed and the PR in the round report.
+- [ ] If an issue has no logged time, say so in the round report.
+- [ ] Offer to delete the merged remote branch. Never delete it without asking the user.
+- [ ] Merge a PR only when the user asked for that PR.
 - [ ] On hand-back, mark it **Discharged**, leave the tracker's claim and comment as the worker
       left them, and carry the reason into the next round's plan table.
 
@@ -1012,7 +1051,8 @@ its beads 1 to 7. The round ends only when a full walk finds nothing to do:
    are still `in_progress`, and what each one's last heartbeat says. Cross-check with any
    handovers received since the last round, but don't stop at them. A worker that never got to
    hand over (crashed, unattended, or declined to) still shows up here as a tracker change.
-3. **Discharge:** Check whatever this project uses to list reapable stacks, and if any sit idle,
+3. **Discharge:** Discharge each bed whose PR is mergeable and green (see *Discharge*). Check
+   whatever this project uses to list reapable stacks, and if any sit idle,
    offer to reap them. A session that declared itself ready to archive already told you it's one.
 3a. **Re-check every open PR for a conflict that wasn't there last round, not just the ones
     already flagged.** `main` moving is this skill's whole point, and it moves a PR from clean to
