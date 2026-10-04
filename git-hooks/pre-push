@@ -3,11 +3,13 @@
 # attribution check finds a problem on the pushed files. It prints each finding and names the
 # check that blocked. It exits 1 after it has run every check, so one push shows every finding.
 #
-# A check whose tool is missing prints one "UNRUN" line and does not block. A new machine can
-# still push, and CI stays the gate for the check that went unrun. The layout checks that run
-# only inside agent-standards (frontmatter, doc paths, SVG, tree sync) and the branch-name
-# reminder stay advisory. pre-commit stays advisory too, because a hard block there would stop
-# a hotfix. See docs/Topics/VCS.md's "Suggested git hooks (opt-in)".
+# A check whose tool is missing BLOCKS too. The hook prints one "MISSING TOOL" line for each
+# missing tool. The line names the tool and says how to install it. A new machine can't push
+# until the user installs Vale, php, markdownlint, and shellcheck. A tool counts as needed only
+# when the push holds a file it checks. The layout checks that run only inside agent-standards
+# (frontmatter, doc paths, SVG, tree sync) and the branch-name reminder stay advisory.
+# pre-commit stays advisory too, because a hard block there would stop a hotfix. See
+# docs/Topics/VCS.md's "Suggested git hooks (opt-in)".
 #
 # git calls a pre-push hook with each ref being pushed on stdin as four fields:
 #   <local ref> <local sha1> <remote ref> <remote sha1>
@@ -31,6 +33,15 @@ note() { printf '%s\n' "  pre-push: $*"; }
 blocked=()
 block() { blocked+=("$1"); note "BLOCKED by $1 on $2:"; }
 
+# A missing tool blocks the push. Print the tool and its install command, once for each tool.
+missing_seen=" "
+missing() { # <tool> <install command>
+    blocked+=("missing $1")
+    case $missing_seen in *" $1 "*) return ;; esac
+    missing_seen="$missing_seen$1 "
+    note "MISSING TOOL: $1. Install it with: $2"
+}
+
 zero="0000000000000000000000000000000000000000"
 
 while read -r local_ref local_sha _remote_ref remote_sha; do
@@ -43,19 +54,29 @@ while read -r local_ref local_sha _remote_ref remote_sha; do
         base=$(git rev-parse --verify --quiet origin/main 2>/dev/null || printf '%s' "$local_sha")
     fi
 
-    if [ -x "$root/bin/lint-prose-quality.php" ] && command -v php >/dev/null 2>&1; then
-        out=$(php "$root/bin/lint-prose-quality.php" --base "$base" 2>&1)
-        status=$?
-        if [ "$status" -eq 1 ]; then
-            block "the prose quality lint" "$local_ref"
-            printf '%s\n' "$out" | sed 's/^/    /'
+    if [ -x "$root/bin/lint-prose-quality.php" ]; then
+        # The prose lint needs php to run the script, and Vale for the word matching.
+        have_prose=1
+        command -v php >/dev/null 2>&1 || {
+            missing "php" "brew install php (or apt-get install php-cli)"
+            have_prose=0
+        }
+        command -v vale >/dev/null 2>&1 || {
+            missing "vale" "mise install, or brew install vale"
+            have_prose=0
+        }
+        if [ "$have_prose" -eq 1 ]; then
+            out=$(php "$root/bin/lint-prose-quality.php" --base "$base" 2>&1)
+            status=$?
+            if [ "$status" -eq 1 ]; then
+                block "the prose quality lint" "$local_ref"
+                printf '%s\n' "$out" | sed 's/^/    /'
+            fi
         fi
-    elif [ -x "$root/bin/lint-prose-quality.php" ]; then
-        note "UNRUN: the prose quality lint, because php isn't here"
     fi
 
     # The other linters CI runs, scoped to the files this push changes. Each one runs only if
-    # its tool is here. A missing tool prints an UNRUN line and doesn't block.
+    # the push changes a file it checks. A missing tool blocks the push.
     changed=$(git diff --name-only --diff-filter=d "$base" "$local_sha" 2>/dev/null)
 
     md=$(printf '%s\n' "$changed" | grep -E '\.md$' || true)
@@ -76,7 +97,7 @@ while read -r local_ref local_sha _remote_ref remote_sha; do
                 printf '%s\n' "$out" | grep -E 'error' | sed 's/^/    /'
             }
         else
-            note "UNRUN: markdownlint, because markdownlint-cli2 isn't here"
+            missing "markdownlint-cli2" "npm install -g markdownlint-cli2, or install docker (the hook runs it in node:22-alpine)"
         fi
     fi
 
@@ -89,7 +110,7 @@ while read -r local_ref local_sha _remote_ref remote_sha; do
                 printf '%s\n' "$out" | sed 's/^/    /'
             }
         else
-            note "UNRUN: shellcheck, because shellcheck isn't here"
+            missing "shellcheck" "brew install shellcheck (or apt-get install shellcheck)"
         fi
     fi
 
@@ -126,7 +147,7 @@ done
 
 if [ "${#blocked[@]}" -gt 0 ]; then
     list=$(printf '%s, ' "${blocked[@]}")
-    note "push blocked by: ${list%, }. Fix each finding, then push again."
+    note "push blocked by: ${list%, }. Fix each finding and install each missing tool, then push again."
     exit 1
 fi
 
