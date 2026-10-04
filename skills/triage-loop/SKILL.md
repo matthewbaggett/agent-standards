@@ -521,12 +521,21 @@ session start isn't a stop, and this gate is. Observed 2026-10-04: three workers
 for about an hour, with code staged and no commit. See
 [Triage-Loop-Stalls.md](../../docs/Topics/Triage-Loop-Stalls.md).
 
-Run these three checks before the first admission of every round. Skip a check only when the
-project has no `.claude/agent-standards/hooks/check-wiring.sh`, because the guard skips it too.
+Run these three checks before the first admission of every round. Find the script the way
+`wiring_of` in `hooks/vcs-guard.sh` does:
+
+1. Use `.claude/agent-standards/hooks/check-wiring.sh` when it exists. This is the consumer path.
+2. Else, use `hooks/check-wiring.sh` when the checkout has no `.claude/agent-standards` folder
+   and has `bin/install.sh`. This is the `agent-standards` repository itself.
+3. Else, skip the check, because the guard skips it too. Skip a check only when neither script
+   exists.
+
+A script that exists at one of these paths always runs, and its result goes in the report. A
+nurse that skips the gate in `agent-standards` checks less than the guard does.
 
 | Check | Command | A failure means |
 |---|---|---|
-| The nurse's own checkout | `.claude/agent-standards/hooks/check-wiring.sh --ci` | The install here is out of date |
+| The nurse's own checkout | `<script> --ci`, with `<script>` from the three rules | The install here is out of date |
 | The main checkout, the first row of `git worktree list` | `cd <path>`, then the same command | A guard from before the fix reads `CLAUDE_PROJECT_DIR`, and that can name this checkout for a worker |
 | The pin on `origin/main`, and its stamp | `git fetch origin main`, then compare `git ls-tree origin/main .claude/agent-standards` with `git show origin/main:.claude/agent-standards.stamp` | The commit on `main` has a stale stamp. Each new worktree starts stale. An install in a working copy hides the fault, and CI fails the PR on it |
 
@@ -934,11 +943,26 @@ is how the user reads it. Print one line of prose around the table, no more.
 | Column, in order | Holds |
 |---|---|
 | Bed | The bed number |
-| Issue | The primary issue, as a link |
-| PR | The PR, as a link, or `-` before a PR exists |
+| Issue | The primary issue, as a link to `https://git.grey.ooo/<owner>/<repo>/issues/<n>` |
+| PR | The PR, as a link to `https://git.grey.ooo/<owner>/<repo>/pulls/<n>`, or `-` before a PR exists |
 | Description | A short description, or the PR title |
 | Status | The last worker status: its latest heartbeat `summary` |
 | Updated | The age of that bed's last heartbeat or handover, such as `4m` |
+| CI | Added after the six columns, when the nurse knows the PR's CI state. See below |
+
+**The CI column is a segmented bar, in a widget.** Take the data from the commit statuses of the
+PR's head commit, the latest status for each context. Draw one segment for each check in the
+run. Print the counts beside the bar, such as `17 of 19`.
+
+| Segment | Colour | Means |
+|---|---|---|
+| Success | Green | The check passed |
+| Pending or running | Amber | The check hasn't finished |
+| Failure | Red | The check failed |
+| Not started | Grey | The check has no status yet |
+
+Give each segment a `title` attribute with the check name. Use the host CSS variables, so dark
+mode works. With no widget, print only the counts.
 
 - **Keep the heartbeat time per bed.** Store it as `heartbeat_at` in the bed's `metadata`. A
   heartbeat or a handover for a bed resets that bed's time. The other beds keep their times, so
@@ -961,6 +985,10 @@ is how the user reads it. Print one line of prose around the table, no more.
 - **The widget carries the action buttons:** `Merge`, `Admit`, `Reap`, `Resume`, `Ask status`,
   and `Open PR`. Put a button only on a row where the action applies. Put `Merge` only on a
   green, mergeable PR that isn't a draft.
+- **Colour each button by meaning, and show a short legend:** green for merge or go, amber for
+  resume or wait, red for delete, and blue for ask or read. Use the host CSS variables for each
+  colour with its text and border pair (`bg-success`, `bg-warning`, `bg-danger`, `bg-accent`),
+  so dark mode works.
 - **A button calls `sendPrompt` with a plain request**, such as `Merge PR 179`. The text lands in
   the user's input box, and the user sends it. The nurse acts only when that message arrives.
   The nurse never merges, admits, or reaps alone. A merge still follows
@@ -1046,9 +1074,9 @@ a misconfigured loop, not a thorough one.
 
 **A handover is a trigger, not just a For Your Information (FYI) note, and so is the harness's
 own "background task has ended" notification.** Several signals arrive from the beds. The first
-thing to read off any of them is whether a bed just became free. Three kinds don't mean that: a
-heartbeat, a consult's report, and a new-issue message. The last two are still triggers, because
-each one can make a waiting patient fit for admission.
+thing to read off any of them is whether a bed just became free. Four kinds don't mean that: a
+heartbeat, a consult's report, a new-issue message, and a merge. The last three are still
+triggers, because each one can make a waiting patient fit for admission.
 
 | Signal | What it means | What to do |
 |---|---|---|
@@ -1059,6 +1087,7 @@ each one can make a waiting patient fit for admission.
 | A background worker's **final result** | The bed's work has ended: landed, blocked, or handed back | Close its obs row (`completed` only if the PR is open), then run the steps below. If it says it's blocked, or that it waits for a message, it's a **stuck worker**. Do [`ROUND.md`, *A stuck worker*](ROUND.md#a-stuck-worker) first |
 | A **consult's report** (`Consult done. Updated issues: …`) | The user answered questions, and the named issues changed. No bed freed. The answers can make a waiting patient fit for admission. | Re-read each named issue. Re-run Phase 1's grouping for those issues only, and trust every other chart. Then run the steps below. Offer a new consult only for the questions under *Still open*. |
 | A **new-issue message** from `/file-an-issue` | Somebody filed an issue, maybe in this repo | Check the repo first. See *A new-issue message*. Run the steps below only if the repo is this ward's |
+| A **merge to `main`, or a closed PR** | An open PR that blocked a waiting patient no longer exists, so its file overlap ended. No bed freed, but the patient can now pass the cross-contamination test. | Recount **in the same turn**. Read each waiting-room entry, and admit each patient whose blocking PR is the one that just merged or closed, up to the bed count. This holds when the nurse itself merged the PR. See *A merge frees a patient* |
 
 **Don't just acknowledge a finishing signal and stop. Run the steps below before ending your
 turn**, in the same response that received the signal. A one-line "noted, will recount on the
@@ -1084,7 +1113,8 @@ ordering: **the turn a bed frees is the turn the recount happens**, before start
 *any* other task, including the nurse's own. The recount can legitimately conclude "nothing fits
 right now." Say so, and why: name a specific blocker, and don't stay silent. But the nurse has to
 reach and state that conclusion before its attention moves elsewhere. A quiet ward is a fine
-outcome. A ward that went quiet without anyone checking isn't.
+outcome. A ward that went quiet without anyone checking isn't. The same rule covers a patient
+who becomes admissible. See *A merge frees a patient*.
 
 Per round, walk the beads of [`ROUND.md`](ROUND.md) in order. The steps below give the detail for
 its beads 1 to 7. The round ends only when a full walk finds nothing to do:
@@ -1193,6 +1223,28 @@ a `workflow_dispatch` trigger. **Ask the user only when the run could change a l
 credential, or tear something down.** Put the question in the round's report as **Waiting** on the
 user.
 
+### A merge frees a patient: Recount in the same turn
+
+**A patient waits when its files overlap an open PR. That overlap ends when the PR merges.** A
+merge frees no bed, but it can make a waiting patient admissible. Observed 2026-10-04: the
+nurse merged three PRs on the user's word. It then said that the next 30-minute round could
+admit the two patients they had blocked. Beds were free. The nurse admitted nobody. The user had to
+point it out.
+
+When the nurse merges a PR, it does these steps before it ends the turn:
+
+1. **Run the recount.** Read the waiting room. Find each entry whose blocking PR is the one that
+   merged.
+2. **Fetch `origin/main`.** Run the cross-contamination test again for each of those patients,
+   with the new `main` and the PRs that are still open.
+3. **Admit each patient that now passes**, up to the bed count.
+4. **Say the result.** Name each patient admitted. For each one that still waits, name the PR
+   that now blocks it. Never defer the admission to the next round.
+
+A merge by the user, or by a person on another machine, arrives with no signal. The timer
+covers that case, with a delay of up to one interval. Arm a `Monitor` on the blocking PRs only
+when that delay costs more than the `Monitor` does.
+
 ### A new-issue message: Check the repo first
 
 `/file-an-issue` finds this session by its title and by its checkout's `origin`. A sender can
@@ -1296,7 +1348,7 @@ the full list of rules that keep the loop on its plan and running.
 | Unstick a PR a patient's treatment conflicted with | `/resolve-pr-conflicts <index>` |
 | Run the ward round on a timer | `/loop 30m /triage-loop` |
 | Walk one round, bead by bead | [`ROUND.md`](ROUND.md) |
-| Check the install before an admission | `.claude/agent-standards/hooks/check-wiring.sh --ci`, in the nurse's checkout and the main checkout. See *The wiring gate* |
+| Check the install before an admission | `<script> --ci`, in the nurse's checkout and the main checkout. `<script>` is the consumer path, or `hooks/check-wiring.sh` in `agent-standards`. See *The wiring gate* |
 | Read a worker that returned blocked | `ListAgents`, then `git status` and `git log` in its worktree, then its last message. Resume it with `SendMessage`. See [`ROUND.md`](ROUND.md#a-stuck-worker) |
 | Why a round stalled, and what stops it | [Triage-Loop-Stalls.md](../../docs/Topics/Triage-Loop-Stalls.md) |
 | Name the runner that ran a failed job | `tea api "/repos/{owner}/{repo}/actions/jobs/<job-id>/logs" \| head -1`, then match the `uuid` in `tea api /admin/actions/runners` |
@@ -1323,8 +1375,10 @@ arithmetic, not the answer). Then:
    branch name, and the territory the patient owns. Say which mode admitted them, because
    "offered" and "already running unattended" aren't the same news.
 2. **Waiting room.** Patients who lost the cross-contamination test, the territory they collided
-   with, and a note that they're next in line rather than turned away. This section makes a quiet
-   ward legible instead of looking like an omission.
+   with, and a note that they're next in line rather than turned away. Name the open PR that
+   blocks each entry, as `#<idx>`. A recount after a merge reads that name to find the patients
+   the merge freed. An entry with no blocking PR waits for a bed, and says so. This section
+   makes a quiet ward legible instead of looking like an omission.
 3. **Empty beds.** Beds the ward could hold that no isolated patient could fill, or patients the
    ward had no bed for. Say which, and what would change it (reaping bed-blockers, closing
    something, widening a grouping).
