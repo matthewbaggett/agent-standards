@@ -968,8 +968,13 @@ mode works. With no widget, print only the counts.
   heartbeat or a handover for a bed resets that bed's time. The other beds keep their times, so
   the column shows which bed went quiet.
 - **Print every bed, not only the bed that reported.** The reader needs the whole ward.
-- **Render it as a widget where the harness has one.** See *Widgets* below. With no widget, print
-  the plain table.
+- **A quiet heartbeat runs the script.** Keep the beds in a tab-separated file in the scratchpad, one line
+  for each bed: bed, issues, PR index or `-`, last status, and updated. Run
+  `bin/ward-table.sh <scratchpad>/beds.tsv`. It reads each PR title and CI state, and prints the
+  Markdown table with linked numbers and a CI bar. This costs few tokens.
+- **The widget is the richer view.** Render it on a round report, and when something changes: a
+  PR opens, CI turns red or green, or a bed gets stuck. See *Widgets* below. With no widget, the
+  script's Markdown is the table.
 
 #### Widgets: Buttons send requests
 
