@@ -53,7 +53,19 @@ set -uo pipefail
 ci=0
 [ "${1:-}" = "--ci" ] && ci=1
 
-root="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+# In a linked worktree, CLAUDE_PROJECT_DIR names the main checkout. Check the worktree instead.
+# A linked worktree has a git dir that differs from the common git dir. A CLAUDE_PROJECT_DIR
+# that belongs to another repository stays in force.
+gitdir=$(cd "$(git rev-parse --git-dir 2>/dev/null)" 2>/dev/null && pwd -P)
+commondir=$(cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd -P)
+projcommon=""
+[ -n "${CLAUDE_PROJECT_DIR:-}" ] &&
+    projcommon=$(cd "$CLAUDE_PROJECT_DIR" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd -P)
+if [ -n "$gitdir" ] && [ "$gitdir" != "$commondir" ] && { [ -z "${CLAUDE_PROJECT_DIR:-}" ] || [ "$projcommon" = "$commondir" ]; }; then
+    root=$(git rev-parse --show-toplevel 2>/dev/null)
+else
+    root="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+fi
 cd "$root" 2>/dev/null || exit 0
 
 # agent-standards itself has no submodule. Its own root is the source.
