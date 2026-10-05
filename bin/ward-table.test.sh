@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Test for bin/ward-table.sh. Run it from anywhere:  bin/ward-table.test.sh
-# A fake `tea` on PATH answers the three `tea api` calls, so the test needs no tracker.
-# Needs jq.
+# The real Forgejo scripts of tools/forgejo/ run. A fake `tea` on PATH answers their `tea api`
+# calls from fixtures, so the test needs no tracker. The test runs in a temporary git repo whose
+# `origin` names the repo the scripts read. Needs jq.
 set -uo pipefail
 
 command -v jq >/dev/null 2>&1 || { echo "ward-table.test: jq is not installed" >&2; exit 2; }
@@ -10,32 +11,66 @@ REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
-mkdir -p "$TMP/fakebin"
+mkdir -p "$TMP/fakebin" "$TMP/work"
+git init -q "$TMP/work"
+git -C "$TMP/work" remote add origin https://git.example.test/o/r.git
+
 cat >"$TMP/fakebin/tea" <<'EOF'
 #!/usr/bin/env bash
-# Fake tea: only `tea api <path>` is supported. It logs each path in $TEA_LOG.
-echo "$2" >>"$TEA_LOG"
-case "$2" in
-    /repos/\{owner\}/\{repo\}/issues/178) echo '{"title":"Teach the nurse | the pipes"}' ;;
-    /repos/\{owner\}/\{repo\}/issues/180) echo '{"title":"Second bed issue"}' ;;
-    /repos/\{owner\}/\{repo\}/issues/190) echo '{"title":"Cut the branch"}' ;;
-    /repos/\{owner\}/\{repo\}/issues/193) echo '{"title":"Ready issue"}' ;;
-    /repos/\{owner\}/\{repo\}/issues/194) echo '{"title":"Clash issue"}' ;;
-    /repos/\{owner\}/\{repo\}/issues/195) echo '{"title":"Held issue"}' ;;
-    /repos/\{owner\}/\{repo\}) echo '{"html_url":"https://git.example.test/o/r"}' ;;
-    /repos/\{owner\}/\{repo\}/pulls/7) echo '{"title":"Fix the thing","head":{"sha":"abc"}}' ;;
-    /repos/\{owner\}/\{repo\}/commits/abc/statuses)
+# Fake tea. `tea login list` names the host. `tea api [-X GET] <path>` answers from a fixture.
+# It logs each path in $TEA_LOG.
+if [ "$1 $2" = "login list" ]; then
+    echo "test https://git.example.test git.example.test tester true"
+    exit 0
+fi
+[ "$1" = api ] || exit 1
+shift
+path=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -X) shift 2 ;;
+        *) path="$1"; shift ;;
+    esac
+done
+path="${path#/}"
+echo "$path" >>"$TEA_LOG"
+issue() { # number, title, html_url path, body (JSON string)
+    printf '{"number":%s,"id":%s,"title":%s,"state":"open","labels":[],"html_url":"https://git.example.test/o/r/%s","body":%s}\n' "$1" "$1" "$2" "$3" "$4"
+}
+pull() { # number, sha, mergeable
+    printf '{"number":%s,"state":"open","draft":false,"mergeable":%s,"head":{"sha":"%s"},"html_url":"https://git.example.test/o/r/pulls/%s"}\n' "$1" "$3" "$2" "$1"
+}
+case "$path" in
+    repos/o/r/issues/178) issue 178 '"Teach the nurse | the pipes"' issues/178 null ;;
+    repos/o/r/issues/180) issue 180 '"Second bed issue"' issues/180 null ;;
+    repos/o/r/issues/190) issue 190 '"Cut the branch"' issues/190 null ;;
+    repos/o/r/issues/193) issue 193 '"Ready issue"' issues/193 null ;;
+    repos/o/r/issues/194) issue 194 '"Clash issue"' issues/194 null ;;
+    repos/o/r/issues/195) issue 195 '"Held issue"' issues/195 null ;;
+    repos/o/r/issues/7) issue 7 '"Fix the thing"' pulls/7 '"Refs #178"' ;;
+    repos/o/r/issues/9) issue 9 '"Ready one"' pulls/9 '"Refs #193"' ;;
+    repos/o/r/issues/10) issue 10 '"Clashing one"' pulls/10 '"Closes #194"' ;;
+    repos/o/r/issues/11) issue 11 '"WIP: Draft one"' pulls/11 null ;;
+    repos/o/r/issues/12) issue 12 '"Held one"' pulls/12 '"Refs #195"' ;;
+    repos/o/r/pulls/7) pull 7 abc true ;;
+    repos/o/r/pulls/9) pull 9 grn true ;;
+    repos/o/r/pulls/10) pull 10 grn false ;;
+    repos/o/r/pulls/11) pull 11 grn false ;;
+    repos/o/r/pulls/12) pull 12 grn true ;;
+    repos/o/r/commits/abc/statuses\?limit=50\&page=1)
         echo '[{"id":1,"context":"a","status":"pending"},{"id":2,"context":"a","status":"success"},
                {"id":3,"context":"b","status":"success"},{"id":4,"context":"c","status":"failure"},
                {"id":5,"context":"d","status":"pending"}]' ;;
-    /repos/\{owner\}/\{repo\}/commits/grn/statuses) echo '[{"id":1,"context":"a","status":"success"}]' ;;
-    /repos/\{owner\}/\{repo\}/pulls\?state=open*)
-        echo '[{"number":7,"title":"Fix the thing","head":{"sha":"abc"},"mergeable":true,"body":"Refs #178"},
-               {"number":9,"title":"Ready one","head":{"sha":"grn"},"mergeable":true,"body":"Refs #193"},
-               {"number":10,"title":"Clashing one","head":{"sha":"grn"},"mergeable":false,"body":"Closes #194"},
-               {"number":11,"title":"WIP: Draft one","head":{"sha":"grn"},"mergeable":false,"body":null},
-               {"number":12,"title":"Held one","head":{"sha":"grn"},"mergeable":true,"body":"Refs #195"}]' ;;
-    *) echo "fake tea: unexpected path $2" >&2; exit 1 ;;
+    repos/o/r/commits/grn/statuses\?limit=50\&page=1) echo '[{"id":1,"context":"a","status":"success"}]' ;;
+    repos/o/r/commits/*/statuses\?limit=50\&page=*) echo '[]' ;;
+    repos/o/r/pulls\?state=open\&limit=50\&page=1)
+        echo '[{"number":7,"title":"Fix the thing","head":{"sha":"abc","ref":"b7"},"base":{"ref":"main"},"mergeable":true},
+               {"number":9,"title":"Ready one","head":{"sha":"grn","ref":"b9"},"base":{"ref":"main"},"mergeable":true},
+               {"number":10,"title":"Clashing one","head":{"sha":"grn","ref":"b10"},"base":{"ref":"main"},"mergeable":false},
+               {"number":11,"title":"WIP: Draft one","head":{"sha":"grn","ref":"b11"},"base":{"ref":"main"},"mergeable":false},
+               {"number":12,"title":"Held one","head":{"sha":"grn","ref":"b12"},"base":{"ref":"main"},"mergeable":true}]' ;;
+    repos/o/r/pulls\?state=open\&limit=50\&page=*) echo '[]' ;;
+    *) echo "fake tea: unexpected path $path" >&2; exit 1 ;;
 esac
 EOF
 chmod +x "$TMP/fakebin/tea"
@@ -44,7 +79,7 @@ printf '1\t178,180\t7\tWaiting on CI\t4m\n2\t190\t-\tCutting the branch\t1m\n3\t
 export TEA_LOG="$TMP/tea.log"
 : >"$TEA_LOG"
 printf '12\tNeeds a rework\tRework onto the scripts\n' >"$TMP/holds.tsv"
-out=$(PATH="$TMP/fakebin:$PATH" "$REPO/bin/ward-table.sh" "$TMP/beds.tsv" "$TMP/holds.tsv" 2>&1)
+out=$(cd "$TMP/work" && PATH="$TMP/fakebin:$PATH" "$REPO/bin/ward-table.sh" "$TMP/beds.tsv" "$TMP/holds.tsv" 2>&1)
 
 pass=0 fail=0
 check() { # name, fixed string that must appear
@@ -68,11 +103,18 @@ else
     pass=$((pass + 1))
 fi
 
-reads=$(grep -c 'issues/178$' "$TEA_LOG")
+reads=$(grep -c '^repos/o/r/issues/178$' "$TEA_LOG")
 if [ "$reads" -eq 1 ]; then
     pass=$((pass + 1))
 else
     fail=$((fail + 1)); echo "FAIL one read for each issue: issue 178 read $reads times"
+fi
+
+# The table no longer calls the tracker itself: every read goes through a Forgejo script.
+if grep -vE '^\s*#' "$REPO/bin/ward-table.sh" | grep -qE '\b(tea|fj|curl)\b'; then
+    fail=$((fail + 1)); echo "FAIL no direct tool call: bin/ward-table.sh names tea, fj, or curl outside a comment"
+else
+    pass=$((pass + 1))
 fi
 
 echo "ward-table.test: $pass passed, $fail failed"
