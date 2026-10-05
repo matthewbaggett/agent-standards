@@ -46,20 +46,15 @@ you spawned, or a status request you sent, doesn't count twice.
 1b. **New issues.** Triage each issue that arrived from outside the ward, in this turn. The ward
    keeps a high-water mark: the highest issue or PR index it has seen. It lives in
    `<scratchpad>/seen-index`. Issues and PRs share one index space. Read the mark, and list
-   open issues, newest first, one page at a time. Stop at the first index at or below the mark.
-   A fixed `limit` can stop short, so never use one alone. This read costs few tokens (a read,
-   and no script covers it yet):
+   open issues newer than it. `forgejo-issue-new.sh` reads newest first, one page at a time. It
+   stops at the first page that holds an index at or below the mark. So a busy tracker never makes
+   it stop short, as a fixed `limit` would. It prints `index`, `kind`, `author`, and `title`. See
+   [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#forgejo-issue-newsh). This read costs
+   few tokens:
 
    ```bash
-   mark=$(cat "$SCRATCH/seen-index" 2>/dev/null || echo 0); page=1
-   while :; do
-     rows=$(tea api "/repos/{owner}/{repo}/issues?state=open&type=issues&sort=created&direction=desc&limit=50&page=$page" \
-       | jq -r '.[] | "\(.number)\t\(.user.login)\t\(.title)"')
-     [ -z "$rows" ] && break
-     printf '%s\n' "$rows" | awk -F'\t' -v m="$mark" '$1 > m'
-     [ "$(printf '%s\n' "$rows" | tail -1 | cut -f1)" -le "$mark" ] && break
-     page=$((page+1))
-   done
+   mark=$(cat "$SCRATCH/seen-index" 2>/dev/null || echo 0)
+   forgejo-issue-new.sh "$mark"
    ```
 
    Every issue newer than the mark is **externally generated**, unless this ward filed it. An
@@ -79,8 +74,7 @@ you spawned, or a status request you sent, doesn't count twice.
    Raise the mark only after the triage. Write the highest index you saw, issue or PR:
 
    ```bash
-   tea api "/repos/{owner}/{repo}/issues?state=all&sort=created&direction=desc&limit=1" \
-     | jq -r '.[0].number' > "$SCRATCH/seen-index"
+   forgejo-issue-new.sh --top > "$SCRATCH/seen-index"
    ```
 
    The bead reports **Acted** when it triaged one or more issues, and **Nothing** otherwise. If
@@ -327,15 +321,14 @@ the read complete.
 
 So the nurse arms a `Monitor` after each round, with a 30-minute timeout, and arms it again each
 round. It polls every 120 seconds, because the remote API guidance is 30 seconds or more. It
-prints one line for each new issue, and nothing otherwise. A failed `tea` call prints nothing, and
+prints one line for each new issue, and nothing otherwise. A failed read prints nothing, and
 the next poll tries again. A PR moves the index forward without a line:
 
 ```bash
 f="$SCRATCH/seen-index"; last=$(cat "$f" 2>/dev/null || echo 0)
 while true; do
-  rows=$(tea api "/repos/{owner}/{repo}/issues?state=all&sort=created&direction=desc&limit=50" \
-    | jq -r '.[] | "\(.number)\t\(if .pull_request then "pr" else "issue" end)\t\(.title)"') || rows=""
-  while IFS=$'\t' read -r n kind title; do
+  rows=$(forgejo-issue-new.sh "$last" --state all --kind any 2>/dev/null) || rows=""
+  while IFS=$'\t' read -r n kind _ title; do
     [ -n "$n" ] && [ "$n" -gt "$last" ] || continue
     [ "$kind" = issue ] && echo "new issue $n: $title"
   done < <(printf '%s\n' "$rows" | sort -n)
