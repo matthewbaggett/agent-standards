@@ -27,6 +27,7 @@ with `forgejo-`. `{o}/{r}` comes from `git remote get-url origin`, or from `--re
 | `watch-pr.sh` | `<n>`, and the flags it has today | Its change lines and its RESULT line. Exit codes 0 to 4 stay. Moved onto `forgejo-lib.sh` in issue 239 |
 | `forgejo-pr-list.sh` | `--state open\|closed\|all`, `--label`, `--milestone`, `--ci`, `--limit` | `index`, `title`, `head`, `base`, `mergeable`, `ci`, `labels`, `milestone`. `ci` stays empty without `--ci`, because it costs one request for each row. Built 2026-10-04 |
 | `forgejo-issue-list.sh` | `--state`, `--label`, `--milestone`, `--query <text>`, `--limit` | `index`, `title`, `state`, `labels`, `milestone`. Built 2026-10-04 |
+| `forgejo-issue-new.sh` | `<index>`, `--state open\|all`, `--kind issue\|any`, or `--top` | `index`, `kind`, `author`, `title`, for each issue with an index over the given one, newest first. `--top` prints the highest index. Built for the triage loop high-water mark (issue 165) |
 | `forgejo-issue-view.sh` | `<n>` | Header line: `index`, `title`, `state`, `labels`, `milestone`, `id`, `url`. Then a blank line, then the body. Built 2026-10-04 |
 | `forgejo-issue-timeline.sh` | `<n>` | `event-id`, `created`, `type`, `user`, `detail`. Replaces the `forgejo-comment-list.sh --timeline` idea. Built 2026-10-04 |
 | `forgejo-stopwatch.sh` | `--check` | `repo`, `issue`, `seconds`, `created`. `--check` exits 2 when one runs. Built 2026-10-04 |

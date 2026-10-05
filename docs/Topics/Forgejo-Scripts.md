@@ -41,6 +41,7 @@ the work.
 | Wait on one pull request until its checks and its merge state settle | `watch-pr.sh` |
 | List pull requests with head, base, mergeable, labels, and milestone. Filter them | `forgejo-pr-list.sh` |
 | List or search issues by state, label, milestone, or text | `forgejo-issue-list.sh` |
+| List the issues newer than one index. Read the highest issue or pull request index | `forgejo-issue-new.sh` |
 | Read one issue: header row with id and web address, then the body | `forgejo-issue-view.sh` |
 | Read the timeline of an issue or pull request. Check whether a claim is stale | `forgejo-issue-timeline.sh` |
 | List CI runs. Find the runs of a branch, a pull request, or a commit | `forgejo-ci-runs.sh` |
@@ -492,6 +493,35 @@ name gives no rows.
 
 **Use it when:** You search the tracker, list the issues with `⏳in-progress`, or check for a
 duplicate before you file an issue.
+
+### `forgejo-issue-new.sh`
+
+**Answers:** The issues that arrived after index N, and the highest issue or pull request index.
+
+**Call:**
+
+```bash
+forgejo-issue-new.sh <index> [--state open|all] [--kind issue|any] [--repo owner/name]
+forgejo-issue-new.sh --top [--repo owner/name]
+```
+
+**Output:** One row for each issue with an index over `<index>`, newest first. Four columns, tab-separated.
+
+| Column | Value |
+|---|---|
+| 1 `index` | The issue number |
+| 2 `kind` | `issue` or `pr` |
+| 3 `author` | The login that opened it |
+| 4 `title` | The title, on one line |
+
+The default is open issues only. `--kind any` adds pull requests. `--state all` adds closed ones.
+The script reads newest first, one page at a time. It stops at the first page that holds an index
+at or below `<index>`. So a busy tracker never makes it stop short, as a fixed `limit` would.
+`--top` prints one number: the highest index of any issue or pull request, in any state. It prints
+`0` for an empty tracker.
+
+**Use it when:** The triage loop looks for new issues. It also writes the high-water mark, and
+runs the sentinel between rounds. Issues and pull requests share one index space.
 
 ### `forgejo-issue-view.sh`
 
