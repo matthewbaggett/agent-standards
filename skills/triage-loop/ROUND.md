@@ -92,6 +92,9 @@ you spawned, or a status request you sent, doesn't count twice.
    child to its bed by `cwd` or by branch. Its title must read `#<idx> <branch>` before a PR
    exists, and `PR#<idx> <branch>` after. Fix each wrong or stale title with `set_session_title`.
    A child can't title itself, so only this bead does it. A fix reports **Acted**.
+   The ward status ends with a list of every open, mergeable PR in a suggested merge order. It
+   includes a PR from outside the ward. Keep it in the print. See
+   [`/ward-status`](../ward-status/SKILL.md).
    Update the beds file, and run `bin/ward-table.sh` for the quiet heartbeats. Print the [bed
    table](SKILL.md#the-bed-table-printed-on-each-heartbeat) and the waiting room
    as [widgets](SKILL.md#widgets-buttons-send-requests) where the harness has one. Link each

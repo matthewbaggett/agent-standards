@@ -1,5 +1,5 @@
-Print where a `/triage-loop` ward currently stands. Print a table of beds and a table of the
-waiting room. **Read-only, no side effects**: no admission, no claim, no comment, no tracker
+Print where a `/triage-loop` ward currently stands. Print a table of beds, a table of the
+waiting room, and a merge-order list of every open PR. **Read-only, no side effects**: no admission, no claim, no comment, no tracker
 write, no re-verification. This is an internal helper for `/triage-loop`. It also helps a human
 mid-session who wants the picture without paying for a fresh Phase 1 to 5 pass. It's not
 `/issue-triage`'s board (`/issue-triage`, *The board*), which covers build, work, and progress
@@ -17,11 +17,11 @@ whenever a session wants a quick "what's running" without a full ward round.
 | Source | What it gives | Never |
 |---|---|---|
 | `TaskList` (the obs chart) | Every bed's `owner`, `status`, `activeForm` (last heartbeat), `metadata` (pr/closes/branch) | Don't trust a stale `activeForm` as current truth for CI state. Cross-check it. |
-| `forgejo-pr-list.sh --ci --limit 100` | Real-time mergeable/CI/label state per PR a bed owns | Don't re-run `git merge-tree` here. That's a verification step, not a status read. |
+| `forgejo-pr-list.sh --ci --limit 100` | Real-time mergeable/CI/label state per PR, for a bed's PR and for every other open PR | Don't re-run `git merge-tree` here. That's a verification step, not a status read. |
 | `git worktree list` | Which beds are actually checked out on this machine right now | Don't assume a task-list row implies a live worktree. A crashed worker can leave one without the other. |
 | `forgejo-issue-list.sh --state open` | What's rejected (`blocked`, `needs-scoping`) and what's `⏳in-progress` elsewhere | Don't re-verify any issue's premise. That's Phase 2's job, not this skill's. Skip bot-owned tracking issues (`/issue-triage`, *Ignore bot-owned tracking issues*). |
 
-## Output: Two tables, nothing more
+## Output: Three tables, nothing more
 
 **Beds**: one row per bed that's genuinely **Treating** (spending compute, per
 `triage-loop`'s *Bed lifecycle*):
@@ -50,6 +50,29 @@ whenever a session wants a quick "what's running" without a full ward round.
 | #1597, #1445, #1378 | Rejected: needs-scoping, real open design questions |
 | #1315, #1479, … (12) | Rejected: infra/production-credential work, outside an unattended session's reach |
 ```
+
+**Open PRs, in merge order**: one row for each open PR that Forgejo reports as mergeable. Take
+the rows from `forgejo-pr-list.sh --ci --limit 100`. Include a PR that no bed owns, and a PR
+from outside the ward. Leave out a draft, a conflicted PR, and a PR on hold. The waiting room
+already names those. Put the PR first, then its issue. Give each row a rank, a CI bar, and a
+reason in one clause. Order the rows so that each merge leaves the next PR clean:
+
+1. A PR that fixes a red `main` goes first.
+2. A PR with green CI goes before a PR with CI still running. A PR with failing CI goes last.
+3. A PR that another open PR builds on goes before that PR.
+4. Between PRs that touch the same files, merge the smaller diff first. The later PR then
+   rebases on a smaller change.
+5. A tie goes to the older PR.
+
+```markdown
+| # | PR | Issue | CI | Why this place |
+|---|---|---|---|---|
+| 1 | #1617 | #1611 Fix the E2E timeout | 🟩🟩🟩 3/3 | Fixes red main |
+| 2 | #1590 | #1544 Add the slug list | 🟩🟩🟩 3/3 | Green, small, no overlap |
+| 3 | #1601 | #1580 Rework the nav | 🟨🟩🟩 2/3 | CI running. Touches the files of #1590 |
+```
+
+Print this table even when no bed is open. Say "No open PR is mergeable" when it's empty.
 
 Close with one line: how many beds are free out of the measured cap, which is Phase 2's figure.
 Say too whether anything in the waiting room is free of conflict and would fill a bed the
