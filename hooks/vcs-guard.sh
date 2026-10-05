@@ -21,12 +21,34 @@
 #   | ASD-STE100 words, semicolons, dashes   | ASD-STE100.md, via Vale        |
 #   | A `curl` write to git.grey.ooo         | Forgejo-Scripts.md: use a script |
 #   | A forgejo script call that sets PATH   | Forgejo-Scripts.md: lint is forced |
+#   | A direct `tea` or `fj` tracker write   | Forgejo-Scripts.md: use a script |
+#   | A script call whose text fails the lint| Forgejo-Scripts.md: lint is forced |
 #
-# The two Forgejo rows are the second layer behind the write scripts' own forced lint (issue
-# 165). A `curl` write is POST, PUT, PATCH, DELETE, or -d/--data/-F/-T/--json, and -G keeps -d
-# a GET. A plain GET stays allowed. The hook sees only the Bash command text, so the curl a
-# script runs inside its own file never reaches it. A direct `tea` or `fj` write still passes,
-# with its text linted. A later change refuses it, after PRs 183 and 185 merge.
+# The Forgejo rows are the second layer behind the write scripts' own forced lint (issues 165
+# and 240). A `curl` write is POST, PUT, PATCH, DELETE, or -d/--data/-F/-T/--json, and -G keeps
+# -d a GET. A plain GET stays allowed. The hook sees only the Bash command text, so the `curl`,
+# `fj`, and `tea` that a script runs inside its own file never reach it. A script call is a Bash
+# command. Its inner calls are not.
+#
+# A direct `fj` or `tea` write to an issue or a pull request is refused, and the refusal names
+# the script. The write is create, edit, close, comment, label, milestone, `times add`, merge,
+# and a `tea api` write to /issues, /pulls, /comments, /labels, /milestones, or /times. Every
+# read passes. So does each write that no script covers yet: `tea actions` and `fj actions`
+# (a workflow dispatch), an upload to /assets, a reopen, a review (approve, reject, reply), a
+# label or milestone delete or close, `times delete` and `times reset`, and a `tea api` write to
+# anything else. The full list is in docs/Topics/VCS.md § Direct tea and fj writes. The hook
+# finds a command word the way curl_write_to_forgejo does: it splits at each unquoted ; & | ( )
+# and backtick, skips `sudo`, `env`, `time`, `do`, and the like, and looks inside `bash -c`,
+# `eval`, and $(...). Prose that only names `fj pr create`, such as a commit message, an `echo`,
+# or a heredoc body, is not a command word, so it passes.
+#
+# A call to a forgejo-issue.sh, forgejo-pr.sh, forgejo-comment.sh, forgejo-label.sh, or
+# forgejo-milestone.sh script gets the lint that the script runs: tools/vale/lint-prose.sh, one
+# run for each title, description, and --body-file. A finding refuses the call, as the script's
+# exit 65 would. A body file that does not exist yet is the script's to lint. A `--body-file` of
+# a comment verb (`comment`, and `forgejo-comment.sh edit`) that holds one exact claim line skips
+# the lint. The test is `forgejo_is_claim_line` in tools/forgejo/forgejo-lib.sh, called from the
+# hook, so the shape cannot drift. A title and a body never skip.
 #
 # Two checks read files from the consuming project, at $CLAUDE_PROJECT_DIR:
 #
@@ -37,9 +59,9 @@
 #   | .vale.ini                   | Skip the prose check. The attribution     |
 #   |                             | check still runs                          |
 #
-# The prose check reads commit messages (`-m`, `-F`), tea bodies (`--title`,
-# `--description`, and any `$(cat <file>)`), and fj text (every quoted string,
-# `--body-file`, and any `$(cat <file>)`). It runs Vale with the
+# The prose check reads commit messages (`-m`, `-F`) and the text of the one tea command that
+# still carries text and has no script: `tea pulls approve`, `reject`, and `reply` (`--comment`,
+# `--description`, every quoted string, and any `$(cat <file>)`). It runs Vale with the
 # project's .vale.ini, filtered to the ASD-STE100 style plus Microsoft.Dashes.
 # The other Microsoft and Readability rules stay out on purpose: measured
 # against the last 12 commits on Someones.Computer main, they refused 11. A
@@ -92,7 +114,7 @@ has() { printf '%s' "$CMD" | grep -Eq -- "$1"; }
 
 # --- fj (or tea), never gh ---------------------------------------------------------
 if has "${B}(sudo[[:space:]]+)?gh[[:space:]]"; then
-    deny "gh talks to the GitHub mirror. Forgejo (git.grey.ooo) is canonical: use fj (fj pr, fj issue, fj repo labels), or tea where fj has no command (tea api, tea actions runs logs, tea times). VCS.md § Ground rules."
+    deny "gh talks to the GitHub mirror. Forgejo (git.grey.ooo) is canonical: use the tools/forgejo/forgejo-*.sh scripts. They pick fj or tea for you. VCS.md § Ground rules, and docs/Topics/Forgejo-Scripts.md."
 fi
 
 # --- the Forgejo write scripts are the one way to write to the tracker -------
@@ -113,9 +135,9 @@ fi
 # unquoted ; & | ( ) and backtick, then reads the curl words. It looks inside `bash -c`,
 # `eval`, and $(...) too. A command that runs `curl` with -G sends its -d data as a query, so
 # that stays a GET.
-curl_write_to_forgejo() {
-    perl -0777 -ne '
-        our $ALL = $_;
+# Shared by curl_write_to_forgejo and tracker_calls: split a command into simple commands.
+# shellcheck disable=SC2016
+PERL_SPLIT='
         sub segs {
             my ($s) = @_; my (@o, $cur, $q, $esc); $cur = ""; $q = ""; $esc = 0;
             for my $c (split //, $s) {
@@ -133,13 +155,18 @@ curl_write_to_forgejo() {
             return @t;
         }
         sub bare { my $t = shift; $t =~ s/^\\//; $t =~ s/["\x27]//g; return $t }
+'
+
+curl_write_to_forgejo() {
+    perl -0777 -ne "$PERL_SPLIT"'
+        our $ALL = $_;
         sub check {
             my ($s) = @_;
             for my $seg (segs($s)) {
                 for my $in ($seg =~ /\$\(([^()]*)\)/g, $seg =~ /`([^`]*)`/g) { my $r = check($in); return $r if $r }
                 my @raw = toks($seg); my @t = map { bare($_) } @raw;
                 my $i = 0;
-                while ($i < @t && ($t[$i] =~ /^(sudo|env|command|exec|time|nohup|xargs|builtin|nice)$/
+                while ($i < @t && ($t[$i] =~ /^(sudo|env|command|exec|time|nohup|xargs|builtin|nice|do|then|else|elif|if|while|until|!|\{)$/
                         || $t[$i] =~ /^-/ || $t[$i] =~ /=/ || $t[$i] eq "{}")) { $i++ }
                 next if $i >= @t;
                 my $base = $t[$i]; $base =~ s{.*/}{};
@@ -193,6 +220,215 @@ SCRIPT_RE='(tools/forgejo/[A-Za-z0-9_-]+|forgejo-[A-Za-z0-9_-]+)\.sh'
 if has "$SCRIPT_RE" && has "(^|[^A-Za-z0-9_./-])PATH\+?=|(^|[;&|(\`[:space:]])env[[:space:]]+(-[a-zA-Z]*i|--ignore-environment)([[:space:]]|$)"; then
     deny "This command sets PATH in the same line as a Forgejo script. The scripts find the prose linter by a path from their own folder, and a PATH override is the last way to swap in a fake tool. Run the script with no PATH change. If a tool is missing, fix the real PATH in your shell setup. See docs/Topics/Forgejo-Scripts.md."
 fi
+
+# --- a direct tea or fj tracker write, and the text of a script call ---------
+# Issue 240. The scripts of tools/forgejo/ cover every write to an issue or a pull request. So a
+# direct `tea` or `fj` write has no reason left, and it skips the forced lint. This function
+# splits the command as curl_write_to_forgejo does, finds each command word, and prints one
+# record for each thing it found. A record ends with the byte 0x1e. Its fields split at 0x1f:
+#
+#   deny  <what>  <use>         a direct tea or fj write, and the script that replaces it
+#   lint                        a tea command that still carries text (a review comment)
+#   text  <kind>  <value>       the text of a forgejo script call: title, desc, file, or cfile
+#
+# A `cfile` is a --body-file of a comment verb. Only a comment may be one exact claim line.
+# A heredoc body is not a command, so the function drops it first. A command word is the first
+# word after the prefixes `sudo`, `env`, `time`, and the like. The text of a `git commit -m`
+# message or an `echo` argument is never a command word, so naming `fj pr create` in prose is safe.
+# shellcheck disable=SC2016
+tracker_calls() {
+    perl -0777 -ne "$PERL_SPLIT"'
+        our @out;
+        sub rec { push @out, join("\x1f", @_) . "\x1e" }
+        sub deny { rec("deny", @_) }
+
+        # The first non-flag word of a list. A flag in $skip takes the word after it.
+        sub verb_of {
+            my ($skip, @a) = @_;
+            while (@a) {
+                my $x = shift @a;
+                if ($x =~ /^-/) { shift @a if $x !~ /=/ && $x =~ $skip; next }
+                return ($x, @a);
+            }
+            return ();
+        }
+
+        sub tea {
+            my @a = @_;
+            shift @a while @a && $a[0] =~ /^-/;
+            my $ent = shift @a; return unless defined $ent;
+            my $skip = qr/^(?:-r|--repo|-R|--remote|-l|--login|-o|--output)$/;
+            if ($ent eq "api") { return tea_api(@a) }
+            my ($v, @rest) = verb_of($skip, @a);
+            $v = "" unless defined $v;
+            my $w = "tea $ent $v"; $w =~ s/ $//;
+            if ($ent =~ /^(?:issues?|i)$/) {
+                deny($w, "tools/forgejo/forgejo-issue.sh create <title> --body-file <file>") if $v =~ /^(?:create|c)$/;
+                deny($w, "tools/forgejo/forgejo-issue.sh edit <n> [--title <title>] [--milestone <title|none>] [--body-file <file>], or forgejo-issue.sh label <n> --add <label> --rm <label>") if $v =~ /^(?:edit|e)$/;
+                deny($w, "tools/forgejo/forgejo-issue.sh close <n>") if $v eq "close";
+            }
+            elsif ($ent =~ /^(?:pulls?|pr)$/) {
+                deny($w, "tools/forgejo/forgejo-pr.sh create <title> --body-file <file> [--draft]") if $v =~ /^(?:create|c)$/;
+                deny($w, "tools/forgejo/forgejo-pr.sh edit <n> [--title <title>] [--body-file <file>], forgejo-pr.sh ready <n>, or forgejo-pr.sh draft <n>") if $v =~ /^(?:edit|e)$/;
+                deny($w, "tools/forgejo/forgejo-pr.sh close <n>") if $v eq "close";
+                deny($w, "tools/forgejo/forgejo-pr.sh merge <n> [--method <m>] [--delete-branch]") if $v =~ /^(?:merge|m)$/;
+                rec("lint") if $v =~ /^(?:approve|lgtm|a|reject|reply|review)$/;
+            }
+            elsif ($ent =~ /^(?:comments?|c)$/) {
+                return if $v eq "" || $v =~ /^(?:list|ls)$/;
+                deny($w, "tools/forgejo/forgejo-comment.sh edit <comment-id> --body-file <file>") if $v =~ /^(?:edit|e)$/;
+                deny($w, "tools/forgejo/forgejo-comment.sh delete <comment-id>") if $v =~ /^(?:delete|rm)$/;
+                deny($w, "tools/forgejo/forgejo-issue.sh comment <n> --body-file <file>, or forgejo-pr.sh comment <n> --body-file <file> for a pull request");
+            }
+            elsif ($ent =~ /^labels?$/) {
+                deny($w, "tools/forgejo/forgejo-label.sh create <name> <color> [--desc <text>]") if $v =~ /^(?:create|c)$/;
+                deny($w, "tools/forgejo/forgejo-label.sh rename <id> <name>") if $v eq "update";
+            }
+            elsif ($ent =~ /^(?:milestones?|ms)$/) {
+                deny($w, "tools/forgejo/forgejo-milestone.sh create <title> [--due <date>] [--desc <text>]") if $v =~ /^(?:create|c)$/;
+                if ($v =~ /^(?:issues|i)$/) {
+                    my ($v2) = verb_of($skip, @rest);
+                    deny("$w $v2", "tools/forgejo/forgejo-issue.sh edit <n> --milestone <title|none>") if defined $v2 && $v2 =~ /^(?:add|a|remove|r)$/;
+                }
+            }
+            elsif ($ent =~ /^(?:times?|t)$/) {
+                deny($w, "tools/forgejo/forgejo-time.sh add <n> <duration>") if $v =~ /^(?:add|a)$/;
+            }
+        }
+
+        # tea api: a GET passes. A write to an issue, a pull request, a comment, a label, a
+        # milestone, or a time entry is refused. An upload (assets), a workflow dispatch, and a
+        # write to anything else stay allowed.
+        sub tea_api {
+            my @a = @_; my ($method, $body, $ep) = ("", 0, undef);
+            while (@a) {
+                my $x = shift @a;
+                if ($x =~ /^--(?:method)=(.*)$/ || $x =~ /^-X(.+)$/) { $method = $1; next }
+                if ($x =~ /^(?:--method|-X)$/) { $method = shift(@a) // ""; next }
+                if ($x =~ /^--(?:field|Field|data)=/ || $x =~ /^-[fFd]./) { $body = 1; next }
+                if ($x =~ /^(?:--field|--Field|--data|-f|-F|-d)$/) { $body = 1; shift @a; next }
+                if ($x =~ /^(?:--header|-H|--output|-o|--login|-l|--repo|-r|--remote|-R)$/) { shift @a; next }
+                next if $x =~ /^-/;
+                $ep = $x unless defined $ep;
+            }
+            $method = uc($method || ($body ? "POST" : "GET"));
+            return unless $method =~ /^(?:POST|PUT|PATCH|DELETE)$/ && defined $ep;
+            return if $ep =~ m{/(?:assets|attachments)(?:[/?]|$)} || $ep =~ m{/actions/workflows/[^/]+/dispatches};
+            my $u;
+            if    ($ep =~ m{/comments(?:[/?]|$)})   { $u = "tools/forgejo/forgejo-issue.sh comment, forgejo-pr.sh comment, or forgejo-comment.sh edit and delete" }
+            elsif ($ep =~ m{/labels(?:[/?]|$)})     { $u = "tools/forgejo/forgejo-label.sh (a label of the repo) or forgejo-issue.sh label (a label on an issue)" }
+            elsif ($ep =~ m{/milestones(?:[/?]|$)}) { $u = "tools/forgejo/forgejo-milestone.sh create, or forgejo-issue.sh edit --milestone" }
+            elsif ($ep =~ m{/times(?:[/?]|$)})      { $u = "tools/forgejo/forgejo-time.sh add" }
+            elsif ($ep =~ m{/pulls(?:[/?]|$)})      { $u = "tools/forgejo/forgejo-pr.sh" }
+            elsif ($ep =~ m{/issues(?:[/?]|$)})     { $u = "tools/forgejo/forgejo-issue.sh" }
+            deny("tea api -X $method $ep", $u) if defined $u;
+        }
+
+        sub fj {
+            my @a = @_;
+            my $gskip = qr/^(?:-H|--host|-C|--cwd|-R|--remote|--style)$/;
+            my ($grp, @r) = verb_of($gskip, @a);
+            return unless defined $grp;
+            my ($v, @rest) = verb_of($gskip, @r);
+            $v = "" unless defined $v;
+            my $w = "fj $grp $v"; $w =~ s/ $//;
+            my %sub = map { $_ => 1 } grep { !/^-/ } @rest;
+            if ($grp eq "issue") {
+                deny($w, "tools/forgejo/forgejo-issue.sh create <title> --body-file <file>") if $v eq "create";
+                deny($w, "tools/forgejo/forgejo-issue.sh comment <n> --body-file <file>") if $v eq "comment";
+                deny($w, "tools/forgejo/forgejo-issue.sh close <n>") if $v eq "close";
+                if ($v eq "edit") {
+                    deny("$w comment", "tools/forgejo/forgejo-comment.sh edit <comment-id> --body-file <file>") if $sub{comment};
+                    deny("$w labels", "tools/forgejo/forgejo-issue.sh label <n> --add <label> --rm <label>") if $sub{labels};
+                    deny($w, "tools/forgejo/forgejo-issue.sh edit <n> [--title <title>] [--body-file <file>]");
+                }
+            }
+            elsif ($grp eq "pr") {
+                deny($w, "tools/forgejo/forgejo-pr.sh create <title> --body-file <file> [--draft]") if $v eq "create";
+                deny($w, "tools/forgejo/forgejo-pr.sh comment <n> --body-file <file>") if $v eq "comment";
+                deny($w, "tools/forgejo/forgejo-pr.sh close <n>") if $v eq "close";
+                deny($w, "tools/forgejo/forgejo-pr.sh merge <n> [--method <m>] [--delete-branch]") if $v eq "merge";
+                if ($v eq "edit") {
+                    deny("$w comment", "tools/forgejo/forgejo-comment.sh edit <comment-id> --body-file <file>") if $sub{comment};
+                    deny("$w labels", "tools/forgejo/forgejo-issue.sh label <n> --add <label> --rm <label> (a pull request takes labels as an issue does)") if $sub{labels};
+                    deny($w, "tools/forgejo/forgejo-pr.sh edit <n> [--title <title>] [--body-file <file>]");
+                }
+            }
+            elsif ($grp eq "repo" && $v eq "labels") {
+                deny("$w create", "tools/forgejo/forgejo-label.sh create <name> <color> [--desc <text>]") if $sub{create};
+                deny("$w edit", "tools/forgejo/forgejo-label.sh rename <id> <name>") if $sub{edit};
+            }
+        }
+
+        # The text of a forgejo script call. It names the same texts the script lints.
+        sub script {
+            my ($name, @t) = @_;
+            my ($sc) = $name =~ /^forgejo-(\w+)\.sh$/;
+            my ($v, @rest) = verb_of(qr/^$/, @t); return unless defined $v;
+            my $texty = ($sc =~ /^(?:issue|pr)$/ && $v =~ /^(?:create|edit|comment)$/)
+                     || ($sc eq "comment" && $v eq "edit")
+                     || ($sc =~ /^(?:label|milestone)$/ && $v eq "create");
+            return unless $texty;
+            my $comment = ($sc =~ /^(?:issue|pr)$/ && $v eq "comment") || $sc eq "comment";
+            my $valued = qr/^--(?:body-file|title|desc|base|head|repo|milestone|due|method|add|rm|state)$/;
+            my $pos = 0;
+            while (@rest) {
+                my $x = shift @rest; my $val;
+                if ($x =~ /^--(body-file|title|desc)=(.*)$/s) { ($x, $val) = ("--$1", $2) }
+                elsif ($x =~ /^--(?:body-file|title|desc)$/) { $val = shift(@rest) }
+                elsif ($x =~ $valued) { shift @rest; next }
+                elsif ($x =~ /^-/) { next }
+                else {
+                    # The first positional word of a create is the title, except a label name.
+                    rec("text", "title", $x) if $pos++ == 0 && $v eq "create" && $sc =~ /^(?:issue|pr|milestone)$/;
+                    next;
+                }
+                next unless defined $val;
+                rec("text", "title", $val) if $x eq "--title";
+                rec("text", "desc", $val) if $x eq "--desc";
+                rec("text", $comment ? "cfile" : "file", $val) if $x eq "--body-file";
+            }
+        }
+
+        sub check {
+            my ($s) = @_;
+            for my $seg (segs($s)) {
+                for my $in ($seg =~ /\$\(([^()]*)\)/g, $seg =~ /`([^`]*)`/g) { check($in) }
+                my @raw = toks($seg); my @t = map { bare($_) } @raw;
+                my $i = 0;
+                while ($i < @t && ($t[$i] =~ /^(sudo|env|command|exec|time|nohup|xargs|builtin|nice|do|then|else|elif|if|while|until|!|\{)$/
+                        || $t[$i] =~ /^-/ || $t[$i] =~ /=/ || $t[$i] eq "{}")) { $i++ }
+                next if $i >= @t;
+                my $base = $t[$i]; $base =~ s{.*/}{};
+                if ($base =~ /^(sh|bash|zsh|dash|ksh|eval)$/) {
+                    # `bash <script> args` runs a forgejo script. Anything else is `-c <text>`.
+                    my $k = $i + 1; $k++ while $k <= $#t && $t[$k] =~ /^-/;
+                    if ($k <= $#t && $base ne "eval" && $t[$k] =~ m{(?:^|/)(forgejo-\w+\.sh)$}) {
+                        script($1, @t[$k + 1 .. $#t]); next;
+                    }
+                    for my $j ($i + 1 .. $#raw) {
+                        my $r = $raw[$j]; $r =~ s/^(["\x27])(.*)\1$/$2/s;
+                        check($r);
+                    }
+                    next;
+                }
+                if    ($base eq "tea") { tea(@t[$i + 1 .. $#t]) }
+                elsif ($base eq "fj")  { fj(@t[$i + 1 .. $#t]) }
+                elsif ($base =~ /^forgejo-\w+\.sh$/) { script($base, @t[$i + 1 .. $#t]) }
+            }
+        }
+
+        # A heredoc body is text, not commands. Drop it before the split.
+        my (@keep, $tag);
+        for my $line (split /\n/, $_, -1) {
+            if (defined $tag) { undef $tag if $line =~ /^\s*\Q$tag\E\s*$/; next }
+            push @keep, $line;
+            $tag = $2 if $line =~ /(?<!<)<<(?!<)-?\s*(["\x27]?)([A-Za-z_]\w*)\1/;
+        }
+        check(join("\n", @keep));
+        print @out;
+    ' <<<"$CMD"
+}
 
 # --- no force-push, no hook bypass -----------------------------------------
 if has "${GIT}push${REST}[[:space:]](--force|--force-with-lease|--force-if-includes|-[a-zA-Z]*f[a-zA-Z]*)([[:space:]=]|$)" \
@@ -308,25 +544,80 @@ if has "${GIT}commit([[:space:]]|$)"; then
     check_message "commit message"
 fi
 
-# --- tea writes: PRs, issues, comments -------------------------------------
-# LATER, NOT YET (issue 165, plan decision 3): refuse a direct `tea` or `fj` tracker write here and
-# in the fj block below, and name the matching tools/forgejo/forgejo-*.sh script. That refusal
-# waits until PRs 183 and 185 (skills and docs moved onto the scripts) merge. Until then, a
-# direct write passes this guard and gets the text lint below.
-if has "${B}tea([[:space:]]+--?[a-z-]+([[:space:]=][^[:space:]-][^[:space:]]*)?)*[[:space:]]+((pulls?|pr|issues?|i)[[:space:]]+(create|c|edit|e)|comments?[[:space:]]+(add|create|c)|comment)([[:space:]]|$)"; then
-    collect '-t|--title|-d|--description|--body' ''
-    check_message "Forgejo text"
+# --- tea and fj: refuse a tracker write, lint what text is left -------------
+# Issue 240. See tracker_calls above for what it finds. A refusal names the script. Every read
+# passes, and so does each write that no script covers yet: the list is in docs/Topics/VCS.md.
+DENY_WHAT="" DENY_USE="" LINT_TEA=0 TEXTS=()
+while IFS= read -r -d $'\x1e' rec; do
+    kind=${rec%%$'\x1f'*}
+    rest=${rec#*$'\x1f'}
+    case $kind in
+        deny)
+            [ -n "$DENY_WHAT" ] || { DENY_WHAT=${rest%%$'\x1f'*}; DENY_USE=${rest#*$'\x1f'}; } ;;
+        lint) LINT_TEA=1 ;;
+        text) TEXTS+=("$rest") ;;
+    esac
+done < <(tracker_calls)
+
+if [ -n "$DENY_WHAT" ]; then
+    deny "A direct \`$DENY_WHAT\` writes to the tracker without the prose lint that the Forgejo scripts force. Use $DENY_USE instead. It lints the text, then sends it. A read stays allowed. See docs/Topics/Forgejo-Scripts.md and docs/Topics/VCS.md § Direct tea and fj writes."
 fi
 
-# --- fj writes: PRs, issues, comments --------------------------------------
-# fj takes the title and the comment as positional arguments. So this check reads every quoted
-# string in the command, plus --body-file and any $(cat <file>).
-FJ_OPTS='([[:space:]]+(-[HC]|--(host|cwd|style))[[:space:]]+[^[:space:]]+|[[:space:]]+--[a-z-]+)*'
-if has "${B}fj${FJ_OPTS}[[:space:]]+((pr|issue)[[:space:]]+(create|comment|close)|(pr|issue)[[:space:]]+edit[[:space:]]+([^[:space:]]+[[:space:]]+)?(title|body|comment))([[:space:]]|$)"; then
-    collect '--body' '--body-file'
+# A tea command that still carries text and has no script (a review comment): the old text lint.
+if [ "$LINT_TEA" = 1 ]; then
+    collect '-t|--title|-d|--description|--body|--comment' '--body-file'
     perl -0777 -ne '
         while (/"((?:[^"\\]|\\.)*)"|\x27([^\x27]*)\x27/g) { print((defined $1 ? $1 : $2), "\n\n"); }' <<<"$CMD" >>"$MSG"
     check_message "Forgejo text"
+fi
+
+# The text of a forgejo script call gets the lint that the script runs: tools/vale/lint-prose.sh,
+# one run for each text. A file that does not exist yet (the same command writes it) is for the
+# script to lint. The claim line check is the library's own function, so the shape cannot drift.
+if [ "${#TEXTS[@]}" -gt 0 ]; then
+    AS_DIR=""
+    for d in "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "$0")")/.." \
+             "$PROJECT/.claude/agent-standards" "$PROJECT"; do
+        [ -x "$d/tools/vale/lint-prose.sh" ] && { AS_DIR=$d; break; }
+    done
+    is_claim_line() {  # $1 = file
+        [ -n "$AS_DIR" ] && [ -f "$AS_DIR/tools/forgejo/forgejo-lib.sh" ] || return 1
+        bash -c '. "$1" && forgejo_is_claim_line "$2"' _ "$AS_DIR/tools/forgejo/forgejo-lib.sh" "$1" 2>/dev/null
+    }
+    lint_script_text() {  # $1 = file. The attribution check, then the script's own lint.
+        if grep -Eiq -- "$TRAILER_RE" "$1"; then
+            deny "The Forgejo script text carries an AI-attribution line (Co-Authored-By: Claude, Generated with Claude Code, or similar). The user's rules forbid it, and they override the platform default. Remove it."
+        fi
+        [ -n "$AS_DIR" ] && [ -f "$PROJECT/.vale.ini" ] || return 0
+        command -v vale >/dev/null 2>&1 || return 0
+        local rc=0 out
+        out=$(cd "$PROJECT" && "$AS_DIR/tools/vale/lint-prose.sh" "$1" 2>&1) || rc=$?
+        if [ "$rc" = 1 ]; then
+            deny "The text of this Forgejo script call breaks the prose lint. The script would exit 65 and send nothing. Rewrite the text, then run the command again:
+$out"
+        fi
+    }
+    for item in "${TEXTS[@]}"; do
+        tkind=${item%%$'\x1f'*}
+        tval=${item#*$'\x1f'}
+        case $tkind in
+            file | cfile)
+                case $tval in
+                    \$* | '' | -) continue ;;
+                    /*) ;;
+                    *) tval="$CWD/$tval" ;;
+                esac
+                [ -f "$tval" ] || continue
+                if [ "$tkind" = cfile ] && is_claim_line "$tval"; then continue; fi
+                lint_script_text "$tval" ;;
+            *)
+                MSG=$(mktemp "${TMPDIR:-/tmp}/vcs-guard.XXXXXX") || exit 0
+                printf '%s\n' "$tval" >"$MSG"
+                lint_script_text "$MSG"
+                rm -f "$MSG"
+                MSG="" ;;
+        esac
+    done
 fi
 
 exit 0

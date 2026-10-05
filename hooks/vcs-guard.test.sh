@@ -111,8 +111,17 @@ check deny  "$GOOD" "git commit -F $TMP/dash.md"
 check deny  "$GOOD" 'git commit -m "Utilize the new hook"'
 check deny  "$GOOD" "tea pulls create --base main --title 'Add x' --description \"\$(cat $TMP/bad.txt)\""
 check deny  "$GOOD" "tea comments add 12 \"\$(cat $TMP/bad.txt)\""
-check allow "$GOOD" "tea pulls create --base main --title 'Add the guard hook' --description \"\$(cat $TMP/good.md)\""
+check deny  "$GOOD" "tea pulls create --base main --title 'Add the guard hook' --description \"\$(cat $TMP/good.md)\""  # clean text, still a direct write
 check allow "$GOOD" 'tea issues list --state open'
+
+# tea text with no script behind it keeps the text lint: a review comment
+check deny  "$GOOD" 'tea pulls reject 12 "Utilize the new hook"'
+check deny  "$GOOD" "tea pulls approve 12 \"\$(cat $TMP/bad.txt)\""
+check deny  "$GOOD" 'tea pulls approve 12 "Add x
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)"'
+check allow "$GOOD" 'tea pulls approve 12 "Add the guard hook"'
+check allow "$GOOD" 'tea pulls reject 12 "Add the guard hook"'
 
 # fj text gets the same checks as tea text
 check deny  "$GOOD" "fj issue comment 12 \"\$(cat $TMP/bad.txt)\""
@@ -127,9 +136,9 @@ check deny  "$GOOD" 'fj -H git.grey.ooo issue close 12 --with-msg "Utilize the h
 check deny  "$GOOD" 'fj pr create "Add x" --body "Body
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)"'
-check allow "$GOOD" "fj pr create 'Add the guard hook' --base main --body-file $TMP/good.md"
-check allow "$GOOD" 'fj issue comment 12 "Add the guard hook"'
-check allow "$GOOD" 'fj issue edit 12 labels --add "⏳in-progress"'
+check deny  "$GOOD" "fj pr create 'Add the guard hook' --base main --body-file $TMP/good.md"  # clean text, still a direct write
+check deny  "$GOOD" 'fj issue comment 12 "Add the guard hook"'
+check deny  "$GOOD" 'fj issue edit 12 labels --add "⏳in-progress"'
 check allow "$GOOD" 'fj pr status 12 --wait'
 check allow "$GOOD" 'fj issue search --state open'
 check deny  "$GOOD" 'cd app && fj pr view 12 && gh pr view 12'
@@ -190,14 +199,322 @@ check allow "$GOOD" "PATH=/tmp/x make test"
 check allow "$GOOD" "export PATH=/usr/local/bin:\$PATH"
 check allow "$GOOD" "env -i FOO=1 make test"
 
+# A direct tea or fj write to an issue or a pull request is refused, and the refusal names the
+# script. Every read passes. So does each write that no script covers yet (issue 240).
+says() {  # cwd, command, text the refusal must hold
+    local out
+    out=$(jq -cn --arg c "$2" --arg d "$1" '{tool_name:"Bash",tool_input:{command:$c},cwd:$d}' \
+        | CLAUDE_PROJECT_DIR=$PROJECT "$HOOK")
+    if printf '%s' "$out" | grep -q '"permissionDecision":"deny"' && printf '%s' "$out" | grep -qF -- "$3"; then
+        pass=$((pass + 1))
+    else
+        fail=$((fail + 1)); printf 'FAIL the refusal of %s lacks: %s\n     %s\n' "$2" "$3" "$out"
+    fi
+}
+
+# tea: issues
+check deny  "$GOOD" 'tea issues create --title "Add x" --description "Body"'
+check deny  "$GOOD" 'tea issue c --title "Add x"'
+check deny  "$GOOD" 'tea i create -t "Add x"'
+check deny  "$GOOD" 'tea issues edit 12 --add-labels bug'
+check deny  "$GOOD" 'tea issues e 12 -t "Add x"'
+check deny  "$GOOD" 'tea issues close 12'
+check deny  "$GOOD" 'tea issues -r Grey.ooo/agent-standards create --title "Add x"'
+check deny  "$GOOD" 'tea --debug issues create --title "Add x"'
+# tea: pull requests
+check deny  "$GOOD" 'tea pulls create --title "Add x" --base main'
+check deny  "$GOOD" 'tea pr c --title "Add x"'
+check deny  "$GOOD" 'tea pull create --title "Add x"'
+check deny  "$GOOD" 'tea pulls edit 12 --title "Add x"'
+check deny  "$GOOD" 'tea pulls close 12'
+check deny  "$GOOD" 'tea pulls merge 12 --style merge'
+check deny  "$GOOD" 'tea pr m 12'
+# tea: comments, labels, milestones, time
+check deny  "$GOOD" 'tea comment 12 "Add x"'
+check deny  "$GOOD" 'tea comments add 12 "Add x"'
+check deny  "$GOOD" 'tea comments 12 "Add x"'
+check deny  "$GOOD" 'tea c a 12 "Add x"'
+check deny  "$GOOD" 'tea comments edit 9 "Add x"'
+check deny  "$GOOD" 'tea comments delete 9'
+check deny  "$GOOD" 'tea comments rm 9'
+check deny  "$GOOD" 'tea labels create "⏳in-progress" --color FBCA04'
+check deny  "$GOOD" 'tea label update 3 --name x'
+check deny  "$GOOD" 'tea milestones create --title v1'
+check deny  "$GOOD" 'tea ms c --title v1'
+check deny  "$GOOD" 'tea milestones issues add v1 12'
+check deny  "$GOOD" 'tea ms i remove v1 12'
+check deny  "$GOOD" 'tea times add 12 1h'
+check deny  "$GOOD" "tea t a '#12' 30m"
+# tea api: a write to the tracker
+check deny  "$GOOD" 'tea api -X POST repos/{owner}/{repo}/issues -f title=x'
+check deny  "$GOOD" 'tea api repos/{owner}/{repo}/issues -f title=x'
+check deny  "$GOOD" 'tea api -d @body.json repos/{owner}/{repo}/issues/12/comments'
+check deny  "$GOOD" 'tea api --method PATCH repos/{owner}/{repo}/issues/12 -F state=closed'
+check deny  "$GOOD" 'tea api -XDELETE repos/{owner}/{repo}/issues/comments/9'
+check deny  "$GOOD" 'tea api -X PUT repos/{owner}/{repo}/issues/12/labels -d "{}"'
+check deny  "$GOOD" 'tea api -X POST /repos/{owner}/{repo}/pulls -d @b.json'
+check deny  "$GOOD" 'tea api -X POST repos/{owner}/{repo}/milestones -f title=v1'
+check deny  "$GOOD" 'tea api -X POST repos/{owner}/{repo}/issues/12/times -f time=60'
+# fj
+check deny  "$GOOD" 'fj issue create "Add x" --body "Body"'
+check deny  "$GOOD" 'fj issue comment 12 "Add x"'
+check deny  "$GOOD" 'fj issue close 12'
+check deny  "$GOOD" 'fj issue edit 12 title "Add x"'
+check deny  "$GOOD" 'fj issue edit 12 body "Add x"'
+check deny  "$GOOD" 'fj issue edit 12 labels --add bug'
+check deny  "$GOOD" 'fj issue edit 12 comment 1 "Add x"'
+check deny  "$GOOD" 'fj pr create "Add x" --base main --body "Body"'
+check deny  "$GOOD" 'fj pr comment 12 "Add x"'
+check deny  "$GOOD" 'fj pr close 12'
+check deny  "$GOOD" 'fj pr merge 12 --method squash'
+check deny  "$GOOD" 'fj pr edit 12 title "Add x"'
+check deny  "$GOOD" 'fj pr edit title "Add x"'
+check deny  "$GOOD" 'fj pr edit 12 body "Add x"'
+check deny  "$GOOD" 'fj pr edit 12 labels --add bug'
+check deny  "$GOOD" 'fj repo labels create "x" --color FBCA04'
+check deny  "$GOOD" 'fj repo labels Grey.ooo/agent-standards edit x --color FBCA04'
+check deny  "$GOOD" 'fj -H git.grey.ooo issue close 12'
+check deny  "$GOOD" 'fj -C /tmp/x pr merge 12'
+check deny  "$GOOD" 'fj --style minimal pr close 12'
+# where the command sits
+check deny  "$GOOD" 'cd app && tea issues create --title "Add x"'
+check deny  "$GOOD" 'echo hi | fj pr comment 12 "Add x"'
+check deny  "$GOOD" 'sudo tea issues close 12'
+check deny  "$GOOD" 'FOO=1 fj issue close 12'
+check deny  "$GOOD" '/opt/homebrew/bin/tea issues close 12'
+check deny  "$GOOD" 'bash -c "tea issues close 12"'
+check deny  "$GOOD" 'x=$(fj pr merge 12)'
+check deny  "$GOOD" 'git status; fj issue close 12'
+check deny  "$GOOD" 'for n in 1 2; do fj issue close $n; done'
+check deny  "$GOOD" 'if fj pr merge 12; then echo ok; fi'
+check deny  "$GOOD" 'while true; do tea issues close 12; done'
+check deny  "$GOOD" "for n in 1 2; do curl -X POST $F/issues; done"
+# the refusal names the script
+says "$GOOD" 'tea issues create --title "Add x"' 'forgejo-issue.sh create'
+says "$GOOD" 'tea issues edit 12 --add-labels bug' 'forgejo-issue.sh label'
+says "$GOOD" 'tea issues close 12' 'forgejo-issue.sh close'
+says "$GOOD" 'tea pulls create --title "Add x"' 'forgejo-pr.sh create'
+says "$GOOD" 'tea pulls merge 12' 'forgejo-pr.sh merge'
+says "$GOOD" 'tea pulls edit 12 --title x' 'forgejo-pr.sh ready'
+says "$GOOD" 'tea comment 12 "Add x"' 'forgejo-issue.sh comment'
+says "$GOOD" 'tea comments delete 9' 'forgejo-comment.sh delete'
+says "$GOOD" 'tea labels create x' 'forgejo-label.sh create'
+says "$GOOD" 'tea milestones create --title v1' 'forgejo-milestone.sh create'
+says "$GOOD" 'tea milestones issues add v1 12' 'forgejo-issue.sh edit'
+says "$GOOD" 'tea times add 12 1h' 'forgejo-time.sh add'
+says "$GOOD" 'tea api -X POST repos/{owner}/{repo}/issues/12/comments -f body=x' 'forgejo-comment.sh'
+says "$GOOD" 'tea api -X PUT repos/{owner}/{repo}/issues/12/labels -d {}' 'forgejo-label.sh'
+says "$GOOD" 'fj issue comment 12 "Add x"' 'forgejo-issue.sh comment'
+says "$GOOD" 'fj pr create "Add x"' 'forgejo-pr.sh create'
+says "$GOOD" 'fj pr merge 12' 'forgejo-pr.sh merge'
+says "$GOOD" 'fj issue edit 12 labels --add bug' 'forgejo-issue.sh label'
+says "$GOOD" 'fj pr edit 12 comment 1 "x"' 'forgejo-comment.sh edit'
+says "$GOOD" 'fj repo labels create x' 'forgejo-label.sh create'
+says "$GOOD" 'fj pr close 12' 'A read stays allowed'
+
+# Reads pass
+check allow "$GOOD" 'tea issues list --state open'
+check allow "$GOOD" 'tea issues ls -L bug'
+check allow "$GOOD" 'tea issues 240 --comments'
+check allow "$GOOD" 'tea issues --fields index,title'
+check allow "$GOOD" 'tea pulls list --fields index,state'
+check allow "$GOOD" 'tea pulls 12 --fields state,ci'
+check allow "$GOOD" 'tea pulls checkout 12'
+check allow "$GOOD" 'tea comments list 12'
+check allow "$GOOD" 'tea comments ls 12 -o json'
+check allow "$GOOD" 'tea labels list'
+check allow "$GOOD" 'tea milestones list --state all'
+check allow "$GOOD" 'tea milestones issues v1'
+check allow "$GOOD" 'tea times list "#12"'
+check allow "$GOOD" "tea times '#12' --total"
+check allow "$GOOD" 'tea times --mine --total'
+check allow "$GOOD" 'tea api repos/{owner}/{repo}/issues/12'
+check allow "$GOOD" 'tea api -X GET repos/{owner}/{repo}/pulls/12'
+check allow "$GOOD" 'tea api -i repos/{owner}/{repo}/branch_protections'
+check allow "$GOOD" "tea api 'repos/{owner}/{repo}/issues?state=open' | jq length"
+check allow "$GOOD" 'tea api --method GET repos/{owner}/{repo}/actions/runs'
+check allow "$GOOD" 'tea whoami'
+check allow "$GOOD" 'tea login list'
+check allow "$GOOD" 'fj pr status 12'
+check allow "$GOOD" 'fj pr status 12 --wait'
+check allow "$GOOD" 'fj pr view 12 body'
+check allow "$GOOD" 'fj pr search --state open'
+check allow "$GOOD" 'fj issue view 12 comments'
+check allow "$GOOD" 'fj issue search "guard"'
+check allow "$GOOD" 'fj pr review list 12'
+check allow "$GOOD" 'fj repo labels view'
+check allow "$GOOD" 'fj repo view'
+check allow "$GOOD" 'fj -H git.grey.ooo pr status 12'
+check allow "$GOOD" 'fj auth list'
+check allow "$GOOD" 'fj actions tasks'
+
+# Writes that no script covers yet pass. The list is in VCS.md § Direct tea and fj writes.
+check allow "$GOOD" 'tea actions workflows dispatch ci.yml --ref main'
+check allow "$GOOD" 'tea actions runs logs 5'
+check allow "$GOOD" 'fj actions dispatch ci.yml'
+check allow "$GOOD" 'tea api -X POST repos/{owner}/{repo}/issues/12/assets -F attachment=@shot.png'
+check allow "$GOOD" 'tea api -X POST repos/{owner}/{repo}/actions/workflows/ci.yml/dispatches -f ref=main'
+check allow "$GOOD" 'tea api -X POST repos/{owner}/{repo}/releases -f tag_name=v1'
+check allow "$GOOD" 'tea api -X POST repos/{owner}/{repo}/statuses/abc123 -f state=success'
+check allow "$GOOD" 'tea releases create --tag v1'
+check allow "$GOOD" 'tea issues reopen 12'
+check allow "$GOOD" 'tea pulls reopen 12'
+check allow "$GOOD" 'tea pulls clean 12'
+check allow "$GOOD" 'tea labels delete 3'
+check allow "$GOOD" 'tea milestones close v1'
+check allow "$GOOD" 'tea times delete 7'
+check allow "$GOOD" 'tea times reset 12'
+check allow "$GOOD" 'fj issue assign 12 someone'
+check allow "$GOOD" 'fj pr checkout 12'
+check allow "$GOOD" 'fj repo labels delete x'
+check allow "$GOOD" 'fj repo create x'
+
+# Prose, a search, or a heredoc that only names a refused command is not that command
+check allow "$GOOD" "echo 'tea issues create --title x'"
+check allow "$GOOD" "printf '%s\n' 'fj pr create x'"
+check allow "$GOOD" "git log --grep 'fj pr create'"
+check allow "$GOOD" 'grep -rn "tea issues create" docs'
+check allow "$GOOD" 'git commit -m "Refuse a direct fj pr create and tea issues close"'
+check allow "$GOOD" 'cat <<EOF
+tea issues create --title x
+fj pr merge 12
+EOF'
+check allow "$GOOD" "cat <<'EOF' > note.md
+fj issue close 12
+EOF"
+check allow "$GOOD" 'echo tea; echo fj'
+check allow "$GOOD" 'ls teapot fjord'
+
+# The scripts run `fj` and `tea` inside their own files. That never reaches the hook, which
+# reads only the text of the Bash call. Each call of a script below passes.
+check allow "$GOOD" "$S/forgejo-issue.sh label 12 --add '⏳in-progress'"
+check allow "$GOOD" "$S/forgejo-issue.sh close 12"
+check allow "$GOOD" "$S/forgejo-pr.sh ready 12"
+check allow "$GOOD" "$S/forgejo-pr.sh draft 12"
+check allow "$GOOD" "$S/forgejo-pr.sh merge 12 --method squash --delete-branch"
+check allow "$GOOD" "$S/forgejo-comment.sh delete 9"
+check allow "$GOOD" "$S/forgejo-comment.sh list 12"
+check allow "$GOOD" "$S/forgejo-time.sh add 12 5m"
+check allow "$GOOD" "$S/forgejo-label.sh list"
+check allow "$GOOD" "$S/forgejo-pr-status.sh 12"
+check allow "$GOOD" "$S/forgejo-issue-view.sh 240"
+check allow "$GOOD" "bin/watch-pr.sh 12"
+check allow "$GOOD" "FORGEJO_TOOL=fj $S/forgejo-issue.sh close 12"
+
+# The text of a script call gets the lint that the script runs. A forgejo-* script is the call.
+# Each file holds the host `Utilize`, a word the lint refuses. A real claim line is valid with it
+# (a host value is any token). So a file the hook lets through was skipped by the claim rule, not
+# passed by the lint. A file that misses the shape goes to the lint and is refused.
+printf '⏳ claim host=Utilize session=c1953e1f-84db-48cc-85c2-997b43e05f7d pid=75701 since=2026-10-04T15:00:00Z\n' >"$TMP/claim.txt"
+printf '⏳ claim host=Utilize session=c1953e1f pid=75701 since=2026-10-04T15:00:00Z' >"$TMP/claim-nonl.txt"
+printf '⏳ claim host=Utilize session=s pid=?\n' >"$TMP/claim-short.txt"
+printf '⏳ claim host=Utilize session=s pid=1 since=t\nUtilize it.\n' >"$TMP/claim-two.txt"
+printf '⏳ claim host=Utilize session=s pid=1 since=t extra=1\n' >"$TMP/claim-five.txt"
+printf ' ⏳ claim host=Utilize session=s pid=1 since=t\n' >"$TMP/claim-lead.txt"
+printf '⏳ claim host=Utilize session=s pid=1 since=t Utilize\n' >"$TMP/claim-tail.txt"
+printf 'claim host=Utilize session=s pid=1 since=t\n' >"$TMP/claim-noglyph.txt"
+printf '\n⏳ claim host=Utilize session=s pid=1 since=t\n' >"$TMP/claim-blank.txt"
+printf '⏳ claim host=Utilize session=s pid=1 since=t\r\n' >"$TMP/claim-cr.txt"
+cp "$TMP/bad.txt" "$TMP/rel-bad.txt"
+cp "$TMP/good.md" "$TMP/rel-good.md"
+
+for sc in forgejo-issue forgejo-pr; do
+    check deny  "$GOOD" "$S/$sc.sh create 'Utilize the hook' --body-file $TMP/good.md"
+    check deny  "$GOOD" "$S/$sc.sh create 'Add the guard hook' --body-file $TMP/bad.txt"
+    check deny  "$GOOD" "$S/$sc.sh create \"Utilize the hook\" --body-file $TMP/good.md"
+    check deny  "$GOOD" "$S/$sc.sh create 'Add x' --body-file=$TMP/bad.txt"
+    check deny  "$GOOD" "$S/$sc.sh create 'Add the guard hook' --body-file $TMP/trailer.md"
+    check allow "$GOOD" "$S/$sc.sh create 'Add the guard hook' --body-file $TMP/good.md"
+    check deny  "$GOOD" "$S/$sc.sh edit 12 --title 'Utilize the hook'"
+    check deny  "$GOOD" "$S/$sc.sh edit 12 --title='Utilize the hook'"
+    check deny  "$GOOD" "$S/$sc.sh edit 12 --body-file $TMP/bad.txt"
+    check allow "$GOOD" "$S/$sc.sh edit 12 --title 'Add the guard hook' --body-file $TMP/good.md"
+    check deny  "$GOOD" "$S/$sc.sh comment 12 --body-file $TMP/bad.txt"
+    check deny  "$GOOD" "$S/$sc.sh comment 12 --body-file $TMP/dash.md"
+    check deny  "$GOOD" "$S/$sc.sh comment 12 --body-file $TMP/trailer.md"
+    check allow "$GOOD" "$S/$sc.sh comment 12 --body-file $TMP/good.md"
+    check allow "$GOOD" "$S/$sc.sh comment 12 --repo Grey.ooo/agent-standards --body-file $TMP/good.md"
+    check deny  "$TMP"  "$S/$sc.sh comment 12 --body-file rel-bad.txt"
+    check allow "$TMP"  "$S/$sc.sh comment 12 --body-file rel-good.md"
+done
+check deny  "$GOOD" "$S/forgejo-pr.sh create 'Utilize the hook' --draft --base main --body-file $TMP/good.md"
+check allow "$GOOD" "$S/forgejo-pr.sh create 'Add the guard hook' --draft --base main --head feature/x --body-file $TMP/good.md"
+check deny  "$GOOD" "cd app && $S/forgejo-issue.sh comment 12 --body-file $TMP/bad.txt"
+check deny  "$GOOD" "bash $S/forgejo-issue.sh comment 12 --body-file $TMP/bad.txt"
+check deny  "$GOOD" ".claude/agent-standards/$S/forgejo-pr.sh comment 12 --body-file $TMP/bad.txt"
+check deny  "$GOOD" "FORGEJO_TOOL=tea $S/forgejo-pr.sh comment 12 --body-file $TMP/bad.txt"
+check deny  "$GOOD" "forgejo-issue.sh comment 12 --body-file $TMP/bad.txt"
+check deny  "$GOOD" "$S/forgejo-comment.sh edit 9 --body-file $TMP/bad.txt"
+check allow "$GOOD" "$S/forgejo-comment.sh edit 9 --body-file $TMP/good.md"
+check deny  "$GOOD" "$S/forgejo-label.sh create x FBCA04 --desc 'Utilize the label'"
+check deny  "$GOOD" "$S/forgejo-label.sh create x FBCA04 --desc='Utilize the label'"
+check allow "$GOOD" "$S/forgejo-label.sh create x FBCA04 --desc 'Mark the issue that someone works.'"
+check allow "$GOOD" "$S/forgejo-label.sh create '⏳in-progress' FBCA04 --desc 'Someone works on it.'"  # a name is a tag, not prose
+check allow "$GOOD" "$S/forgejo-label.sh create 'Utilize' FBCA04"
+check allow "$GOOD" "$S/forgejo-label.sh rename 3 '⏳in-progress'"
+check deny  "$GOOD" "$S/forgejo-milestone.sh create 'Utilize the hook'"
+check deny  "$GOOD" "$S/forgejo-milestone.sh create 'Wave one' --desc 'Utilize the hook'"
+check allow "$GOOD" "$S/forgejo-milestone.sh create 'Wave one' --due 2026-12-01 --desc 'The first wave of work.'"
+# a file the same command writes does not exist yet. The script lints it.
+check allow "$GOOD" "printf 'Utilize it' > $TMP/not-yet.md && $S/forgejo-issue.sh comment 12 --body-file $TMP/not-yet.md"
+check allow "$GOOD" "$S/forgejo-issue.sh comment 12 --body-file \"\$F\""
+check allow "$GOOD" "$S/forgejo-issue.sh comment 12 --body-file -"
+
+# A claim line is the one comment that skips the lint. The shape is forgejo_is_claim_line's, which
+# the hook calls. Only a comment verb skips. A body and a title get the full lint.
+for sc in forgejo-issue forgejo-pr; do
+    check allow "$GOOD" "$S/$sc.sh comment 12 --body-file $TMP/claim.txt"
+    check allow "$GOOD" "$S/$sc.sh comment 12 --body-file $TMP/claim-nonl.txt"
+    check deny  "$GOOD" "$S/$sc.sh comment 12 --body-file $TMP/claim-two.txt"
+    check deny  "$GOOD" "$S/$sc.sh comment 12 --body-file $TMP/claim-tail.txt"
+    check deny  "$GOOD" "$S/$sc.sh comment 12 --body-file $TMP/claim-lead.txt"
+    check deny  "$GOOD" "$S/$sc.sh comment 12 --body-file $TMP/claim-cr.txt"
+    check deny  "$GOOD" "$S/$sc.sh comment 12 --body-file $TMP/claim-blank.txt"
+    check deny  "$GOOD" "$S/$sc.sh comment 12 --body-file $TMP/claim-five.txt"
+    check deny  "$GOOD" "$S/$sc.sh create 'Utilize the hook' --body-file $TMP/claim.txt"
+    check deny  "$GOOD" "$S/$sc.sh create 'Add the guard hook' --body-file $TMP/claim-tail.txt"
+    check deny  "$GOOD" "$S/$sc.sh edit 12 --body-file $TMP/claim-tail.txt"
+done
+check allow "$GOOD" "$S/forgejo-comment.sh edit 9 --body-file $TMP/claim.txt"
+check deny  "$GOOD" "$S/forgejo-comment.sh edit 9 --body-file $TMP/claim-two.txt"
+check deny  "$GOOD" "$S/forgejo-comment.sh edit 9 --body-file $TMP/claim-tail.txt"
+check deny  "$GOOD" "$S/forgejo-issue.sh comment 12 --body-file $TMP/claim.txt --body-file $TMP/bad.txt"
+# the same shape as the library, row for row: the hook skips what the library calls a claim line
+for f in claim claim-nonl claim-short claim-two claim-five claim-lead claim-tail claim-noglyph claim-blank claim-cr; do
+    if bash -c '. "$1" && forgejo_is_claim_line "$2"' _ "$REPO/tools/forgejo/forgejo-lib.sh" "$TMP/$f.txt"; then lib=allow; else lib=none; fi
+    out=$(jq -cn --arg c "$S/forgejo-issue.sh comment 12 --body-file $TMP/$f.txt" --arg d "$GOOD" '{tool_name:"Bash",tool_input:{command:$c},cwd:$d}' \
+        | CLAUDE_PROJECT_DIR=$PROJECT "$HOOK")
+    if [ "$lib" = allow ] && [ -n "$out" ]; then
+        fail=$((fail + 1)); echo "FAIL the library calls $f a claim line, the hook refuses it"
+    else
+        pass=$((pass + 1))
+    fi
+done
+
+# The guard fails open where it did before: no Vale on PATH. A refusal needs no Vale.
+NOVALE="$TMP/novale"
+mkdir -p "$NOVALE"
+for t in jq perl git bash; do ln -s "$(command -v $t)" "$NOVALE/$t"; done
+if ! PATH="$NOVALE:/usr/bin:/bin" command -v vale >/dev/null 2>&1; then
+    NV_OUT=$(jq -cn --arg c "$S/forgejo-issue.sh comment 12 --body-file $TMP/bad.txt" --arg d "$GOOD" '{tool_name:"Bash",tool_input:{command:$c},cwd:$d}' \
+        | PATH="$NOVALE:/usr/bin:/bin" CLAUDE_PROJECT_DIR=$PROJECT "$HOOK")
+    if [ -z "$NV_OUT" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL no Vale: a script call is refused"; fi
+    NV_OUT=$(jq -cn --arg c 'fj pr create "Add x"' --arg d "$GOOD" '{tool_name:"Bash",tool_input:{command:$c},cwd:$d}' \
+        | PATH="$NOVALE:/usr/bin:/bin" CLAUDE_PROJECT_DIR=$PROJECT "$HOOK")
+    if printf '%s' "$NV_OUT" | grep -q '"permissionDecision":"deny"'; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL no Vale: a direct fj write passes"; fi
+fi
+
 # A project with no branch lint and no .vale.ini: skip those two checks, keep the rest
 PROJECT=$BARE
 check deny  "$GOOD" "curl -X POST $F/issues -d '{}'"
 check deny  "$GOOD" "PATH=/tmp/fake $S/forgejo-issue.sh list"
 check allow "$BAD"  'git commit -m "Add the hook"'
 check allow "$GOOD" "git commit -F $TMP/bad.txt"
-check allow "$GOOD" "tea comments add 12 \"\$(cat $TMP/bad.txt)\""
-check allow "$GOOD" "fj issue comment 12 \"\$(cat $TMP/bad.txt)\""
+check deny  "$GOOD" "tea comments add 12 \"\$(cat $TMP/bad.txt)\""             # a refusal needs no .vale.ini
+check deny  "$GOOD" "fj issue comment 12 \"\$(cat $TMP/bad.txt)\""
+check allow "$GOOD" "tea pulls reject 12 \"\$(cat $TMP/bad.txt)\""             # no .vale.ini: no prose check
+check allow "$GOOD" "$S/forgejo-issue.sh create 'Utilize the hook' --body-file $TMP/bad.txt"
+check deny  "$GOOD" "$S/forgejo-issue.sh comment 12 --body-file $TMP/trailer.md"  # attribution still refuses
 check deny  "$MAIN" 'git commit -m "Add the hook"'
 check deny  "$GOOD" "git commit -F $TMP/trailer.md"
 check deny  "$GOOD" 'gh pr view 12'

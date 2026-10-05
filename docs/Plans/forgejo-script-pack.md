@@ -165,11 +165,11 @@ Every skill links to this one page. Its shape:
 
 | Item | Design |
 |---|---|
-| Lint the text | `hooks/vcs-guard.sh` already lints `fj` and `tea` text. Add one match for `forgejo-pr.sh` and `forgejo-issue.sh` with the verbs `create`, `edit`, `comment`, and `close`, and for `forgejo-comment.sh edit`. It lints every quoted string and every `--body-file` file, as it does for `fj`. `forgejo-time.sh` and the label scripts carry no prose |
+| Lint the text | Issue 240 built this. `hooks/vcs-guard.sh` lints the title, `--desc`, and `--body-file` of a call to `forgejo-issue.sh`, `forgejo-pr.sh`, `forgejo-comment.sh`, `forgejo-label.sh`, or `forgejo-milestone.sh`. It runs the same linter as the scripts, `tools/vale/lint-prose.sh`. A `--body-file` of a comment verb that holds one exact claim line skips the lint, through `forgejo_is_claim_line` of the library. `forgejo-time.sh` carries no prose. See [the version control page](../Topics/VCS.md#direct-tea-and-fj-writes-the-guard-refuses-them) |
 | The script lints too | Decided 2026-10-04 by the user. Every write script lints every title, body, and comment before it calls any tool, through `forgejo_lint_file` in the library. A finding exits 65. A missing, not executable, or broken linter exits 69. Both send nothing. No flag or variable turns the lint off. One exception, decided 2026-10-04 by the user (issue 217): a comment of one exact claim line (`⏳ claim host=.. session=.. pid=.. since=..`) skips the lint, through `forgejo_lint_comment`. A claim line plus any other text gets the lint as a whole |
 | How the lint resists a swap | The script reads the body once into a temp copy, lints the copy, and sends the copy. The linter path comes from the folder of the library, `../vale/lint-prose.sh`, never from `PATH`. The test harness runs the scripts from a copy of the folder that holds a stub linter at that path, so the scripts need no test entry |
 | Why the guard stays | The script can't stop a direct `curl`. The guard is the second layer, and the one place that every tracker text must pass |
-| Inline calls | While the scripts are new, a direct `fj` or `tea` write still passes the guard. After PRs 183 and 185 merge, the guard refuses a direct `fj` or `tea` tracker write and names the script. See decision 3 |
+| Inline calls | Issue 240 built this, after PRs 183 and 185 had merged. The guard refuses a direct `fj` or `tea` tracker write and names the script. Every read passes. So does each write that no script covers: `tea api` GET, `tea times` reads, workflow dispatch, and an upload to `/assets`. The version control page lists them all. See decision 3 |
 | Auto mode | The rule goes in the user's `~/.claude/settings.json`, as [the auto mode page](../Topics/Auto-Mode.md) requires. It lets `curl` run only when every address starts with `https://git.grey.ooo/` and the command has `--netrc`. Scripts under `tools/forgejo/` run by their path, so the rule matters only for a person's own `curl` |
 | Token | The scripts never read the token. `fj` and `tea` read their own login. `curl` reads `~/.netrc` |
 
@@ -185,7 +185,7 @@ stopwatch script. Those rows show what that pull request holds.
 | 0 | PR 184 merges (`install.sh` and CI wiring) | It owns the files the install loop changes |
 | 1 | `forgejo-lib.sh`, the stub test harness, `forgejo-statuses.sh`, and the page | The smallest read. It proves the tool order and the tool line |
 | 2 | The write scripts, as several small PRs in this order: `forgejo-issue.sh`, then `forgejo-pr.sh`, then `forgejo-comment.sh`, `forgejo-label.sh`, `forgejo-milestone.sh`, and `forgejo-time.sh`. Decided 2026-10-04 by the user | Writes first. The skills need them most, and the guard must lint them before a skill sends text through a script. Each PR is live-tested on a scratch issue |
-| 3 | Guard lint for the write scripts, and the auto mode text in `Auto-Mode.md` | The guard must lint before a skill sends text through a script |
+| 3 | Guard lint for the write scripts, and the auto mode text in `Auto-Mode.md`. Issue 240 built the guard lint | The guard must lint before a skill sends text through a script |
 | 4 | `forgejo-ci-runs.sh`, `forgejo-ci-jobs.sh`, `forgejo-ci-log.sh`. Built in issue 219 | The CI log bug started issue #89 |
 | 5 | `forgejo-pr-status.sh` and `forgejo-pr-list.sh`. Built in issue 219. The move of `watch-pr.sh` onto `forgejo-lib.sh` isn't done | The most used reads. `watch-pr.sh` keeps its exit codes and its test |
 | 6 | `forgejo-issue-list.sh`, `forgejo-issue-view.sh`, and `forgejo-issue-timeline.sh`. Built in issue 219. The comment, label, and milestone lists live in `forgejo-comment.sh`, `forgejo-label.sh`, and `forgejo-milestone.sh` | The rest of the reads that use `--fields` |
@@ -193,7 +193,7 @@ stopwatch script. Those rows show what that pull request holds.
 | 7 | `forgejo-protection.sh` and `forgejo-runners.sh`. `forgejo-time.sh list` covers the time entries | Small and rare. Still to build |
 | 8 | Skills and docs move to the scripts, one PR for each group: the core docs, then the skills with the most lines (`issue-triage`, `resolve-pr-conflicts`), then the rest | Each PR links the page |
 | 9 | `bin/ward-table.sh` calls `forgejo-pr-status.sh` and `forgejo-statuses.sh` | The last `tea api` caller |
-| 10 | The guard refuses a direct `fj` or `tea` tracker write | Only after PRs 183 and 185 merge, as the user decided |
+| 10 | The guard refuses a direct `fj` or `tea` tracker write. Issue 240 built it | Only after PRs 183 and 185 merge, as the user decided. They have |
 
 **PRs 183 and 185.** They stay on hold. After row 2 they stop being "move `tea` to `fj`" and
 become a move from `tea` to the scripts. The rework for each:
