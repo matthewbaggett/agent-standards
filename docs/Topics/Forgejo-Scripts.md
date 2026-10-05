@@ -37,6 +37,7 @@ the work.
 | List the milestones of the repo with their progress. View one. Make a milestone | `forgejo-milestone.sh` |
 | Log time on an issue. List the time entries. Total the time of an issue, or your own time | `forgejo-time.sh` |
 | Read one pull request: state, draft, mergeable, conflicted files, CI word, head sha, and web address | `forgejo-pr-status.sh` |
+| Wait on one pull request until its checks and its merge state settle | `watch-pr.sh` |
 | List pull requests with head, base, mergeable, labels, and milestone. Filter them | `forgejo-pr-list.sh` |
 | List or search issues by state, label, milestone, or text | `forgejo-issue-list.sh` |
 | Read one issue: header row with id and web address, then the body | `forgejo-issue-view.sh` |
@@ -350,6 +351,56 @@ with no statuses is `none`. For the rows behind the word, call `forgejo-statuses
 
 **Use it when:** You ask whether a pull request is green, a draft, or ready to merge. To wait on
 one pull request, call `watch-pr.sh <n>`.
+
+### `watch-pr.sh`
+
+**Answers:** The point when the checks of a pull request end, and whether it still merges. The
+script polls until it knows both, or until the timeout. See [VCS.md](VCS.md) for when to start it.
+
+**Call:**
+
+```bash
+watch-pr.sh <n> [--repo owner/name] [--remote <name>] [--interval <seconds>] [--timeout <seconds>]
+```
+
+The defaults are `--remote origin`, `--interval 30`, and `--timeout 3600`. A project links the
+script into its `bin/` as `bin/watch-pr.sh`.
+
+**Output:** One change line on stdout each time the state moves, then one `RESULT:` line. A
+failed check, or a conflict, also prints its list before the `RESULT:` line.
+
+| Exit | Meaning | `RESULT:` text |
+|---|---|---|
+| 0 | Every check passed, every required check has a status, and the merge is clean | `every check passed and the pull request merges cleanly` |
+| 1 | A check failed. The script lists the context and the url of each. Exit 1 is also the code of a failed read | `a check failed` |
+| 2 | The pull request conflicts with its base. The script lists the files | `the pull request conflicts with <base>` |
+| 3 | Someone closed or merged the pull request | `the pull request is closed` or `the pull request is merged` |
+| 4 | The timeout came first. The script lists the required checks with no status | `timeout after <n>s` |
+| 64 | Usage error | none |
+| 69 | No usable tool | none |
+
+A change line reads `<time> #<n> head=<sha7> ci=<state> (<done>/<total> done, <failed> failed)
+merge=<clean|conflict>`. Workers parse the `RESULT:` lines, so their text doesn't change.
+
+**Tools:** The script sources `forgejo-lib.sh`. Each read tries `tea api`, then `curl --netrc`.
+`fj` has no raw API, so `FORGEJO_TOOL=fj` exits 69. `FORGEJO_TOOL=tea` or `curl` forces one tool,
+and a forced tool that fails doesn't fall back. The script prints `forgejo: tool=<x>` on stderr,
+once, after the `RESULT:` line. The tool is the one that answered the last read.
+
+**How it reads:**
+
+- Each poll reads the live head sha, so a push during the watch moves the watch with it.
+- The check list is the newest status of each context, from the full list of statuses, as
+  `forgejo-pr-status.sh` reads it. The combined view can drop a row.
+- The conflict check runs `git merge-tree` on the head and the base, fetched from `--remote`. It
+  doesn't trust the API, which gives `conflicted_files: null` for a real conflict.
+- The script reads the rule of the base branch. A required check with no status counts as
+  pending. A token that can't read the rule, or a branch with no rule, means no required check.
+- The host comes from the remote that `--remote` names. When that remote has no host, such as a
+  folder, set `FORGEJO_HOST`.
+
+**Use it when:** You open or push to a pull request, and you must know when CI ends. Run it in
+the background, or under Monitor.
 
 ### `forgejo-pr-list.sh`
 

@@ -19,17 +19,27 @@
 # The script also reads the base branch's protection rule, when the token can. A required
 # check that has no status yet counts as pending, not as green.
 #
+# Tools: the script sources forgejo-lib.sh, as every script of the pack does. Each API read tries
+# `tea api`, then `curl --netrc`. `fj` has no raw API. FORGEJO_TOOL=tea|curl forces one tool, and
+# FORGEJO_TOOL=fj exits 69. The script prints `forgejo: tool=<x>` on stderr, once, next to the
+# RESULT line. The host comes from the remote that --remote names, or from FORGEJO_HOST.
+# The check list is the newest status of each context, read from the full list of statuses.
+#
 # Usage: watch-pr.sh <index> [--repo owner/name] [--remote name] [--interval seconds] [--timeout seconds]
 # Exit 0  = every check passed, every required check is present, and no conflict.
-# Exit 1  = a check failed.
+# Exit 1  = a check failed, or a read failed.
 # Exit 2  = the pull request conflicts with its base branch.
 # Exit 3  = the pull request is closed or merged.
 # Exit 4  = the timeout came first.
 # Exit 64 = usage error.
+# Exit 69 = no usable tool.
 
 set -euo pipefail
 
-tea="${TEA:-tea}"
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+# shellcheck source=tools/forgejo/forgejo-lib.sh
+. "$here/forgejo-lib.sh"
+
 index=""
 repo=""
 remote="origin"
@@ -38,7 +48,7 @@ timeout=3600
 
 usage() {
   sed -n 's/^# Usage: /usage: /p' "${BASH_SOURCE[0]}" >&2
-  exit 64
+  exit "$FORGEJO_EX_USAGE"
 }
 
 while [ $# -gt 0 ]; do
@@ -53,10 +63,7 @@ while [ $# -gt 0 ]; do
 done
 [[ "$index" =~ ^[0-9]+$ ]] || usage
 
-if [ -z "$repo" ]; then
-  url="$(git remote get-url "$remote")"
-  repo="$(sed -E 's#^(https?://[^/]+/|ssh://[^/]+/|[^@]+@[^:]+:)##; s#\.git$##' <<<"$url")"
-fi
+forgejo_resolve_repo "$repo" "$remote"
 
 base_ref="refs/watch-pr/$index/base"
 head_ref="refs/watch-pr/$index/head"
@@ -66,10 +73,9 @@ cleanup() {
 }
 trap cleanup EXIT
 
-api() { "$tea" api "repos/$repo/$1"; }
-
 finish() {
   echo "RESULT: $2"
+  forgejo_tool_line
   exit "$1"
 }
 
@@ -94,7 +100,9 @@ conflicts() {
 start=$(date +%s)
 last=""
 while :; do
-  pr="$(api "pulls/$index")"
+  # Call the lib reads without a subshell, so FORGEJO_USED keeps the tool for the tool line.
+  forgejo_api "repos/$FORGEJO_REPO/pulls/$index"
+  pr="$FORGEJO_BODY"
   state="$(jq -r '.state' <<<"$pr")"
   if [ "$state" != "open" ]; then
     if [ "$(jq -r '.merged' <<<"$pr")" = true ]; then state="merged"; fi
@@ -103,9 +111,13 @@ while :; do
   sha="$(jq -r '.head.sha' <<<"$pr")"
   base="$(jq -r '.base.ref' <<<"$pr")"
 
-  statuses="$(api "commits/$sha/status?limit=100" | jq -c '[.statuses // [] | .[] | {context, status, target_url}]')"
-  # A token without admin rights on the repo can't read the rule. Then no check counts as required.
-  required="$(api "branch_protections/$base" 2>/dev/null | jq -r '.status_check_contexts // [] | .[]' 2>/dev/null || true)"
+  forgejo_status_rows "$sha"
+  statuses="$FORGEJO_BODY"
+  # A token without admin rights on the repo can't read the rule, and an unprotected branch has
+  # none. Then no check counts as required. The lib ends a failed read with `exit`, so the read
+  # runs in a subshell, and the fallback sits outside it. Otherwise a failed read ends the watch.
+  required="$( { forgejo_api "repos/$FORGEJO_REPO/branch_protections/$base" \
+    && jq -r '.status_check_contexts // [] | .[]' <<<"$FORGEJO_BODY"; } 2>/dev/null)" || required=""
 
   total=$(jq 'length' <<<"$statuses")
   pending=$(jq '[.[] | select(.status == "pending")] | length' <<<"$statuses")

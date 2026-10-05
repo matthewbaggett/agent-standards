@@ -43,6 +43,25 @@ ft_eq "--repo overrides the repo, not the host" "$(resolve 'https://git.grey.ooo
 rc=0
 resolve 'https://git.grey.ooo/o/r.git' 'not-a-repo' >/dev/null 2>&1 || rc=$?
 ft_eq "bad --repo exits 64" "$rc" 64
+# A second argument names another remote. The default stays origin.
+resolve_remote() {
+  (
+    cd "$FT_WORK/repo"
+    git remote set-url origin 'https://git.grey.ooo/o/r.git'
+    git remote remove up 2>/dev/null || true
+    git remote add up 'git@other.example:x/y.git'
+    FORGEJO_HOST=""
+    forgejo_resolve_repo "${1:-}" "${2:-}"
+    printf '%s %s' "$FORGEJO_HOST" "$FORGEJO_REPO"
+  )
+}
+ft_eq "a named remote gives its host and repo" "$(resolve_remote '' up)" "other.example x/y"
+ft_eq "an empty remote name means origin" "$(resolve_remote '' '')" "git.grey.ooo o/r"
+ft_eq "--repo overrides the repo of a named remote" "$(resolve_remote 'a/b' up)" "other.example a/b"
+rc=0
+resolve_remote '' nosuch >/dev/null 2>&1 || rc=$?
+ft_eq "a missing remote with no --repo exits 1" "$rc" 1
+ft_has "the message names the remote" "$(resolve_remote '' nosuch 2>&1 || true)" "no nosuch remote"
 
 # --- forgejo_pick ----------------------------------------------------------------------
 pick() {
@@ -159,6 +178,15 @@ ci_word() { forgejo_ci_summary abc && printf '%s' "$FORGEJO_CI"; }
 ft_fixture 'repos_o_r_commits_abc_statuses_limit_50_page_1' '[{"id":3,"context":"a","status":"success"},{"id":2,"context":"b","status":"pending"},{"id":1,"context":"b","status":"failure"}]'
 ft_fixture 'repos_o_r_commits_abc_statuses_limit_50_page_2' '[]'
 ft_eq "the newest row of each context, worst wins" "$(stubbed ci_word)" pending
+
+# --- forgejo_status_rows ------------------------------------------------------------------------
+FT_CASE="forgejo_status_rows"
+ft_fixture 'repos_o_r_commits_abc_statuses_limit_50_page_1' '[{"id":3,"context":"a","status":"success","target_url":"/r/3","description":"x"},{"id":2,"context":"b","status":"pending","target_url":null},{"id":1,"context":"b","status":"failure","target_url":"/r/1"}]'
+rows() { forgejo_status_rows abc && printf '%s' "$FORGEJO_BODY"; }
+ft_eq "one row of each context, newest first, three keys" "$(stubbed rows)" \
+  '[{"context":"a","status":"success","target_url":"/r/3"},{"context":"b","status":"pending","target_url":null}]'
+ft_fixture 'repos_o_r_commits_abc_statuses_limit_50_page_1' '[]'
+ft_eq "no statuses give an empty list" "$(stubbed rows)" '[]'
 
 # --- forgejo_tool_line ------------------------------------------------------------------
 FT_CASE="forgejo_tool_line"

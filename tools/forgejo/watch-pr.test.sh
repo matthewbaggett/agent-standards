@@ -1,102 +1,93 @@
 #!/usr/bin/env bash
 # Test table for tools/forgejo/watch-pr.sh.
 #
-# Each case runs the watcher in a new, temporary git clone. A stub `tea` answers the API calls
-# from JSON fixtures. The clone's remote carries `refs/pull/7/head`, the same as Forgejo.
+# Each case runs the watcher in a new, temporary git clone. The clone's remote carries
+# `refs/pull/7/head`, the same as Forgejo. The stubs of forgejo-test-lib.sh answer the API calls
+# from JSON fixtures, so the cases cover the lib path: the tool order, the forced tool, the
+# `forgejo: tool=<x>` line, and a failed read. The first block of cases are the rows of the
+# script from before it moved onto the lib. Their names, exit codes, and texts are unchanged.
 #
 # Usage: tools/forgejo/watch-pr.test.sh
 # Exit 0 = every case passed. 1 = at least one case failed.
 
 set -euo pipefail
 
-# A git hook or a worktree session can set these. They would point each temporary repo at the
-# wrong place.
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
-
-watch="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/watch-pr.sh"
-work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
-
-pass=0
-fail=0
+# shellcheck source=tools/forgejo/forgejo-test-lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/forgejo-test-lib.sh"
+ft_init
 
 export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.com
 export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.com
+# The clone's remote is a folder, so the host can't come from it. It comes from here.
+export FORGEJO_HOST="$FT_HOST"
 
-# The stub answers `tea api repos/o/r/<path>` from the files in $FIXTURES.
-mkdir -p "$work/bin"
-cat > "$work/bin/tea" <<'STUB'
-#!/usr/bin/env bash
-path="${2#repos/o/r/}"
-case "$path" in
-  pulls/*) cat "$FIXTURES/pr.json" ;;
-  commits/*/status*) cat "$FIXTURES/status.json" ;;
-  branch_protections/*)
-    if [ -f "$FIXTURES/protection.json" ]; then cat "$FIXTURES/protection.json"; else exit 1; fi ;;
-  *) echo "stub tea: no fixture for $path" >&2; exit 1 ;;
-esac
-STUB
-chmod +x "$work/bin/tea"
-export TEA="$work/bin/tea"
-
-# Builds a remote with main and a pull request head. With "conflict", both sides edit one line.
+# Builds a remote with main and a pull request head, then clones it to $FT_WORK/repo, where
+# ft_run runs the script. With "conflict", both sides edit one line.
 make_repo() {
-  local dir="$1" kind="$2"
-  git init -q -b main "$dir/origin"
+  local kind="$1" origin="$FT_WORK/origin"
+  rm -rf "$origin" "$FT_WORK/repo"
+  git init -q -b main "$origin"
   (
-    cd "$dir/origin"
-    echo base > file.txt
+    cd "$origin"
+    echo base >file.txt
     git add file.txt && git commit -qm base
     git switch -qc topic
-    echo topic > "$([ "$kind" = conflict ] && echo file.txt || echo other.txt)"
+    echo topic >"$([ "$kind" = conflict ] && echo file.txt || echo other.txt)"
     git add -A && git commit -qm topic
     git update-ref refs/pull/7/head topic
     git switch -q main
-    if [ "$kind" = conflict ]; then echo main > file.txt && git commit -qam main; fi
+    if [ "$kind" = conflict ]; then echo main >file.txt && git commit -qam main; fi
   )
-  git clone -q "$dir/origin" "$dir/clone"
+  git clone -q "$origin" "$FT_WORK/repo"
 }
 
 pr_json() {
   printf '{"state":"%s","merged":%s,"head":{"sha":"abc1234def"},"base":{"ref":"main"}}' "$1" "$2"
 }
 
-# status_json <context>=<status> ...
+# status_json <context>=<status> ...: a list of rows, oldest first. Each gets the next id.
 status_json() {
-  local items="" pair
+  local items="" pair id=0
   for pair in "$@"; do
-    items+="${items:+,}{\"context\":\"${pair%%=*}\",\"status\":\"${pair#*=}\",\"target_url\":\"/run/1\"}"
+    id=$((id + 1))
+    items+="${items:+,}{\"id\":$id,\"context\":\"${pair%%=*}\",\"status\":\"${pair#*=}\",\"target_url\":\"/run/1\"}"
   done
-  printf '{"statuses":[%s]}' "$items"
+  printf '[%s]' "$items"
+}
+
+# set_fixtures <pr json> <status json> [protection json]: the answers of the stubs. The statuses
+# are page 1. Page 2 is empty, so the lib stops there.
+set_fixtures() {
+  rm -f "$FT_WORK"/fix/*.json
+  ft_fixture 'repos_o_r_pulls_7' "$1"
+  ft_fixture 'repos_o_r_commits_abc1234def_statuses_limit_50_page_1' "$2"
+  ft_fixture 'repos_o_r_commits_abc1234def_statuses_limit_50_page_2' '[]'
+  [ -z "${3:-}" ] || ft_fixture 'repos_o_r_branch_protections_main' "$3"
+  return 0
 }
 
 # run_case <name> <expected exit> <expected text> <repo kind> <pr json> <status json> [protection json]
+# The text may sit on stdout or stderr. The tool line, and no other, sits on stderr. No case
+# calls `fj`, which has no raw API.
 run_case() {
-  local name="$1" want="$2" text="$3" kind="$4" dir
-  dir="$work/$name"
-  mkdir -p "$dir/fixtures"
-  make_repo "$dir" "$kind"
-  echo "$5" > "$dir/fixtures/pr.json"
-  echo "$6" > "$dir/fixtures/status.json"
-  [ -z "${7:-}" ] || echo "$7" > "$dir/fixtures/protection.json"
-
-  local out status
-  set +e
-  out="$(cd "$dir/clone" && FIXTURES="$dir/fixtures" "$watch" 7 --repo o/r --interval 0 --timeout 0 2>&1)"
-  status=$?
-  set -e
-  if [ "$status" = "$want" ] && grep -qF -- "$text" <<<"$out"; then
-    pass=$((pass + 1))
-  else
-    fail=$((fail + 1))
-    echo "FAIL: $name (want exit $want and '$text', got exit $status)"
-    echo "  | ${out//$'\n'/$'\n'  | }"
-  fi
+  local name="$1" want="$2" text="$3" kind="$4"
+  ft_tools fj tea curl
+  make_repo "$kind"
+  set_fixtures "$5" "$6" "${7:-}"
+  ft_run "$name" watch-pr.sh 7 --repo o/r --interval 0 --timeout 0
+  ft_eq "exit" "$FT_RC" "$want"
+  ft_has "text" "$FT_OUT"$'\n'"$FT_ERR" "$text"
+  ft_has "tool line" "$FT_ERR" "forgejo: tool=tea"
+  ft_eq "one tool line" "$(grep -c '^forgejo: tool=' <<<"$FT_ERR")" 1
+  ft_has "the RESULT line is on stdout" "$FT_OUT" "RESULT: "
+  ft_lacks "no tool line on stdout" "$FT_OUT" "forgejo:"
+  ft_eq "fj not called" "$(ft_calls fj)" 0
 }
 
 open="$(pr_json open false)"
 protection='{"status_check_contexts":["CI / * (pull_request)","Lint / * (pull_request_target)"]}'
 
+# --- the rows from before the move onto the lib -----------------------------------------------
 run_case green 0 "merges cleanly" clean "$open" \
   "$(status_json "CI / a (pull_request)=success" "CI / b (pull_request)=success")"
 run_case failed-check 1 "CI / b (pull_request)  /run/1" clean "$open" \
@@ -119,16 +110,85 @@ run_case required-present 0 "merges cleanly" clean "$open" \
 run_case push-status-not-required 4 "  CI / * (pull_request)" clean "$open" \
   "$(status_json "CI / a (push)=success" "Lint / x (pull_request_target)=success")" "$protection"
 
-set +e
-"$watch" 2>/dev/null; usage_status=$?
-"$watch" 7 --bogus 2>/dev/null; bogus_status=$?
-set -e
-if [ "$usage_status" = 64 ] && [ "$bogus_status" = 64 ]; then
-  pass=$((pass + 1))
-else
-  fail=$((fail + 1))
-  echo "FAIL: usage (want exit 64 twice, got $usage_status and $bogus_status)"
-fi
+# The exact text of the change line and the RESULT line.
+run_case green-line 0 "ci=green (2/2 done, 0 failed) merge=clean" clean "$open" \
+  "$(status_json "CI / a (pull_request)=success" "CI / b (pull_request)=success")"
+ft_has "head sha" "$FT_OUT" " #7 head=abc1234 ci=green"
+ft_has "RESULT" "$FT_OUT" "RESULT: every check passed and the pull request merges cleanly"
+run_case failed-line 1 "Failed checks:" clean "$open" \
+  "$(status_json "CI / b (pull_request)=failure")"
+ft_has "RESULT" "$FT_OUT" "RESULT: a check failed"
+run_case timeout-line 4 "RESULT: timeout after 0s" clean "$open" \
+  "$(status_json "CI / a (pull_request)=pending")"
+run_case conflict-line 2 "Conflicted files:" conflict "$open" \
+  "$(status_json "CI / a (pull_request)=success")"
+ft_has "RESULT" "$FT_OUT" "RESULT: the pull request conflicts with main"
 
-echo "watch-pr.test: $pass passed, $fail failed."
-[ "$fail" -eq 0 ]
+# --- the lib path -----------------------------------------------------------------------------
+# The newest row of a context wins, as the combined view gave. A fixed check turns green. A newer
+# failure turns it red.
+run_case newest-row-fixes 0 "ci=green (1/1 done, 0 failed)" clean "$open" \
+  "$(status_json "CI / a (pull_request)=failure" "CI / a (pull_request)=success")"
+run_case newest-row-breaks 1 "a check failed" clean "$open" \
+  "$(status_json "CI / a (pull_request)=success" "CI / a (pull_request)=failure")"
+# A status on page 2 counts. The combined view could drop it.
+make_repo clean
+set_fixtures "$open" "$(status_json "CI / a (pull_request)=success")"
+ft_fixture 'repos_o_r_commits_abc1234def_statuses_limit_50_page_2' \
+  '[{"id":9,"context":"CI / z (pull_request)","status":"failure","target_url":"/run/9"}]'
+ft_fixture 'repos_o_r_commits_abc1234def_statuses_limit_50_page_3' '[]'
+ft_tools fj tea curl
+ft_run "a failed status on page 2" watch-pr.sh 7 --repo o/r --interval 0 --timeout 0
+ft_eq "exit 1" "$FT_RC" 1
+ft_has "names the check" "$FT_OUT" "CI / z (pull_request)  /run/9"
+
+# A protection rule that can't be read is no rule. The green rows above have no fixture for it.
+# A read of the statuses that fails ends the watch with exit 1, not with a RESULT line.
+make_repo clean
+set_fixtures "$open" "$(status_json "CI / a (pull_request)=success")"
+rm -f "$FT_WORK/fix/repos_o_r_commits_abc1234def_statuses_limit_50_page_1.json"
+ft_tools fj tea curl
+ft_run "the status read fails" watch-pr.sh 7 --repo o/r --interval 0 --timeout 0
+ft_eq "exit 1" "$FT_RC" 1
+ft_lacks "no RESULT line" "$FT_OUT" "RESULT:"
+ft_has "says what failed" "$FT_ERR" "forgejo: "
+
+# The host. A remote that is a folder gives none, so the run needs FORGEJO_HOST.
+make_repo clean
+set_fixtures "$open" "$(status_json "CI / a (pull_request)=success")"
+FORGEJO_HOST="" ft_run "no host" watch-pr.sh 7 --repo o/r --interval 0 --timeout 0
+ft_eq "exit 1" "$FT_RC" 1
+ft_has "says why" "$FT_ERR" "cannot read the host"
+
+# The tool cases of every read script: `tea` first, then `curl`, the forced tool, a failed call,
+# and no tool. The green case with its rule needs no second tool, so `curl` stays unused while
+# `tea` answers.
+setup_green() {
+  make_repo clean
+  set_fixtures "$open" \
+    "$(status_json "CI / a (pull_request)=success" "Lint / x (pull_request_target)=success")" "$protection"
+}
+ft_read_cases setup_green watch-pr.sh 7 --repo o/r --interval 0 --timeout 0
+
+# A forced `curl` keeps to curl for the whole watch, the rule included.
+setup_green
+ft_tools fj tea curl
+FORGEJO_TOOL=curl ft_run "force curl, whole watch" watch-pr.sh 7 --repo o/r --interval 0 --timeout 0
+ft_eq "exit 0" "$FT_RC" 0
+ft_eq "tea made no request" "$(grep -c '^tea api' "$FT_WORK/calls.log" | tr -d ' ' || true)" 0
+ft_has "asked for the rule" "$(cat "$FT_WORK/calls.log")" "branch_protections/main"
+
+# --- usage ------------------------------------------------------------------------------------
+ft_tools fj tea curl
+ft_run "usage: no index" watch-pr.sh
+ft_eq "exit 64" "$FT_RC" 64
+ft_has "usage text" "$FT_ERR" "usage: watch-pr.sh <index>"
+ft_run "usage: bogus flag" watch-pr.sh 7 --bogus
+ft_eq "exit 64" "$FT_RC" 64
+ft_run "usage: index is not a number" watch-pr.sh seven
+ft_eq "exit 64" "$FT_RC" 64
+ft_run "usage: two indexes" watch-pr.sh 7 8
+ft_eq "exit 64" "$FT_RC" 64
+ft_eq "no tool ran" "$(ft_calls fj)$(ft_calls tea)$(ft_calls curl)" "000"
+
+ft_summary
