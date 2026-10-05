@@ -99,8 +99,8 @@ before you move one of these into the refused list.
 |---|---|
 | `tea issues list`, `tea issues <n>`, `tea pulls list`, `tea pulls <n>`, `tea comments list`, `tea labels list`, `tea milestones list`, `tea times list`, `tea times <n> --total`, `fj pr status`, `fj pr view`, `fj issue view`, `fj issue search`, and the rest of the reads | A read sends no text |
 | `tea api` GET, in every form | A read |
-| `tea actions` and `fj actions`, including `tea actions workflows dispatch` and `fj actions dispatch` | No script dispatches a workflow |
-| `tea api` write to `/assets` or `/attachments` (a file upload), to `/actions/workflows/<f>/dispatches`, or to any address with none of the six nouns in the last row of the refused table (a release, a commit status) | No script covers it |
+| `tea actions` and `fj actions`, including `tea actions workflows dispatch` and `fj actions dispatch` | A dispatch sends no text. `forgejo-workflow.sh` dispatches a workflow |
+| `tea api` write to `/assets` or `/attachments` (a file upload), or to any address with none of the six nouns in the last row of the refused table (a release, a commit status) | No script covers it |
 | `tea issues reopen`, `tea pulls reopen`, `tea pulls checkout`, `tea pulls clean`, `fj pr checkout`, `fj issue assign`, `fj pr assign` | No script covers it |
 | `tea pulls approve`, `reject`, `reply`, `review`. Their text still gets the prose lint | No script covers a review |
 | `tea labels delete`, `tea milestones close`, `reopen`, `delete`, `fj repo labels delete`, `tea times delete`, `tea times reset` | No script covers it |
