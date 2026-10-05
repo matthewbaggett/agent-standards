@@ -254,13 +254,11 @@ test output.
    # Runner 2cb9…7283 (version:v12.13.2) received task 90944 of job markdownlint, …
    ```
 
-2. Match that `uuid` to a runner name. The runners API gives the name, `uuid`, version, and
-   labels. It
-   needs an admin token. The repo and org forms return an empty list for instance-wide runners
-   (no script covers it yet: `forgejo-runners.sh` isn't built):
+2. Match that `uuid` to a runner name. `forgejo-runners.sh` gives the name, `uuid`, version,
+   and labels. It needs an admin token. Exit 77 means the token has too little scope:
 
    ```bash
-   tea api /admin/actions/runners | jq -r '.[] | "\(.name)\t\(.uuid)\t\(.version)\t\(.status)"'
+   forgejo-runners.sh | awk -F'\t' '{ print $2 "\t" $5 "\t" $6 "\t" $3 }'
    ```
 
 3. Compare with the other red PRs. The same runner name on unrelated PRs is bead 6. Put the

@@ -172,7 +172,7 @@ Read the cause without merging:
 
 ```bash
 forgejo-pr-status.sh <index>
-tea api '/repos/{owner}/{repo}/branch_protections' | jq '.[] | {rule_name, status_check_contexts}'
+forgejo-protection.sh main
 ```
 
 The merge API itself gives the exact reason. In the run it said that not all required status

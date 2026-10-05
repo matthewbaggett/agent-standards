@@ -60,8 +60,8 @@ tells it to, in the admission notes.
 through a script of `tools/forgejo/` (`forgejo-issue.sh`, `forgejo-pr.sh`, `forgejo-comment.sh`,
 `forgejo-label.sh`, `forgejo-milestone.sh`, `forgejo-time.sh`). Each script lints its own text.
 A read goes through a read script, such as `forgejo-pr-status.sh`, `forgejo-pr-list.sh`,
-`forgejo-issue-list.sh`, `forgejo-issue-view.sh`, or `forgejo-ci-runs.sh`. Two reads have no
-script yet: branch protection and the runner list. They use `tea api`, and the text says so. See
+`forgejo-issue-list.sh`, `forgejo-issue-view.sh`, `forgejo-ci-runs.sh`,
+`forgejo-protection.sh`, or `forgejo-runners.sh`. See
 [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) and
 `.claude/agent-standards/docs/Topics/VCS.md`.
 
@@ -1506,7 +1506,7 @@ the full list of rules that keep the loop on its plan and running.
 | Check the install before an admission | `<script> --ci`, in the nurse's checkout and the main checkout. `<script>` is the consumer path, or `hooks/check-wiring.sh` in `agent-standards`. See *The wiring gate* |
 | Read a worker that returned blocked | `ListAgents`, then `git status` and `git log` in its worktree, then its last message. Resume it with `SendMessage`. See [`ROUND.md`](ROUND.md#a-stuck-worker) |
 | Why a round stalled, and what stops it | [Triage-Loop-Stalls.md](../../docs/Topics/Triage-Loop-Stalls.md) |
-| Name the runner that ran a failed job | `forgejo-ci-log.sh <job-id> \| head -1`, then match the `uuid` in `tea api /admin/actions/runners` (the runner list has no script yet: `forgejo-runners.sh` isn't built) |
+| Name the runner that ran a failed job | `forgejo-ci-log.sh <job-id> \| head -1`, then match the `uuid` in `forgejo-runners.sh` |
 | Get the handover address | `pwd`. A session can't learn its own id. `get_session` and `set_session_title` both refuse `"self"`, and `$CLAUDE_CODE_SESSION_ID` is the *transcript* id, a different namespace. |
 | Title a bed (**the nurse does this, not the bed**) | `mcp__ccd_session_mgmt__set_session_title` by id. It refuses `"self"`, so a worker can't title itself. |
 | A treating session: hand over on finishing | `mcp__ccd_session_mgmt__list_sessions`, pipe it through `bin/find-triage-loop.sh "<the nurse's pwd>"`, then `mcp__ccd_session_mgmt__send_message` to the one id it prints |

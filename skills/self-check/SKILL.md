@@ -2,7 +2,7 @@
 name: self-check
 description: Check that a project importing this repo has the wiring right (the submodule, every symlink, the CLAUDE.md imports and quality-gate table, and the Vale-based ASD-STE100 lint, if it's adopted). Run at initial setup, after a version bump, or whenever something about the setup itself seems wrong.
 argument-hint: "(no arguments)"
-allowed-tools: Bash(git *), Bash(tea *), Bash(php *), Read, Grep, Glob
+allowed-tools: Bash(git *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(php *), Read, Grep, Glob
 ---
 
 # Self-check
@@ -112,8 +112,7 @@ For each row, check three facts:
   `hooks/`. A real file at that path is a failure, for the same reason as in Step 5.
 - A workflow in `.github/workflows/` runs it. Search for the script name.
 - The project's branch protection requires the job. List the rules with
-  `tea api '/repos/{owner}/{repo}/branch_protections'` (a read, and no script reads it
-  yet: `forgejo-protection.sh` isn't built). A job that no rule requires is a failure, not a pass.
+  `forgejo-protection.sh main`. A job that no rule requires is a failure, not a pass.
 
 Also check the `Bash` hook gap. `hooks/vcs-guard.sh` doesn't read a call to the Forgejo
 Model Context Protocol tool. If the project uses that tool, the attribution rows in the
