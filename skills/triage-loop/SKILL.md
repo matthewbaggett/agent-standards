@@ -142,6 +142,11 @@ patients end up cross-contaminating the same files.
 - [ ] **Re-read `ROUND.md` and this list at three times.** The times are the start of each
       round, after each handover or merge, and after about ten tool calls inside one turn.
       End each re-read with one line that says which beads the nurse walked.
+- [ ] **The high-water mark file exists.** `<scratchpad>/seen-index` holds the highest issue or PR
+      index the ward has seen. Bead 1b of [`ROUND.md`](ROUND.md) reads it, and raises it only
+      after the triage.
+- [ ] **The sentinel runs.** A `Monitor` polls for a new issue every two minutes, and the nurse
+      arms it again each round. See [`ROUND.md`](ROUND.md#the-sentinel-between-rounds).
 - [ ] **Make sure a timer runs.** Look for this skill's job with `CronList`. If none runs, start
       one at the base interval: `/loop 30m /triage-loop`. Each turn ends with that check again
       ([`ROUND.md`](ROUND.md#before-the-turn-ends)).
@@ -908,6 +913,7 @@ round, also when no bed is free and nobody is admissible. Each box is one bead o
 [`ROUND.md`](ROUND.md). Read that page for the detail.
 
 - [ ] Re-read [`ROUND.md`](ROUND.md) (bead 0).
+- [ ] Run the new-issues check (bead 1b). Triage each issue newer than the high-water mark in this turn, and then raise the mark. Arm the sentinel.
 - [ ] If CI fails on `main`, read one failing log and name the cause. For a runner fault, name
       the runner, from the log's first line and the runners API (bead 5).
 - [ ] If the same job, or the same runner, fails unrelated PRs, stop the re-runs on them. File
@@ -1215,6 +1221,7 @@ triggers, because each one can make a waiting patient fit for admission.
 | A background worker's **heartbeat** (`SendMessage`) | That bed's state changed. It isn't finished. | Record it on the obs chart, print the bed table (*The bed table*), and carry on. See *The obs chart*. **Don't run the steps below.** No bed has freed up, and a re-count per heartbeat makes a ward round every thirty seconds. |
 | A background worker's **final result** | The bed's work has ended: landed, blocked, or handed back | Close its obs row (`completed` only if the PR is open), then run the steps below. If it says it's blocked, or that it waits for a message, it's a **stuck worker**. Do [`ROUND.md`, *A stuck worker*](ROUND.md#a-stuck-worker) first |
 | A **consult's report** (`Consult done. Updated issues: …`) | The user answered questions, and the named issues changed. No bed freed. The answers can make a waiting patient fit for admission. | Re-read each named issue. Re-run Phase 1's grouping for those issues only, and trust every other chart. Then run the steps below. Offer a new consult only for the questions under *Still open*. |
+| A **sentinel line** (`new issue <n>: <title>`) | The `Monitor` in [`ROUND.md`](ROUND.md#the-sentinel-between-rounds) found an issue newer than the high-water mark. Anyone may have filed it | Run bead 1b now, in this turn. Triage it before you end the turn. No bed freed, but the waiting room can grow |
 | A **new-issue message** from `/file-an-issue` | Somebody filed an issue, maybe in this repo | Check the repo first. See *A new-issue message*. Run the steps below only if the repo is this ward's |
 | A **merge to `main`, or a closed PR** | An open PR that blocked a waiting patient no longer exists, so its file overlap ended. No bed freed, but the patient can now pass the cross-contamination test. | Recount **in the same turn**. Read each waiting-room entry, and admit each patient whose blocking PR is the one that just merged or closed, up to the bed count. This holds when the nurse itself merged the PR. See *A merge frees a patient* |
 
@@ -1538,7 +1545,7 @@ arithmetic, not the answer). Then:
    a bot-owned tracking issue here or in the waiting room (`/issue-triage`, *Ignore bot-owned
    tracking issues*).
 6. **Next round.** What has to change before another round would admit anybody new.
-7. **The beads.** One line for each of [`ROUND.md`](ROUND.md) beads 5 to 11: acted, waiting (on
+7. **The beads.** One line for bead 1b: each issue it triaged, as a link, and the new mark. Then one line for each of [`ROUND.md`](ROUND.md) beads 5 to 11: acted, waiting (on
    what), or nothing. Name each runner fault, each held re-run, each PR handed on or admitted,
    each status request, each claim released, and each card placed or moved. This section is
    mandatory, also on a quiet round.

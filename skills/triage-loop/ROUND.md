@@ -29,7 +29,7 @@ you spawned, or a status request you sent, doesn't count twice.
    start of each round, after each handover or merge, and after about ten tool calls inside
    one turn. End each re-read with one line that says which beads you walked. Walk the beads in
    order every round, also when the ward looks quiet. A short state check isn't the walk.
-   Write one report line for each of beads 5 to 11.
+   Write one report line for each of beads 1b and 5 to 11.
 1. **Signals.** Read every handover, final result, and "background task has ended" notice since
    the last round. A finish signal frees a bed. A merge to `main`, or a closed PR, can free a
    waiting patient, so treat it as a signal too. That includes a merge that the nurse made in
@@ -43,6 +43,50 @@ you spawned, or a status request you sent, doesn't count twice.
    A final result that reports a block, or says the worker waits for a message, marks a
    **stuck worker**. Do [A stuck worker](#a-stuck-worker) now, before bead 2. The bead reports
    **Acted** once you resume the worker, and **Waiting** on the user until then.
+1b. **New issues.** Triage each issue that arrived from outside the ward, in this turn. The ward
+   keeps a high-water mark: the highest issue or PR index it has seen. It lives in
+   `<scratchpad>/seen-index`. Issues and PRs share one index space. Read the mark, and list
+   open issues, newest first, one page at a time. Stop at the first index at or below the mark.
+   A fixed `limit` can stop short, so never use one alone. This read costs few tokens (a read,
+   and no script covers it yet):
+
+   ```bash
+   mark=$(cat "$SCRATCH/seen-index" 2>/dev/null || echo 0); page=1
+   while :; do
+     rows=$(tea api "/repos/{owner}/{repo}/issues?state=open&type=issues&sort=created&direction=desc&limit=50&page=$page" \
+       | jq -r '.[] | "\(.number)\t\(.user.login)\t\(.title)"')
+     [ -z "$rows" ] && break
+     printf '%s\n' "$rows" | awk -F'\t' -v m="$mark" '$1 > m'
+     [ "$(printf '%s\n' "$rows" | tail -1 | cut -f1)" -le "$mark" ] && break
+     page=$((page+1))
+   done
+   ```
+
+   Every issue newer than the mark is **externally generated**, unless this ward filed it. An
+   unlabelled issue counts. So does an issue by a person, and an issue by a bot. Triage each one
+   now, in the same turn:
+
+   1. Read it. Compare its claim with the code, using
+      the `/issue-intake` skill. That skill holds the verdict. Don't restate it.
+   2. Apply labels with `forgejo-label.sh`. Never invent a label. Leave the milestone to the
+      `/issue-triage` waves.
+   3. Put it on its story board (the nurse only). See bead 11.
+   4. Decide if it's admissible now: run the cross-contamination test, and check the bed count.
+      Otherwise it goes to the waiting room, with its blocking PR named. An issue that overlaps a
+      PR with a treating worker waits. An issue that overlaps a discharged PR starts stacked on
+      it. See [Phase 3](SKILL.md#a-discharged-patients-files-stay-open).
+
+   Raise the mark only after the triage. Write the highest index you saw, issue or PR:
+
+   ```bash
+   tea api "/repos/{owner}/{repo}/issues?state=all&sort=created&direction=desc&limit=1" \
+     | jq -r '.[0].number' > "$SCRATCH/seen-index"
+   ```
+
+   The bead reports **Acted** when it triaged one or more issues, and **Nothing** otherwise. If
+   the file is missing, make it with the highest index now, and triage the open issues from the
+   last 24 hours. A sentinel line is a signal for this bead. See [The
+   sentinel](#the-sentinel-between-rounds).
 2. **Board and recount.** Run `/ward-status`. Note what landed, what's open, and each card or
    obs-chart row. Then check the title of every child session. Run `list_sessions`. Match each
    child to its bed by `cwd` or by branch. Its title must read `#<idx> <branch>` before a PR
@@ -156,7 +200,9 @@ you spawned, or a status request you sent, doesn't count twice.
 ```mermaid
 flowchart TD
     R0[Bead 0: re-read ROUND.md] --> B1[1 Signals, and any stuck worker]
-    B1 --> B2[2 Board and recount]
+    B1 --> B1b{1b New issue above the mark?}
+    B1b -->|yes| A1b[Triage it now, then raise the mark] --> B2[2 Board and recount]
+    B1b -->|no| B2
     B2 --> B3[3 Discharge]
     B3 --> W4{4 Wiring clean?}
     W4 -->|no| AW[Admit nobody, ask the user for the installer] --> B5
@@ -269,6 +315,42 @@ admission and no discharge.
 The steps, the ceiling, and the rule that the loop never stops are in
 [the skill file](SKILL.md#the-timer-never-stops-itself-it-backs-off-instead).
 
+## The sentinel between rounds
+
+**The 30-minute timer is too slow for a new issue.** The `/file-an-issue` message is the only
+other wake-up, and it exists only for issues filed through that skill. A person in the web UI,
+another agent, an unattended pipeline, and `tea` never send it. Observed 2026-10-04: a person
+filed a feature issue between two other issues, and the ward missed it for about two hours. The
+round's "new issues" check read only the newest few issues once, with a fixed limit, and judged
+the read complete.
+
+So the nurse arms a `Monitor` after each round, with a 30-minute timeout, and arms it again each
+round. It polls every 120 seconds, because the remote API guidance is 30 seconds or more. It
+prints one line for each new issue, and nothing otherwise. A failed `tea` call prints nothing, and
+the next poll tries again. A PR moves the index forward without a line:
+
+```bash
+f="$SCRATCH/seen-index"; last=$(cat "$f" 2>/dev/null || echo 0)
+while true; do
+  rows=$(tea api "/repos/{owner}/{repo}/issues?state=all&sort=created&direction=desc&limit=50" \
+    | jq -r '.[] | "\(.number)\t\(if .pull_request then "pr" else "issue" end)\t\(.title)"') || rows=""
+  while IFS=$'\t' read -r n kind title; do
+    [ -n "$n" ] && [ "$n" -gt "$last" ] || continue
+    [ "$kind" = issue ] && echo "new issue $n: $title"
+  done < <(printf '%s\n' "$rows" | sort -n)
+  top=$(printf '%s\n' "$rows" | cut -f1 | sort -n | tail -1)
+  [ -n "$top" ] && [ "$top" -gt "$last" ] && last=$top
+  sleep 120
+done
+```
+
+- **A sentinel line is a signal.** Run bead 1b at once, in the same turn, as for a handover.
+- **The Monitor only wakes the nurse.** It does no triage, and it never writes the mark. Only
+  bead 1b raises the mark, after the triage.
+- **Bead 1b is the backstop.** It catches an issue when the Monitor wasn't armed or has expired.
+- **No Monitor in the harness?** Use a short `ScheduleWakeup` or a cron job of 10 minutes. It
+  runs only bead 1b, never the full round.
+
 ## Stay on the plan, and stay running
 
 **The loop is worth something only while it runs, and only while it follows this page.** Each
@@ -296,10 +378,14 @@ Check each box before every turn ends, also a short turn that only answered one 
 
 - [ ] **Every bead reported in this round.** If a signal cut the walk short, the walk started
       again and finished.
-- [ ] **The report printed**, with one line for each bead from 5 to 12.
+- [ ] **The report printed**, with one line for bead 1b and one for each bead from 5 to 12.
 - [ ] **A timer runs.** `CronList` shows this skill's job at the interval that bead 13 picked.
       In a dynamic `/loop`, you called `ScheduleWakeup` in this turn. If neither is true, start
       the timer again at the base interval: `/loop 30m /triage-loop`.
+
+- [ ] **The sentinel runs.** A `Monitor` from [The sentinel](#the-sentinel-between-rounds) is
+      armed, and it's the one from this round. A turn that ends with no sentinel and no timer
+      ends the intake of new issues.
 
 **A turn that ends with no timer ends the loop.** Nobody sees it until the PRs go red again.
 The timer check is the last action of every turn.
