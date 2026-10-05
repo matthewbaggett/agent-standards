@@ -140,6 +140,7 @@ jobs:
       - run: ./tools/forgejo/forgejo-ci-runs.test.sh
       - run: ./tools/forgejo/forgejo-ci-jobs.test.sh
       - run: ./tools/forgejo/forgejo-ci-log.test.sh
+      - run: ./tools/forgejo/forgejo-ci-failed.test.sh
       - run: ./tools/forgejo/forgejo-stopwatch.test.sh
       - run: ./tools/forgejo/forgejo-protection.test.sh
       - run: ./tools/forgejo/forgejo-runners.test.sh

@@ -15,7 +15,7 @@ and `curl` in `skills/*/SKILL.md` and `docs/Topics/*.md`. A flag marked "verify"
 
 ## Script list
 
-The pack has 21 scripts. Reads have one script for each question, because each prints a
+The pack has 22 scripts. Reads have one script for each question, because each prints a
 different table. Writes group by noun, with the verb as the first argument. Every name starts
 with `forgejo-`. `{o}/{r}` comes from `git remote get-url origin`, or from `--repo owner/name`.
 
@@ -36,7 +36,8 @@ with `forgejo-`. `{o}/{r}` comes from `git remote get-url origin`, or from `--re
 | `forgejo-milestone-list.sh` | `--state` | `id`, `title`, `state`, `open`, `closed`, `due` |
 | `forgejo-ci-runs.sh` | `--branch`, `--sha`, `--status`, `--limit` | `run-id`, `index`, `status`, `branch`, `head-sha`, `title`, `url`. No `conclusion` column: the server leaves it null, so `status` holds the outcome. Built 2026-10-04 |
 | `forgejo-ci-jobs.sh` | `<run-id>` | `job-id`, `name`, `status`, `attempt`. Built 2026-10-04 |
-| `forgejo-ci-log.sh` | `<job-id>`, `--tail <n>` | The plain log text, as the runner wrote it. Built 2026-10-04 |
+| `forgejo-ci-log.sh` | `<job-id>`, `--tail <n>` | The plain log text, as the runner wrote it. Built 2026-10-04. Makes up to three tries, because a busy server answers a log read with a 504 (issue 256) |
+| `forgejo-ci-failed.sh` | `<pr-index\|sha>` | `run-id`, `job-id`, `job-name`, `first-error` for each red status. It maps the run index and job index of a status address to the ids that the API takes. It refuses to print when the run belongs to another commit. `first-error` is the first `::error::` line of the log. Built 2026-10-05 (issue 256) |
 | `forgejo-statuses.sh` | `<sha>`, `--latest` | `context`, `state`, `target-url`. `--latest` keeps the newest row for each context |
 | `forgejo-time-list.sh` | `<n>`, `--mine`, `--total` | `time-id`, `user`, `seconds`, `created`. `--total` prints one line: `seconds`, `h-m-s` |
 | `forgejo-protection.sh` | `[branch]` | `branch`, `required-contexts` (comma list), `required-approvals`, `push`, `admins`. Exit 77 when the server refuses the token. Built 2026-10-04 (issue 241) |

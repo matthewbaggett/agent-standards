@@ -48,6 +48,7 @@ the work.
 | List CI runs. Find the runs of a branch, a pull request, or a commit | `forgejo-ci-runs.sh` |
 | List the jobs of one CI run | `forgejo-ci-jobs.sh` |
 | Read the log of one CI job | `forgejo-ci-log.sh` |
+| List the red jobs of a pull request or a commit, with run id, job id, and first error line | `forgejo-ci-failed.sh` |
 | Check for a stopwatch that still runs | `forgejo-stopwatch.sh` |
 | List the branch protection rules: required checks and approvals | `forgejo-protection.sh` |
 | List the CI runners with their labels and uuid. Needs an admin token | `forgejo-runners.sh` |
@@ -667,7 +668,59 @@ script prints no columns. A job with no log yet prints nothing and exits 0.
 `GET /actions/jobs/{id}/logs` answers in plain text on this server, to `curl` with no login
 too. A job that doesn't exist exits 1.
 
+A busy server answers a log read with `504 Gateway Timeout`. The same read works a moment later.
+So the script makes up to three tries, and waits 2 seconds between them. `FORGEJO_RETRY_SLEEP`
+sets the wait in seconds. Run log reads one after the other. Five reads at the same time all got
+a 504.
+
 **Use it when:** You read the failing step of a red job. Start with `--tail 80`.
+
+### `forgejo-ci-failed.sh`
+
+**Answers:** The jobs that failed on a pull request or a commit, with their ids and the first
+error line of each.
+
+**Call:**
+
+```bash
+forgejo-ci-failed.sh <pr-index|sha> [--repo owner/name]
+```
+
+**Output:** One row for each red status (`failure` or `error`). Four columns, tab-separated.
+
+| Column | Value |
+|---|---|
+| 1 `run-id` | The global id of the run. It's not the run index in the web address |
+| 2 `job-id` | The global id of the job. `forgejo-ci-log.sh` takes this one. It's not the job index in the web address |
+| 3 `job-name` | The name of the job |
+| 4 `first-error` | The text of the first `::error::` line in the log of the job. Empty when the log has none. `(log unreadable)` when three reads failed |
+
+A pull request index has 1 to 6 digits. A sha has 7 to 40 hex characters. A pull request gives
+its head commit.
+
+A commit status holds an address such as `.../actions/runs/12862/jobs/6`. The 12862 is the run
+index. The 6 is the job index. The API takes the run id and the job id, and the two pairs differ.
+The offset between an index and an id changes from run to run. So the script finds the run by its
+index in the run list of the commit, and the job by its name. If no name matches, it takes the
+job at that index in the job list. A re-run job gives the newest attempt.
+
+**The script checks the commit of each run.** The run must belong to the commit that the script
+asked about. For a pull request, that's the head commit. A run of another commit means a wrong
+log. A wrong log that passed looks like proof of a flake. On a difference the script prints no
+row, says why on stderr, and exits 1.
+
+**Read column 4 before you call a failure an E2E fault.** A job such as `E2E (Playwright)` can
+fail before a test runs. Its log then says `E2E_STOPPED: Test or Lint failed on this commit
+before the suite started. This is not an E2E failure.` The status reads red, and it looks like an
+E2E fault. Fix the upstream job first.
+
+The script reads the run list with `page=1`. A read with no `page` ignores `limit` and returns
+every run. The log reads go one after the other, with up to three tries each. A status with no
+Actions address has no run, so the script names it on stderr and skips it. A commit with no red
+status prints nothing and exits 0.
+
+**Use it when:** A pull request has a red check. Run it first, then read the log of the row with
+`forgejo-ci-log.sh <job-id> --tail 80`.
 
 ### `forgejo-stopwatch.sh`
 

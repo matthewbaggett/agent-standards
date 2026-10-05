@@ -74,14 +74,22 @@ here is a read. This skill writes nothing to the tracker.
 ```bash
 forgejo-pr-status.sh <index>            # column 6 is the head sha
 forgejo-statuses.sh <sha> --latest      # context, state, target-url; one row for each check
-forgejo-ci-runs.sh --branch '#<index>'  # column 1 is the run-id, column 2 the number in the web address
-forgejo-ci-jobs.sh <run-id>             # column 1 is the job-id, column 2 the job name
-forgejo-ci-log.sh <job-id> --tail 80
+forgejo-ci-failed.sh <index>            # one row for each red job: run-id, job-id, name, first error line
+forgejo-ci-log.sh <job-id> --tail 80    # the log of one row, one log at a time
 ```
 
-`<run-id>` is column 1 of `forgejo-ci-runs.sh`. It isn't the run index (column 2) that you see in
-the web address. If you only have the web path of a status row, find the run with
-`forgejo-ci-runs.sh --sha <sha>` and match the index in column 2.
+`forgejo-ci-failed.sh` also takes a commit sha. The `target-url` of a status holds a run index and
+a job index. The API takes the run id and the job id, and the two pairs differ. The script maps
+one to the other. It also checks that each run belongs to the head commit. It prints no row for a
+run of another commit. A log from another commit that passed isn't proof of a flake.
+`forgejo-ci-runs.sh` and `forgejo-ci-jobs.sh` stay for a look at all the runs and all the jobs.
+`forgejo-ci-log.sh` makes up to three tries, because a busy server answers a log read with a
+504. Read logs one after the other. Five reads at the same time all got a 504.
+
+**Read column 4 before you call a failure an E2E fault.** It holds the first `::error::` line of
+the log. A job named `E2E (Playwright)` can fail before a test runs. Its log then says
+`E2E_STOPPED: Test or Lint failed on this commit before the suite started. This is not an E2E
+failure.` The status reads red, and it looks like an E2E fault. Fix the upstream job first.
 
 ## Re-running one job
 
@@ -150,6 +158,7 @@ This skill is what to do once that check finds one.
 | Wait until a PR's checks and merge state settle | `watch-pr.sh <index>` |
 | A PR's live mergeable and CI state, once | `forgejo-pr-status.sh <index>` |
 | Every context's latest status, deduped | `forgejo-statuses.sh <sha> --latest` |
+| The red jobs of a PR, with run id, job id, and first error line | `forgejo-ci-failed.sh <index>` |
 | Find the real run id behind a web-address index | `forgejo-ci-runs.sh --sha <sha>`, match column 2 |
 | The jobs of a run | `forgejo-ci-jobs.sh <run-id>` |
 | A job's log | `forgejo-ci-log.sh <job-id> --tail 80` |

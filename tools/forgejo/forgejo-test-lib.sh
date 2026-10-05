@@ -14,7 +14,8 @@
 #   fj    `auth list` prints the host unless STUB_FJ_LOGIN=none. Any other call is logged and
 #         exits 1, so a script that calls `fj` for a task it can't do fails the test.
 #   tea   `login list -o simple` prints the host unless STUB_TEA_LOGIN=none. `api <path>` prints
-#         the fixture for the path. STUB_TEA_FAIL=1 makes `api` fail. STUB_TEA_404=1, `text`, or
+#         the fixture for the path. STUB_TEA_FAIL=1 makes `api` fail. STUB_TEA_FAIL_FIRST=<n> makes
+#         the first <n> `api` calls of one run fail. STUB_TEA_404=1, `text`, or
 #         `short` makes it answer a 404 body with exit 0, in three shapes.
 #         STUB_TEA_403=1 makes it answer a refused-token body with exit 0. `other` gives a 403
 #         about something else.
@@ -133,6 +134,12 @@ if [ "$1" = api ]; then
     esac
   done
   [ "${STUB_TEA_FAIL:-}" = 1 ] && exit 1
+  # STUB_TEA_FAIL_FIRST=<n>: the first <n> `api` calls of one run fail, then the calls work.
+  if [ -n "${STUB_TEA_FAIL_FIRST:-}" ]; then
+    count="$(cat "$FT_WORK/tea.count" 2>/dev/null || echo 0)"
+    echo $((count + 1)) >"$FT_WORK/tea.count"
+    [ "$count" -ge "$STUB_TEA_FAIL_FIRST" ] || exit 1
+  fi
   path="${path#/}"
   path="${path#api/v1/}"
   echo "REQ $method $path $([ -n "$data" ] && jq -c . "$data")" >>"$FT_WORK/calls.log"
@@ -221,6 +228,7 @@ ft_run() {
   shift 2
   : >"$FT_WORK/calls.log"
   : >"$FT_WORK/linted.log"
+  rm -f "$FT_WORK/tea.count"
   FT_RC=0
   (cd "$FT_WORK/repo" && PATH="$FT_WORK/bin" "$FT_TREE/tools/forgejo/$script" "$@") \
     >"$FT_WORK/out" 2>"$FT_WORK/err" || FT_RC=$?

@@ -162,7 +162,7 @@ Read the host from `git remote get-url origin`.
 | Open PRs | `forgejo-pr-list.sh --limit 100` (columns: index, title, head, base, mergeable, ci, labels, milestone) | `gh pr list --state open --limit 100 --json number,title,headRefName,baseRefName,labels,isDraft` |
 | Live head sha | `forgejo-pr-status.sh <n>` (column 6) | `gh pr view <n> --json headRefOid -q .headRefOid` |
 | CI state of that sha | `forgejo-statuses.sh <sha> --latest`, or `watch-pr.sh <n>` to wait until the checks end | `gh pr checks <n> --json name,state` |
-| A failing job's log | `forgejo-ci-runs.sh --branch '#<n>'`, then `forgejo-ci-jobs.sh <run-id>`, then `forgejo-ci-log.sh <job-id> --tail 80` | `gh run view <run-id> --log-failed` |
+| A failing job's log | `forgejo-ci-failed.sh <n>` (run id, job id, name, first error line), then `forgejo-ci-log.sh <job-id> --tail 80`. Read one log at a time | `gh run view <run-id> --log-failed` |
 | Re-run one failed job | The web page's per-job re-run icon, see `/babysit-ci` | `gh run rerun <run-id> --failed` |
 | Comment | `forgejo-pr.sh comment <n> --body-file <file>` | `gh pr comment <n> --body-file <file>` |
 | Claim label | `forgejo-issue.sh label <n> --add "⏳in-progress"` | `gh pr edit <n> --add-label "⏳in-progress"` |
@@ -254,6 +254,7 @@ For each PR, take these in order. The first row that matches decides:
 | `git merge-tree --write-tree --name-only origin/<base> origin/<head>` exits 1 | **Sick: conflict.** Note the paths |
 | Every red job on the live head is also `failure` in the baseline | **Waiting on `main`.** Don't dispatch. The main worker owns it |
 | Any job in the baseline is `failure` | **Waiting on `main`.** Don't dispatch while a job fails on `main`, even for a job that passes there. A merge of a failing `main` can't prove a fix |
+| A red job on the live head fails because of a fix that `origin/<base>` already holds, and `git merge-base --is-ancestor <fix sha> origin/<head>` exits 1 | **Stale base.** Dispatch a merge of `origin/<base>` into the branch. Don't diagnose. `object not found` and `Failed to process diff` in a lint job are the blobless-fetch fault of this case. The fix is already on the base branch |
 | A red job on the live head is `success` in the baseline | **Sick: red.** Note only the jobs that pass on `main` |
 | Any context is still `pending` | Healthy for now |
 | All green, but not mergeable, and not a draft | Not yours: a review or a protection rule. Name which in the pass report |
@@ -266,6 +267,12 @@ For each PR, take these in order. The first row that matches decides:
 - **Update with a merge by default. You may rebase onto `main` instead** under the guards in
   `VCS.md`, *Updating a branch from `main`*: one person wrote every commit, no other
   checkout, a lease on the push. Never a bare `--force`.
+- **Read the first `::error::` line of a red job before you call it an E2E fault.** Column 4 of
+  `forgejo-ci-failed.sh <n>` holds it. A job named `E2E (Playwright)` can fail before a test
+  runs. Its log then says `E2E_STOPPED: Test or Lint failed on this commit before the suite
+  started. This is not an E2E failure.` The status reads red, and it looks like an E2E fault.
+  Fix the upstream job first. The script refuses to print a row for a run of another commit, so a
+  log that passed can't pass as proof of a flake.
 - **Read `.head.sha` from the PR, every pass.** Never reuse a sha from an earlier pass.
 - **Don't trust `mergeable` alone.** A draft reads `mergeable: false` too. `git merge-tree` is
   the conflict test, and it's cheap.
