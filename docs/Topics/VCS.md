@@ -26,8 +26,7 @@ source of truth. Never push to it, comment on it, or open an issue or pull reque
   (mirrored CI doesn't run there). Don't use `gh`, not even to only read. If a task seems
   to need `gh`, reach for a script in `tools/forgejo/` instead. That isn't a reason to make
   an exception. Every script lints its own text before it sends anything. See
-  [Forgejo-Scripts.md](Forgejo-Scripts.md) for the script of each task. Two reads have no
-  script yet: branch protection and the runner list. For those, use `tea api`. See
+  [Forgejo-Scripts.md](Forgejo-Scripts.md) for the script of each task. See
   [`tea` vs `fj`](#tea-vs-fj-forgejo-cli) for the gaps.
 - **Don't commit secrets.** `.env` carries dev defaults. Real secrets belong in
   `.env.local` or the deploy host's `prod.env`. Never put them in a tracked file.
@@ -98,7 +97,7 @@ before you move one of these into the refused list.
 | Allowed | Why |
 |---|---|
 | `tea issues list`, `tea issues <n>`, `tea pulls list`, `tea pulls <n>`, `tea comments list`, `tea labels list`, `tea milestones list`, `tea times list`, `tea times <n> --total`, `fj pr status`, `fj pr view`, `fj issue view`, `fj issue search`, and the rest of the reads | A read sends no text |
-| `tea api` GET, in every form | A read. Branch protection and the runner list still use it |
+| `tea api` GET, in every form | A read |
 | `tea actions` and `fj actions`, including `tea actions workflows dispatch` and `fj actions dispatch` | No script dispatches a workflow |
 | `tea api` write to `/assets` or `/attachments` (a file upload), to `/actions/workflows/<f>/dispatches`, or to any address with none of the six nouns in the last row of the refused table (a release, a commit status) | No script covers it |
 | `tea issues reopen`, `tea pulls reopen`, `tea pulls checkout`, `tea pulls clean`, `fj pr checkout`, `fj issue assign`, `fj pr assign` | No script covers it |
@@ -159,11 +158,12 @@ form and the output of each one.
 | Read the events of an issue or pull request | `forgejo-issue-timeline.sh <n>` |
 | List CI runs. List the jobs of a run. Read the log of a job | `forgejo-ci-runs.sh`, `forgejo-ci-jobs.sh`, `forgejo-ci-log.sh` |
 | Check for a stopwatch that still runs | `forgejo-stopwatch.sh --check` |
+| Read the branch protection rules: required checks and approvals | `forgejo-protection.sh` |
+| List the CI runners with their labels and uuid. Needs an admin token | `forgejo-runners.sh` |
 | Wait on one pull request | `watch-pr.sh` |
 
 The rest of this section describes the tools under the scripts. Read it to learn why a
-script picks a tool. Two reads have no script yet: branch protection and the runner list.
-Those two still use `tea api`.
+script picks a tool.
 
 `fj` is the tool for the commands it covers. The team moved to `fj` (Homebrew `forgejo-cli`,
 binary name `fj`, <https://codeberg.org/forgejo-contrib/forgejo-cli>) after a `tea` bug
@@ -222,9 +222,8 @@ analysis. It also has the proposed retool plan: a `curl`-based recipe, authentic
 token read from a credential file instead of typed inline, standing in for everything
 `tea api` does today. The script pack of
 [issue 165](https://git.grey.ooo/Grey.ooo/agent-standards/issues/165) now holds that plan.
-Two reads have no script yet: branch protection (`forgejo-protection.sh`, not built) and the
-runner list (`forgejo-runners.sh`, not built). Keep using `tea api` for those two until their
-scripts land.
+Every read has a script. `forgejo-protection.sh` reads branch protection, and
+`forgejo-runners.sh` lists the runners.
 
 ## Working agreement mode
 
@@ -681,8 +680,7 @@ guess at an undocumented field. Two traps follow from this:
   Branch protection may also refuse
   it, for example when a required status check hasn't passed. The error text can hide which. Check
   `forgejo-pr-status.sh <index>` for the state first. Column 1 says `open`, `closed`, or
-  `merged`. Then read the rule: `tea api
-  '/repos/{owner}/{repo}/branch_protections'` lists `status_check_contexts`. Both reads
+  `merged`. Then read the rule: `forgejo-protection.sh main` lists the required contexts. Both reads
   change nothing. A call to `forgejo-pr.sh merge` states the exact reason, but it merges the
   pull request when the rules let it. Call it only when you mean to merge. The API has a
   `force_merge` option that skips the protection. No script offers it. Ask the user to
@@ -1035,7 +1033,7 @@ Expectations:
   on `main` naming its CI jobs. That way, Forgejo itself refuses the merge button on a
   red or still-running pull request. This is "merge on green" as a hard constraint, not a
   convention reviewers have to remember. `tea` has no branch-protection command, and no
-  script covers it yet. Set it with the API, once per repo:
+  script sets a rule. Set it with the API, once per repo:
 
   ```bash
   tea api -X POST '/repos/{owner}/{repo}/branch_protections' -d '{
@@ -1050,7 +1048,7 @@ Expectations:
   Check what's already there before creating a second rule for the same branch:
 
   ```bash
-  tea api '/repos/{owner}/{repo}/branch_protections'
+  tools/forgejo/forgejo-protection.sh main
   ```
 
   This is independent of [per-pull-request automerge](#pull-requests) below. The branch

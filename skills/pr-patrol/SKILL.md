@@ -2,7 +2,7 @@
 name: pr-patrol
 description: A patrol that never ends. Each pass fixes a red main first. Then it finds every open PR with red CI or a merge conflict, works each one to green and mergeable in parallel, one background worker per PR, then starts the next pass. When a pass finds nothing to fix, it sleeps about an hour and patrols again. Only the user can stop it.
 argument-hint: "[once] [prs=2020,2049] [max]  optional: once runs one pass with no loop. prs= limits the pass to those PRs. max is the most workers at once (default 4)"
-allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(tea *), Bash(gh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Read, Grep, Glob, Edit, Write, Skill, Agent, ScheduleWakeup, TaskCreate, TaskList, TaskUpdate
+allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(gh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Read, Grep, Glob, Edit, Write, Skill, Agent, ScheduleWakeup, TaskCreate, TaskList, TaskUpdate
 ---
 
 Find the open PRs that can't merge, fix them, and then look again. Forever.
@@ -154,7 +154,7 @@ Read the host from `git remote get-url origin`.
 
 | Host | Client | Rule |
 |---|---|---|
-| A Forgejo or Gitea host (for example `git.grey.ooo`) | The `forgejo-*.sh` scripts for every write and every read. `tea api`, for a read that no script covers yet: branch protection and the runner list | **Never `gh`, not even to read.** A GitHub copy of a Forgejo repo is a mirror. Its CI never runs, and its PR list is stale. See `VCS.md`, *Ground rules* |
+| A Forgejo or Gitea host (for example `git.grey.ooo`) | The `forgejo-*.sh` scripts for every write and every read | **Never `gh`, not even to read.** A GitHub copy of a Forgejo repo is a mirror. Its CI never runs, and its PR list is stale. See `VCS.md`, *Ground rules* |
 | `github.com` | `gh` | Use `gh` only when `origin` itself is GitHub. That makes GitHub canonical for this repo |
 
 | Task | Forgejo (scripts) | GitHub (`gh`) |
