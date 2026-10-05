@@ -38,6 +38,7 @@ set -euo pipefail
 
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 # shellcheck source=tools/forgejo/forgejo-lib.sh
+# shellcheck disable=SC1091
 . "$here/forgejo-lib.sh"
 
 usage() {
