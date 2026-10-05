@@ -34,6 +34,7 @@ the work.
 | Create, edit, mark ready, mark draft, close, merge, or comment on a pull request | `forgejo-pr.sh` |
 | List the comments of an issue with their ids. Edit or delete a comment by id. Release a claim comment | `forgejo-comment.sh` |
 | List the labels of the repo with their ids and colours. Make a label. Rename a label | `forgejo-label.sh` |
+| List the Actions secrets of the repo by name. Set or delete one. The value never goes on a command line | `forgejo-secret.sh` |
 | List the milestones of the repo with their progress. View one. Make a milestone | `forgejo-milestone.sh` |
 | Log time on an issue. List the time entries. Total the time of an issue, or your own time | `forgejo-time.sh` |
 | Read one pull request: state, draft, mergeable, conflicted files, CI word, head sha, and web address | `forgejo-pr-status.sh` |
@@ -203,6 +204,39 @@ sends no text.
 
 **Use it when:** You look up a label id or colour, make a label that a repo lacks, such as
 `⏳in-progress`, or rename one.
+
+### `forgejo-secret.sh`
+
+**Answers:** Which Actions secrets the repo has, and how to set or remove one without the value
+reaching a command line, a log, or the transcript. The verb is the first argument.
+
+**Call:**
+
+```bash
+forgejo-secret.sh list [--repo owner/name]
+forgejo-secret.sh set <name> (--value-file <file|-> | --from-env <VAR>) [--repo owner/name]
+forgejo-secret.sh delete <name> [--repo owner/name]
+```
+
+**Output:** Tab-separated, no header.
+
+| Verb | Output |
+|---|---|
+| `list` | One row for each secret. Columns: `name`, `created`. The server never returns a value, so a read back gives names only. `created` is empty when the server sends none |
+| `set`, `delete` | `ok` |
+
+**Tools:** `tea`, then `curl`, for every verb. A write makes one attempt and never falls back.
+`set` makes the secret or replaces it.
+
+The value comes from a file, from stdin (`--value-file -`), or from an environment variable
+(`--from-env`). It never comes from an argument, because an argument shows in `ps` and in the
+transcript. The script keeps the value in a private temporary folder and removes it on exit. It
+never prints the value, not even on a failure. The script cuts trailing newlines from the value.
+Newlines inside the value stay. An empty value exits 64 and sends nothing. The script does no
+prose lint, because a secret isn't prose. The guard refuses a direct `tea api` or `curl` write
+to `/actions/secrets` and names this script.
+
+**Use it when:** A session must add, rotate, or remove a CI secret, or check that one exists.
 
 ### `forgejo-comment.sh`
 
