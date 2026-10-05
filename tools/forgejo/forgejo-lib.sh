@@ -317,6 +317,37 @@ forgejo_api() {
   forgejo_die "$FORGEJO_EX_FAIL" "no tool could read $path"
 }
 
+# forgejo_api_retry <path> [attempts]: GET like forgejo_api, but make up to <attempts> tries (default
+# 3), one after the other, with FORGEJO_RETRY_SLEEP seconds between them (default 2). A busy server
+# answers `504 Gateway Timeout` to a read, and the same read works a moment later. Each try runs
+# in a subshell, so a failed try never ends the script. After the last failed try it prints that
+# try's message on stderr and returns its exit code. A usage error, a missing tool, or a refused
+# token (64, 69, 77) can't change, so the function does not retry those. Call it without a
+# subshell. It puts the body in FORGEJO_BODY and the tool in FORGEJO_USED.
+forgejo_api_retry() {
+  local path="$1" tries="${2:-3}" n=1 rc=0 tmp
+  tmp="$(mktemp -d)"
+  while :; do
+    rc=0
+    ( forgejo_api "$path"; printf '%s' "$FORGEJO_BODY" >"$tmp/body"; printf '%s' "$FORGEJO_USED" >"$tmp/tool" ) \
+      2>"$tmp/err" || rc=$?
+    if [ "$rc" -eq 0 ]; then
+      FORGEJO_BODY="$(cat "$tmp/body")"
+      FORGEJO_USED="$(cat "$tmp/tool")"
+      rm -rf "$tmp"
+      return 0
+    fi
+    case "$rc" in 64 | 69 | 77) break ;; esac
+    [ "$n" -lt "$tries" ] || break
+    echo "forgejo: try $n of $tries failed on ${path%%\?*}. Trying again" >&2
+    sleep "${FORGEJO_RETRY_SLEEP:-2}"
+    n=$((n + 1))
+  done
+  cat "$tmp/err" >&2
+  rm -rf "$tmp"
+  return "$rc"
+}
+
 # forgejo_api_pages <path> [max-pages]: GET every page of a list under /api/v1/<path> and put the
 # rows in FORGEJO_BODY as one JSON array. It asks for 50 rows a page. It stops at an empty page, at
 # a `null` page, a page that repeats the page before (some lists ignore `page` and send the same

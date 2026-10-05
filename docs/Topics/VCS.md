@@ -159,6 +159,7 @@ form and the output of each one.
 | Read one issue: its global id, web address, and body | `forgejo-issue-view.sh <n>` |
 | Read the events of an issue or pull request | `forgejo-issue-timeline.sh <n>` |
 | List CI runs. List the jobs of a run. Read the log of a job | `forgejo-ci-runs.sh`, `forgejo-ci-jobs.sh`, `forgejo-ci-log.sh` |
+| List the red jobs of a pull request or a commit, with run id, job id, and first error line | `forgejo-ci-failed.sh <n>` |
 | Check for a stopwatch that still runs | `forgejo-stopwatch.sh --check` |
 | Read the branch protection rules: required checks and approvals | `forgejo-protection.sh` |
 | List the CI runners with their labels and uuid. Needs an admin token | `forgejo-runners.sh` |
@@ -891,6 +892,23 @@ forgejo-ci-log.sh <job-id> --tail 80
 `forgejo-ci-log.sh` takes the per-job `job-id` from column 1 of `forgejo-ci-jobs.sh`, not the
 job name and not the `task_id`. A `blocked` label or a hand-back that only cites "needs a
 browser session for the log" is wrong.
+
+For a pull request with a red check, one script does steps 1 to 2 and finds the failing job
+for you:
+
+```bash
+forgejo-ci-failed.sh <pr-number>   # run-id, job-id, job-name, first ::error:: line of each red job
+```
+
+Five facts about these reads:
+
+| Fact | Rule |
+|---|---|
+| **A run index isn't a run id.** A commit status holds an address such as `.../actions/runs/12862/jobs/6`. The 12862 is the run index and the 6 is the job index. The API takes the numeric run id and job id. The offset between an index and an id changes from run to run. At index 12862 the id was 38306. At index 13023 it was 38749 | Never add an offset or guess an id. Read `forgejo-ci-failed.sh`, or match column 2 of `forgejo-ci-runs.sh` |
+| **The runs list needs `page=1`.** A request for the runs list with no `page` ignores `limit`. It returns every run and times out | `forgejo-ci-runs.sh` and `forgejo-ci-failed.sh` always send `page=1`. Do the same in a raw call |
+| **Check the commit of a run.** A guessed run id once gave the log of another pull request. That log passed, so it looked like proof of a flake | The run's `head-sha` (column 5 of `forgejo-ci-runs.sh`) must equal the head sha of the pull request. `forgejo-ci-failed.sh` checks it, and it prints no row for a run of another commit |
+| **Read logs one at a time.** Five log reads at the same time all returned `504 Gateway Timeout`. The same reads one after another worked, with one retry | Make up to three tries for each read, one after the other. `forgejo-ci-log.sh` builds the retry in. Never start log reads in parallel |
+| **Read the first `::error::` line before you name a cause.** A job named `E2E (Playwright)` can fail before a test runs. Its log then says `E2E_STOPPED: Test or Lint failed on this commit before the suite started. This is not an E2E failure.` | Column 4 of `forgejo-ci-failed.sh` holds the line. Fix the upstream job first |
 
 **The per-job button genuinely needs a selection in the browser, not a scriptable call.**
 Network-inspected it. The icon fires `POST

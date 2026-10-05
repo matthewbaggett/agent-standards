@@ -8,6 +8,10 @@
 # The script strips terminal colour codes and nothing else. --tail <n> keeps the last <n> lines.
 # This script prints no columns.
 #
+# A busy server answers a log read with `504 Gateway Timeout`, and the same read works a moment
+# later. So the script makes up to three tries, one after the other, and waits FORGEJO_RETRY_SLEEP
+# seconds (default 2) between them. Run one log read at a time. Five at once all got a 504.
+#
 # Tools: `fj actions` has no log command. `GET /actions/jobs/{id}/logs` answers in plain text on
 # this server. So the order is `tea api`, then `curl --netrc`. FORGEJO_TOOL=tea|curl forces one.
 # The script prints `forgejo: tool=<x>` on stderr.
@@ -45,7 +49,7 @@ done
 
 forgejo_resolve_repo "$repo"
 
-forgejo_api "repos/$FORGEJO_REPO/actions/jobs/$job/logs"
+forgejo_api_retry "repos/$FORGEJO_REPO/actions/jobs/$job/logs" || exit $?
 
 # The body is text, not JSON. A run of lines, and the shell trims the last newline.
 if [ -n "$FORGEJO_BODY" ]; then

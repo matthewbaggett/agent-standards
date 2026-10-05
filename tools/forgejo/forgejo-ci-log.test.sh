@@ -10,6 +10,7 @@ set -euo pipefail
 # shellcheck source=tools/forgejo/forgejo-test-lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/forgejo-test-lib.sh"
 ft_init
+export FORGEJO_RETRY_SLEEP=0
 
 S=forgejo-ci-log.sh
 K='repos_o_r_actions_jobs_901_logs'
@@ -86,6 +87,40 @@ ft_run "job not found" "$S" 902
 ft_eq "exit 1" "$FT_RC" 1
 ft_eq "no stdout" "$FT_OUT" ""
 setup_basic
+
+# --- the retry: up to three tries, one after the other ----------------------------------------------------------
+tries() { grep -c '^REQ GET .*jobs/901/logs' "$FT_WORK/calls.log" | tr -d ' ' || true; }
+FORGEJO_TOOL=tea STUB_TEA_FAIL_FIRST=1 ft_run "one failed read, then it works" "$S" 901
+ft_eq "exit 0" "$FT_RC" 0
+ft_eq "four lines" "$(wc -l <<<"$FT_OUT" | tr -d ' ')" 4
+ft_has "says it will try again" "$FT_ERR" "try 1 of 3 failed"
+ft_has "tool line" "$FT_ERR" "forgejo: tool=tea"
+FORGEJO_TOOL=tea STUB_TEA_FAIL_FIRST=2 ft_run "two failed reads, then it works" "$S" 901
+ft_eq "exit 0" "$FT_RC" 0
+ft_eq "four lines" "$(wc -l <<<"$FT_OUT" | tr -d ' ')" 4
+ft_eq "the third read worked" "$(tries)" 1
+FORGEJO_TOOL=tea STUB_TEA_FAIL_FIRST=3 ft_run "three failed reads give up" "$S" 901
+ft_eq "exit 1" "$FT_RC" 1
+ft_eq "no stdout" "$FT_OUT" ""
+ft_has "says why" "$FT_ERR" "tea failed on repos/o/r/actions/jobs/901/logs"
+ft_lacks "no try 3 retry notice" "$FT_ERR" "try 3 of 3"
+FORGEJO_TOOL=tea STUB_TEA_FAIL=1 ft_run "a read that always fails" "$S" 901
+ft_eq "exit 1" "$FT_RC" 1
+ft_has "two notices of a retry" "$FT_ERR" "try 2 of 3 failed"
+# A usage error or a missing tool can't change, so there is no retry.
+FORGEJO_TOOL=bogus ft_run "a bad tool is not retried" "$S" 901
+ft_eq "exit 64" "$FT_RC" 64
+ft_lacks "no retry notice" "$FT_ERR" "Trying again"
+ft_tools
+ft_run "no tool is not retried" "$S" 901
+ft_eq "exit 69" "$FT_RC" 69
+ft_lacks "no retry notice" "$FT_ERR" "Trying again"
+ft_tools fj tea curl
+setup_basic
+# Without a forced tool, `tea` fails and `curl` answers inside the same try.
+STUB_TEA_FAIL=1 ft_run "tea fails, curl answers, one try" "$S" 901
+ft_eq "exit 0" "$FT_RC" 0
+ft_lacks "no retry notice" "$FT_ERR" "Trying again"
 
 # --- --repo ---------------------------------------------------------------------------------------------------------
 ft_fixture 'repos_x_y_actions_jobs_901_logs' "$LOG"
