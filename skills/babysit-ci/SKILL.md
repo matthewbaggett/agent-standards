@@ -85,8 +85,10 @@ the web address. If you only have the web path of a status row, find the run wit
 
 ## Re-running one job
 
-**No API or `tea` verb re-runs a job on this Forgejo.** `POST .../actions/runs/{id}/rerun` and
-`.../rerun-failed-jobs` both return a 404 error. `tea actions runs` has no rerun verb either. The
+**No API route or script re-runs a job on this Forgejo.** `POST .../actions/runs/{id}/rerun` and
+`.../rerun-failed-jobs` both return a 404 error. The CI scripts (`forgejo-ci-runs.sh`,
+`forgejo-ci-jobs.sh`, `forgejo-ci-log.sh`) only read. See
+[Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#forgejo-ci-runssh). The
 only mechanism is the run's own web page. Every job in the left-hand list carries a small
 circular-arrow icon. That icon re-runs only that job, and anything downstream of it once it
 finishes, without re-running what already passed. This needs a page that's actually
