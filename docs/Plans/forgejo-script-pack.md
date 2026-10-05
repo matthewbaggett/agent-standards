@@ -53,6 +53,10 @@ with `forgejo-`. `{o}/{r}` comes from `git remote get-url origin`, or from `--re
 | `forgejo-milestone.sh` | `list --state`, `view <id\|title>`, `create <title> --due --desc` | The `list` and `view` rows, or `ok` |
 | `forgejo-time.sh` | `add <n> <duration>`, for example `1h25m`, then `list [<n>] [--mine]` and `total [<n>] [--mine]` | `ok` and the new total, or the `list` and `total` rows. `list` adds a fifth column, `issue`, so a list for the whole repo says which issue each entry belongs to |
 
+`forgejo-workflow.sh dispatch <file> --ref <branch>` starts one manual run of a workflow. It sends no text,
+so it has no lint step. It uses `tea api`, then `curl`, and makes one attempt. Built for issue 165, because the
+triage-loop skill started a run with a one-off `tea` line.
+
 `comment` verbs in `forgejo-pr.sh` and `forgejo-issue.sh` print the comment id. A claim release needs it.
 
 ### What each skill task maps to
@@ -74,6 +78,8 @@ with `forgejo-`. `{o}/{r}` comes from `git remote get-url origin`, or from `--re
 | Issue timeline (stale claim check) | `forgejo-issue-timeline.sh` |
 | Stopwatch check | `forgejo-stopwatch.sh --check` |
 | Runner list (`triage-loop`) | `forgejo-runners.sh` |
+| New issues since an index, the high-water mark (`triage-loop`) | `forgejo-issue-new.sh` |
+| Start a manual workflow run (`triage-loop`) | `forgejo-workflow.sh` |
 
 `bin/ward-table.sh` calls `tea api` for the PR and its statuses. It becomes a caller of
 `forgejo-pr-status.sh` and `forgejo-statuses.sh` in the last PR of the build order.

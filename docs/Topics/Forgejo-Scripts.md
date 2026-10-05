@@ -36,6 +36,7 @@ the work.
 | List the labels of the repo with their ids and colours. Make a label. Rename a label | `forgejo-label.sh` |
 | List the Actions secrets of the repo by name. Set or delete one. The value never goes on a command line | `forgejo-secret.sh` |
 | List the milestones of the repo with their progress. View one. Make a milestone | `forgejo-milestone.sh` |
+| Start a manual run of a workflow that has a `workflow_dispatch` trigger | `forgejo-workflow.sh` |
 | Log time on an issue. List the time entries. Total the time of an issue, or your own time | `forgejo-time.sh` |
 | Read one pull request: state, draft, mergeable, conflicted files, CI word, head sha, and web address | `forgejo-pr-status.sh` |
 | Wait on one pull request until its checks and its merge state settle | `watch-pr.sh` |
@@ -345,6 +346,30 @@ This script sends no prose, only a number of seconds. So it has no lint step.
 
 **Use it when:** You log the minutes of a task, confirm what an issue holds, or total your own
 time in the repo.
+
+### `forgejo-workflow.sh`
+
+**Answers:** How a session starts one manual run of a workflow that has a `workflow_dispatch`
+trigger.
+
+**Call:**
+
+```bash
+forgejo-workflow.sh dispatch <workflow-file> --ref <branch|tag> [--repo owner/name]
+```
+
+**Output:** `ok`. The server answers with no body, so the script prints no run id. Find the run
+afterwards with [`forgejo-ci-runs.sh`](#forgejo-ci-runssh).
+
+**Tools:** `tea`, then `curl`. Both mean the raw API. `fj actions dispatch`
+exists, but a write that sends no text uses the raw API, as `forgejo-secret.sh` does. So `fj`
+isn't tried. A write makes one attempt and never falls back. The script sends no prose, so it has no lint step. The workflow
+needs a `workflow_dispatch` trigger, or the server refuses and the script exits 1.
+
+The script doesn't judge whether a run is safe. The caller does. See the section
+*A run that waits on its timer* of the triage-loop skill.
+
+**Use it when:** A bed waits on a scheduled run that only reads, and you start it now.
 
 ### Read scripts
 
