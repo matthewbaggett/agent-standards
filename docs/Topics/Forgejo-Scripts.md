@@ -22,7 +22,7 @@ the work.
 | Output | Plain text. Tab-separated. One row on each line. No header. A skill reads a column by position |
 | Clean text | No terminal colour code, no U+2068, no U+2069, and no `STYLE()` text. One function, `forgejo_clean`, strips all three. A tab or a newline inside a field becomes a space |
 | Messages | Messages and the tool line go to stderr. Stdout holds data only |
-| Exit codes | 0 ok. 1 the call failed or the item isn't found. 64 usage error. 65 the prose lint found a problem. 69 no usable tool, or the linter can't run |
+| Exit codes | 0 ok. 1 the call failed or the item isn't found. 64 usage error. 65 the prose lint found a problem. 69 no usable tool, or the linter can't run. 77 the server refused the token (`forgejo-protection.sh` and `forgejo-runners.sh` only) |
 | Lint | A script that sends text lints it first and sends nothing on a finding. See [Text you send](#text-you-send) |
 
 ## Which script to call
@@ -45,9 +45,11 @@ the work.
 | List the jobs of one CI run | `forgejo-ci-jobs.sh` |
 | Read the log of one CI job | `forgejo-ci-log.sh` |
 | Check for a stopwatch that still runs | `forgejo-stopwatch.sh` |
+| List the branch protection rules: required checks and approvals | `forgejo-protection.sh` |
+| List the CI runners with their labels and uuid. Needs an admin token | `forgejo-runners.sh` |
 
-Some reads still have no script. See [Reads with no script yet](#reads-with-no-script-yet).
-Don't name a script that isn't in this table.
+Every read of the tracker now has a script. A read that has none gets an issue, not a one-off
+`tea api` line. Don't name a script that isn't in this table.
 
 ## One entry for each script
 
@@ -547,15 +549,70 @@ instance. The endpoint needs a login, so `curl` needs a `~/.netrc` line.
 **Use it when:** You sweep before work. This project doesn't use the stopwatch. The list must be
 empty.
 
-### Reads with no script yet
+### `forgejo-protection.sh`
 
-These reads have no script. A skill that needs one files an issue. It doesn't write a one-off
-line.
+**Answers:** The branch protection rules of the repo: which checks must pass, and how many
+reviews a merge needs.
 
-| Read | Why it waits |
+**Call:**
+
+```bash
+forgejo-protection.sh [<branch>] [--repo owner/name]
+```
+
+**Output:** One row for each rule. Five columns, tab-separated.
+
+| Column | Value |
 |---|---|
-| Branch protection (`forgejo-protection.sh` in the design note) | Row 7 of the build order. Rare |
-| Runner list (`forgejo-runners.sh` in the design note) | Row 7 of the build order. Needs an admin token |
+| 1 `branch` | The rule name: a branch name, or a pattern such as `release/*` |
+| 2 `required-contexts` | The contexts that must pass, as a comma list. Each one is a pattern, such as `CI / * (pull_request)`, and may hold spaces. Empty when the rule turns status checks off |
+| 3 `required-approvals` | The number of approving reviews the rule needs |
+| 4 `push` | Who can push straight to the branch: `none`, `whitelist`, or `all` |
+| 5 `admins` | `yes` when the rule binds admins too, else `no` |
+
+With a branch name, the script keeps the rules that cover it. A rule covers the branch when the
+rule name equals it, or when the rule name is a pattern that matches it. `*` stops at a slash.
+`**` crosses slashes. A branch with no rule prints no rows and exits 0.
+
+The list needs a token, even for a public repo. With no login the server answers 401, and the
+script exits 77 with one line on stderr. Exit 77 means the server refused the token. It doesn't
+mean the repo has no rule. The script never uses `fj`, because `fj` has no branch protection.
+
+**Use it when:** Forgejo refuses a merge and the run is green. Read the required contexts, and compare
+them with the contexts of `forgejo-statuses.sh`. Or check a job that no rule requires.
+
+### `forgejo-runners.sh`
+
+**Answers:** The CI runners of the whole instance, with the labels each one takes.
+
+**Call:**
+
+```bash
+forgejo-runners.sh
+```
+
+**Output:** One row for each runner, sorted by `id`. Six columns, tab-separated.
+
+| Column | Value |
+|---|---|
+| 1 `id` | The runner id |
+| 2 `name` | The runner name |
+| 3 `status` | `active`, `idle`, `offline`, or another word that Forgejo gives |
+| 4 `labels` | The labels as a comma list. Empty when the runner has none |
+| 5 `uuid` | The uuid that the first line of a job log names |
+| 6 `version` | The runner version |
+
+The call is `GET /admin/actions/runners`. It needs a token with the `read:admin` scope, from an
+admin user. The repo and org forms return an empty list for runners that the whole instance
+shares, so the script doesn't use them. There is no `--repo`, because the list isn't for one repo.
+
+A missing token, a token with too little scope, or a user who isn't an admin makes the script
+exit 77. It prints no rows. It prints one line on stderr with the words of the server, such as
+`token does not have at least one of required scope(s): [read:admin]`. The script tries no other
+route. Ask an admin for the list. The script never uses `fj`, because `fj` has no runner list.
+
+**Use it when:** A job failed on one runner. Take the `uuid` from the first line of
+`forgejo-ci-log.sh <job-id>`, and find the name here.
 
 ## Text you send
 

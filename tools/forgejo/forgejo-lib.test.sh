@@ -118,6 +118,41 @@ rc=0
 STUB_TEA_404=short stubbed forgejo_api_call tea repos/o/r/x >/dev/null 2>&1 || rc=$?
 ft_eq "tea's short error object is a failure" "$rc" 1
 
+# --- FORGEJO_ERR_FILE and forgejo_check_denied -------------------------------------------------
+FT_CASE="forgejo_check_denied"
+errf="$FT_WORK/err.txt"
+: >"$errf"
+rc=0
+FORGEJO_ERR_FILE="$errf" stubbed forgejo_check_denied repos/o/r/x || rc=$?
+ft_eq "an empty file is no denial" "$rc" 0
+rc=0
+STUB_TEA_403=1 FORGEJO_ERR_FILE="$errf" stubbed forgejo_api_call tea 'repos/o/r/x' >/dev/null 2>&1 || rc=$?
+ft_eq "a refused call fails" "$rc" 1
+ft_has "the call kept the body" "$(cat "$errf")" "required scope"
+rc=0
+FORGEJO_ERR_FILE="$errf" stubbed forgejo_check_denied 'admin/x?limit=50&page=1' >/dev/null 2>"$FT_WORK/denied.txt" || rc=$?
+ft_eq "a denial exits 77" "$rc" 77
+ft_eq "one line" "$(wc -l <"$FT_WORK/denied.txt" | tr -d ' ')" 1
+ft_lacks "the query is not in the line" "$(cat "$FT_WORK/denied.txt")" "limit=50"
+: >"$errf"
+STUB_TEA_403=other FORGEJO_ERR_FILE="$errf" stubbed forgejo_api_call tea 'repos/o/r/x' >/dev/null 2>&1 || true
+rc=0
+FORGEJO_ERR_FILE="$errf" stubbed forgejo_check_denied repos/o/r/x || rc=$?
+ft_eq "another error is no denial" "$rc" 0
+rc=0
+STUB_TEA_403=1 stubbed forgejo_api_call tea 'repos/o/r/x' >/dev/null 2>&1 || rc=$?
+ft_eq "with no file the call still fails" "$rc" 1
+: >"$errf"
+ft_tools curl
+STUB_CURL_HTTP=401 FORGEJO_ERR_FILE="$errf" stubbed forgejo_api_call curl 'repos/o/r/x' >/dev/null 2>&1 || true
+ft_has "curl asked for the body" "$(cat "$FT_WORK/calls.log")" "--fail-with-body"
+ft_has "curl kept the body" "$(cat "$errf")" "token is required"
+: >"$FT_WORK/calls.log"
+ft_fixture 'repos_o_r_x' '{"ok":1}'
+stubbed forgejo_api_call curl 'repos/o/r/x' >/dev/null
+ft_lacks "no file, no new flag" "$(cat "$FT_WORK/calls.log")" "--fail-with-body"
+ft_tools tea curl
+
 # --- forgejo_ci_summary -------------------------------------------------------------------------
 FT_CASE="forgejo_ci_summary"
 ci_word() { forgejo_ci_summary abc && printf '%s' "$FORGEJO_CI"; }
