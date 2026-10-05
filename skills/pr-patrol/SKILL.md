@@ -25,10 +25,9 @@ one of its jobs counts as red on its live head. Read it from the commit statuses
 a one-call view such as the combined status, which might drop a row (`VCS.md`).
 `forgejo-pr-status.sh` reads the commit statuses, so its `ci` word is safe.
 
-1. **Read every status on the commit**: `forgejo-statuses.sh <sha>`. Its columns are the
-   context, the state, and the target address. It has no description column. For a
-   `failure` row that you must sort by its description, read the raw list once with
-   `tea api "/repos/{owner}/{repo}/commits/<sha>/statuses"` (no script prints the description).
+1. **Read every status on the commit**: `forgejo-statuses.sh <sha> --latest --description`.
+   Its columns are the context, the state, the target address, and the description. With
+   `--latest` it keeps the newest row for each context (step 2).
 2. **Keep only the newest row per context.** A context gets one row per state change, and a
    re-run adds more. An old `failure` under a newer `success` is history, not red.
 3. **Sort that newest row** with this table:
@@ -155,7 +154,7 @@ Read the host from `git remote get-url origin`.
 
 | Host | Client | Rule |
 |---|---|---|
-| A Forgejo or Gitea host (for example `git.grey.ooo`) | The `forgejo-*.sh` scripts for every write and every read. `tea api`, for a read that no script covers yet: the status description, branch protection, and the runner list | **Never `gh`, not even to read.** A GitHub copy of a Forgejo repo is a mirror. Its CI never runs, and its PR list is stale. See `VCS.md`, *Ground rules* |
+| A Forgejo or Gitea host (for example `git.grey.ooo`) | The `forgejo-*.sh` scripts for every write and every read. `tea api`, for a read that no script covers yet: branch protection and the runner list | **Never `gh`, not even to read.** A GitHub copy of a Forgejo repo is a mirror. Its CI never runs, and its PR list is stale. See `VCS.md`, *Ground rules* |
 | `github.com` | `gh` | Use `gh` only when `origin` itself is GitHub. That makes GitHub canonical for this repo |
 
 | Task | Forgejo (scripts) | GitHub (`gh`) |
@@ -202,17 +201,14 @@ the base branch. Walk `main`'s first-parent history from the tip. For each job, 
 first commit where that job is green or red, as [What "red" means](#what-red-means) sorts it.
 Skip running, not run, and `skipped`, because a docs-only merge skips the heavy jobs.
 
-This loop reads the status description. `forgejo-statuses.sh` doesn't print it, so the loop
-keeps `tea api` (a read that no script covers).
+This loop reads the status description with `forgejo-statuses.sh --latest --description`.
 
 ```bash
 for c in $(git log --first-parent --format=%H origin/main -15); do
-  tea api "/repos/{owner}/{repo}/commits/$c/statuses" \
-    | jq -r 'sort_by(.created_at)|reverse|group_by(.context)|map(.[0])|.[]
-             |select(.status=="success"
-                     or ((.status=="failure" or .status=="error")
-                         and .description!="Has been cancelled"))
-             |"\(.context)\t\(.status)"'
+  forgejo-statuses.sh "$c" --latest --description 2>/dev/null \
+    | awk -F'\t' '$2=="success"
+                  || (($2=="failure" || $2=="error") && $4!="Has been cancelled")
+                  { print $1 "\t" $2 }'
 done | awk -F'\t' '!seen[$1]++'      # the first hit per job is its baseline
 ```
 
