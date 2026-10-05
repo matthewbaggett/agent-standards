@@ -85,9 +85,10 @@ a `grep` pattern, and a heredoc body all pass.
 | `tea comments edit`, `tea comments delete`, `fj issue edit <n> comment`, `fj pr edit <n> comment` | `forgejo-comment.sh edit`, `delete` |
 | `tea labels create`, `tea labels update`, `fj repo labels create`, `fj repo labels edit` | `forgejo-label.sh create`, `rename` |
 | `tea milestones create` | `forgejo-milestone.sh create` |
+| `tea api` write to `/actions/secrets` (and a `curl` write to the same address) | `forgejo-secret.sh set`, `delete` |
 | `tea milestones issues add`, `tea milestones issues remove` | `forgejo-issue.sh edit --milestone` |
 | `tea times add` | `forgejo-time.sh add` |
-| `tea api` with `-X POST`, `PUT`, `PATCH`, or `DELETE` (or with `-f`, `-F`, `-d`, which default to `POST`) to an address with `/issues`, `/pulls`, `/comments`, `/labels`, `/milestones`, or `/times` | The script of that noun |
+| `tea api` with `-X POST`, `PUT`, `PATCH`, or `DELETE` (or with `-f`, `-F`, `-d`, which default to `POST`) to an address with `/issues`, `/pulls`, `/comments`, `/labels`, `/milestones`, `/times`, or `/actions/secrets` | The script of that noun |
 
 The guard refuses the shorthand forms too, such as `tea i c`, `tea pr m`, and `tea t a`.
 
@@ -148,6 +149,7 @@ form and the output of each one.
 | Open, edit, ready, draft, close, merge, or comment on a pull request | `forgejo-pr.sh create`, `edit`, `ready`, `draft`, `close`, `merge`, `comment` |
 | List, edit, or delete a comment by its id | `forgejo-comment.sh list`, `edit`, `delete` |
 | List, make, or rename a label | `forgejo-label.sh list`, `create`, `rename` |
+| List, set, or delete an Actions secret. Reads give names, never values | `forgejo-secret.sh list`, `set`, `delete` |
 | List, view, or make a milestone | `forgejo-milestone.sh list`, `view`, `create` |
 | Log, list, or total time | `forgejo-time.sh add`, `list`, `total` |
 | Read the CI checks of a commit | `forgejo-statuses.sh` |

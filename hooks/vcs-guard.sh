@@ -205,6 +205,7 @@ curl_write_to_forgejo() {
 if CURLW=$(curl_write_to_forgejo) && [ -n "$CURLW" ]; then
     case $CURLW in
         */comments*)   USE="tools/forgejo/forgejo-comment.sh" ;;
+        */actions/secrets*) USE="tools/forgejo/forgejo-secret.sh" ;;
         */labels*)     USE="tools/forgejo/forgejo-label.sh" ;;
         */milestones*) USE="tools/forgejo/forgejo-milestone.sh" ;;
         */times*)      USE="tools/forgejo/forgejo-time.sh" ;;
@@ -315,7 +316,8 @@ tracker_calls() {
             return unless $method =~ /^(?:POST|PUT|PATCH|DELETE)$/ && defined $ep;
             return if $ep =~ m{/(?:assets|attachments)(?:[/?]|$)} || $ep =~ m{/actions/workflows/[^/]+/dispatches};
             my $u;
-            if    ($ep =~ m{/comments(?:[/?]|$)})   { $u = "tools/forgejo/forgejo-issue.sh comment, forgejo-pr.sh comment, or forgejo-comment.sh edit and delete" }
+            if    ($ep =~ m{/actions/secrets(?:[/?]|$)}) { $u = "tools/forgejo/forgejo-secret.sh set or delete (the value comes from a file, stdin, or the environment, never from an argument)" }
+            elsif ($ep =~ m{/comments(?:[/?]|$)})   { $u ="tools/forgejo/forgejo-issue.sh comment, forgejo-pr.sh comment, or forgejo-comment.sh edit and delete" }
             elsif ($ep =~ m{/labels(?:[/?]|$)})     { $u = "tools/forgejo/forgejo-label.sh (a label of the repo) or forgejo-issue.sh label (a label on an issue)" }
             elsif ($ep =~ m{/milestones(?:[/?]|$)}) { $u = "tools/forgejo/forgejo-milestone.sh create, or forgejo-issue.sh edit --milestone" }
             elsif ($ep =~ m{/times(?:[/?]|$)})      { $u = "tools/forgejo/forgejo-time.sh add" }

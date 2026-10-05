@@ -148,6 +148,7 @@ F='https://git.grey.ooo/api/v1/repos/Grey.ooo/agent-standards'
 check deny  "$GOOD" "curl -X POST $F/issues -d '{\"title\":\"x\"}'"
 check deny  "$GOOD" "curl -sS --netrc -X PATCH $F/issues/12 --data @body.json"
 check deny  "$GOOD" "curl -XPUT $F/issues/12/labels"
+check deny  "$GOOD" "curl -XPUT $F/actions/secrets/KEY -d @v.json"
 check deny  "$GOOD" "curl --request DELETE $F/issues/comments/9"
 check deny  "$GOOD" "curl --request=post $F/issues"
 check deny  "$GOOD" "curl -d '{}' $F/issues"
@@ -255,6 +256,8 @@ check deny  "$GOOD" 'tea api -X PUT repos/{owner}/{repo}/issues/12/labels -d "{}
 check deny  "$GOOD" 'tea api -X POST /repos/{owner}/{repo}/pulls -d @b.json'
 check deny  "$GOOD" 'tea api -X POST repos/{owner}/{repo}/milestones -f title=v1'
 check deny  "$GOOD" 'tea api -X POST repos/{owner}/{repo}/issues/12/times -f time=60'
+check deny  "$GOOD" 'tea api -X PUT repos/{owner}/{repo}/actions/secrets/KEY -d @v.json'
+check deny  "$GOOD" 'tea api -X DELETE repos/{owner}/{repo}/actions/secrets/KEY'
 # fj
 check deny  "$GOOD" 'fj issue create "Add x" --body "Body"'
 check deny  "$GOOD" 'fj issue comment 12 "Add x"'
@@ -304,6 +307,7 @@ says "$GOOD" 'tea milestones issues add v1 12' 'forgejo-issue.sh edit'
 says "$GOOD" 'tea times add 12 1h' 'forgejo-time.sh add'
 says "$GOOD" 'tea api -X POST repos/{owner}/{repo}/issues/12/comments -f body=x' 'forgejo-comment.sh'
 says "$GOOD" 'tea api -X PUT repos/{owner}/{repo}/issues/12/labels -d {}' 'forgejo-label.sh'
+says "$GOOD" 'tea api -X PUT repos/{owner}/{repo}/actions/secrets/KEY -d @v.json' 'forgejo-secret.sh'
 says "$GOOD" 'fj issue comment 12 "Add x"' 'forgejo-issue.sh comment'
 says "$GOOD" 'fj pr create "Add x"' 'forgejo-pr.sh create'
 says "$GOOD" 'fj pr merge 12' 'forgejo-pr.sh merge'
@@ -333,6 +337,7 @@ check allow "$GOOD" 'tea api -X GET repos/{owner}/{repo}/pulls/12'
 check allow "$GOOD" 'tea api -i repos/{owner}/{repo}/branch_protections'
 check allow "$GOOD" "tea api 'repos/{owner}/{repo}/issues?state=open' | jq length"
 check allow "$GOOD" 'tea api --method GET repos/{owner}/{repo}/actions/runs'
+check allow "$GOOD" 'tea api repos/{owner}/{repo}/actions/secrets'
 check allow "$GOOD" 'tea whoami'
 check allow "$GOOD" 'tea login list'
 check allow "$GOOD" 'fj pr status 12'
