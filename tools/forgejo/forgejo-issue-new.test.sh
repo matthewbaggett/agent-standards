@@ -8,7 +8,8 @@
 set -euo pipefail
 
 # shellcheck source=tools/forgejo/forgejo-test-lib.sh
-. "$(dirname "${BASH_SOURCE[0]}")/forgejo-test-lib.sh"
+# shellcheck disable=SC1091
+."$(dirname "${BASH_SOURCE[0]}")/forgejo-test-lib.sh"
 ft_init
 
 S=forgejo-issue-new.sh
