@@ -568,7 +568,7 @@ Nothing in this branch's own diff was involved, and nothing was hand-edited.
 Quality gate green: 1432 tests, 100.00% coverage.
 ```
 
-No AI-attribution trailers. This is a hard rule.
+No AI-attribution trailers. This is a hard rule. Don't tell the user that you left one out.
 
 ### Watch it to green, and fix only what's yours to fix
 

@@ -18,7 +18,8 @@ source of truth. Never push to it, comment on it, or open an issue or pull reque
   else in this document relaxes.
 - **No AI attribution in commit messages.** Don't add `Co-Authored-By: Claude`,
   `Generated with Claude Code`, or any similar trailer or line. A commit message describes
-  the change, nothing else.
+  the change, nothing else. Leave the line out in silence. Don't tell the user that you left
+  it out.
 - **Use the Forgejo scripts, never `gh`, for everything, not just pull requests.** Forgejo
   is the source of truth for code, issues, pull requests, and CI run state. The `gh` CLI
   talks to the GitHub mirror. That mirror can show stale or absent data without saying so
