@@ -54,7 +54,7 @@ across **two or more repos**. A single project's quirk belongs in that project's
 | `.github/workflows/ci.yml`, `.github/actionlint.yaml` | This repo's own `act`-reproducible CI, described below. This is a reference pipeline to copy and adapt. A consuming project doesn't import it directly the way it imports `CLAUDE.md` or `commands/`. |
 | `hooks/stop-recap.sh` | `Stop` hook: enforces the "Answering style" section. It blocks the first attempt to end a turn, with an instruction to give a clean, concise recap. Fully generic. Needs only `jq`. |
 | `bin/install.sh`, `bin/install.test.sh`, `templates/wiring.settings.json` | The installer for the recommended baseline. It links the three hooks, copies `check-wiring.sh`, merges the settings fragments, and writes a stamp of the submodule commit. `--check` lists each difference and changes nothing. The second file is its test. See [Install and update](#install-and-update). Needs `jq`. |
-| `hooks/check-wiring.sh` | `SessionStart` hook: checks that this submodule has content, that the project's symlinks into it resolve, and that `bin/install.sh --check` finds no difference. An empty submodule breaks the first two without any error message. **Copy it into the project. Don't symlink it.** `bin/install.sh` keeps the copy current. See [Session-start wiring check](#session-start-wiring-check-recommended). Fully generic. No dependencies. |
+| `hooks/check-wiring.sh` | `SessionStart` hook: checks that this submodule has content, that the project's symlinks into it resolve, and that `bin/install.sh --check` finds no difference. An empty submodule breaks the first two without any error message. **Copy it into the project. Don't symlink it.** `bin/install.sh` keeps the copy current. See [Session-start wiring check](#session-start-wiring-check-recommended). A project can opt in to automatic updates, see [Automatic updates](#automatic-updates-opt-in-off-by-default). Fully generic. No dependencies. |
 | `hooks/check-workroot-branch.sh` | `SessionStart` hook: warns when the main checkout (not a worktree) has drifted off its default branch. Every `git worktree add` in the project forks from whatever that checkout currently has checked out. Symlink it. See [Session-start workroot-branch check](#session-start-workroot-branch-check-recommended). Fully generic. No dependencies. |
 | `tools/worktree-fleet/` | `WorktreeCreate`/`WorktreeRemove`/`SessionStart`/`SessionEnd` hooks. They create, tear down, and reap a per-task worktree's own dev stack and port claim. See [Worktree-Fleet.md](docs/Topics/Worktree-Fleet.md). A reference implementation from a PHP/Symfony + Docker Compose project, not a drop-in. Copy it, then work through its own "Before you adapt this" checklist. |
 | `git-hooks/` | Advisory real git hooks. `pre-commit` checks for conflict markers, a branch-discipline reminder, and a large-file nudge. `pre-push` runs the prose lint, markdownlint, ShellCheck, and the attribution check on the exact range it's pushing, plus a branch-naming reminder. `pre-pr` prompts for a PR title and body and lints both with `bin/lint-prose.sh`. Git has no PR event, so a person or a session runs `pre-pr` by hand. Installing them is opt-in for the user: run `git-hooks/install.sh` once. A session never installs them, but it must run `pre-push` and `pre-pr` by hand. It does this with the hooks off, too. See [VCS.md, *Suggested git hooks*](docs/Topics/VCS.md#suggested-git-hooks-opt-in). |
@@ -764,6 +764,49 @@ doesn't go unseen.
 | Session start, through `check-wiring.sh` | A warning with the list of changed files. Claude tells the user before it starts work |
 | A `git commit` or `git push`, through `vcs-guard.sh` | A refusal, until the install matches |
 | CI, through `check-wiring.sh --ci` | A failed job |
+
+### Automatic updates (opt-in, off by default)
+
+A project can let the session-start hook update agent-standards on its own. Create the file
+`.claude/agent-standards.conf` and commit it. Every checkout and every worktree then shares
+the opt-in.
+
+```text
+auto-update=true
+```
+
+| Setting | Value |
+|---|---|
+| Key | `auto-update` |
+| On | `true`, `on`, `yes`, or `1` |
+| Default | Off. No file, no key, or any other value means off |
+
+When the flag is on, `check-wiring.sh` does these steps at session start:
+
+1. It fetches the submodule.
+2. It moves the pin forward to the newest upstream commit.
+3. It runs `bin/install.sh`.
+4. It prints one line that says what changed and that a person must commit it.
+
+**The pin moves with no review.** A project with the flag follows upstream. Any new hook,
+skill, or rule takes effect at the next session. Turn the flag on only for a project that
+accepts this.
+
+The hook changes the working tree only. It never commits and never pushes. The changed pin,
+the stamp, and `.claude/` stay uncommitted until a person commits them.
+
+The hook stops with one printed line, and changes nothing, in these cases:
+
+| Case | Why |
+|---|---|
+| The checkout has uncommitted changes | The update must not mix with other work. This includes the result of an earlier automatic update |
+| The fetch fails | The hook can't find the newest upstream commit |
+| The pin isn't behind upstream | A local commit in the submodule makes it more than a plain update |
+| A file blocks the installer | A real file sits where a symlink belongs. The installer never overwrites it |
+| The installer fails | The hook puts the pin back |
+
+After a stop, the normal drift warning shows as usual. `check-wiring.sh --ci` never updates.
+`hooks/check-wiring.test.sh` tests both the on and the off case.
 
 ## Scope
 

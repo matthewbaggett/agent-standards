@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# Test for the opt-in auto-update in hooks/check-wiring.sh. Run it from anywhere:
+#   hooks/check-wiring.test.sh
+#
+# Each case builds a scratch project. Its .claude/agent-standards is a clone of a scratch
+# upstream, which is a copy of this working tree. The upstream then gets a new commit. Needs jq,
+# git, and tar. It starts no container, and it never touches the real repo.
+# Each `expect` reads the $? of the test line just before it, on purpose.
+# shellcheck disable=SC2319
+set -uo pipefail
+
+for tool in jq git tar; do
+    command -v "$tool" >/dev/null 2>&1 || { echo "check-wiring.test: $tool is not installed" >&2; exit 2; }
+done
+
+REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+
+GIT=(git -c user.name=test -c user.email=test@example.invalid)
+pass=0 fail=0
+ok() { pass=$((pass + 1)); }
+bad() { fail=$((fail + 1)); echo "FAIL $1"; }
+expect() {  # description, condition exit status
+    if [ "$2" -eq 0 ]; then ok; else bad "$1"; fi
+}
+
+UP="$TMP/upstream"
+mkdir -p "$UP"
+git -C "$REPO" ls-files -co --exclude-standard -z | tar -C "$REPO" --null -T - -cf - | tar -C "$UP" -xf -
+"${GIT[@]}" -C "$UP" init -q -b main
+"${GIT[@]}" -C "$UP" add -A
+"${GIT[@]}" -C "$UP" commit -q -m "Copy the standards"
+
+upstream_commit() {  # a new upstream commit that adds a file
+    mkdir -p "$UP/skills/brand-new-$1"
+    printf -- '---\nname: brand-new-%s\n---\n' "$1" >"$UP/skills/brand-new-$1/SKILL.md"
+    "${GIT[@]}" -C "$UP" add -A
+    "${GIT[@]}" -C "$UP" commit -q -m "Add skill $1"
+}
+
+# A committed, installed project. $2 is the content of the flag file, or empty for no file.
+new_project() {
+    local p="$TMP/$1"
+    mkdir -p "$p/.claude"
+    git clone -q "$UP" "$p/.claude/agent-standards"
+    printf '[submodule ".claude/agent-standards"]\n\tpath = .claude/agent-standards\n' >"$p/.gitmodules"
+    bash "$p/.claude/agent-standards/bin/install.sh" "$p" >/dev/null
+    [ -n "${2:-}" ] && printf '%s\n' "$2" >"$p/.claude/agent-standards.conf"
+    "${GIT[@]}" -C "$p" init -q -b main
+    "${GIT[@]}" -C "$p" add -A 2>/dev/null
+    "${GIT[@]}" -C "$p" commit -q -m "Install"
+    printf '%s' "$p"
+}
+wiring() { CLAUDE_PROJECT_DIR="$1" bash "$1/.claude/agent-standards/hooks/check-wiring.sh" "${@:2}" 2>&1; }
+sub_head() { git -C "$1/.claude/agent-standards" rev-parse HEAD; }
+
+# --- Flag off (no file): the hook warns and changes nothing ------------------
+P=$(new_project off "")
+upstream_commit one
+before=$(sub_head "$P")
+out=$(wiring "$P"); rc=$?
+expect "off: exits 0" "$rc"
+[ -z "$out" ]; expect "off: nothing printed while the pin stays put" $?
+[ "$(sub_head "$P")" = "$before" ]; expect "off: the pin did not move" $?
+
+# A stale install with the flag off still gets the plain warning.
+P=$(new_project off-drift "")
+printf '\n# old\n' >>"$P/.claude/check-wiring.sh"
+out=$(wiring "$P")
+printf '%s' "$out" | grep -q 'WARNING: this project'; expect "off: drift still warns" $?
+! printf '%s' "$out" | grep -q 'auto-update'; expect "off: no auto-update line" $?
+grep -q '# old' "$P/.claude/check-wiring.sh"; expect "off: the stale copy is untouched" $?
+
+# --- Flag explicitly off ------------------------------------------------------
+P=$(new_project explicit-off "auto-update=false")
+before=$(sub_head "$P")
+wiring "$P" >/dev/null
+[ "$(sub_head "$P")" = "$before" ]; expect "false: the pin did not move" $?
+
+# --- Flag on: the pin moves, the installer runs, nothing is committed --------
+P=$(new_project on "auto-update=true")
+commits=$("${GIT[@]}" -C "$P" rev-list --count HEAD)
+upstream_commit two
+want=$(git -C "$UP" rev-parse HEAD)
+out=$(wiring "$P"); rc=$?
+expect "on: exits 0" "$rc"
+[ "$(sub_head "$P")" = "$want" ]; expect "on: the pin is the newest upstream commit" $?
+[ "$(printf '%s\n' "$out" | grep -c .)" -eq 1 ]; expect "on: exactly one line printed" $?
+printf '%s' "$out" | grep -q 'auto-update: moved the pin'; expect "on: the line says the pin moved" $?
+printf '%s' "$out" | grep -q 'must commit'; expect "on: the line says a person commits" $?
+! printf '%s' "$out" | grep -q 'WARNING'; expect "on: no drift warning" $?
+[ "$(tr -d '[:space:]' <"$P/.claude/agent-standards.stamp")" = "$want" ]; expect "on: the stamp matches the new pin" $?
+[ "$("${GIT[@]}" -C "$P" rev-list --count HEAD)" = "$commits" ]; expect "on: no commit made" $?
+[ -n "$("${GIT[@]}" -C "$P" status --porcelain)" ]; expect "on: the result is left uncommitted" $?
+bash "$P/.claude/agent-standards/bin/install.sh" --check "$P" >/dev/null; expect "on: install --check passes" $?
+out=$(wiring "$P")
+printf '%s' "$out" | grep -q 'uncommitted changes'; expect "on: a second run stops on the uncommitted result" $?
+
+# --- Flag on, already current: silent ----------------------------------------
+P=$(new_project current "auto-update=true")
+out=$(wiring "$P")
+[ -z "$out" ]; expect "current: silent" $?
+
+# --- Flag on, a dirty checkout stops the update -------------------------------
+P=$(new_project dirty "auto-update=true")
+upstream_commit three
+before=$(sub_head "$P")
+printf 'scratch\n' >"$P/notes.txt"
+out=$(wiring "$P")
+[ "$(sub_head "$P")" = "$before" ]; expect "dirty: the pin did not move" $?
+printf '%s' "$out" | grep -q 'auto-update skipped: the checkout has uncommitted changes'; expect "dirty: one line says why" $?
+
+# --- Flag on, a failed fetch stops the update ---------------------------------
+P=$(new_project nofetch "auto-update=true")
+git -C "$P/.claude/agent-standards" remote set-url origin "$TMP/does-not-exist"
+before=$(sub_head "$P")
+out=$(wiring "$P")
+[ "$(sub_head "$P")" = "$before" ]; expect "fetch: the pin did not move" $?
+printf '%s' "$out" | grep -q 'auto-update skipped: git fetch failed'; expect "fetch: one line says why" $?
+
+# --- Flag on, a file the installer must not overwrite stops the update --------
+P=$(new_project blocked "auto-update=true")
+rm "$P/.claude/hooks/vcs-guard.sh"
+printf '#!/bin/sh\necho mine\n' >"$P/.claude/hooks/vcs-guard.sh"
+"${GIT[@]}" -C "$P" add -A 2>/dev/null
+"${GIT[@]}" -C "$P" commit -q -m "Own the guard"
+upstream_commit four
+before=$(sub_head "$P")
+out=$(wiring "$P")
+[ "$(sub_head "$P")" = "$before" ]; expect "blocked: the pin did not move" $?
+printf '%s' "$out" | grep -q 'auto-update skipped: a file blocks the installer'; expect "blocked: one line says why" $?
+grep -q 'echo mine' "$P/.claude/hooks/vcs-guard.sh"; expect "blocked: the file is untouched" $?
+
+# --- Flag on, a pin that is not behind upstream stops the update --------------
+P=$(new_project ahead "auto-update=true")
+printf 'x\n' >"$P/.claude/agent-standards/local-only.txt"
+"${GIT[@]}" -C "$P/.claude/agent-standards" add -A
+"${GIT[@]}" -C "$P/.claude/agent-standards" commit -q -m "Local commit"
+"${GIT[@]}" -C "$P" add -A 2>/dev/null
+"${GIT[@]}" -C "$P" commit -q -m "Pin a local commit"
+before=$(sub_head "$P")
+upstream_commit five
+out=$(wiring "$P")
+[ "$(sub_head "$P")" = "$before" ]; expect "diverged: the pin did not move" $?
+printf '%s' "$out" | grep -q 'auto-update skipped: the pin'; expect "diverged: one line says why" $?
+
+# --- --ci never updates -------------------------------------------------------
+P=$(new_project ci "auto-update=true")
+upstream_commit six
+before=$(sub_head "$P")
+wiring "$P" --ci >/dev/null
+[ "$(sub_head "$P")" = "$before" ]; expect "ci: the pin did not move" $?
+
+echo "check-wiring.test: $pass passed, $fail failed"
+[ "$fail" -eq 0 ]

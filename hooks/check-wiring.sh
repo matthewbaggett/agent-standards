@@ -49,10 +49,20 @@
 # for the SessionStart hook's own bootstrapping problem (see above).
 #
 #   .claude/agent-standards/hooks/check-wiring.sh --ci
+#
+# OPT-IN AUTO-UPDATE. A project that sets `auto-update=true` in .claude/agent-standards.conf lets
+# this hook update agent-standards on its own at session start (session mode only, never --ci).
+# It fetches the submodule, moves the pin forward to the newest upstream commit, and runs
+# bin/install.sh. The pin moves with no review. The default is off. The hook leaves the result
+# uncommitted and never commits or pushes. A dirty checkout, a failed fetch, a pin that is not an
+# ancestor of upstream, or a file the installer must not overwrite stops the update with one
+# printed line. The normal drift warning then follows as usual.
 set -uo pipefail
 
 ci=0
 [ "${1:-}" = "--ci" ] && ci=1
+# The absolute path of this script, taken before the cd below. The auto-update runs it again.
+wiring_self="$(cd "$(dirname "$0")" 2>/dev/null && pwd -P)/$(basename "$0")"
 
 # In a linked worktree, CLAUDE_PROJECT_DIR names the main checkout. Check the worktree instead.
 # A linked worktree has a git dir that differs from the common git dir. A CLAUDE_PROJECT_DIR
@@ -93,6 +103,71 @@ if [ "$self" -eq 0 ] && [ ! -f .claude/agent-standards/CLAUDE.md ]; then
     if [ ! -f .claude/agent-standards/CLAUDE.md ]; then
         git submodule update --init --recursive -- .claude/agent-standards >/dev/null 2>&1
     fi
+fi
+
+# --- Opt-in auto-update ---------------------------------------------------------------------
+# One line on stdout says what happened. Every stop goes through auto_update_skip.
+auto_update_flag=.claude/agent-standards.conf
+auto_update_on() {
+    [ -f "$auto_update_flag" ] &&
+        grep -Eqi '^[[:space:]]*auto-update[[:space:]]*=[[:space:]]*(true|on|yes|1)[[:space:]]*$' "$auto_update_flag"
+}
+auto_update_skip() {
+    echo "agent-standards auto-update skipped: $1. The install stays as it is."
+    return 0
+}
+auto_update() {
+    local sub=.claude/agent-standards installer old new status report blocked note
+    local -a limit=()
+    installer=$sub/bin/install.sh
+    export GIT_TERMINAL_PROMPT=0
+    if [ -n "$(git status --porcelain 2>/dev/null)" ]; then
+        auto_update_skip "the checkout has uncommitted changes. Commit or stash them first"; return 0
+    fi
+    command -v timeout >/dev/null 2>&1 && limit=(timeout 10)
+    if ! ${limit[@]+"${limit[@]}"} git -C "$sub" fetch -q origin >/dev/null 2>&1; then
+        auto_update_skip "git fetch failed in $sub (offline, or no access)"; return 0
+    fi
+    old=$(git -C "$sub" rev-parse HEAD 2>/dev/null)
+    new=$(git -C "$sub" rev-parse -q --verify 'origin/HEAD^{commit}' 2>/dev/null ||
+        git -C "$sub" rev-parse -q --verify 'origin/main^{commit}' 2>/dev/null)
+    if [ -z "$old" ] || [ -z "$new" ]; then
+        auto_update_skip "the newest upstream commit is not known"; return 0
+    fi
+    if [ "$new" != "$old" ] && ! git -C "$sub" merge-base --is-ancestor "$old" "$new" 2>/dev/null; then
+        auto_update_skip "the pin ${old:0:9} is not behind upstream ${new:0:9}, so this is not a plain update"; return 0
+    fi
+    if [ -f "$installer" ]; then
+        report=$(bash "$installer" --check "$root" 2>&1); status=$?
+        blocked=$(printf '%s\n' "$report" | grep -m1 'by hand' | sed 's/^[[:space:]-]*//')
+        if [ -n "$blocked" ]; then
+            auto_update_skip "a file blocks the installer ($blocked)"; return 0
+        fi
+        # Already on the newest commit and already installed: nothing to do.
+        [ "$new" = "$old" ] && [ "$status" -eq 0 ] && return 0
+    elif [ "$new" = "$old" ]; then
+        return 0
+    fi
+    if [ "$new" != "$old" ] && ! git -C "$sub" checkout -q "$new" >/dev/null 2>&1; then
+        auto_update_skip "git could not check out ${new:0:9} in $sub"; return 0
+    fi
+    if [ ! -f "$installer" ] || ! bash "$installer" "$root" >/dev/null 2>&1; then
+        [ "$new" != "$old" ] && git -C "$sub" checkout -q "$old" >/dev/null 2>&1
+        auto_update_skip "the installer failed, so the pin went back to ${old:0:9}"; return 0
+    fi
+    if [ "$new" != "$old" ]; then
+        note="moved the pin from ${old:0:9} to ${new:0:9} and ran the installer"
+    else
+        note="ran the installer to match the pin at ${old:0:9}"
+    fi
+    echo "agent-standards auto-update: $note. The changes are uncommitted. A person must commit them."
+    return 0
+}
+# Run the update, then run this script again. The installer may replace this very file, and bash
+# reads a script as it goes, so the brace group is parsed whole and ends in an exec.
+if [ "$ci" -eq 0 ] && [ "$self" -eq 0 ] && [ -z "${AGENT_STANDARDS_NO_UPDATE:-}" ] &&
+    [ -f .claude/agent-standards/CLAUDE.md ] && auto_update_on; then
+    { auto_update; AGENT_STANDARDS_NO_UPDATE=1 exec bash "$wiring_self" "$@"; }
 fi
 
 problems=""
