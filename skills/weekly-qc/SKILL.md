@@ -2,7 +2,7 @@
 name: weekly-qc
 description: Run a QC pass on a fixed schedule that a per-push check doesn't cover (full test suite on main, a docs audit, a live-build check, a dependency scan, a flaky-test scan, a dead-code sweep, and a check for new tea and fj features), and file each regression it finds as a new Forgejo issue
 argument-hint: "(no arguments, runs the full pass on main)"
-allowed-tools: Bash(git *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(fj *), Bash(tea *), Bash(composer *), Bash(npm *), WebFetch, Read, Grep, Glob
+allowed-tools: Bash(git *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(fj *), Bash(tea --version), Bash(composer *), Bash(npm *), WebFetch, Read, Grep, Glob
 ---
 
 Run a QC pass that a check on each push doesn't cover. A per-push check only tests the change

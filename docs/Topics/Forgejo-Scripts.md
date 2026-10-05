@@ -36,11 +36,13 @@ the work.
 | List the labels of the repo with their ids and colours. Make a label. Rename a label | `forgejo-label.sh` |
 | List the Actions secrets of the repo by name. Set or delete one. The value never goes on a command line | `forgejo-secret.sh` |
 | List the milestones of the repo with their progress. View one. Make a milestone | `forgejo-milestone.sh` |
+| Start a manual run of a workflow that has a `workflow_dispatch` trigger | `forgejo-workflow.sh` |
 | Log time on an issue. List the time entries. Total the time of an issue, or your own time | `forgejo-time.sh` |
 | Read one pull request: state, draft, mergeable, conflicted files, CI word, head sha, and web address | `forgejo-pr-status.sh` |
 | Wait on one pull request until its checks and its merge state settle | `watch-pr.sh` |
 | List pull requests with head, base, mergeable, labels, and milestone. Filter them | `forgejo-pr-list.sh` |
 | List or search issues by state, label, milestone, or text | `forgejo-issue-list.sh` |
+| List the issues newer than one index. Read the highest issue or pull request index | `forgejo-issue-new.sh` |
 | Read one issue: header row with id and web address, then the body | `forgejo-issue-view.sh` |
 | Read the timeline of an issue or pull request. Check whether a claim is stale | `forgejo-issue-timeline.sh` |
 | List CI runs. Find the runs of a branch, a pull request, or a commit | `forgejo-ci-runs.sh` |
@@ -345,6 +347,30 @@ This script sends no prose, only a number of seconds. So it has no lint step.
 **Use it when:** You log the minutes of a task, confirm what an issue holds, or total your own
 time in the repo.
 
+### `forgejo-workflow.sh`
+
+**Answers:** How a session starts one manual run of a workflow that has a `workflow_dispatch`
+trigger.
+
+**Call:**
+
+```bash
+forgejo-workflow.sh dispatch <workflow-file> --ref <branch|tag> [--repo owner/name]
+```
+
+**Output:** `ok`. The server answers with no body, so the script prints no run id. Find the run
+afterwards with [`forgejo-ci-runs.sh`](#forgejo-ci-runssh).
+
+**Tools:** `tea`, then `curl`. Both mean the raw API. `fj actions dispatch`
+exists, but a write that sends no text uses the raw API, as `forgejo-secret.sh` does. So `fj`
+isn't tried. A write makes one attempt and never falls back. The script sends no prose, so it has no lint step. The workflow
+needs a `workflow_dispatch` trigger, or the server refuses and the script exits 1.
+
+The script doesn't judge whether a run is safe. The caller does. See the section
+*A run that waits on its timer* of the triage-loop skill.
+
+**Use it when:** A bed waits on a scheduled run that only reads, and you start it now.
+
 ### Read scripts
 
 Each script below is one read. It sends no text, so it has no lint step. Each one uses `tea api`,
@@ -492,6 +518,35 @@ name gives no rows.
 
 **Use it when:** You search the tracker, list the issues with `⏳in-progress`, or check for a
 duplicate before you file an issue.
+
+### `forgejo-issue-new.sh`
+
+**Answers:** The issues that arrived after index N, and the highest issue or pull request index.
+
+**Call:**
+
+```bash
+forgejo-issue-new.sh <index> [--state open|all] [--kind issue|any] [--repo owner/name]
+forgejo-issue-new.sh --top [--repo owner/name]
+```
+
+**Output:** One row for each issue with an index over `<index>`, newest first. Four columns, tab-separated.
+
+| Column | Value |
+|---|---|
+| 1 `index` | The issue number |
+| 2 `kind` | `issue` or `pr` |
+| 3 `author` | The login that opened it |
+| 4 `title` | The title, on one line |
+
+The default is open issues only. `--kind any` adds pull requests. `--state all` adds closed ones.
+The script reads newest first, one page at a time. It stops at the first page that holds an index
+at or below `<index>`. So a busy tracker never makes it stop short, as a fixed `limit` would.
+`--top` prints one number: the highest index of any issue or pull request, in any state. It prints
+`0` for an empty tracker.
+
+**Use it when:** The triage loop looks for new issues. It also writes the high-water mark, and
+runs the sentinel between rounds. Issues and pull requests share one index space.
 
 ### `forgejo-issue-view.sh`
 

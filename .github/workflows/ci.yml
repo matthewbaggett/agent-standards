@@ -143,6 +143,8 @@ jobs:
       - run: ./tools/forgejo/forgejo-stopwatch.test.sh
       - run: ./tools/forgejo/forgejo-protection.test.sh
       - run: ./tools/forgejo/forgejo-runners.test.sh
+      - run: ./tools/forgejo/forgejo-issue-new.test.sh
+      - run: ./tools/forgejo/forgejo-workflow.test.sh
 
   notify-on-failure:
     name: Failure issue reporter

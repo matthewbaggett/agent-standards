@@ -27,6 +27,7 @@ with `forgejo-`. `{o}/{r}` comes from `git remote get-url origin`, or from `--re
 | `watch-pr.sh` | `<n>`, and the flags it has today | Its change lines and its RESULT line. Exit codes 0 to 4 stay. Moved onto `forgejo-lib.sh` in issue 239 |
 | `forgejo-pr-list.sh` | `--state open\|closed\|all`, `--label`, `--milestone`, `--ci`, `--limit` | `index`, `title`, `head`, `base`, `mergeable`, `ci`, `labels`, `milestone`. `ci` stays empty without `--ci`, because it costs one request for each row. Built 2026-10-04 |
 | `forgejo-issue-list.sh` | `--state`, `--label`, `--milestone`, `--query <text>`, `--limit` | `index`, `title`, `state`, `labels`, `milestone`. Built 2026-10-04 |
+| `forgejo-issue-new.sh` | `<index>`, `--state open\|all`, `--kind issue\|any`, or `--top` | `index`, `kind`, `author`, `title`, for each issue with an index over the given one, newest first. `--top` prints the highest index. Built for the triage loop high-water mark (issue 165) |
 | `forgejo-issue-view.sh` | `<n>` | Header line: `index`, `title`, `state`, `labels`, `milestone`, `id`, `url`. Then a blank line, then the body. Built 2026-10-04 |
 | `forgejo-issue-timeline.sh` | `<n>` | `event-id`, `created`, `type`, `user`, `detail`. Replaces the `forgejo-comment-list.sh --timeline` idea. Built 2026-10-04 |
 | `forgejo-stopwatch.sh` | `--check` | `repo`, `issue`, `seconds`, `created`. `--check` exits 2 when one runs. Built 2026-10-04 |
@@ -52,6 +53,10 @@ with `forgejo-`. `{o}/{r}` comes from `git remote get-url origin`, or from `--re
 | `forgejo-milestone.sh` | `list --state`, `view <id\|title>`, `create <title> --due --desc` | The `list` and `view` rows, or `ok` |
 | `forgejo-time.sh` | `add <n> <duration>`, for example `1h25m`, then `list [<n>] [--mine]` and `total [<n>] [--mine]` | `ok` and the new total, or the `list` and `total` rows. `list` adds a fifth column, `issue`, so a list for the whole repo says which issue each entry belongs to |
 
+`forgejo-workflow.sh dispatch <file> --ref <branch>` starts one manual run of a workflow. It sends no text,
+so it has no lint step. It uses `tea api`, then `curl`, and makes one attempt. Built for issue 165, because the
+triage-loop skill started a run with a one-off `tea` line.
+
 `comment` verbs in `forgejo-pr.sh` and `forgejo-issue.sh` print the comment id. A claim release needs it.
 
 ### What each skill task maps to
@@ -73,6 +78,8 @@ with `forgejo-`. `{o}/{r}` comes from `git remote get-url origin`, or from `--re
 | Issue timeline (stale claim check) | `forgejo-issue-timeline.sh` |
 | Stopwatch check | `forgejo-stopwatch.sh --check` |
 | Runner list (`triage-loop`) | `forgejo-runners.sh` |
+| New issues since an index, the high-water mark (`triage-loop`) | `forgejo-issue-new.sh` |
+| Start a manual workflow run (`triage-loop`) | `forgejo-workflow.sh` |
 
 `bin/ward-table.sh` calls `tea api` for the PR and its statuses. It becomes a caller of
 `forgejo-pr-status.sh` and `forgejo-statuses.sh` in the last PR of the build order.
