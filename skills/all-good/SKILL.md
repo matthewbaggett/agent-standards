@@ -2,7 +2,7 @@
 name: all-good
 description: Sweep the current checkout for anything uncommitted, such as staged or unstaged edits, untracked files, gitignored-but-present secrets or config, and stray stashes. Say whether to salvage each finding into a PR, discard it, or back it up somewhere durable before the checkout disappears. It prints a plain "All good" or a list worth reading. It's read-only. It reports and never acts. On a clean verdict, the calling session archives itself, unless it's the triage nurse.
 argument-hint: "(no arguments. Checks the current checkout: cd first to point it elsewhere)"
-allowed-tools: Bash(git *), Bash(find *), Bash(ls *), Bash(stat *), Bash(du *), Read
+allowed-tools: Bash(git *), Bash(find *), Bash(ls *), Bash(stat *), Bash(du *), Bash(readlink *), Read
 ---
 
 This is a pre-flight and wrap-up check on **the one checkout you're sitting in**. Run it before
@@ -34,6 +34,38 @@ Submodule gitlink drift (`M <submodule-path>` with no content diff) is noise, no
 table](../ward-cleanup/SKILL.md#what-dirty-usually-means-here-and-why-its-mostly-noise) for why:
 the submodule's own commits live in its own repo, regardless of what the parent's pointer says.
 Confirm with `git config -f .gitmodules --get-regexp path` before you dismiss it. Don't assume.
+
+## Skip what needs no action
+
+Drop these rows before you classify. A skipped row isn't a finding. It doesn't stop `All good`.
+
+| Skip | Test | Report |
+|---|---|---|
+| **A symlink whose target sits outside the checkout** | `readlink -f <path>` resolves to a path outside `git rev-parse --show-toplevel`, and the target exists | Nothing on a clean verdict. When other findings exist, add one line: `linked to the workroot: <paths>` |
+| **A path the project lists as safe** | The path matches a line of `.claude/all-good-ignore` | Nothing |
+| **A stash entry that names another branch** | The `git stash list` message reads `On <branch>:` or `WIP on <branch>:`, and `<branch>` isn't the current branch | Nothing on a clean verdict. When other findings exist, add one line: `N stashes of other worktrees` |
+
+A symlink already has another copy by definition. The secret rule asks for a file with no other
+copy, so a resolved symlink never meets it. Check the target before you skip. A symlink with a
+missing target (`readlink -f` fails, or `test -e` fails) is a finding. A symlink whose target
+sits inside the checkout is a normal file for this check: classify it as usual.
+
+### The ignore list
+
+A consuming project can list safe paths in `.claude/all-good-ignore`. Read it with `Read` when
+it exists. A missing file means an empty list.
+
+- One glob for each line, relative to the checkout root. A trailing `/` matches a directory
+  and all its content.
+- A line that starts with `#` is a comment. Skip blank lines.
+- Use the list for files that a worktree hook creates or copies, and for known build output.
+  Example: `.claude/settings.local.json`, `docker/traefik/certs/`.
+- The list never hides a tracked edit or an untracked file that git doesn't ignore. It only
+  skips gitignored paths and paths that a hook creates. Never let a broad glob such as `*`
+  hide a real secret. Name each path.
+
+A stash that names the current branch, or names no branch, is still a finding. See [Stashes need
+a liveness check](#stashes-need-a-liveness-check-not-just-a-list).
 
 ## Classify every real finding
 
@@ -79,7 +111,8 @@ kind of loss this skill exists to prevent. For each entry:
 
 ## Output
 
-**Nothing found (after discarding gitlink drift): print exactly `All good`.** Use one line,
+**Nothing found (after discarding gitlink drift and the rows in [Skip what needs no
+action](#skip-what-needs-no-action)): print exactly `All good`.** Use one line,
 nothing else. That's the answer the whole skill exists to produce.
 
 **Anything else: a short table, one row per finding, grouped by verdict** (salvage / protect /
