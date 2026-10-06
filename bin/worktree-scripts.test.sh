@@ -166,6 +166,47 @@ out4=$(cd "$TMP/proj" && PATH=$NO_DOCKER "$CREATE" "fix/login-bug" 2>/dev/null);
 expect "create: resumes an existing branch" "$rc"
 [ "$(git -C "$out4" rev-parse --abbrev-ref HEAD)" = fix/login-bug ]; expect "create: the resumed worktree is on that branch" $?
 
+# --- pr -------------------------------------------------------------------------
+PRW=$REPO/bin/worktree-pr.sh
+out=$("$PRW" </dev/null 2>&1); rc=$?
+[ "$rc" -ne 0 ] && printf '%s' "$out" | grep -q usage; expect "pr: prints usage with no branch" $?
+out=$(cd "$TMP/plain" && "$PRW" feat/x 2>&1); rc=$?
+[ "$rc" -ne 0 ]; expect "pr: fails outside a git repository" $?
+
+# A project with a submodule, and a pull request branch that origin holds under a name that
+# worktree-create.sh would rewrite.
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=protocol.file.allow GIT_CONFIG_VALUE_0=always
+git init -q -b main "$TMP/subsrc"
+echo s >"$TMP/subsrc/s"
+"${GIT[@]}" -C "$TMP/subsrc" add s
+"${GIT[@]}" -C "$TMP/subsrc" commit -q -m sub
+new_origin prp
+"${GIT[@]}" -C "$TMP/prp" submodule add -q "$TMP/subsrc" libs/sub 2>/dev/null
+"${GIT[@]}" -C "$TMP/prp" commit -q -m "add submodule"
+git -C "$TMP/prp" push -q origin main 2>/dev/null
+"${GIT[@]}" -C "$TMP/prp" submodule update --init -q 2>/dev/null
+"${GIT[@]}" -C "$TMP/prp" checkout -q -b feat/pr-branch
+echo pr >"$TMP/prp/pr"
+"${GIT[@]}" -C "$TMP/prp" add pr
+"${GIT[@]}" -C "$TMP/prp" commit -q -m "pr work"
+git -C "$TMP/prp" push -q origin feat/pr-branch 2>/dev/null
+"${GIT[@]}" -C "$TMP/prp" checkout -q main
+"${GIT[@]}" -C "$TMP/prp" branch -q -D feat/pr-branch
+
+out=$(cd "$TMP/prp" && "$PRW" feat/nothing-here 2>&1); rc=$?
+[ "$rc" -ne 0 ] && printf '%s' "$out" | grep -q "no branch"; expect "pr: fails when origin lacks the branch" $?
+out=$(cd "$TMP/prp" && "$PRW" feat/pr-branch 2>"$TMP/pr.err"); rc=$?
+expect "pr: exits 0 on a pull request branch" "$rc"
+[ "$out" = "$TMP/prp/.claude/worktrees/pr-feat-pr-branch" ]; expect "pr: stdout is the worktree path and nothing else" $?
+[ "$(git -C "$out" rev-parse --abbrev-ref HEAD)" = feat/pr-branch ]; expect "pr: keeps the branch name as given" $?
+[ "$(git -C "$out" rev-parse HEAD)" = "$(git -C "$TMP/prp" rev-parse origin/feat/pr-branch)" ]; expect "pr: starts at the head of origin's branch" $?
+[ -f "$out/libs/sub/s" ]; expect "pr: initialises the submodule" $?
+grep -q "$TMP/prp" "$(git -C "$out/libs/sub" rev-parse --absolute-git-dir)/objects/info/alternates" 2>/dev/null; expect "pr: the submodule borrows objects from the main checkout" $?
+grep -q PHPStan "$TMP/pr.err"; expect "pr: says that PHPStan needs the primary worktree" $?
+out2=$(cd "$TMP/prp" && "$PRW" feat/pr-branch 2>/dev/null); rc=$?
+[ "$rc" -ne 0 ]; expect "pr: fails when another worktree holds the branch" $?
+unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+
 # --- remove ---------------------------------------------------------------------
 out=$("$REMOVE" "$TMP/proj" </dev/null 2>&1); rc=$?
 [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -q 'refusing'; expect "remove: refuses the main checkout" $?

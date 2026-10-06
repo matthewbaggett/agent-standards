@@ -427,6 +427,13 @@ watch-pr.sh <n> [--repo owner/name] [--remote <name>] [--interval <seconds>] [--
 The defaults are `--remote origin`, `--interval 30`, and `--timeout 3600`. A project links the
 script into its `bin/` as `bin/watch-pr.sh`.
 
+**The pid file.** The script writes its pid to `watch-pr-<n>.pid` in the git common dir, and it
+removes the file when it ends. A session restart kills the watcher and leaves the file. Call
+`watch-pr.sh <n> --status` to tell the two cases apart. It prints `watching #<n> pid=<pid>` and
+exits 0 when a watcher is alive. It prints `not watching #<n>` and exits 1 when none is. A second
+watcher of the same index prints a note and exits 5. `/pr-patrol` runs the status check at the top
+of each pass and restarts a missing watcher.
+
 **Output:** One change line on stdout each time the state moves, then one `RESULT:` line. A
 failed check, or a conflict, also prints its list before the `RESULT:` line.
 

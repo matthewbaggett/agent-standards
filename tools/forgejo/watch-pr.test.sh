@@ -178,6 +178,38 @@ ft_eq "exit 0" "$FT_RC" 0
 ft_eq "tea made no request" "$(grep -c '^tea api' "$FT_WORK/calls.log" | tr -d ' ' || true)" 0
 ft_has "asked for the rule" "$(cat "$FT_WORK/calls.log")" "branch_protections/main"
 
+# --- the pid file -----------------------------------------------------------------------------
+pidfile="$FT_WORK/repo/.git/watch-pr-7.pid"
+setup_green
+ft_tools fj tea curl
+ft_run "pid file removed at the end" watch-pr.sh 7 --repo o/r --interval 0 --timeout 0
+ft_eq "exit 0" "$FT_RC" 0
+ft_eq "no pid file after a finished watch" "$([ -e "$pidfile" ] && echo yes || echo no)" no
+
+# A stale file, left by a killed watcher: --status says none, and a new watch replaces the file.
+echo 999999 >"$pidfile"
+ft_run "status of a dead pid" watch-pr.sh 7 --status
+ft_eq "exit 1" "$FT_RC" 1
+ft_has "says not watching" "$FT_OUT" "not watching #7"
+ft_run "start over a stale pid" watch-pr.sh 7 --repo o/r --interval 0 --timeout 0
+ft_eq "exit 0" "$FT_RC" 0
+ft_eq "stale file removed" "$([ -e "$pidfile" ] && echo yes || echo no)" no
+
+# A live pid: --status says watching, and a second watcher refuses with exit 5.
+sleep 30 &
+live=$!
+echo "$live" >"$pidfile"
+ft_run "status of a live pid" watch-pr.sh 7 --status
+ft_eq "exit 0" "$FT_RC" 0
+ft_has "names the pid" "$FT_OUT" "watching #7 pid=$live"
+ft_run "second watcher refuses" watch-pr.sh 7 --repo o/r --interval 0 --timeout 0
+ft_eq "exit 5" "$FT_RC" 5
+ft_has "says why" "$FT_ERR" "already has a watcher"
+ft_eq "the live pid file stays" "$(cat "$pidfile")" "$live"
+kill "$live" 2>/dev/null || true
+wait "$live" 2>/dev/null || true
+rm -f "$pidfile"
+
 # --- usage ------------------------------------------------------------------------------------
 ft_tools fj tea curl
 ft_run "usage: no index" watch-pr.sh
