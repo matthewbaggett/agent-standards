@@ -88,6 +88,23 @@ ft_eq "exit 1" "$FT_RC" 1
 ft_eq "no stdout" "$FT_OUT" ""
 setup_basic
 
+# --- a wrapper job has no log file -----------------------------------------------------------------------------------
+# The server answers 500 with this message for a job that calls a reusable workflow.
+ft_fixture 'repos_o_r_actions_jobs_903_logs' '{"message":"open logs for task 114847: dbfs open \"actions_log/\": file does not exist","url":"https://git.grey.ooo/api/swagger"}'
+ft_run "wrapper job, default tool" "$S" 903
+ft_eq "exit 1" "$FT_RC" 1
+ft_eq "no stdout" "$FT_OUT" ""
+ft_has "says the job has no log" "$FT_ERR" "job 903 has no log"
+ft_has "points at the jobs list" "$FT_ERR" "forgejo-ci-jobs.sh"
+FORGEJO_TOOL=curl ft_run "wrapper job, curl" "$S" 903
+ft_eq "exit 1" "$FT_RC" 1
+ft_has "says the job has no log" "$FT_ERR" "job 903 has no log"
+# Another failure keeps the plain error and gets no reason line.
+STUB_TEA_404=short FORGEJO_TOOL=tea ft_run "other error" "$S" 901
+ft_eq "exit 1" "$FT_RC" 1
+ft_lacks "no no-log reason" "$FT_ERR" "has no log"
+setup_basic
+
 # --- the retry: up to three tries, one after the other ----------------------------------------------------------
 tries() { grep -c '^REQ GET .*jobs/901/logs' "$FT_WORK/calls.log" | tr -d ' ' || true; }
 FORGEJO_TOOL=tea STUB_TEA_FAIL_FIRST=1 ft_run "one failed read, then it works" "$S" 901

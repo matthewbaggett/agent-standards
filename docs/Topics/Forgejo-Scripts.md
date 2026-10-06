@@ -645,7 +645,7 @@ So the script always sends `page`, and reads 50 runs a page until it holds enoug
 forgejo-ci-jobs.sh <run-id> [--repo owner/name]
 ```
 
-**Output:** One row for each job, oldest first. Four columns, tab-separated.
+**Output:** One row for each job, oldest first. Five columns, tab-separated.
 
 | Column | Value |
 |---|---|
@@ -653,6 +653,13 @@ forgejo-ci-jobs.sh <run-id> [--repo owner/name]
 | 2 `name` | The name of the job |
 | 3 `status` | `success`, `failure`, `running`, `waiting`, `cancelled`, `skipped`, or another word that Forgejo gives |
 | 4 `attempt` | The attempt number. A re-run of one job adds a row with a higher number |
+| 5 `note` | `no-log` on a wrapper job. Empty on every other job |
+
+A wrapper job calls a reusable workflow. It has no `runs_on` and no runner, so it has no log.
+The called job has the log, and its name is similar. For example, wrapper `ASD-STE100 (Vale)`
+has the called job `ASD-STE100 (Vale)-1`. The script marks a job `no-log` when `runs_on` is
+empty or missing. This rule matched every wrapper job in the runs checked. Only one workflow
+here calls a reusable workflow, so the rule has had little testing.
 
 Take the `run-id` from column 1 of `forgejo-ci-runs.sh`. `tea actions runs view` breaks on this
 server, because the job list is a bare array.
@@ -675,6 +682,13 @@ script prints no columns. A job with no log yet prints nothing and exits 0.
 
 `GET /actions/jobs/{id}/logs` answers in plain text on this server, to `curl` with no login
 too. A job that doesn't exist exits 1.
+
+A wrapper job has no log file. The server answers 500 with `open logs for task <n>: ... file does
+not exist`, and both `tea` and `curl` fail. The script prints `job <id> has no log` on stderr
+and exits 1. Run `forgejo-ci-jobs.sh` on the run. A row marked `no-log` is a wrapper. Read the
+log of the called job. `tea` and `curl` give the same result on a wrapper job. Both read a real job
+without a fault. A failure of the default tool on a real job is probably a transient `504`,
+which the retry covers.
 
 A busy server answers a log read with `504 Gateway Timeout`. The same read works a moment later.
 So the script makes up to three tries, and waits 2 seconds between them. `FORGEJO_RETRY_SLEEP`
