@@ -216,7 +216,7 @@ the `<command-name>triage-loop</command-name>` tag. Every other turn passes unto
 | A worker heartbeat or handover. It starts its own turn | Pass |
 | The stop that follows a block (`stop_hook_active` is true) | Pass |
 | A `/triage-loop` turn that ends in a bed table with no round report section | Pass (heartbeat) |
-| A `/triage-loop` turn whose last line starts `Beads walked:` and holds a bead number | Pass |
+| A `/triage-loop` turn whose first line starts `Main CI:` and holds a head sha, and whose last line starts `Beads walked:` and holds a bead number | Pass |
 | Any other `/triage-loop` turn | Block once |
 
 The block reason tells the nurse to re-read `ROUND.md`, walk the beads, and print the line.
@@ -227,7 +227,8 @@ entry through the installer's drift list. The test is `hooks/triage-loop-stop.te
 
 What the hook can't see:
 
-- It checks the line, not the walk. A line that names beads the nurse didn't walk passes.
+- It checks the lines, not the walk. A line that names beads the nurse didn't walk passes.
+  A `Main CI:` line with a made-up sha passes too.
 - A round report with a bed table and none of the section names (Waiting room, The beads,
   Next round, Waiting on a human) looks like a heartbeat, so it passes.
 - It reads the last message in the transcript when the Stop input has no

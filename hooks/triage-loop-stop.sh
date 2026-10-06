@@ -23,7 +23,8 @@
 #   | A worker heartbeat or handover, also after a triage run | Pass               |
 #   | stop_hook_active is true (a repeat stop)                | Pass               |
 #   | /triage-loop turn, last message is a bed table only     | Pass (heartbeat)   |
-#   | /triage-loop turn, last line is `Beads walked: <beads>` | Pass               |
+#   | /triage-loop turn, first line `Main CI: <sha> ...` and  | Pass               |
+#   |   last line `Beads walked: <beads>`                     |                    |
 #   | /triage-loop turn, any other last message               | Block, once        |
 #
 # A worker heartbeat reaches the nurse as a new user message. That message starts its own
@@ -32,9 +33,11 @@
 # of the round report sections (Waiting room, The beads, Next round, Waiting on a human).
 # That shape is exempt.
 #
-# The line check reads the last non-empty line of the last assistant message. The line must
-# start with `Beads walked:` (leading Markdown marks are fine) and hold at least one digit,
-# the number of a bead. The input field last_assistant_message is the text when the harness
+# The line checks read the last assistant message. Its first non-empty line must start with
+# `Main CI:` and hold a head sha of at least 7 hex characters. This is the result of bead 5,
+# and a recap request must never drop it. See issue 263. Its last non-empty line must start
+# with `Beads walked:` and hold at least one digit, the number of a bead. Leading Markdown
+# marks are fine on both. The input field last_assistant_message is the text when the harness
 # sends it. The hook reads the transcript otherwise.
 #
 # The block reason tells the nurse to re-read skills/triage-loop/ROUND.md, walk the beads,
@@ -100,16 +103,20 @@ TEXT=$(printf '%s' "$INPUT" | jq -r '.last_assistant_message // empty' 2>/dev/nu
 [ -n "$TEXT" ] || TEXT=$(printf '%s' "$RESULT" | jq -r '.text' 2>/dev/null) || exit 0
 [ -n "$TEXT" ] || exit 0
 
-# The line that the round report must end with.
-LAST=$(printf '%s\n' "$TEXT" | awk 'NF { l = $0 } END { print l }')
-printf '%s\n' "$LAST" | grep -Eq '^[[:space:]>*_]*Beads walked:.*[0-9]' && exit 0
-
 # A heartbeat turn: a bed table and no round report section.
 if printf '%s\n' "$TEXT" | grep -Eiq '^[[:space:]]*\|[[:space:]]*Bed[[:space:]]*\|' &&
     ! printf '%s\n' "$TEXT" | grep -Eiq '^[[:space:]#*_]*(Waiting room|The beads|Next round|Waiting on a human)'; then
     exit 0
 fi
 
-REASON='This turn ran /triage-loop, and the round report has no closing "Beads walked:" line. Re-read skills/triage-loop/ROUND.md now, bead 0 first. Walk every bead in order, also when the ward looks quiet. Fix any bead you skipped. Then end the report with one line: "Beads walked: " and the bead numbers you walked, such as "Beads walked: 0-13".'
+# The line that the round report must end with, and the line that it must start with.
+LAST=$(printf '%s\n' "$TEXT" | awk 'NF { l = $0 } END { print l }')
+FIRST=$(printf '%s\n' "$TEXT" | awk 'NF { print; exit }')
+HAS_END=no HAS_START=no
+printf '%s\n' "$LAST" | grep -Eq '^[[:space:]>*_]*Beads walked:.*[0-9]' && HAS_END=yes
+printf '%s\n' "$FIRST" | grep -Eq '^[[:space:]>*_]*Main CI:.*[0-9a-fA-F]{7,}' && HAS_START=yes
+[ "$HAS_END $HAS_START" = "yes yes" ] && exit 0
+
+REASON='This turn ran /triage-loop, and the round report lacks a required line. The first line must be "Main CI: <head sha of main> <CI state> <run link>", the result of bead 5. The last line must be "Beads walked: " and the bead numbers you walked, such as "Beads walked: 0-13". Re-read skills/triage-loop/ROUND.md now, bead 0 first. Walk every bead in order, also when the ward looks quiet, and a request for a short recap never removes a bead line. Fix any bead you skipped. Then print both lines.'
 jq -cn --arg r "$REASON" '{decision: "block", reason: $r}' 2>/dev/null || exit 0
 exit 0

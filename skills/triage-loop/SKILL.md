@@ -1526,8 +1526,10 @@ the full list of rules that keep the loop on its plan and running.
 
 ## Output
 
-**The ward board first** (`/issue-triage`, *The board*), then the bed count from Phase 2 (the
-arithmetic, not the answer). Then:
+**The first line of every round report is the state of `main`:** `Main CI: <head sha of main>
+<CI state> <link to the run>`. This is the result of [`ROUND.md`](ROUND.md) bead 5. Print it
+also on a quiet round. Then the ward board (`/issue-triage`, *The board*), then the bed count
+from Phase 2 (the arithmetic, not the answer). Then:
 
 1. **Admitted.** The bed table from *The bed table*. It has these columns: bed, PR, issue
    (number and title), description, status, and time since the last update. Add a row for each open PR
@@ -1560,7 +1562,12 @@ arithmetic, not the answer). Then:
 Every index, PR, branch, run and path is a link (`/issue-triage`, *Link everything you name*).
 
 End every round report with one line, `Beads walked: <the bead numbers you walked>`, such as
-`Beads walked: 0-13`. The Stop hook holds a round report that lacks it.
+`Beads walked: 0-13`. The Stop hook holds a round report that lacks it, or that lacks the
+`Main CI:` first line.
+
+**A request for a short recap never removes the bead lines.** A Stop hook in the consuming
+repo, or the user, can ask for short replies. Shorten the prose. Keep the `Main CI:` line,
+the line for each bead, and the `Beads walked:` line.
 
 Don't narrate the phases, and don't restate the tracker changes Phase 1 already reported. The
 admissions are the artefact: the cards in attended mode, the obs chart in auto.

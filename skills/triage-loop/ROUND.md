@@ -118,6 +118,14 @@ you spawned, or a status request you sent, doesn't count twice.
    It outranks every other patient. A bed that waits on a scheduled run follows [A run that waits
    on its timer](SKILL.md#a-run-that-waits-on-its-timer-start-a-safe-one-now). If the run has a
    safe manual trigger, start it now. The bead then reports **Waiting** on that run.
+
+   **Print the result as the first line of the round report, every round, also a quiet one:**
+   `Main CI: <head sha of main> <CI state> <link to the run>`. The Stop hook holds a round
+   report without it. A request for a short recap never removes this line.
+
+   A check that runs on `main` only can turn `main` red after a merged PR passed its own
+   checks. When that happens, file one issue that names the check and the PR that merged. Put
+   the gap in the issue: the check didn't run on the PR. Don't leave `main` red with no issue.
 6. **A shared cause.** The same job fails on unrelated PRs, or the same runner fails jobs on
    unrelated PRs. File one issue, or update the open one, with the run links and the runner
    name. Then sort the fault:
