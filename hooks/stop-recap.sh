@@ -15,8 +15,14 @@
 # first stop attempt gets blocked with the recap instruction, the second
 # (after Claude has written the recap) is let through.
 #
-# Two more gates come before the block. They stop the nudge when the turn
+# Three more gates come before the block. They stop the nudge when the turn
 # doesn't need it:
+#
+# - Loop turn. A turn that the /triage-loop command started never gets the nudge.
+#   The skill defines its own report, with required lines. The hook that checks
+#   those lines is hooks/triage-loop-stop.sh. It blocks a report that lacks the
+#   `Main CI:` line or the `Beads walked:` line, and names the line. The hook
+#   finds the turn starter in the transcript, the same way that hook does.
 #
 # - Opt-out. The user can tell the hook to stop in this session, for example
 #   with the words "stop the recap." The hook then stays quiet until the
@@ -64,13 +70,28 @@ if [ -n "$TRANSCRIPT" ] && [ -f "$TRANSCRIPT" ]; then
             | if ($c | type) == "string" then $c
               elif ($c | type) == "array" then ([$c[]? | select(.type == "text") | .text] | join("\n\n"))
               else "" end;
-        {
+        def toolonly: type == "array" and length > 0 and all(.[]; .type == "tool_result");
+        [ .[] | select((.type == "user" or .type == "assistant") and .isSidechain != true) ] as $e
+        | ([range(0; $e | length)] | map(select(
+              $e[.] as $x | $x.type == "user"
+              and ($x.message.content | toolonly | not)
+              and (($x.isMeta != true) or ($x.turnPosition != null))
+          )) | last) as $s
+        | {
+            loop_turn: (if $s == null then false
+                else ($e[$s].message | txt | test("^\\s*<command-message>[^<]*</command-message>[\\s\\S]*<command-name>/?([A-Za-z0-9_-]+:)?triage-loop</command-name>")) end),
             user_text: ([.[] | select(.type == "user") | (.message | txt)] | join("\n")),
             last_assistant_text: (([.[] | select(.type == "assistant") | (.message | txt)] | last) // "")
         }
     ' "$TRANSCRIPT" 2>/dev/null)
     [ -z "$SUMMARY" ] && SUMMARY='{}'
 fi
+
+# --- Loop turn. A /triage-loop round owns its output. Never ask for a recap. ---
+# The round report has fixed lines, and a recap request can push them out. The line check
+# for that report lives in hooks/triage-loop-stop.sh. This hook only steps aside. See
+# issue 265.
+[ "$(printf '%s' "$SUMMARY" | jq -r '.loop_turn // false' 2>/dev/null)" = "true" ] && exit 0
 
 # --- Opt-out. Stay quiet after the user tells the hook to stop. ---
 OPT_OUT_PATTERN='(stop|quit|enough with|no more|don.?t want|doesn.?t need)[^.!?]{0,30}recap|recap[^.!?]{0,30}(annoying|noise|nagging|stop|enough)'
