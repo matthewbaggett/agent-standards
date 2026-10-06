@@ -95,6 +95,7 @@ the session scripts, because the installer already links `bin/` scripts.
 | Script | What it does |
 |---|---|
 | `bin/worktree-create.sh <name>` | Fetches `origin`. Cuts `<type>/<description>` from the default branch. Adds the worktree under `.claude/worktrees/`. Prints the path on stdout |
+| `bin/worktree-pr.sh <branch>` | Adds a worktree of a branch that `origin` already holds, under its exact name, for a pull request push. Initialises each submodule with `--reference` to the main checkout. Runs the setup script. Prints the path on stdout |
 | `bin/worktree-remove.sh <path>` | Tears down the compose project, frees the port, removes the worktree, and deletes the branch if it landed |
 | `bin/worktree-fleet.sh list` | Prints every worktree stack: kind, state, port, idle days, branch, landed |
 | `bin/worktree-fleet.sh reap` | Collects stacks that nobody will come back to. Takes `--dry-run`, `--quiet`, and `--keep <path>` |
@@ -103,6 +104,23 @@ the session scripts, because the installer already links `bin/` scripts.
 `create` and `remove` also accept the hook JSON on stdin. A project can wire them to
 `WorktreeCreate` and `WorktreeRemove` on purpose. The installer doesn't, because that hook
 replaces Claude Code's own worktree creation.
+
+### A pull request push needs a full worktree
+
+A scratch worktree can't push a pull request branch until it has the full setup. The `pre-push`
+step fails in three ways, one after the other:
+
+1. The `.claude/agent-standards` submodule is missing, so the `bin/` links break.
+2. The other submodules are missing, so the tree-sync check fails.
+3. No warm dev container exists, so PHPStan refuses to run. A symlinked `app/vendor` doesn't fix this.
+
+Run `bin/worktree-pr.sh <branch>` to get a worktree that covers the first two. It keeps the branch
+name as `origin` holds it. It clones each submodule with `--reference` to the main checkout, so
+the clone shares objects and downloads little.
+
+**PHPStan needs one of two things.** Run it in the primary worktree, or run a real `composer
+install` plus the project's warm step in the new worktree. The script doesn't do either one.
+A project that needs more puts it in its setup script (`WORKTREE_SETUP_SCRIPT`).
 
 ### Which parts need a docker stack
 

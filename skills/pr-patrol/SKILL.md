@@ -170,6 +170,15 @@ Read the host from `git remote get-url origin`.
 The rest of this file writes the Forgejo form. Swap in the right column on GitHub. `forgejo-pr-list.sh` prints the head, base, and labels. See
 [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) for the scripts.
 
+- [ ] **Every watcher that should run does run.** A session restart kills a background
+      `watch-pr.sh` and leaves no notice. The claim stays on the PR, but nothing watches it.
+      For each open PR that carries this session's claim and isn't green and mergeable yet, run
+      `watch-pr.sh <index> --status`. Exit 1 means no live watcher. Then start
+      `watch-pr.sh <index>` again in the background, or under Monitor. Exit 0 means leave it.
+      The script writes its pid to `watch-pr-<index>.pid` in the git common dir, so a killed
+      watcher shows as a dead pid. A second start of a live watcher exits 5, so a restart is safe
+      to repeat.
+
 ## One pass
 
 ```mermaid

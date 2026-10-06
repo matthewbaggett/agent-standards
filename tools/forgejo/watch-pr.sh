@@ -25,12 +25,19 @@
 # RESULT line. The host comes from the remote that --remote names, or from FORGEJO_HOST.
 # The check list is the newest status of each context, read from the full list of statuses.
 #
+# The script writes its pid to `<git common dir>/watch-pr-<index>.pid` and removes the file when it
+# ends. A session restart kills a watcher and leaves the file behind. `--status` tells a live
+# watcher from a dead one, so a patrol can restart the missing ones. A second watcher of the
+# same index refuses to start (exit 5).
+#
 # Usage: watch-pr.sh <index> [--repo owner/name] [--remote name] [--interval seconds] [--timeout seconds]
+#        watch-pr.sh <index> --status    (exit 0 = a watcher is alive, exit 1 = none is)
 # Exit 0  = every check passed, every required check is present, and no conflict.
 # Exit 1  = a check failed, or a read failed.
 # Exit 2  = the pull request conflicts with its base branch.
 # Exit 3  = the pull request is closed or merged.
 # Exit 4  = the timeout came first.
+# Exit 5  = another watcher of this index is alive.
 # Exit 64 = usage error.
 # Exit 69 = no usable tool.
 
@@ -45,6 +52,7 @@ repo=""
 remote="origin"
 interval=30
 timeout=3600
+status_only=false
 
 usage() {
   sed -n 's/^# Usage: /usage: /p' "${BASH_SOURCE[0]}" >&2
@@ -57,11 +65,37 @@ while [ $# -gt 0 ]; do
     --remote) remote="${2:?}"; shift 2 ;;
     --interval) interval="${2:?}"; shift 2 ;;
     --timeout) timeout="${2:?}"; shift 2 ;;
+    --status) status_only=true; shift ;;
     -*) usage ;;
     *) [ -z "$index" ] || usage; index="$1"; shift ;;
   esac
 done
 [[ "$index" =~ ^[0-9]+$ ]] || usage
+
+# The pid file lives in the shared git dir, so every worktree of the repository sees it. A killed
+# watcher leaves the file behind, with a pid that no process holds. That is how a patrol finds a
+# watcher that a session restart killed.
+common_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
+pidfile="$common_dir/watch-pr-$index.pid"
+live_pid() {
+  local pid
+  pid="$(cat "$pidfile" 2>/dev/null || true)"
+  [[ "$pid" =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null && echo "$pid"
+}
+
+if [ "$status_only" = true ]; then
+  if pid="$(live_pid)"; then
+    echo "watching #$index pid=$pid"
+    exit 0
+  fi
+  echo "not watching #$index"
+  exit 1
+fi
+
+if pid="$(live_pid)" && [ "$pid" != "$$" ]; then
+  echo "watch-pr: #$index already has a watcher, pid $pid" >&2
+  exit 5
+fi
 
 forgejo_resolve_repo "$repo" "$remote"
 
@@ -70,7 +104,10 @@ head_ref="refs/watch-pr/$index/head"
 cleanup() {
   git update-ref -d "$base_ref" 2>/dev/null || true
   git update-ref -d "$head_ref" 2>/dev/null || true
+  # Remove the pid file only when it still holds this watcher's pid.
+  [ "$(cat "$pidfile" 2>/dev/null || true)" != "$$" ] || rm -f "$pidfile"
 }
+printf '%s\n' "$$" >"$pidfile"
 trap cleanup EXIT
 
 finish() {
