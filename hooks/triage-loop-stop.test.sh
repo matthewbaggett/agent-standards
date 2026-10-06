@@ -65,7 +65,9 @@ side_say() {  # a subagent's message, in a sidechain
     jq -cn --arg t "$1" '{type:"assistant",isSidechain:true,message:{role:"assistant",content:[{type:"text",text:$t}]}}'
 }
 
+BACKLOG='Backlog: 66 open, 12 no milestone, 5 blocked, 2 claimed, full read 2026-10-06T10:00Z'
 REPORT_BODY='Main CI: 88a4e60 green https://git.grey.ooo/Grey.ooo/agent-standards/actions/runs/1
+Backlog: 66 open, 12 no milestone, 5 blocked, 2 claimed, full read 2026-10-06T10:00Z
 
 ## Waiting room
 Nobody waits.
@@ -138,10 +140,12 @@ Beads walked: 0-13")")
 run "Beads walked line but no Main CI first line" block "$T"
 
 T=$(tx a5c "$(cmd_turn)" "$(say "Main CI: 88a4e60 red https://x/runs/2
+$BACKLOG
 $NO_CI_BODY")")
 run "Main CI first line but no Beads walked line" block "$T"
 
 T=$(tx a5d "$(cmd_turn)" "$(say "Main CI: unknown
+$BACKLOG
 $NO_CI_BODY
 Beads walked: 0-13")")
 run "Main CI line with no head sha" block "$T"
@@ -152,10 +156,39 @@ Beads walked: 0-13")")
 run "Main CI line is not the first line" block "$T"
 
 T=$(tx a5f "$(cmd_turn)" "$(say "**Main CI:** 88a4e60 red https://x/runs/2
+**Backlog:** 66 open, 12 no milestone, 5 blocked, 2 claimed, not read
 
 Short recap: nothing changed.
 Beads walked: 0-13")")
-run "short recap that keeps both lines, with Markdown marks" pass "$T"
+run "short recap that keeps all three lines, with Markdown marks" pass "$T"
+
+T=$(tx a5g "$(cmd_turn)" "$(say "Main CI: 88a4e60 green https://x/runs/4
+
+## Waiting room
+Nobody waits.
+Beads walked: 0-13")")
+run "no Backlog line" block "$T"
+
+T=$(tx a5h "$(cmd_turn)" "$(say "Main CI: 88a4e60 green https://x/runs/4
+Short recap: nothing changed.
+$BACKLOG
+Beads walked: 0-13")")
+run "Backlog line is the third line, not the second" block "$T"
+
+T=$(tx a5i "$(cmd_turn)" "$(say "Main CI: 88a4e60 green https://x/runs/4
+Backlog: not read
+Beads walked: 0-13")")
+run "Backlog line that says not read" pass "$T"
+
+T=$(tx a5k "$(cmd_turn)" "$(say "Main CI: 88a4e60 green https://x/runs/4
+Backlog:
+Beads walked: 0-13")")
+run "Backlog line with nothing after the label" block "$T"
+
+T=$(tx a5j "$(cmd_turn)" "$(say "Main CI: 88a4e60 green https://x/runs/4
+$BACKLOG
+Beads walked: 0-13")")
+run "a report of three lines with the Backlog second" pass "$T"
 
 T=$(tx a6 "$(cmd_turn)" "$(say "Quiet ward. Nothing to do.")")
 run "a short report with no table and no line" block "$T"
