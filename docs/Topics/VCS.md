@@ -684,7 +684,9 @@ guess at an undocumented field. Two traps follow from this:
   it, for example when a required status check hasn't passed. The error text can hide which. Check
   `forgejo-pr-status.sh <index>` for the state first. Column 1 says `open`, `closed`, or
   `merged`. Then read the rule: `forgejo-protection.sh main` lists the required contexts. Both reads
-  change nothing. A call to `forgejo-pr.sh merge` states the exact reason, but it merges the
+  change nothing. A failed `forgejo-pr.sh merge` prints the message of the server. It also says
+  when the head commit is already on the base branch, because the server refuses a merge with
+  nothing to merge. The message can still be vague. The call merges the
   pull request when the rules let it. Call it only when you mean to merge. The API has a
   `force_merge` option that skips the protection. No script offers it. Ask the user to
   merge in the web UI when the user wants that for one pull request. One yes doesn't cover
