@@ -31,6 +31,8 @@
 # only on the repo of the origin remote, so --repo for another repo skips `fj`.
 # FORGEJO_TOOL=fj|tea|curl forces one tool. The script prints `forgejo: tool=<x>` on stderr.
 # A write makes one attempt. It never falls back to another tool after a failure.
+# A failed merge prints the message of the server on stderr. When the head commit is already on
+# the base branch, it says so, because the server refuses a merge with nothing to merge.
 #
 # Usage: forgejo-pr.sh create <title> --body-file <file> [--base <branch>] [--head <branch>] [--draft] [--repo owner/name]
 #        forgejo-pr.sh edit <n> [--title <title>] [--body-file <file>] [--repo owner/name]
@@ -154,6 +156,32 @@ tool="$FORGEJO_PICKED"
 
 base="https://$FORGEJO_HOST/$FORGEJO_REPO"
 
+# merge_fail <tool> <server text>: end a failed merge with the reason. Print what the server said.
+# Then read the pull request, and say so when its head commit is already on the base branch.
+# A merge of such a pull request has nothing to merge, and the server refuses it.
+merge_fail() {
+  local who="$1" said="$2" info merged base_ref head_sha merge_base
+  echo "forgejo: $who failed on merge of pull request $n" >&2
+  if [ -n "$said" ]; then
+    echo "forgejo: the server said: $said" >&2
+  else
+    echo "forgejo: the server gave no reason" >&2
+  fi
+  info="$(unset FORGEJO_ERR_FILE FORGEJO_TOOL; forgejo_api "repos/$FORGEJO_REPO/pulls/$n" 2>/dev/null && printf '%s' "$FORGEJO_BODY")" || info=""
+  if jq -e 'type == "object" and has("number")' <<<"$info" >/dev/null 2>&1; then
+    merged="$(jq -r '.merged // false' <<<"$info")"
+    base_ref="$(jq -r '.base.ref // "the base branch"' <<<"$info")"
+    head_sha="$(jq -r '.head.sha // ""' <<<"$info")"
+    merge_base="$(jq -r '.merge_base // ""' <<<"$info")"
+    if [ "$merged" = true ]; then
+      echo "forgejo: pull request $n is already merged" >&2
+    elif [ -n "$head_sha" ] && [ "$head_sha" = "$merge_base" ]; then
+      echo "forgejo: the head commit ${head_sha:0:10} is already on $base_ref, so there is nothing to merge. Close pull request $n" >&2
+    fi
+  fi
+  exit "$FORGEJO_EX_FAIL"
+}
+
 # fj_run <args>: run fj. A failure, or an error line, is a failure.
 fj_run() {
   local out rc=0
@@ -161,6 +189,9 @@ fj_run() {
   out="$(forgejo_clean <<<"$out")"
   if [ "$rc" -ne 0 ] || grep -qiE "doesn't exist|does not exist|not found|^error" <<<"$out"; then
     FORGEJO_USED=fj
+    if [ "$verb" = merge ]; then
+      merge_fail "fj" "$(tr '\n' ' ' <<<"$out")"
+    fi
     forgejo_die "$FORGEJO_EX_FAIL" "fj failed: $(head -n1 <<<"$out")"
   fi
   FORGEJO_BODY="$out"
@@ -255,12 +286,18 @@ case "$verb" in
     else
       jq -n --arg d "$method" --argjson del "$delete_branch" \
         '{Do: $d} + (if $del == 1 then {delete_branch_after_merge: true} else {} end)' >"$tmp/req.json"
-      forgejo_write "$tool" POST "repos/$FORGEJO_REPO/pulls/$n/merge" "$tmp/req.json"
+      # Keep the error body of a refused call, so the script can print the reason of the server.
+      err="$tmp/err.txt"
+      : >"$err"
+      if ! FORGEJO_BODY="$(FORGEJO_ERR_FILE="$err" forgejo_api_call "$tool" "repos/$FORGEJO_REPO/pulls/$n/merge" POST "$tmp/req.json" 2>/dev/null)"; then
+        said="$(jq -rR 'fromjson? | select(type == "object") | .message // empty' <"$err" 2>/dev/null | head -n1 || true)"
+        merge_fail "$tool" "$said"
+      fi
       # The merge call answers with an empty body, and live it once answered 200 for a draft pull
       # request that stayed unmerged. So read the pull request back and say ok only when it is merged.
       FORGEJO_TOOL="$tool" forgejo_api "repos/$FORGEJO_REPO/pulls/$n"
       jq -e '.merged == true' <<<"$FORGEJO_BODY" >/dev/null 2>&1 \
-        || forgejo_die "$FORGEJO_EX_FAIL" "the merge call answered, but pull request $n is not merged"
+        || merge_fail "$tool" "the merge call answered, but pull request $n is not merged"
     fi
     echo ok
     ;;

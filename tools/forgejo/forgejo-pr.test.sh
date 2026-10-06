@@ -187,7 +187,30 @@ STUB_CURL_FAIL=1 FORGEJO_TOOL=curl ft_run "merge, curl fails" "$S" merge 7
 ft_eq "exit 1" "$FT_RC" 1
 STUB_FJ_RC=1 STUB_FJ_OUT="Error: not mergeable" ft_run "merge, fj fails" "$S" merge 7
 ft_eq "exit 1" "$FT_RC" 1
-ft_eq "no fallback after a failed merge" "$(reqs REQ)" 0
+ft_eq "no fallback after a failed merge" "$(reqs 'REQ POST')" 0
+ft_has "fj text reaches stderr" "$FT_ERR" "the server said: Error: not mergeable"
+
+# A refused merge prints the message of the server. The fixture is an error body, as the server
+# gives it. Pull request 22 has its head commit on the base branch already.
+ft_fixture 'POST_repos_o_r_pulls_22_merge' '{"message":"nothing to merge, the head is on the base","url":"https://git.grey.ooo/api/swagger"}'
+ft_fixture 'repos_o_r_pulls_22' '{"number":22,"title":"Stacked","merged":false,"base":{"ref":"main"},"head":{"sha":"abcdef0123456789"},"merge_base":"abcdef0123456789"}'
+ft_fixture 'POST_repos_o_r_pulls_23_merge' '{"message":"the review is blocking","url":"https://git.grey.ooo/api/swagger"}'
+ft_fixture 'repos_o_r_pulls_23' '{"number":23,"title":"Open work","merged":false,"base":{"ref":"main"},"head":{"sha":"1111111111"},"merge_base":"2222222222"}'
+for t in tea curl; do
+  FORGEJO_TOOL=$t ft_run "merge refused, $t, head already on base" "$S" merge 22
+  ft_eq "exit 1 ($t)" "$FT_RC" 1
+  ft_eq "no stdout ($t)" "$FT_OUT" ""
+  ft_has "server message ($t)" "$FT_ERR" "the server said: nothing to merge, the head is on the base"
+  ft_has "ancestor note ($t)" "$FT_ERR" "head commit abcdef0123 is already on main"
+  FORGEJO_TOOL=$t ft_run "merge refused, $t, head not on base" "$S" merge 23
+  ft_eq "exit 1 ($t, not on base)" "$FT_RC" 1
+  ft_has "server message ($t, not on base)" "$FT_ERR" "the server said: the review is blocking"
+  ft_lacks "no ancestor note ($t)" "$FT_ERR" "already on"
+done
+FORGEJO_TOOL=curl ft_run "merge refused, curl sends fail-with-body" "$S" merge 23
+ft_has "curl keeps the error body" "$(log)" "--fail-with-body"
+STUB_CURL_FAIL=1 FORGEJO_TOOL=curl ft_run "merge fails with no body" "$S" merge 7
+ft_has "says there is no reason" "$FT_ERR" "the server gave no reason"
 
 # === comment ==================================================================
 ft_run "comment, default" "$S" comment 7 --body-file "$BODY"

@@ -166,7 +166,8 @@ the script writes the prefix itself for every tool. `ready` removes a `WIP:` or 
 and `draft` adds `WIP:`. Either one on a pull request already in that state changes nothing.
 `create` defaults `--head` to the current branch and `--base` to the default branch of the repo.
 `merge` defaults `--method` to `merge`. For `tea` and `curl`, `merge` reads the pull request back
-and prints `ok` only when `merged` is true. For a write, `tea` and `curl` mean the raw API. A write
+and prints `ok` only when `merged` is true. A failed `merge` prints the message of the server on
+stderr, for every tool. It also says when the head commit is already on the base branch. For a write, `tea` and `curl` mean the raw API. A write
 makes one attempt and never falls back to another tool.
 
 **Use it when:** You open, edit, promote, close, merge, or comment on a pull request.
