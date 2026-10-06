@@ -216,7 +216,7 @@ the `<command-name>triage-loop</command-name>` tag. Every other turn passes unto
 | A worker heartbeat or handover. It starts its own turn | Pass |
 | The stop that follows a block (`stop_hook_active` is true) | Pass |
 | A `/triage-loop` turn that ends in a bed table with no round report section | Pass (heartbeat) |
-| A `/triage-loop` turn whose first line starts `Main CI:` and holds a head sha, and whose last line starts `Beads walked:` and holds a bead number | Pass |
+| A `/triage-loop` turn whose first line starts `Main CI:` and holds a head sha, whose second line starts `Backlog:` and holds some text, and whose last line starts `Beads walked:` and holds a bead number | Pass |
 | Any other `/triage-loop` turn | Block once |
 
 The block reason tells the nurse to re-read `ROUND.md`, walk the beads, and print the line.
@@ -225,9 +225,15 @@ The hook fails open on a missing `jq`, an unreadable transcript, or any error.
 `templates/triage-loop.settings.json`. `hooks/check-wiring.sh` reports a missing link or
 entry through the installer's drift list. The test is `hooks/triage-loop-stop.test.sh`.
 
+The `Backlog:` line is the result of bead 1c. It gives the open issue count, the count with no
+milestone, the `blocked` count, the claimed count, and the time of the last full read. Issue 271
+holds the case. A loop ran about twenty rounds and never read the open issue list. A parked PR
+blocked seven issues, and each report called it parked. The line makes an unread backlog
+visible. The hook can't tell if the counts are true. It checks that the line exists.
+
 What the hook can't see:
 
-- It checks the lines, not the walk. A line that names beads the nurse didn't walk passes.
+- It checks the lines, not the walk. A `Backlog:` line with made-up counts passes. A line that names beads the nurse didn't walk passes.
   A `Main CI:` line with a made-up sha passes too.
 - A round report with a bed table and none of the section names (Waiting room, The beads,
   Next round, Waiting on a human) looks like a heartbeat, so it passes.

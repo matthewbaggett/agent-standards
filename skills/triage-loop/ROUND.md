@@ -29,7 +29,7 @@ you spawned, or a status request you sent, doesn't count twice.
    start of each round, after each handover or merge, and after about ten tool calls inside
    one turn. End each re-read with one line that says which beads you walked. Walk the beads in
    order every round, also when the ward looks quiet. A short state check isn't the walk.
-   Write one report line for each of beads 1b and 5 to 11.
+   Write one report line for each of beads 1b, 1c, and 5 to 11.
 1. **Signals.** Read every handover, final result, and "background task has ended" notice since
    the last round. A finish signal frees a bed. A merge to `main`, or a closed PR, can free a
    waiting patient, so treat it as a signal too. That includes a merge that the nurse made in
@@ -81,6 +81,43 @@ you spawned, or a status request you sent, doesn't count twice.
    the file is missing, make it with the highest index now, and triage the open issues from the
    last 24 hours. A sentinel line is a signal for this bead. See [The
    sentinel](#the-sentinel-between-rounds).
+1c. **The whole issue list.** Bead 1b reads only what's new. This bead reads every open issue.
+   A round with no new signal never reaches the old issues, and a story can stall there, unseen.
+   Issue 271 holds the case: a parked PR blocked seven issues, and no round read them.
+
+   | Figure | Value |
+   |---|---|
+   | Rounds between full reads | 4. Count the rounds since the last full read |
+   | Wall time between full reads | 60 minutes. Whichever limit comes first starts the read |
+   | The first round of a loop | Always a full read, because no earlier time exists |
+   | An old chart | A chart comment older than 7 days |
+
+   The time of the last full read lives in `<scratchpad>/full-read-at`, as a time stamp in
+   Coordinated Universal Time (UTC). A missing file means no full read yet. Run the read as
+   soon as a limit passes:
+
+   ```bash
+   forgejo-issue-list.sh --state open
+   ```
+
+   It prints `index`, `title`, `state`, `labels`, and `milestone`, one row for each open issue.
+   Then do these steps in this turn:
+
+   1. **Count.** Count the open issues, the issues with no milestone, the issues with the
+      `blocked` label, and the issues with a claim label. These four counts fill the
+      [backlog line](SKILL.md#output) of the report.
+   2. **Read each unready issue.** An issue is unready when it has no chart, no
+      milestone, or a chart older than 7 days. Read it with `forgejo-issue-view.sh`. Compare its
+      claim with the code. Apply labels and a milestone by the `/issue-triage` waves.
+   3. **Find each story.** An issue that waits on a PR or on another issue names it. Count the
+      issues that wait on each parked PR. A parked PR that blocks three or more issues is a
+      patient. See [A parked pull request that blocks a story](SKILL.md#a-parked-pull-request-that-blocks-a-story).
+   4. **Write the time.** Write the current time in UTC to `<scratchpad>/full-read-at`.
+
+   On a round with no full read, reuse the counts from the last read and say so on the backlog
+   line. The bead reports **Acted** when it changed a label, a milestone, or a patient list. It
+   reports **Nothing** otherwise. A failed list call reports **Waiting** on the tracker, and the
+   backlog line says `not read`.
 2. **Board and recount.** Run `/ward-status`. Note what landed, what's open, and each card or
    obs-chart row. Then check the title of every child session. Run `list_sessions`. Match each
    child to its bed by `cwd` or by branch. Its title must read `#<idx> <branch>` before a PR
@@ -112,6 +149,12 @@ you spawned, or a status request you sent, doesn't count twice.
    **Waiting** on the user. Then count the beds (Phase 2). Admit each isolated patient that
    fits (Phases 3 and 4), one worker at a time. If no bed is free, or nobody is admissible,
    this bead reports **Waiting** or **Nothing**, and the walk goes on to bead 5.
+
+   **An empty ward needs a named backlog.** When this bead admits nobody while a bed is free,
+   the report names the backlog it read. It gives the open issue count and the time of the last
+   full read (bead 1c). When it didn't read the backlog this round, the report says so, and
+   bead 1c runs now. "Nobody is admissible" is a claim about the whole list, so it needs a read
+   of the whole list.
 5. **CI fails on `main`.** Read one failing job log on `main`. Name the cause: a code regression, a
    flaky job, or a runner fault. For a runner fault, find the runner (see [Find the
    runner](#find-the-runner)). A regression gets one fix PR on `main`, admitted like a patient.
@@ -206,8 +249,10 @@ you spawned, or a status request you sent, doesn't count twice.
 flowchart TD
     R0[Bead 0: re-read ROUND.md] --> B1[1 Signals, and any stuck worker]
     B1 --> B1b{1b New issue above the mark?}
-    B1b -->|yes| A1b[Triage it now, then raise the mark] --> B2[2 Board and recount]
-    B1b -->|no| B2
+    B1b -->|yes| A1b[Triage it now, then raise the mark] --> B1c
+    B1b -->|no| B1c{1c Full read due? 4 rounds, or 60 minutes}
+    B1c -->|yes| A1c[Read every open issue, count, read the unready ones] --> B2[2 Board and recount]
+    B1c -->|no| B2
     B2 --> B3[3 Discharge]
     B3 --> W4{4 Wiring clean?}
     W4 -->|no| AW[Admit nobody, ask the user for the installer] --> B5
@@ -380,7 +425,7 @@ Check each box before every turn ends, also a short turn that only answered one 
 
 - [ ] **Every bead reported in this round.** If a signal cut the walk short, the walk started
       again and finished.
-- [ ] **The report printed**, with one line for bead 1b and one for each bead from 5 to 12.
+- [ ] **The report printed**, with the `Backlog:` line second, one line for each of beads 1b and 1c, and one for each bead from 5 to 12.
 - [ ] **A timer runs.** `CronList` shows this skill's job at the interval that bead 13 picked.
       In a dynamic `/loop`, you called `ScheduleWakeup` in this turn. If neither is true, start
       the timer again at the base interval: `/loop 30m /triage-loop`.

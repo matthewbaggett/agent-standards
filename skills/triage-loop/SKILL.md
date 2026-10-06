@@ -918,6 +918,7 @@ round, also when no bed is free and nobody is admissible. Each box is one bead o
 
 - [ ] Re-read [`ROUND.md`](ROUND.md) (bead 0).
 - [ ] Run the new-issues check (bead 1b). Triage each issue newer than the high-water mark in this turn, and then raise the mark. Arm the sentinel.
+- [ ] Read the whole open issue list when 4 rounds or 60 minutes have passed since the last read (bead 1c).
 - [ ] If CI fails on `main`, read one failing log and name the cause. For a runner fault, name
       the runner, from the log's first line and the runners API (bead 5).
 - [ ] If the same job, or the same runner, fails unrelated PRs, stop the re-runs on them. File
@@ -1365,6 +1366,24 @@ a `workflow_dispatch` trigger. **Ask the user only when the run could change a l
 credential, or tear something down.** Put the question in the round's report as **Waiting** on the
 user.
 
+### A parked pull request that blocks a story
+
+**A parked PR that blocks three or more issues is a patient, not a waiting-room entry.** On
+2026-10-06 a parked draft PR blocked seven issues of one story. Every report listed it as
+parked, and no round judged it. See issue 271.
+
+Bead 1c finds these. For each open PR, count the open issues that wait on it. An issue waits
+on a PR when its body, its chart, or its blocking line names that PR. Then sort the PR:
+
+| Issues it blocks | The PR is | Do this |
+|---|---|---|
+| Fewer than 3 | A waiting-room entry | Name it in the waiting room, as before |
+| 3 or more | A patient | Judge it now. Admit it as a patient, or hand it to `/pr-patrol`. Report its state |
+
+Name the PR in the round report, with each blocked issue as a link. Put the PR first, then the
+issues by number and title. Do this each round until the PR merges or closes. A PR that nobody
+claims for two rounds goes to the front of the admission list.
+
 ### A merge frees a patient: Recount in the same turn
 
 **A patient waits when its files overlap a PR with a treating worker. A discharged PR doesn't
@@ -1528,7 +1547,19 @@ the full list of rules that keep the loop on its plan and running.
 
 **The first line of every round report is the state of `main`:** `Main CI: <head sha of main>
 <CI state> <link to the run>`. This is the result of [`ROUND.md`](ROUND.md) bead 5. Print it
-also on a quiet round. Then the ward board (`/issue-triage`, *The board*), then the bed count
+also on a quiet round.
+
+**The second line is the backlog line.** Print it every round, also a quiet one:
+
+```text
+Backlog: <open> open, <n> no milestone, <n> blocked, <n> claimed, full read <time or never>
+```
+
+The counts come from the last full read of the issue list (bead 1c). The time is the time of
+that read, in the form that `date -u +%FT%TZ` prints. Add `(this round)` when the round read the list. Write `not read` where a count is
+unknown. The Stop hook holds a round report with no `Backlog:` second line.
+
+Then the ward board (`/issue-triage`, *The board*), then the bed count
 from Phase 2 (the arithmetic, not the answer). Then:
 
 1. **Admitted.** The bed table from *The bed table*. It has these columns: bed, PR, issue
@@ -1540,10 +1571,15 @@ from Phase 2 (the arithmetic, not the answer). Then:
    PR first, then the issue number and title. Add the territory they collided with. Add a note that they're next in line,
    not turned away. Name the open PR that blocks each entry, as `#<idx>`. A recount after a merge reads that name to find the patients
    the merge freed. An entry with no blocking PR waits for a bed, and says so. This section
-   makes a quiet ward legible instead of looking like an omission.
+   makes a quiet ward legible instead of looking like an omission. A parked PR that blocks
+   three or more issues isn't an entry here. It's a patient. Name it in this section with its
+   blocked issues, and say it needs judging. See [A parked PR that blocks a
+   story](#a-parked-pull-request-that-blocks-a-story).
 3. **Empty beds.** Beds the ward could hold that no isolated patient could fill, or patients the
    ward had no bed for. Say which, and what would change it (reaping bed-blockers, closing
-   something, widening a grouping).
+   something, widening a grouping). A round that admits nobody while a bed is free names the
+   backlog it read: the open issue count and the time of the full read. Or it says that it
+   didn't read the backlog, and bead 1c runs.
 4. **The ward.** What's running, what's reapable, which sessions have declared themselves ready
    to archive, and whether a leaked-network ceiling is in play.
 5. **Not fit for admission.** `blocked`, `needs-scoping`, or claimed elsewhere, with the counts.
@@ -1551,7 +1587,7 @@ from Phase 2 (the arithmetic, not the answer). Then:
    a bot-owned tracking issue here or in the waiting room (`/issue-triage`, *Ignore bot-owned
    tracking issues*).
 6. **Next round.** What has to change before another round would admit anybody new.
-7. **The beads.** One line for bead 1b: each issue it triaged, as a link, and the new mark. Then one line for each of [`ROUND.md`](ROUND.md) beads 5 to 11: acted, waiting (on
+7. **The beads.** One line for bead 1b: each issue it triaged, as a link, and the new mark. One line for bead 1c: the read it ran, or the reason it didn't. Then one line for each of [`ROUND.md`](ROUND.md) beads 5 to 11: acted, waiting (on
    what), or nothing. Name each runner fault, each held re-run, each PR handed on or admitted,
    each status request, each claim released, and each card placed or moved. This section is
    mandatory, also on a quiet round.
@@ -1563,11 +1599,11 @@ Every index, PR, branch, run and path is a link (`/issue-triage`, *Link everythi
 
 End every round report with one line, `Beads walked: <the bead numbers you walked>`, such as
 `Beads walked: 0-13`. The Stop hook holds a round report that lacks it, or that lacks the
-`Main CI:` first line.
+`Main CI:` first line, or that lacks the `Backlog:` second line.
 
 **A request for a short recap never removes the bead lines.** A Stop hook in the consuming
 repo, or the user, can ask for short replies. Shorten the prose. Keep the `Main CI:` line,
-the line for each bead, and the `Beads walked:` line.
+the `Backlog:` line, the line for each bead, and the `Beads walked:` line.
 
 Don't narrate the phases, and don't restate the tracker changes Phase 1 already reported. The
 admissions are the artefact: the cards in attended mode, the obs chart in auto.
