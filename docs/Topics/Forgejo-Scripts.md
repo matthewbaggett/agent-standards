@@ -807,6 +807,24 @@ route. Ask an admin for the list. The script never uses `fj`, because `fj` has n
 **Use it when:** A job failed on one runner. Take the `uuid` from the first line of
 `forgejo-ci-log.sh <job-id>`, and find the name here.
 
+## A scoped token for a worktree session
+
+A plan in a consuming project can need a Forgejo token. An example is a `tofu plan` of a
+`module.forgejo`. The token isn't in a tfvars file, in a sibling worktree, or in a transcript.
+
+| Rule | Detail |
+|---|---|
+| The variable | `FORGEJO_SCOPED_TOKEN` |
+| Who provides it | The user. The user sets it in the shell that starts Claude Code, or in the app's environment settings |
+| What it holds | A token with only the scopes that the plan needs. Never an admin token, and never the login token of the user |
+| How the plan reads it | The project maps the variable to the input of its provider, for example `TF_VAR_forgejo_token="$FORGEJO_SCOPED_TOKEN"`. The project documents the mapping in its own `CLAUDE.md` |
+| Unset | The session stops and asks the user to set it. It doesn't look for the token anywhere else |
+| Never read | A session never reads the `tea` token file, `~/.netrc`, or a keychain to find a token. The auto mode classifier refuses that read, and the refusal costs the user round trips |
+| Never printed | A session never prints the value in chat, in a commit, in a pull request, or in an issue |
+
+The Forgejo scripts of `tools/forgejo/` don't use this variable. They use the login of `fj`,
+`tea`, or `~/.netrc`, as [Ground rules](#ground-rules) says.
+
 ## Text you send
 
 Every script that sends text takes it as `--body-file <path>`. Never pass a body on the

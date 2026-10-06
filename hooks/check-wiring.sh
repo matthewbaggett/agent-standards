@@ -22,6 +22,9 @@
 # populate a worktree created later by `git worktree add`, so this fires most often on a
 # fresh worktree rather than a fresh clone.
 #
+# It also inits every other submodule of the project, because a fresh worktree has them all
+# empty. A submodule that stays empty gets a warning with the command to fix it.
+#
 # Register in .claude/settings.json:
 #   {"hooks":{"SessionStart":[{"hooks":[{"type":"command",
 #     "command":"\"$CLAUDE_PROJECT_DIR\"/.claude/check-wiring.sh","timeout":15}]}]}}
@@ -170,6 +173,27 @@ if [ "$ci" -eq 0 ] && [ "$self" -eq 0 ] && [ -z "${AGENT_STANDARDS_NO_UPDATE:-}"
     { auto_update; AGENT_STANDARDS_NO_UPDATE=1 exec bash "$wiring_self" "$@"; }
 fi
 
+# --- Every other submodule ------------------------------------------------------------------
+# A fresh worktree has every submodule of the project empty, not only agent-standards. The
+# project's own plans and builds then fail one error at a time ("Module not installed"). Try
+# one init for all of them. Name each one that stays empty, with the command that fixes it.
+# `git submodule status` marks an uninitialised submodule with a leading dash.
+empty_subs() {
+    git submodule status 2>/dev/null | sed -n 's/^-[0-9a-f]* \([^ ]*\).*/\1/p'
+}
+emptysubs=""
+if [ -f .gitmodules ] && [ -n "$(empty_subs)" ]; then
+    export GIT_TERMINAL_PROMPT=0
+    limit=()
+    command -v timeout >/dev/null 2>&1 && limit=(timeout 10)
+    # One call for each path, so one broken submodule can't stop the others.
+    while IFS= read -r sub; do
+        ${limit[@]+"${limit[@]}"} git submodule update --init --recursive -- "$sub" >/dev/null 2>&1 || true
+    done < <(empty_subs)
+    emptysubs=$(empty_subs | tr '\n' ' ')
+    emptysubs=${emptysubs% }
+fi
+
 problems=""
 
 if [ "$self" -eq 0 ] && [ ! -f .claude/agent-standards/CLAUDE.md ]; then
@@ -238,7 +262,13 @@ if [ "$self" -eq 1 ] && [ -d git-hooks ]; then
     esac
 fi
 
+subnote=""
+if [ -n "$emptysubs" ]; then
+    subnote="these submodules are empty and the automatic init failed: $emptysubs. Run 'git submodule update --init --recursive' in $root"
+fi
+
 if [ "$ci" -eq 1 ]; then
+    [ -n "$subnote" ] && problems="${problems:+$problems; }$subnote"
     [ -n "$unguarded" ] && problems="${problems:+$problems; }$unguarded"
     [ -n "$drift" ] && problems="${problems:+$problems; }$drift"
     [ -z "$problems" ] && exit 0
@@ -264,6 +294,10 @@ No hook enforces the VCS rules (no gh, no force-push, no --no-verify, no commit 
 attribution, ASD-STE100 commit messages). Tell the user. The fix is in
 .claude/agent-standards/README.md, section "Version control guard hook".
 EOF
+fi
+
+if [ -n "$subnote" ]; then
+    echo "WARNING: $subnote. A plan or a build that needs them fails until you do."
 fi
 
 if [ -n "$nostop" ]; then

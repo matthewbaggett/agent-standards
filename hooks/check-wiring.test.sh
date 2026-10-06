@@ -152,5 +152,41 @@ before=$(sub_head "$P")
 wiring "$P" --ci >/dev/null
 [ "$(sub_head "$P")" = "$before" ]; expect "ci: the pin did not move" $?
 
+# --- Another submodule that is empty -------------------------------------------
+# A scratch repository plays the second submodule. The file protocol needs an allow switch.
+SUBSRC="$TMP/subsrc"
+mkdir -p "$SUBSRC"
+"${GIT[@]}" -C "$SUBSRC" init -q -b main
+printf 'x\n' >"$SUBSRC/lib.txt"
+"${GIT[@]}" -C "$SUBSRC" add -A
+"${GIT[@]}" -C "$SUBSRC" commit -q -m "Lib"
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=protocol.file.allow GIT_CONFIG_VALUE_0=always
+
+empty_submodule_project() {  # name: a project whose lib/other submodule is registered and empty
+    local p
+    p=$(new_project "$1" "")
+    "${GIT[@]}" -C "$p" submodule add -q "$SUBSRC" lib/other >/dev/null 2>&1
+    "${GIT[@]}" -C "$p" commit -q -m "Add the submodule"
+    "${GIT[@]}" -C "$p" submodule deinit -q -f lib/other >/dev/null 2>&1
+    printf '%s' "$p"
+}
+
+P=$(empty_submodule_project subs-heal)
+[ ! -f "$P/lib/other/lib.txt" ]; expect "subs: the submodule starts empty" $?
+out=$(wiring "$P"); rc=$?
+expect "subs: exits 0" "$rc"
+[ -f "$P/lib/other/lib.txt" ]; expect "subs: the hook inits the other submodule" $?
+[ -z "$out" ]; expect "subs: silent after a good init" $?
+
+P=$(empty_submodule_project subs-fail)
+git config -f "$P/.gitmodules" submodule.lib/other.url "$TMP/does-not-exist"
+rm -rf "$P/.git/modules/lib/other"
+out=$(wiring "$P"); rc=$?
+expect "subs fail: exits 0" "$rc"
+printf '%s' "$out" | grep -q 'WARNING: these submodules are empty.*lib/other'; expect "subs fail: the warning names the submodule" $?
+printf '%s' "$out" | grep -q 'git submodule update --init --recursive'; expect "subs fail: the warning gives the command" $?
+wiring "$P" --ci >/dev/null; [ $? -eq 1 ]; expect "subs fail: --ci exits 1" $?
+unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+
 echo "check-wiring.test: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

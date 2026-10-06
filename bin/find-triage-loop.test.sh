@@ -77,5 +77,20 @@ err=$(cat "$TMP/err")
 # A bare directory with no .git of its own inside projA resolves to projA's toplevel.
 check "default root" "d1" "" "$out" "$err"
 
-echo "find-triage-loop.test: $pass passed, $fail failed"
+# An archived session is skipped, even when it is the newest.
+run "$TMP/projA" "old${T}$TMP/projA${T}triage-loop${T}main${T}2026-10-04T01:00:00Z${T}false
+arch${T}$TMP/projA${T}triage-loop${T}main${T}2026-10-04T09:00:00Z${T}true"
+check "archived skipped" "old" "" "$out" "$err"
+
+# Only an archived session matches: print nothing.
+run "$TMP/projA" "arch${T}$TMP/projA${T}triage-loop${T}main${T}2026-10-04T09:00:00Z${T}true"
+check "only archived" "" "" "$out" "$err"
+
+# The chose-1-of-N count leaves out an archived session.
+run "$TMP/projA" "a${T}$TMP/projA${T}triage-loop${T}main${T}2026-10-04T01:00:00Z${T}false
+b${T}$TMP/projA${T}triage-loop${T}main${T}2026-10-04T02:00:00Z${T}False
+c${T}$TMP/projA${T}triage-loop${T}main${T}2026-10-04T03:00:00Z${T}true"
+check "count skips archived" "b" "chose 1 of 2" "$out" "$err"
+
+echo "find-triage-loop.test:$pass passed, $fail failed"
 [ "$fail" -eq 0 ]
