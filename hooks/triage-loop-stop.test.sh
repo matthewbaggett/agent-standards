@@ -65,7 +65,9 @@ side_say() {  # a subagent's message, in a sidechain
     jq -cn --arg t "$1" '{type:"assistant",isSidechain:true,message:{role:"assistant",content:[{type:"text",text:$t}]}}'
 }
 
-REPORT_BODY='## Waiting room
+REPORT_BODY='Main CI: 88a4e60 green https://git.grey.ooo/Grey.ooo/agent-standards/actions/runs/1
+
+## Waiting room
 Nobody waits.
 
 ## The beads
@@ -121,6 +123,39 @@ run "the line names no bead" block "$T"
 T=$(tx a5 "$(cmd_turn)" "$(say "$REPORT_BODY
 **Beads walked:** 0, 1, 2, 3")")
 run "the line with Markdown marks" pass "$T"
+
+NO_CI_BODY='## Waiting room
+Nobody waits.
+
+## The beads
+- Bead 5: nothing
+
+## Next round
+Back in 30 minutes.'
+
+T=$(tx a5b "$(cmd_turn)" "$(say "$NO_CI_BODY
+Beads walked: 0-13")")
+run "Beads walked line but no Main CI first line" block "$T"
+
+T=$(tx a5c "$(cmd_turn)" "$(say "Main CI: 88a4e60 red https://x/runs/2
+$NO_CI_BODY")")
+run "Main CI first line but no Beads walked line" block "$T"
+
+T=$(tx a5d "$(cmd_turn)" "$(say "Main CI: unknown
+$NO_CI_BODY
+Beads walked: 0-13")")
+run "Main CI line with no head sha" block "$T"
+
+T=$(tx a5e "$(cmd_turn)" "$(say "$NO_CI_BODY
+Main CI: 88a4e60 green https://x/runs/3
+Beads walked: 0-13")")
+run "Main CI line is not the first line" block "$T"
+
+T=$(tx a5f "$(cmd_turn)" "$(say "**Main CI:** 88a4e60 red https://x/runs/2
+
+Short recap: nothing changed.
+Beads walked: 0-13")")
+run "short recap that keeps both lines, with Markdown marks" pass "$T"
 
 T=$(tx a6 "$(cmd_turn)" "$(say "Quiet ward. Nothing to do.")")
 run "a short report with no table and no line" block "$T"
