@@ -257,15 +257,17 @@ triage-loop session on the machine. Never list sessions and pick one on your own
    reads the slug with `git remote get-url origin`.
 3. **List the sessions, and feed them to the script.** Call
    `mcp__ccd_session_mgmt__list_sessions`. Raise `limit` if the default doesn't cover enough
-   history. Write one line for each session, with five tab-separated fields: `id`, `cwd`,
-   `title`, `branch`, `lastActivityAt`. Pipe the lines to the script:
+   history. Write one line for each session, with six tab-separated fields: `id`, `cwd`,
+   `title`, `branch`, `lastActivityAt`, `isArchived`. Pipe the lines to the script:
 
    ```bash
-   printf '%s\t%s\t%s\t%s\t%s\n' ... | bin/find-triage-loop.sh "<project root>"
+   printf '%s\t%s\t%s\t%s\t%s\t%s\n' ... | bin/find-triage-loop.sh "<project root>"
    ```
 
-   The script prints one session id, or nothing. With two matches it prints the latest and says
-   `chose 1 of 2` on stderr. Mention that in your output.
+   The script prints one session id, or nothing. It skips a session whose `isArchived` field
+   is `true`, because `send_message` refuses an archived session. Always send the sixth field.
+   Without it, the script can't tell an archived session from a live one. With two matches it prints the
+   latest and says `chose 1 of 2` on stderr. Mention that in your output.
 4. **If the script printed an id, message that session and only that one.** Send the target
    slug, the index, and the title only. Never send the body. The worker re-reads the tracker
    itself on its next round. A second copy of the report in a chat message is exactly the

@@ -175,7 +175,9 @@ now, and have each card tell its worker to run `list_sessions` and pipe the list
 `bin/find-triage-loop.sh "<the nurse's pwd>"`. The script matches the project root, so a
 nurse in a worktree and a nurse in the main checkout both resolve. It prints one session id or
 nothing. The worker messages that id and no other. It never lists sessions and picks on its own.
-Both fields are in every listing, so the worker needs nothing else.
+The listing lines carry six tab-separated fields: `id`, `cwd`, `title`, `branch`,
+`lastActivityAt`, `isArchived`. The script skips a session with `isArchived` set to `true`,
+because `send_message` refuses an archived session.
 
 **Run `/issue-triage`'s Phases 1 to 5 unchanged. Don't restate them here.** Gather issues,
 comments, and open PRs with mergeability. Verify each claim by reading the code. Order into
@@ -268,8 +270,9 @@ The consult's `prompt` carries these:
 - **The handover address, as the nurse's worktree path** (Phase 1 says why).
 - **The report, after the consult updates the issues, and never before.** The consult runs
   `list_sessions`, pipes the listing through `bin/find-triage-loop.sh "<the nurse's pwd>"`, and
-  sends the one id it prints one message with `mcp__ccd_session_mgmt__send_message`. It sends
-  nothing when the script prints nothing, and it never picks a session itself. The message names the updated issues and nothing
+  sends the one id it prints one message with `mcp__ccd_session_mgmt__send_message`. It
+  passes `isArchived` as the sixth field of each line, so the script skips an archived
+  session. It sends nothing when the script prints nothing, and it never picks a session itself. The message names the updated issues and nothing
   more:
 
   ```text
@@ -697,7 +700,8 @@ The notes tell an attended session three more things:
   to use it.** On finishing (draft PR opened, blocked, or handed back), the worker runs
   `list_sessions` and pipes the listing through `bin/find-triage-loop.sh "<the nurse's pwd>"`.
   The script prints the id of the one triage-loop session in the nurse's project, or nothing.
-  The worker then sends that one session the outcome and the closed index or indexes, with `mcp__ccd_session_mgmt__send_message`.
+  The worker passes `isArchived` as the sixth field of each line. The script skips an archived
+  session, because `send_message` refuses it. The worker then sends that one session the outcome and the closed index or indexes, with `mcp__ccd_session_mgmt__send_message`.
   That's what lets the nurse re-count the beds without waiting out a full `/loop` interval. It's
   unavailable in unattended sessions (scheduled-task runs, remote-dispatched). Those fall back to
   the timer, which is why Phase 5 still recounts from the tracker rather than trusting handovers
