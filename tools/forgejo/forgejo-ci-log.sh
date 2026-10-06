@@ -18,7 +18,8 @@
 #
 # Usage: forgejo-ci-log.sh <job-id> [--tail <n>] [--repo owner/name]
 # Exit 0  = printed the log (a job with no log yet prints nothing).
-# Exit 1  = the call failed, or the job is not found.
+# Exit 1  = the call failed, or the job is not found, or the job has no log file. A wrapper job
+#           (a call to a reusable workflow) has no log file. The script says so on stderr.
 # Exit 64 = usage error.
 # Exit 69 = no usable tool.
 
@@ -49,7 +50,22 @@ done
 
 forgejo_resolve_repo "$repo"
 
-forgejo_api_retry "repos/$FORGEJO_REPO/actions/jobs/$job/logs" || exit $?
+# Keep the body of each failed call. A wrapper job (a call to a reusable workflow) has no log file.
+# The server answers 500 with `open logs for task <n>: ... file does not exist`. Both tools fail on
+# it, so the retry runs out and the plain error says only "no tool could read". Read the kept body
+# to give the reason.
+FORGEJO_ERR_FILE="$(mktemp)"
+trap 'rm -f "$FORGEJO_ERR_FILE"' EXIT
+export FORGEJO_ERR_FILE
+
+rc=0
+forgejo_api_retry "repos/$FORGEJO_REPO/actions/jobs/$job/logs" || rc=$?
+if [ "$rc" -ne 0 ]; then
+  if [ "$rc" -eq 1 ] && grep -q 'file does not exist' "$FORGEJO_ERR_FILE" 2>/dev/null; then
+    echo "forgejo: job $job has no log. The server holds no log file for its task. A wrapper job, which calls a reusable workflow, has none. Run forgejo-ci-jobs.sh on the run. A job marked no-log is a wrapper. Read the log of the called job, which has a similar name" >&2
+  fi
+  exit "$rc"
+fi
 
 # The body is text, not JSON. A run of lines, and the shell trims the last newline.
 if [ -n "$FORGEJO_BODY" ]; then
