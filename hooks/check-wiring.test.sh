@@ -185,7 +185,18 @@ out=$(wiring "$P"); rc=$?
 expect "subs fail: exits 0" "$rc"
 printf '%s' "$out" | grep -q 'WARNING: these submodules are empty.*lib/other'; expect "subs fail: the warning names the submodule" $?
 printf '%s' "$out" | grep -q 'git submodule update --init --recursive'; expect "subs fail: the warning gives the command" $?
-wiring "$P" --ci >/dev/null; [ $? -eq 1 ]; expect "subs fail: --ci exits 1" $?
+out=$(wiring "$P" --ci); rc=$?
+[ "$rc" -eq 0 ]; expect "subs fail: --ci passes for an unrelated empty submodule" $?
+printf '%s' "$out" | grep -q 'warning: these submodules are empty.*lib/other'; expect "subs fail: --ci warns and names the submodule" $?
+! printf '%s' "$out" | grep -q 'check failed'; expect "subs fail: --ci prints no failure" $?
+
+# The submodule the wiring needs stays a hard failure in --ci.
+P=$(new_project required-empty "")
+rm -rf "$P/.claude/agent-standards"
+mkdir "$P/.claude/agent-standards"
+out=$(CLAUDE_PROJECT_DIR="$P" bash "$REPO/hooks/check-wiring.sh" --ci 2>&1); rc=$?
+[ "$rc" -eq 1 ]; expect "required empty: --ci exits 1" $?
+printf '%s' "$out" | grep -q 'the submodule is not checked out'; expect "required empty: the failure names it" $?
 unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
 
 echo "check-wiring.test: $pass passed, $fail failed"

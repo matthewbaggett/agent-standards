@@ -46,6 +46,8 @@
 # `skills/self-check` otherwise verifies by hand -- the CLAUDE.md import line and a documented
 # quality gate -- since both are plain greps, not judgement calls, and CI should not have to
 # wait for someone to run `/self-check` or start a fresh session to catch that kind of drift.
+# An empty submodule other than agent-standards is a warning on stderr in this mode. It doesn't
+# change the exit status. An empty agent-standards submodule still fails.
 # A consuming project's CI checks out the submodule itself (checkout's own `submodules: true`
 # already fails the job if that step fails), so `--ci` runs the canonical copy under
 # .claude/agent-standards/hooks/ directly -- no project-local copy needed for this mode, only
@@ -268,7 +270,10 @@ if [ -n "$emptysubs" ]; then
 fi
 
 if [ "$ci" -eq 1 ]; then
-    [ -n "$subnote" ] && problems="${problems:+$problems; }$subnote"
+    # An empty submodule is a warning here, not a fault. A consumer's CI checkout may leave a
+    # submodule empty on purpose, and the wiring doesn't need it. The agent-standards submodule
+    # is the one the wiring needs. Its absence is a fault, and `problems` already holds it.
+    [ -n "$subnote" ] && echo "agent-standards wiring check warning: $subnote" >&2
     [ -n "$unguarded" ] && problems="${problems:+$problems; }$unguarded"
     [ -n "$drift" ] && problems="${problems:+$problems; }$drift"
     [ -z "$problems" ] && exit 0
