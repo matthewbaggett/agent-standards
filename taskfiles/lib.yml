@@ -130,6 +130,7 @@ vars:
         FORGE_KIND=forgejo
       fi
       [ -n "$FORGE_KIND" ] || die "$EX_FAIL" "cannot tell if $host is Forgejo or GitHub. Set FORGE, or add the host to $cfg"
+      [ "$FORGE_KIND" != forgejo ] || forge_auth
     }
 
     # write_guard: a checkout writes only to the host and owner of its own origin remote.
@@ -141,8 +142,39 @@ vars:
     }
 
     # ---- transport --------------------------------------------------------------------------
+    # forge_auth: the Forgejo credential, in the order of Plan A. 1. FORGEJO_TOKEN. 2. A line for
+    # the host in ~/.netrc. 3. The token of the matching login in the config of `tea`. The token
+    # goes to curl through a private file, so `ps` never shows it. With none of the three, a read
+    # of a public repo still works and a write fails with 401, which becomes exit 77.
+    # GitHub needs none of this: `gh api` reads GH_TOKEN, GITHUB_TOKEN, or its own login.
+    AUTH_ARGS=()
+    forge_auth() {
+      local tok="" f
+      AUTH_ARGS=()
+      if [ -n "${FORGEJO_TOKEN:-}" ]; then
+        tok="$FORGEJO_TOKEN"
+      elif [ -f "$HOME/.netrc" ] && grep -Eq "machine[[:space:]]+$FORGE_HOST([[:space:]]|$)" "$HOME/.netrc"; then
+        AUTH_ARGS=(--netrc)
+        return 0
+      else
+        for f in "${XDG_CONFIG_HOME:-$HOME/.config}/tea/config.yml" "$HOME/Library/Application Support/tea/config.yml"; do
+          [ -f "$f" ] || continue
+          tok="$(awk -v h="$FORGE_HOST" '
+            /^[[:space:]]*- name:/ { u = ""; t = "" }
+            /^[[:space:]]*url:/ { u = $2; sub(/^https?:\/\//, "", u); sub(/\/.*/, "", u) }
+            /^[[:space:]]*token:/ { t = $2 }
+            u == h && t != "" { print t; exit }' "$f")"
+          [ -z "$tok" ] || break
+        done
+      fi
+      if [ -n "$tok" ]; then
+        printf 'Authorization: token %s\n' "$tok" >"$T/auth"
+        AUTH_ARGS=(-H "@$T/auth")
+      fi
+    }
+
     # api <method> <path> [json-file]. Sets BODY and CODE. Returns 0 for 2xx, 77 for 401 or 403,
-    # 1 for anything else. Forgejo goes through curl with ~/.netrc. GitHub goes through gh api.
+    # 1 for anything else. Forgejo goes through curl with forge_auth. GitHub goes through gh api.
     api() {
       local m="$1" p="$2" f="${3:-}" args
       BODY=""; CODE=000
@@ -158,7 +190,8 @@ vars:
         fi
       else
         need curl
-        args=(--silent --show-error --netrc -o "$T/resp" -w '%{http_code}' -X "$m")
+        args=(--silent --show-error -o "$T/resp" -w '%{http_code}' -X "$m")
+        [ "${#AUTH_ARGS[@]}" -eq 0 ] || args+=("${AUTH_ARGS[@]}")
         [ -z "$f" ] || args+=(-H 'Content-Type: application/json' --data-binary "@$f")
         CODE="$(curl "${args[@]}" "https://$FORGE_HOST/api/v1/$p" 2>"$T/err")" || CODE=000
         BODY="$(cat "$T/resp" 2>/dev/null || true)"

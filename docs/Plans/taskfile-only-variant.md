@@ -19,13 +19,13 @@ A. The Task shell isn't Bash, and that costs the most. Read the
 
 | Area | Where | Lines | What it holds |
 |---|---|---|---|
-| Shared code | `taskfiles/lib.yml` | 248 | Exit codes, host detection, the write scope rule, the transport, paging, the prose lint |
+| Shared code | `taskfiles/lib.yml` | 281 | Exit codes, host detection, the write scope rule, the transport, paging, the prose lint |
 | forge | `taskfiles/forge.yml` | 341 | `pr-status`, `pr-list`, `pr` (create, edit, ready, draft, close, merge, comment), `issue comment`, `issue-list`, `ci-failed` |
 | lint | `taskfiles/lint.yml` | 99 | `lint`, `lint:text` (a file, a string, or stdin), and two checks |
 | watch | `taskfiles/watch.yml` | 171 | The pull request watcher, with polling, a pid file, and the exit codes |
 | guard | `taskfiles/guard.yml` | 654 | The `PreToolUse` hook, moved from `hooks/vcs-guard.sh` |
 | Two checks | in `lint.yml` | in the 99 | `lint:frontmatter` and `lint:doc-paths` |
-| Tests | `taskfiles/test.yml`, `taskfiles/test-tasks.yml` | 654, 444 | The guard table, and tests for forge, lint, watch, and the checks |
+| Tests | `taskfiles/test.yml`, `taskfiles/test-tasks.yml` | 654, 468 | The guard table, and tests for forge, lint, watch, and the checks |
 
 The tasks keep the call names of the base commit: `task -x forge -- pr-status 277` and
 `task -x watch -- 277`. `hooks/vcs-guard.sh` still reads a `task forge` call as a script call.
@@ -46,18 +46,23 @@ script still exists. This keeps the repo working while the rest of the scripts w
 |---|---|
 | Commands name no host | The git remote picks the host. `detect` reads `remote.origin.url` |
 | Detection order | `FORGE` variable, the remote host (`github.com`), the built-in list (`git.grey.ooo`), the file `~/.config/agent-tools/hosts`, then a probe of `/api/v1/version` |
-| Forgejo transport | `curl --netrc` on the plain web API. No `fj`, no `tea` |
+| Forgejo transport | `curl` on the plain web API. No `fj` and no `tea` program |
+| Forgejo credential | `FORGEJO_TOKEN`, then a `~/.netrc` line for the host, then the token of the matching login in the `tea` config. The token reaches `curl` through a private file |
 | GitHub transport | `gh api`, with `GH_HOST` set from the remote |
 | Write scope rule | `write_guard` runs before the first request of a write. A write outside the host and owner of origin exits 64 |
 | Output and exit codes | Plain tab-separated rows with no header. The same codes as Plan A. The watcher keeps 0 to 4, and keeps 5 for a second watcher |
 | Lint before every send | Each title, body, and comment goes through `lint_send` before any request |
 | No shims | The callers call `task`. The only bridge is the fall-through to a script that hasn't moved yet |
 
+The first version of the transport read only `~/.netrc`, as the old library did as its last
+choice. This machine has a `tea` login and no netrc. The first call to open this pull request
+failed with exit 77. The credential chain in this table fixes it. Plan A records the same fact.
+
 ## How a task runs
 
 Task has no function call between tasks. It does have variables, and it pastes a variable into a
 command. So `taskfiles/lib.yml` holds the shared shell code as one variable, `FORGE_LIB`. A task
-starts its command with `{{.FORGE_LIB}}`. Every call parses all 248 lines again.
+starts its command with `{{.FORGE_LIB}}`. Every call parses all 281 lines again.
 
 Task runs a command in its own Go shell, `mvdan/sh`. It isn't Bash. Each command is a separate
 shell. A function from one command doesn't exist in the next command of the same task. So each
@@ -134,11 +139,11 @@ Counts come from `git ls-files` at base commit `ecbe03d` and at the tip of the b
 | Lines in loose scripts | 20177 | 15547 |
 | Slice scripts (11 files) | 1819 lines | 0 |
 | Slice tests (8 files) | 1906 lines | 0 |
-| Slice logic in YAML (lib, forge, lint, watch, guard) | 0 | 1513 lines |
-| Slice tests in YAML | 0 | 1098 lines |
-| Root `Taskfile.yml` | 130 lines | 75 lines |
+| Slice logic in YAML (lib, forge, lint, watch, guard) | 0 | 1546 lines |
+| Slice tests in YAML | 0 | 1122 lines |
+| Root `Taskfile.yml` | 130 lines | 79 lines |
 
-The slice logic got 17 percent smaller. Most of the gain is that Plan B drops the `fj` and `tea`
+The slice logic got 15 percent smaller. Most of the gain is that Plan B drops the `fj` and `tea`
 tool picking, as Plan A does. The guard moved with no change in size. It has 632 lines of shell
 and Perl, in a YAML block.
 
@@ -187,12 +192,12 @@ The live call is network bound. The old script spent most of its time in `tea`. 
 
 | Measure | Old | New |
 |---|---|---|
-| Slice assertions, not the guard | 756 | 88 |
+| Slice assertions, not the guard | 756 | 95 |
 | Slice test time, not the guard | about 49 s | about 10 s |
 | Guard table | 416 rows, 41.6 s | 407 rows, 47 s |
 | All shell tests plus the Taskfile tests | not measured at base | 3 min 4 s |
 
-The new forge and watch tests cover 12 percent of the old assertions. This is a gap. The old tests
+The new forge and watch tests cover 13 percent of the old assertions. This is a gap. The old tests
 checked the tool picking of `fj`, `tea`, and `curl`. That part left on purpose. But most of the
 rest isn't ported. A fair port needs about four times the test lines that this slice wrote.
 
@@ -219,7 +224,7 @@ runs for real. The old `forgejo-test-lib.sh` did the same job with a fake `fj`, 
 |---|---|
 | No signal traps | A killed watcher leaves its pid file and its two refs. `--status` still sees the dead pid with `kill -0`. A test shows this. A `sleep` child outlives the killed Task process |
 | No Bash | 5 programs can't move without a rewrite. Another 46 files need a review |
-| No shared function | A 248-line paste in every command. A change to the library changes every command |
+| No shared function | A 281-line paste in every command. A change to the library changes every command |
 | No shellcheck on the logic | `lint:shell` reads `*.sh` files only. Nothing checks the shell inside YAML. `task -n -v <name>` prints the compiled text. A manual run of ShellCheck on that text found 5 to 25 findings per task, mostly unused variables. Nobody wired it into CI |
 | No typed code | A black-box test is all there is. There is no unit test of a function |
 | Weak errors | The shell says `unsupported builtin` with no line number. `set -x` helps. A wrong `printf -v` gives no error |
@@ -227,7 +232,7 @@ runs for real. The old `forgejo-test-lib.sh` did the same job with a fake `fj`, 
 | Guard keeps its Perl | The guard needs `perl`, `jq`, and `grep` as before. Plan B moved it. It didn't simplify it |
 | Prose lint stays outside | Vale, `jq`, and PHP stay. See below |
 | Docs sweep not done | 54 lines of Markdown still name a deleted script. The change fixes the three broken links |
-| Test coverage thin | 88 assertions replace 756 |
+| Test coverage thin | 95 assertions replace 756 |
 
 ## The `gh` path
 
@@ -294,7 +299,7 @@ security step back. The guard refuses a `PATH=` change in the same line as a scr
 | Language of the logic | Go, typed, with unit tests | Shell in YAML, black-box tests |
 | Bash limits | None | 5 programs blocked, 46 files to review |
 | Signals and background jobs | Native | None |
-| Shared code | Packages | A 248-line paste in each command |
+| Shared code | Packages | A 281-line paste in each command |
 | Static checks of the logic | `go vet`, the compiler, a linter | None wired. ShellCheck works on compiled text by hand |
 | Startup per call | A few ms | About 30 ms |
 | Prose lint | Possible in process | Vale and PHP stay |
@@ -332,7 +337,7 @@ The order of work that costs least:
 
 - The docs sweep. 54 lines of Markdown, in `README.md`, `docs/Topics/`, and `skills/`, still name
   a deleted script. Only the broken links have a fix.
-- Test coverage. 88 assertions replace 756.
+- Test coverage. 95 assertions replace 756.
 - A live GitHub run. Only a fake `gh` ran.
 - A CI run. The workflow edits pass `actionlint`, but no runner has run them.
 - `alex` didn't run here. The pre-push hook ran `markdownlint`, Vale, and ShellCheck by hand.

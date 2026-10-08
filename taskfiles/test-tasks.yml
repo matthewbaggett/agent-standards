@@ -27,7 +27,8 @@ vars:
         -w) wcode="$2"; shift 2 ;;
         --max-time) shift 2 ;;
         --data-binary) data="${2#@}"; shift 2 ;;
-        -H) shift 2 ;;
+        -H) case "$2" in @*) cat "${2#@}" >>"$FAKE_DIR/auth.log" ;; esac; shift 2 ;;
+        --netrc) echo NETRC >>"$FAKE_DIR/auth.log"; shift ;;
         https://*) url="$1"; shift ;;
         *) shift ;;
       esac
@@ -180,6 +181,29 @@ tasks:
         route GET 'repos/Grey.ooo/demo/actions/runs\?*' 200 runs.json '{"workflow_runs":[{"id":100,"index_in_repo":7,"commit_sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}]}'
         run "$TMP/fj" forge -- ci-failed 277
         eq "ci-failed refuses a run of another commit" 1 ""
+
+        # --- credentials: FORGEJO_TOKEN, then ~/.netrc, then the tea config ---
+        H0="$HOME"
+        mkdir -p "$TMP/h0" "$TMP/h1" "$TMP/h2/.config/tea"
+        printf 'machine git.grey.ooo login u password p\n' >"$TMP/h1/.netrc"
+        printf 'logins:\n    - name: other\n      url: https://other.example\n      token: WRONGTOKEN\n    - name: grey\n      url: https://git.grey.ooo\n      token: TEATOKEN\n      user: x\n' >"$TMP/h2/.config/tea/config.yml"
+        : >"$TMP/auth.log"; export HOME="$TMP/h0"
+        run "$TMP/fj" forge -- pr-status 277
+        rc_is "no credentials: a public read still works" 0
+        hasnt "no credentials: no token header" "$(cat "$TMP/auth.log")" "token"
+        hasnt "no credentials: no netrc" "$(cat "$TMP/auth.log")" "NETRC"
+        : >"$TMP/auth.log"; export FORGEJO_TOKEN=envtok
+        run "$TMP/fj" forge -- pr-status 277
+        unset FORGEJO_TOKEN
+        has "FORGEJO_TOKEN becomes the header" "$(cat "$TMP/auth.log")" "Authorization: token envtok"
+        : >"$TMP/auth.log"; export HOME="$TMP/h1"
+        run "$TMP/fj" forge -- pr-status 277
+        has "a netrc line for the host turns on --netrc" "$(cat "$TMP/auth.log")" "NETRC"
+        : >"$TMP/auth.log"; export HOME="$TMP/h2"
+        run "$TMP/fj" forge -- pr-status 277
+        has "the tea login of the host gives the token" "$(cat "$TMP/auth.log")" "token TEATOKEN"
+        hasnt "the tea login of another host is not used" "$(cat "$TMP/auth.log")" "WRONGTOKEN"
+        export HOME="$H0"
 
         # --- Forgejo writes: the lint comes first ---
         : >"$TMP/calls"
