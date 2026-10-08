@@ -255,7 +255,7 @@ vars:
     status_rows() {
       local rows
       pages "repos/$FORGE_REPO/commits/$1/statuses"
-      rows="$(jq -c 'map({id, context, status: .status // .state, target_url})' <<<"$BODY")"
+      rows="$(jq -c 'map({id, context, status: (.status // .state), target_url})' <<<"$BODY")"
       if [ "$FORGE_KIND" = github ]; then
         get "repos/$FORGE_REPO/commits/$1/check-runs?per_page=100"
         rows="$(jq -c -n --argjson a "$rows" --argjson b "$BODY" '$a + ($b.check_runs | map({id, context: .name,
