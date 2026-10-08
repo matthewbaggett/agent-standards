@@ -1,28 +1,38 @@
 # Plan: One binary for agent tools
 
-This plan is a design note. It adds no code. It asks whether to replace the Bash scripts of
-`tools/forgejo/` with one Go program, named `agent-tools`. The program works on Forgejo and on
-GitHub. It reads the git remote to pick the host. The [script pack
-plan](forgejo-script-pack.md) holds the design that the scripts follow today.
+This plan is a design note. It adds no code. It asks whether to replace the loose scripts of
+this repo with one compiled Go program, named `agent-tools`. The program works on Forgejo and
+on GitHub. It reads the git remote to pick the host. The [script pack
+plan](forgejo-script-pack.md) holds the design that the Forgejo scripts follow today.
 
-Written on 2026-10-08 from `main`. The pack has about 20 scripts and 20 test files. Together
-they hold 7,759 lines.
+Written on 2026-10-08 from `main`. The repo holds about 110 loose scripts and two PHP files, in
+`tools/`, `bin/`, `hooks/`, `scripts/`, and `git-hooks/`. The Forgejo pack alone has about 20
+scripts and 20 test files. Together they hold 7,759 lines.
 
 ## The name
 
 The binary is `agent-tools`. No command in it names a host. `agent-tools pr status 277` works
 on a Forgejo repo and on a GitHub repo. The remote decides. See [Hosts](#hosts).
 
+The binary is the only runner. There is no task runner, no `Taskfile`, and no `Makefile` in
+between. A skill, a doc, a hook, and `CLAUDE.md` call `agent-tools` and nothing else. The
+user decided this on 2026-10-08: do away with the loose script files, and ship one compiled
+program.
+
 | Group | Commands | Holds |
 |---|---|---|
 | Forge | `pr`, `issue`, `comment`, `label`, `milestone`, `time`, `ci`, `statuses`, `workflow`, `protection`, `runners`, `secret`, `stopwatch` | What a host offers: pull requests, issues, CI |
 | Lint | `lint` | The ASD-STE100 prose lint |
 | Watch | `watch pr`, `watch notify` | The PR watcher and the failure notifier |
-| Door | `guard`, `mcp`, `version` | Entrypoints and housekeeping. See [Entrypoints](#entrypoints) |
+| Check | `check commit`, `check secrets`, `check docs`, `check frontmatter`, `check svg`, `check tree`, `check wiring` | The scripts of `scripts/` and `tools/`, and the layout checks of the pre-push hook |
+| Fleet | `worktree create\|remove\|pr`, `stack stop\|reap`, `ward`, `headroom` | `tools/worktree-fleet/` and the `bin/` scripts that call it |
+| Setup | `install`, `self-check`, `self-update`, `version` | `bin/install.sh`, the wiring check, and the binary itself |
+| Door | `guard`, `hook`, `mcp` | Entrypoints. See [Entrypoints](#entrypoints) |
 
-The user decided on 2026-10-08 that the tool covers Forgejo, the lint, and the watchers. The
-user decided that the tool also wraps `gh`, and that a command name must not carry the name of
-a host.
+The user decided these points on 2026-10-08. The tool covers Forgejo, the lint, and the
+watchers. It wraps `gh`. A command name must not carry the name of a host. The tool replaces
+every loose script. The Check, Fleet, and Setup groups are this plan's
+first guess at where the other scripts land. See [Script inventory](#script-inventory).
 
 ## Why change
 
@@ -135,9 +145,8 @@ logic. It passes its arguments to a command and returns the exit code.
 | Skills and agents | `/babysit-ci`, `/triage-loop`, `/issue-triage` | Decided |
 | Terminal | A person | Decided |
 | Forgejo Actions | CI lint, watch, and the release build | Decided |
-| Task runner | `task check`, `task lint`, `task test`, and `task build` call the binary. `CLAUDE.md` names only `task`. Shipped in this pull request | Decided |
-| Git hooks | `pre-commit` and `pre-push` run `agent-tools lint` | Decided |
-| Claude Code hook | `agent-tools guard` replaces `hooks/vcs-guard.sh` and its Vale call | Proposed |
+| Git hooks | `.git/hooks/pre-commit` and `pre-push` link to the binary, which reads its own name | Decided |
+| Claude Code hooks | `agent-tools guard` replaces `hooks/vcs-guard.sh`. `agent-tools hook <name>` replaces the other hook scripts | Decided |
 | Go programs | Another Go tool imports `pkg/forge` or `pkg/prose` | Proposed |
 | Model Context Protocol (MCP) server | `agent-tools mcp` offers each verb as a typed tool | Proposed |
 
@@ -146,8 +155,8 @@ A direct `gh` call can write anywhere, and the guard can't read where. So the gu
 direct `gh` write in a checkout whose `origin` isn't on GitHub. In a checkout whose `origin` is
 on GitHub, the guard refuses it too and points to `agent-tools`, because only `agent-tools`
 runs the lint gate. An agent that wants GitHub calls `agent-tools`, and the tool calls `gh`
-itself. Phase 8 rewrites the "never use `gh`" text in `CLAUDE.md` and `VCS.md` to state the
-aim, with the reason.
+itself. The aim now sits in `CLAUDE.md`. The last phase rewrites the "never use `gh`" text of the
+version control page to state it too.
 
 A report with diagrams of the doors and the layers backs this section. Each door has an example
 in the report.
@@ -244,20 +253,20 @@ The Forgejo adapter never reads the `fj` keyring. The host of the user has a `te
 ## Distribution
 
 The user decided on 2026-10-08: CI builds the binaries. No machine needs Go. A `go run` shim
-and committed binaries are out. The user also decided that no legacy shim stays.
+and committed binaries are out. The user also decided that no legacy shim and no loose script
+stays.
 
 | Piece | Rule |
 |---|---|
 | Build | A Forgejo Actions job cross-builds a static binary for `darwin` and `linux`, on `arm64` and `amd64`. That makes four binaries. It runs on every merge to `main` |
-| Build Task | The same job builds `task` from a pinned release of the go-task source, for the same four platforms. See [Where the runner comes from](#where-the-runner-comes-from) |
-| Publish | The job attaches the eight binaries (four of `agent-tools`, four of `task`), a `SHA256SUMS` file, and `install.sh` to a Forgejo release |
-| Install | `install.sh` runs once on a machine. It downloads the binaries for the host OS and CPU, compares each with `SHA256SUMS`, and puts them at `~/.local/bin/agent-tools` and `~/.local/bin/task`. A mismatch exits 69 and installs nothing |
+| Publish | The job attaches the four binaries and a `SHA256SUMS` file to a Forgejo release |
+| Bootstrap | A machine has no binary yet, so one documented command fetches it. The command downloads the file for the host OS and CPU, compares it with `SHA256SUMS`, and installs it at `~/.local/bin/agent-tools`. It's text in the README, not a file in the repo. A mismatch installs nothing |
 | Update | `agent-tools self-update` does the same steps for a newer release |
 | Offline | An installed binary runs with no network |
 | Login | The download uses the Forgejo login chain. See [Auth](#auth) |
 
-`install.sh` isn't a shim. It wraps no command. It runs once, and every caller then calls
-`agent-tools` on `PATH`. CI runs the same script in a step before it calls the tool.
+CI runs the bootstrap command in a step before it calls the tool. A skill, a doc, or a hook
+then calls `agent-tools` on `PATH`.
 
 A release for every merge breaks the idea of a `VERSION` file. A pull request can't name a
 release that doesn't exist yet. So a consuming project can't pin a binary by a file in the
@@ -266,6 +275,24 @@ submodule. How a project pins or checks the version is open. See
 
 A consuming project on GitHub has no access to a release on `git.grey.ooo` by default. How
 that project fetches the binary is open too.
+
+## Own repository
+
+The user raised on 2026-10-08 that the Go project may move to its own repo. This section is a
+proposal. Nothing moves yet.
+
+| Question | Proposal |
+|---|---|
+| Name | `Grey.ooo/agent-tools` on `git.grey.ooo` |
+| What moves | The Go module with its tests and the release job. The Go code owns its own `go.mod`, versions, and releases |
+| What stays | The rules, the docs, the skills, and the settings. This repo stays the home of the working rules |
+| The lint rules | The binary embeds `tools/vale/styles/`. The new repo needs them at build time. See [Open questions](#open-questions) |
+| Releases | A release of the new repo holds the four binaries and `SHA256SUMS`. A merge to `main` of the new repo makes one |
+| Pinning | A repo that installs the tool needs a way to say which release it wants. This repo can hold that line, which also answers the pin question |
+| Phases | Phases 0 and 1 run in the new repo. The cutovers run here, because the callers live here |
+
+A split gives the Go code its own tests, its own releases, and its own history. It costs a
+second repo to keep in step with this one. The plan stays in this repo until the user decides.
 
 ## Cutover without shims
 
@@ -284,81 +311,34 @@ This keeps one way to do each job, but it means a hard edge at each cutover.
 Each cutover is a flag day for a consuming project. The plan accepts that, because a shim
 would stay forever once a caller depends on it.
 
-## Task runner
+## Script inventory
 
-`CLAUDE.md` names one runner: [Task](https://taskfile.dev), also called go-task. The user
-decided this on 2026-10-08. Task is a Go program. It reads a `Taskfile.yml`, a YAML file of
-named tasks, and runs them with `task <name>`. It ships as one static binary.
+The binary replaces every loose script. This table is the first guess at where each family
+lands. Phase 2 checks it, and the cutover of each family confirms it.
+
+| Today | Count | Becomes |
+|---|---|---|
+| `tools/forgejo/*.sh`, `bin/watch-pr.sh` | 26 | `agent-tools pr`, `issue`, `comment`, `label`, `milestone`, `time`, `ci`, `statuses`, `workflow`, `protection`, `runners`, `secret`, `stopwatch`, and `watch` |
+| `tools/vale/lint-prose.sh`, `bin/lint-prose.sh`, `bin/lint-prose-quality.php` | 3 | `agent-tools lint`. The PHP repo lint comes last. See [In-process prose lint](#in-process-prose-lint) |
+| `scripts/check-*.sh`, `scripts/docs-only-change.sh`, `scripts/tracker-prose-*.sh`, `scripts/lib-attribution-pattern.sh` | 10 | `agent-tools check commit`, `secrets`, `docs`, `frontmatter`, `pin-direction`, `text`, and `docs-only` |
+| `tools/svg/lint-svg.sh`, `tools/git/lint-tree-sync.sh`, `bin/lint-svg.sh`, `languages/*.sh` | 5 | `agent-tools check svg`, `check tree`, and the language checks |
+| `hooks/vcs-guard.sh` | 1 | `agent-tools guard`, the Claude Code `PreToolUse` entrypoint |
+| `hooks/stop-recap.sh`, `triage-loop-stop.sh`, `validate-tasklist.sh`, `check-local-credentials.sh`, `check-workroot-branch.sh` | 5 | `agent-tools hook <name>`. `.claude/settings.json` points each hook entry at the binary |
+| `hooks/check-wiring.sh`, `bin/install.sh`, `bin/install-tasklist-hook.sh` | 3 | `agent-tools self-check` and `agent-tools install` |
+| `git-hooks/pre-commit`, `pre-push`, `pre-pr`, `install.sh` | 4 | `agent-tools hook pre-commit`, `pre-push`, and `pre-pr`. The installer links `.git/hooks/pre-push` to the binary, and the binary reads its own name |
+| `tools/worktree-fleet/**`, `bin/worktree-*.sh`, `bin/reap-stacks.sh`, `bin/stop-stack.sh`, `bin/refresh-main.sh`, `bin/headroom.sh`, `bin/heal-main.sh`, `bin/ward-table.sh`, `bin/find-triage-loop.sh` | 18 | `agent-tools worktree`, `stack`, `ward`, `headroom`, and `main refresh\|heal` |
+| Every `*.test.sh` | about 60 | Go tests. A test of a script stays until its cutover |
+
+Three rules follow from "no loose scripts":
 
 | Rule | Detail |
 |---|---|
-| `CLAUDE.md` tells an agent to run `task <name>` and nothing else | No script path, no `make`, no raw `go`, `fj`, `tea`, `gh`, or `agent-tools` call in the working rules |
-| Each task calls a script or a binary inside | The task is the stable name. The command behind it can change |
-| `task --list` is the menu | An agent reads it instead of guessing a command |
-| Tracker work goes through `task -x forge -- <name> <args>` | Arguments after `--` reach the command, with quoting kept. A title with a space stays one word |
-| A job with no host is its own task | `task -x lint`, `task -x test`, `task -x check`, `task -x ci-local`, and `task -x watch` |
-| Add `-x` to a call | Without it, Task turns every failure into exit code 201 and hides the exit codes of the scripts: 64, 65, 69, 70, 77, and 0 to 4 of the watcher. Task has no setting for this |
-| A failing task says why | A task that wraps a script calls `scripts/task-diagnose.sh` on failure. It prints one line that names the meaning of the exit code. A call without `-x` still tells the caller what went wrong |
-| A missing job gets a new task | An agent adds it to `Taskfile.yml` and calls it. It never reaches for another tool |
-| A consuming project includes the `Taskfile.yml` | `includes` with `flatten: true` keeps the names. A task that acts on the caller's repo runs in the folder where the caller typed `task` |
+| A call is `agent-tools <command>` | `CLAUDE.md`, skills, docs, hooks, and workflow steps call the binary. None names a script, `make`, or a task runner |
+| Exit codes reach the caller | The binary exits with the code it means. No runner sits between the caller and the code |
+| One bootstrap, no loose file | A machine needs the binary before it can run anything. A documented command downloads it, and `agent-tools self-update` does the rest. See [Distribution](#distribution) |
 
-### What shipped in the draft pull request
-
-The `Taskfile.yml` at the repo root exists. It wraps the Bash scripts that exist today:
-
-| Task | Runs |
-|---|---|
-| `task check` | `lint`, `lint:shell`, `lint:frontmatter`, and `test` |
-| `task lint -- <files>` | `tools/vale/lint-prose.sh` on each file. With no file, the Markdown that differs from `origin/main` |
-| `task lint:text -- "<text>"` | The same lint on a string, or on text piped on stdin |
-| `task test -- <pattern>` | Every tracked `*.test.sh`, or the ones whose path has the pattern |
-| `task forge -- <name> <args>` | `tools/forgejo/forgejo-<name>.sh` |
-| `task watch -- <index>` | `tools/forgejo/watch-pr.sh` |
-| `task ci-local -- -j <job>` | `act` |
-
-`CLAUDE.md` now names only `task`. Every skill and doc in this repo calls `task -x …` in place
-of a script. The Claude Code guard, `hooks/vcs-guard.sh`, reads a `task -x forge -- <name>`
-call as it reads the script call, so the lint pre-check and the `PATH` rule still apply.
-When `agent-tools` ships, each cutover changes the body of a task. A command such as
-`task -x forge -- pr-status 277` then becomes `agent-tools pr status 277` inside the task,
-and the `CLAUDE.md` example changes with it. Phase 1 adds the tasks `build` and `install`
-for the Go program.
-
-`task check` doesn't cover everything CI covers. CI also runs markdownlint, actionlint, the
-SVG check, and gitleaks. Those need tools that this machine may lack.
-
-Some pages still say `make lint-markdown`. The repo has no Makefile. Phase 8 fixes those
-pages.
-
-### Where the runner comes from
-
-| Piece | Source |
-|---|---|
-| The `Taskfile.yml` | This repo. It sits at the root. A consuming project includes it |
-| The `task` program | The open-source go-task project, `github.com/go-task/task`, from taskfile.dev |
-| Today | A person installs it, for example with `brew install go-task`. This machine had none, so the tests of this change ran a copy built with `go install` |
-| Planned | The user decided on 2026-10-08 that CI builds it. The release job builds `task` from a pinned version of the go-task source for four platforms, and publishes the binaries beside `agent-tools`. `install.sh` installs both. A machine needs no package manager, no Go, and no access to the go-task site |
-
-The pin is one line in the release job. A bump of the pin is a normal pull request. The job
-checks the go-task licence file, which is MIT, and ships it beside the binaries.
-
-## Own repository
-
-The user raised on 2026-10-08 that the Go project may move to its own repo. This section is a
-proposal. Nothing moves yet.
-
-| Question | Proposal |
-|---|---|
-| Name | `Grey.ooo/agent-tools` on `git.grey.ooo` |
-| What moves | `tools/agent-tools/` with its tests, `install.sh`, and the release job. The Go code owns its own `go.mod`, versions, and releases |
-| What stays | The rules, the docs, the skills, the hooks, and the `Taskfile.yml`. This repo stays the home of the working rules |
-| The lint rules | The binary embeds `tools/vale/styles/`. The new repo needs them at build time. See [Open questions](#open-questions) |
-| Releases | A release of the new repo holds `agent-tools`, `task`, `SHA256SUMS`, and `install.sh`. A merge to `main` of the new repo makes one |
-| Pinning | A repo that installs the tools needs a way to say which release it wants. This repo can hold that line, which also answers the pin question |
-| Phases | Phases 0 and 1 run in the new repo. The cutovers (phase 5) run here, because the callers live here |
-
-A split gives the Go code its own tests, its own releases, and its own history. It costs a
-second repo to keep in step with this one. The plan stays in this repo until the user decides.
+Until a family cuts over, its scripts stay and the docs name them. A doc names `agent-tools`
+only for a command that ships.
 
 ## In-process prose lint
 
@@ -432,19 +412,23 @@ Vale stays a CI and developer tool. It's never a runtime need. The pre-push hook
 | Phase | Work | Done when |
 |---|---|---|
 | 0 | The linter: `pkg/prose`, and an `agent-tools lint <file>` command. The CI job that runs Vale on the corpus | The corpus test shows no difference from Vale |
-| 1 | Core: `pkg/forge` with the Forgejo adapter, `pkg/forge/detect`, `pkg/api`, `pkg/auth`, `pkg/out`, `pkg/gate`, exit codes. The release job, `install.sh`, and the `build` and `install` tasks | `install.sh` puts a working `agent-tools` on a clean machine, and `agent-tools pr status` matches the Bash output on a Forgejo remote |
+| 1 | Core: `pkg/forge` with the Forgejo adapter, `pkg/forge/detect`, `pkg/api`, `pkg/auth`, `pkg/out`, `pkg/gate`, exit codes. The release job and the bootstrap command | The bootstrap command puts a working `agent-tools` on a clean machine, and `agent-tools pr status` matches the Bash output on a Forgejo remote |
 | 2 | Reads on the Forgejo adapter: `pr-list`, `issue-list`, `issue-view`, `issue-timeline`, `statuses`, `ci-*`, `runners`, `protection`. Check each command on the GitHub API, and fix the Hosts column | A golden test passes for each. The Hosts column is final. The Bash scripts stay as the reference |
 | 3 | Writes on the Forgejo adapter: `pr`, `issue`, `comment`, `label`, `milestone`, `time`, `stopwatch`, `secret`, `workflow` | A test proves that a lint finding sends nothing |
 | 4 | The GitHub adapter: the `gh api` transport, the login chain, the row mapping, and exit 70 | The same golden tests pass on a fake GitHub for every command that both hosts support |
-| 5 | The cutover, one pull request for each group: `lint` first, then `pr`, `issue`, `comment`, `label` and `milestone`, `ci` and `statuses`, and each other group. Each pull request changes the callers and deletes the scripts and their tests. See [Cutover without shims](#cutover-without-shims) | A search for the deleted script names finds nothing |
+| 5 | The cutover of the forge and lint groups, one pull request for each group: `lint` first, then `pr`, `issue`, `comment`, `label` and `milestone`, `ci` and `statuses`, and each other group. Each pull request changes the callers and deletes the scripts and their tests. See [Cutover without shims](#cutover-without-shims) | A search for the deleted script names finds nothing |
 | 6 | `agent-tools watch`: `watch-pr` and `notify-on-failure`. Build and cutover in one pull request | The old test cases pass on the Go code, on both hosts, and no script of the pair stays |
-| 7 | The extra doors the user picks: the Claude Code hook, the MCP server, the Go import | Each door has a test, and calls the same core |
-| 8 | Delete `forgejo-lib.sh` and `forgejo-test-lib.sh`. Rewrite [Forgejo-Scripts.md](../Topics/Forgejo-Scripts.md) as the page for `agent-tools`. Rewrite [the version control page](../Topics/VCS.md) so each command is a `task` call. Change the body of each task to call `agent-tools` | Nothing names a `.sh` script of the old pack, and every command in `CLAUDE.md` is a `task` call |
+| 7 | `agent-tools check`: the scripts of `scripts/`, `tools/svg`, `tools/git`, and `languages/` | Each check gives the same finding as its script on a fixed corpus |
+| 8 | The doors: `agent-tools guard`, `agent-tools hook <name>`, and the git hook links. `.claude/settings.json` points at the binary | The guard test table passes on the Go code. A hook runs from a `.git/hooks` link |
+| 9 | Fleet and setup: `worktree`, `stack`, `ward`, `headroom`, `install`, and `self-check` | The old test tables pass on the Go code, and no script of the family stays |
+| 10 | The proposed extras: the MCP server, the Go import, and the PHP repo lint | Each has a test and calls the same core |
+| 11 | Delete the shared libraries and the last Bash tests. Rewrite [Forgejo-Scripts.md](../Topics/Forgejo-Scripts.md) as the page for `agent-tools`. Rewrite `CLAUDE.md` and [the version control page](../Topics/VCS.md) so they name only `agent-tools` | The repo holds no loose script. A search for `.sh` finds only the workflow YAML |
 
-Each phase is its own pull request, and phase 5 is many. Phase 0 comes first, because the lint
-is the riskiest part. If the port can't match Vale, the rest of the plan can still use
-`lint-prose.sh` from Go with `os/exec`. No phase leaves two ways to do one job for long. A
-script and its Go command exist together only from phase 2 until the cutover of their group.
+Each phase is its own pull request, and phases 5 to 9 are many. Phase 0 comes first, because
+the lint is the riskiest part. If the port can't match Vale, the rest of the plan can still
+use `lint-prose.sh` from Go with `os/exec`. No phase leaves two ways to do one job for long. A
+script and its Go command exist together only from the phase that builds the command until the
+cutover of their group.
 
 ## Test plan
 
@@ -464,18 +448,19 @@ reference for the golden tests. The cutover pull request deletes them with the s
 ## Open questions
 
 1. Decide how a consuming project pins or checks the binary version when every merge makes a
-   release. A `VERSION` file can't work. One option: `/self-check` compares the version of
+   release. A `VERSION` file can't work. One option: `self-check` compares the version of
    `agent-tools` with the commit of the submodule.
 2. Decide how a project on GitHub installs a binary that a release on `git.grey.ooo` holds.
    One option: a mirror of the release on GitHub.
-3. Decide if the Go project moves to its own repo. See [Own repository](#own-repository). If
-   it moves, decide where the lint rules live. One option: the new repo takes the rules as a
+3. Decide if the Go project moves to its own repo. See [Own repository](#own-repository). If it
+   moves, decide where the lint rules live. One option: the new repo takes the rules as a
    pinned copy of this repo. Another option: the rules move to the new repo, and this repo
    calls `agent-tools lint`.
 4. Decide on the GitHub transport. The plan starts with `gh api`, which reuses the `gh` login.
    Direct HTTP with `gh auth token` needs no `gh` call per request.
-5. Decide which tools count as watch tools. `watch-pr` and `notify-on-failure` are sure.
-   `worktree-fleet` may join.
-6. Decide which proposed doors to build: the Claude Code hook, the MCP server, the Go import.
+5. Decide the final command names of the Check, Fleet, and Setup groups. The inventory is a
+   first guess.
+6. Decide which proposed doors to build: the MCP server and the Go import. The guard and the
+   hooks follow from the rule of no loose scripts.
 7. Decide on the phase split. Phases 2 and 3 could merge.
 8. Decide if the PHP repo lint should use the Go linter later. That drops Vale as a developer tool too.

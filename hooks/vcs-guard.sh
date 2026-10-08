@@ -204,20 +204,20 @@ curl_write_to_forgejo() {
 
 if CURLW=$(curl_write_to_forgejo) && [ -n "$CURLW" ]; then
     case $CURLW in
-        */comments*)   USE="task -x forge -- comment" ;;
-        */actions/secrets*) USE="task -x forge -- secret" ;;
-        */labels*)     USE="task -x forge -- label" ;;
-        */milestones*) USE="task -x forge -- milestone" ;;
-        */times*)      USE="task -x forge -- time" ;;
-        */pulls*)      USE="task -x forge -- pr" ;;
-        */issues*)     USE="task -x forge -- issue" ;;
-        *)             USE="task -x forge -- <name>" ;;
+        */comments*)   USE="tools/forgejo/forgejo-comment.sh" ;;
+        */actions/secrets*) USE="tools/forgejo/forgejo-secret.sh" ;;
+        */labels*)     USE="tools/forgejo/forgejo-label.sh" ;;
+        */milestones*) USE="tools/forgejo/forgejo-milestone.sh" ;;
+        */times*)      USE="tools/forgejo/forgejo-time.sh" ;;
+        */pulls*)      USE="tools/forgejo/forgejo-pr.sh" ;;
+        */issues*)     USE="tools/forgejo/forgejo-issue.sh" ;;
+        *)             USE="tools/forgejo/forgejo-*.sh (forgejo-issue.sh, forgejo-pr.sh, forgejo-comment.sh, forgejo-label.sh, forgejo-milestone.sh, forgejo-time.sh)" ;;
     esac
     deny "A direct curl write to git.grey.ooo skips the prose lint that the Forgejo scripts force. Use $USE instead. It lints the text, then sends it. A curl GET stays allowed. See docs/Topics/Forgejo-Scripts.md."
 fi
 
 # A forgejo script call that sets PATH in the same command. \`env -i` empties PATH, so it counts.
-SCRIPT_RE='(tools/forgejo/[A-Za-z0-9_-]+|forgejo-[A-Za-z0-9_-]+)\.sh|(^|[^A-Za-z0-9_./-])task([[:space:]]+-[A-Za-z]+)*[[:space:]]+(forge|watch)([[:space:]]|$)'
+SCRIPT_RE='(tools/forgejo/[A-Za-z0-9_-]+|forgejo-[A-Za-z0-9_-]+)\.sh'
 if has "$SCRIPT_RE" && has "(^|[^A-Za-z0-9_./-])PATH\+?=|(^|[;&|(\`[:space:]])env[[:space:]]+(-[a-zA-Z]*i|--ignore-environment)([[:space:]]|$)"; then
     deny "This command sets PATH in the same line as a Forgejo script. The scripts find the prose linter by a path from their own folder, and a PATH override is the last way to swap in a fake tool. Run the script with no PATH change. If a tool is missing, fix the real PATH in your shell setup. See docs/Topics/Forgejo-Scripts.md."
 fi
@@ -264,36 +264,36 @@ tracker_calls() {
             $v = "" unless defined $v;
             my $w = "tea $ent $v"; $w =~ s/ $//;
             if ($ent =~ /^(?:issues?|i)$/) {
-                deny($w, "task -x forge -- issue create <title> --body-file <file>") if $v =~ /^(?:create|c)$/;
-                deny($w, "task -x forge -- issue edit <n> [--title <title>] [--milestone <title|none>] [--body-file <file>], or task -x forge -- issue label <n> --add <label> --rm <label>") if $v =~ /^(?:edit|e)$/;
-                deny($w, "task -x forge -- issue close <n>") if $v eq "close";
+                deny($w, "tools/forgejo/forgejo-issue.sh create <title> --body-file <file>") if $v =~ /^(?:create|c)$/;
+                deny($w, "tools/forgejo/forgejo-issue.sh edit <n> [--title <title>] [--milestone <title|none>] [--body-file <file>], or forgejo-issue.sh label <n> --add <label> --rm <label>") if $v =~ /^(?:edit|e)$/;
+                deny($w, "tools/forgejo/forgejo-issue.sh close <n>") if $v eq "close";
             }
             elsif ($ent =~ /^(?:pulls?|pr)$/) {
-                deny($w, "task -x forge -- pr create <title> --body-file <file> [--draft]") if $v =~ /^(?:create|c)$/;
-                deny($w, "task -x forge -- pr edit <n> [--title <title>] [--body-file <file>], task -x forge -- pr ready <n>, or task -x forge -- pr draft <n>") if $v =~ /^(?:edit|e)$/;
-                deny($w, "task -x forge -- pr close <n>") if $v eq "close";
-                deny($w, "task -x forge -- pr merge <n> [--method <m>] [--delete-branch]") if $v =~ /^(?:merge|m)$/;
+                deny($w, "tools/forgejo/forgejo-pr.sh create <title> --body-file <file> [--draft]") if $v =~ /^(?:create|c)$/;
+                deny($w, "tools/forgejo/forgejo-pr.sh edit <n> [--title <title>] [--body-file <file>], forgejo-pr.sh ready <n>, or forgejo-pr.sh draft <n>") if $v =~ /^(?:edit|e)$/;
+                deny($w, "tools/forgejo/forgejo-pr.sh close <n>") if $v eq "close";
+                deny($w, "tools/forgejo/forgejo-pr.sh merge <n> [--method <m>] [--delete-branch]") if $v =~ /^(?:merge|m)$/;
                 rec("lint") if $v =~ /^(?:approve|lgtm|a|reject|reply|review)$/;
             }
             elsif ($ent =~ /^(?:comments?|c)$/) {
                 return if $v eq "" || $v =~ /^(?:list|ls)$/;
-                deny($w, "task -x forge -- comment edit <comment-id> --body-file <file>") if $v =~ /^(?:edit|e)$/;
-                deny($w, "task -x forge -- comment delete <comment-id>") if $v =~ /^(?:delete|rm)$/;
-                deny($w, "task -x forge -- issue comment <n> --body-file <file>, or task -x forge -- pr comment <n> --body-file <file> for a pull request");
+                deny($w, "tools/forgejo/forgejo-comment.sh edit <comment-id> --body-file <file>") if $v =~ /^(?:edit|e)$/;
+                deny($w, "tools/forgejo/forgejo-comment.sh delete <comment-id>") if $v =~ /^(?:delete|rm)$/;
+                deny($w, "tools/forgejo/forgejo-issue.sh comment <n> --body-file <file>, or forgejo-pr.sh comment <n> --body-file <file> for a pull request");
             }
             elsif ($ent =~ /^labels?$/) {
-                deny($w, "task -x forge -- label create <name> <color> [--desc <text>]") if $v =~ /^(?:create|c)$/;
-                deny($w, "task -x forge -- label rename <id> <name>") if $v eq "update";
+                deny($w, "tools/forgejo/forgejo-label.sh create <name> <color> [--desc <text>]") if $v =~ /^(?:create|c)$/;
+                deny($w, "tools/forgejo/forgejo-label.sh rename <id> <name>") if $v eq "update";
             }
             elsif ($ent =~ /^(?:milestones?|ms)$/) {
-                deny($w, "task -x forge -- milestone create <title> [--due <date>] [--desc <text>]") if $v =~ /^(?:create|c)$/;
+                deny($w, "tools/forgejo/forgejo-milestone.sh create <title> [--due <date>] [--desc <text>]") if $v =~ /^(?:create|c)$/;
                 if ($v =~ /^(?:issues|i)$/) {
                     my ($v2) = verb_of($skip, @rest);
-                    deny("$w $v2", "task -x forge -- issue edit <n> --milestone <title|none>") if defined $v2 && $v2 =~ /^(?:add|a|remove|r)$/;
+                    deny("$w $v2", "tools/forgejo/forgejo-issue.sh edit <n> --milestone <title|none>") if defined $v2 && $v2 =~ /^(?:add|a|remove|r)$/;
                 }
             }
             elsif ($ent =~ /^(?:times?|t)$/) {
-                deny($w, "task -x forge -- time add <n> <duration>") if $v =~ /^(?:add|a)$/;
+                deny($w, "tools/forgejo/forgejo-time.sh add <n> <duration>") if $v =~ /^(?:add|a)$/;
             }
         }
 
@@ -316,13 +316,13 @@ tracker_calls() {
             return unless $method =~ /^(?:POST|PUT|PATCH|DELETE)$/ && defined $ep;
             return if $ep =~ m{/(?:assets|attachments)(?:[/?]|$)} || $ep =~ m{/actions/workflows/[^/]+/dispatches};
             my $u;
-            if    ($ep =~ m{/actions/secrets(?:[/?]|$)}) { $u = "task -x forge -- secret set or delete (the value comes from a file, stdin, or the environment, never from an argument)" }
-            elsif ($ep =~ m{/comments(?:[/?]|$)})   { $u ="task -x forge -- issue comment, task -x forge -- pr comment, or task -x forge -- comment edit and delete" }
-            elsif ($ep =~ m{/labels(?:[/?]|$)})     { $u = "task -x forge -- label (a label of the repo) or task -x forge -- issue label (a label on an issue)" }
-            elsif ($ep =~ m{/milestones(?:[/?]|$)}) { $u = "task -x forge -- milestone create, or task -x forge -- issue edit --milestone" }
-            elsif ($ep =~ m{/times(?:[/?]|$)})      { $u = "task -x forge -- time add" }
-            elsif ($ep =~ m{/pulls(?:[/?]|$)})      { $u = "task -x forge -- pr" }
-            elsif ($ep =~ m{/issues(?:[/?]|$)})     { $u = "task -x forge -- issue" }
+            if    ($ep =~ m{/actions/secrets(?:[/?]|$)}) { $u = "tools/forgejo/forgejo-secret.sh set or delete (the value comes from a file, stdin, or the environment, never from an argument)" }
+            elsif ($ep =~ m{/comments(?:[/?]|$)})   { $u ="tools/forgejo/forgejo-issue.sh comment, forgejo-pr.sh comment, or forgejo-comment.sh edit and delete" }
+            elsif ($ep =~ m{/labels(?:[/?]|$)})     { $u = "tools/forgejo/forgejo-label.sh (a label of the repo) or forgejo-issue.sh label (a label on an issue)" }
+            elsif ($ep =~ m{/milestones(?:[/?]|$)}) { $u = "tools/forgejo/forgejo-milestone.sh create, or forgejo-issue.sh edit --milestone" }
+            elsif ($ep =~ m{/times(?:[/?]|$)})      { $u = "tools/forgejo/forgejo-time.sh add" }
+            elsif ($ep =~ m{/pulls(?:[/?]|$)})      { $u = "tools/forgejo/forgejo-pr.sh" }
+            elsif ($ep =~ m{/issues(?:[/?]|$)})     { $u = "tools/forgejo/forgejo-issue.sh" }
             deny("tea api -X $method $ep", $u) if defined $u;
         }
 
@@ -336,29 +336,29 @@ tracker_calls() {
             my $w = "fj $grp $v"; $w =~ s/ $//;
             my %sub = map { $_ => 1 } grep { !/^-/ } @rest;
             if ($grp eq "issue") {
-                deny($w, "task -x forge -- issue create <title> --body-file <file>") if $v eq "create";
-                deny($w, "task -x forge -- issue comment <n> --body-file <file>") if $v eq "comment";
-                deny($w, "task -x forge -- issue close <n>") if $v eq "close";
+                deny($w, "tools/forgejo/forgejo-issue.sh create <title> --body-file <file>") if $v eq "create";
+                deny($w, "tools/forgejo/forgejo-issue.sh comment <n> --body-file <file>") if $v eq "comment";
+                deny($w, "tools/forgejo/forgejo-issue.sh close <n>") if $v eq "close";
                 if ($v eq "edit") {
-                    deny("$w comment", "task -x forge -- comment edit <comment-id> --body-file <file>") if $sub{comment};
-                    deny("$w labels", "task -x forge -- issue label <n> --add <label> --rm <label>") if $sub{labels};
-                    deny($w, "task -x forge -- issue edit <n> [--title <title>] [--body-file <file>]");
+                    deny("$w comment", "tools/forgejo/forgejo-comment.sh edit <comment-id> --body-file <file>") if $sub{comment};
+                    deny("$w labels", "tools/forgejo/forgejo-issue.sh label <n> --add <label> --rm <label>") if $sub{labels};
+                    deny($w, "tools/forgejo/forgejo-issue.sh edit <n> [--title <title>] [--body-file <file>]");
                 }
             }
             elsif ($grp eq "pr") {
-                deny($w, "task -x forge -- pr create <title> --body-file <file> [--draft]") if $v eq "create";
-                deny($w, "task -x forge -- pr comment <n> --body-file <file>") if $v eq "comment";
-                deny($w, "task -x forge -- pr close <n>") if $v eq "close";
-                deny($w, "task -x forge -- pr merge <n> [--method <m>] [--delete-branch]") if $v eq "merge";
+                deny($w, "tools/forgejo/forgejo-pr.sh create <title> --body-file <file> [--draft]") if $v eq "create";
+                deny($w, "tools/forgejo/forgejo-pr.sh comment <n> --body-file <file>") if $v eq "comment";
+                deny($w, "tools/forgejo/forgejo-pr.sh close <n>") if $v eq "close";
+                deny($w, "tools/forgejo/forgejo-pr.sh merge <n> [--method <m>] [--delete-branch]") if $v eq "merge";
                 if ($v eq "edit") {
-                    deny("$w comment", "task -x forge -- comment edit <comment-id> --body-file <file>") if $sub{comment};
-                    deny("$w labels", "task -x forge -- issue label <n> --add <label> --rm <label> (a pull request takes labels as an issue does)") if $sub{labels};
-                    deny($w, "task -x forge -- pr edit <n> [--title <title>] [--body-file <file>]");
+                    deny("$w comment", "tools/forgejo/forgejo-comment.sh edit <comment-id> --body-file <file>") if $sub{comment};
+                    deny("$w labels", "tools/forgejo/forgejo-issue.sh label <n> --add <label> --rm <label> (a pull request takes labels as an issue does)") if $sub{labels};
+                    deny($w, "tools/forgejo/forgejo-pr.sh edit <n> [--title <title>] [--body-file <file>]");
                 }
             }
             elsif ($grp eq "repo" && $v eq "labels") {
-                deny("$w create", "task -x forge -- label create <name> <color> [--desc <text>]") if $sub{create};
-                deny("$w edit", "task -x forge -- label rename <id> <name>") if $sub{edit};
+                deny("$w create", "tools/forgejo/forgejo-label.sh create <name> <color> [--desc <text>]") if $sub{create};
+                deny("$w edit", "tools/forgejo/forgejo-label.sh rename <id> <name>") if $sub{edit};
             }
         }
 
@@ -417,13 +417,6 @@ tracker_calls() {
                 if    ($base eq "tea") { tea(@t[$i + 1 .. $#t]) }
                 elsif ($base eq "fj")  { fj(@t[$i + 1 .. $#t]) }
                 elsif ($base =~ /^forgejo-\w+\.sh$/) { script($base, @t[$i + 1 .. $#t]) }
-                elsif ($base eq "task") {
-                    # `task [-x] forge -- <name> <args>` runs tools/forgejo/forgejo-<name>.sh.
-                    my $k = $i + 1; $k++ while $k <= $#t && $t[$k] =~ /^-/ && $t[$k] ne "--";
-                    if ($k + 2 <= $#t && $t[$k] eq "forge" && $t[$k + 1] eq "--") {
-                        script("forgejo-$t[$k + 2].sh", @t[$k + 3 .. $#t]);
-                    }
-                }
             }
         }
 

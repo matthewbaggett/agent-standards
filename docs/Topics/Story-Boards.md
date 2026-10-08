@@ -119,7 +119,7 @@ Nobody has tested the two form routes with no token.
 | Read issues | `GET /{owner}/{repo}/issues/search?state=open&type=issues&limit=50&page=<n>` | None. `project=<id>` narrows it to one board |
 
 - **The routes take the internal id, not the `#N`.** It's the `.id` field of the issue JSON.
-  Column 6 of the header row from `task -x forge -- issue-view <n>` gives it.
+  Column 6 of the header row from `forgejo-issue-view.sh <n>` gives it.
 - **A move body lists the whole column, in order.** Send the cards already there, then the
   cards you move in.
 - **A board page holds one `.project-column` for each column.** Each has the column id in

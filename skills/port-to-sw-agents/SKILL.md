@@ -2,7 +2,7 @@
 name: port-to-sw-agents
 description: Diff this repo and its Shapeways sibling, github.com/manuevo-tech/sw-agents, find the gaps on each side, rewrite each one in the target's own tooling and voice, and open a pull request on the target repo. Runs mostly agent-standards to sw-agents. It ports the other way only when sw-agents creates something truly repo-agnostic.
 argument-hint: "(no arguments: always does a full pass over both repos)"
-allowed-tools: Bash(git *), Bash(task *), Bash(gh *), Bash(diff *), Bash(find *), Read, Grep, Glob, Edit, Write, AskUserQuestion
+allowed-tools: Bash(git *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(gh *), Bash(diff *), Bash(find *), Read, Grep, Glob, Edit, Write, AskUserQuestion
 ---
 
 # Port to/from sw-agents
@@ -110,7 +110,7 @@ than not mentioning it.
   with a "Decisions made this pass" entry, in the same style as its existing entries. State
   what landed and why, the same way a person doing this by hand would, with no mention of this
   skill (see [This skill never leaves this repo](#this-skill-never-leaves-this-repo)).
-- **Reverse, on agent-standards:** open the pull request with `task -x forge -- pr create '<title>'
+- **Reverse, on agent-standards:** open the pull request with `forgejo-pr.sh create '<title>'
   --base main --body-file <file>`, per this repo's own `docs/Topics/VCS.md`. Never use `gh`
   here. See [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#forgejo-prsh).
 - **Respect each repo's working-agreement mode.** Neither repo currently declares PR mode in
