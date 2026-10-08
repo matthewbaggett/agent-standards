@@ -68,13 +68,13 @@ flowchart LR
   L --> FJ
 ```
 
-### How the tool picks a adapter
+### How the tool picks an adapter
 
 | Step | Rule |
 |---|---|
-| 1 | `FORGE=forgejo\|github` forces a adapter. A test and a mirror need it |
+| 1 | `FORGE=forgejo\|github` forces an adapter. A test and a mirror need it |
 | 2 | `--remote <name>` names a remote. The default is `origin` |
-| 3 | A built-in list maps a host to a adapter: `github.com` to GitHub, `git.grey.ooo` to Forgejo |
+| 3 | A built-in list maps a host to an adapter: `github.com` to GitHub, `git.grey.ooo` to Forgejo |
 | 4 | `~/.config/agent-tools/hosts.yml` adds a host, such as a GitHub Enterprise host |
 | 5 | An unknown host gets one probe of its API. The tool caches the answer next to the config |
 | 6 | No answer exits 69, and the message names the host and what the probe tried |
@@ -107,13 +107,23 @@ no stopwatch.
 Exit 70 is new. The table of [exit codes](#what-stays-the-same) gains one row: 70, the host
 doesn't offer this.
 
-### The mirror rule
+### The write scope rule
 
-The agent-standards repo treats Forgejo as canonical and GitHub as a read-only mirror. The
-remote decides, so a write goes to the host of the remote. A repo with a Forgejo `origin` never
-writes to its GitHub mirror, because no command reads the mirror remote unless `--remote` names
-it. The tool refuses a write through a remote that a repo marks as a mirror. The repo marks a
-mirror in `hosts.yml` with `readonly: true`.
+The old rule says to never use `gh`. Its aim is narrower. A project on `git.grey.ooo` must
+never write to GitHub, and chiefly never to the `manuevo-tech` org. The user said so on
+2026-10-08. The wrapper can enforce the aim itself, so the plan states the aim as a rule and
+drops the ban on a binary.
+
+| Rule | Detail |
+|---|---|
+| A write targets the host and the owner of the `origin` remote of the checkout | A checkout of a `git.grey.ooo` repo writes to `git.grey.ooo`. It never writes to GitHub |
+| A read may target any host the tool knows | A read changes nothing. `--repo` and `--remote` may name another host for a read |
+| A write to a different host or owner needs a checkout of that repo | A skill that opens a pull request on another org works from a clone of that org's repo. The `port-to-sw-agents` skill does this today |
+| `hosts.yml` can lift the rule for one host | A line `write: allow` for a host is the only way. A repo can't lift it for another |
+| A write that breaks the rule exits 64 and names both hosts | The message says which rule applies, and which checkout to use |
+
+The GitHub mirror of a Forgejo repo falls under the same rule. A write to it breaks the rule,
+so the tool needs no flag for it.
 
 ## Entrypoints
 
@@ -125,14 +135,19 @@ logic. It passes its arguments to a command and returns the exit code.
 | Skills and agents | `/babysit-ci`, `/triage-loop`, `/issue-triage` | Decided |
 | Terminal | A person | Decided |
 | Forgejo Actions | CI lint, watch, and the release build | Decided |
+| Task runner | `task check`, `task lint`, `task test`, and `task build` call the binary. `CLAUDE.md` names only `task` | Decided |
 | Git hooks | `pre-commit` and `pre-push` run `agent-tools lint` | Decided |
 | Claude Code hook | `agent-tools guard` replaces `hooks/vcs-guard.sh` and its Vale call | Proposed |
 | Go programs | Another Go tool imports `pkg/forge` or `pkg/prose` | Proposed |
 | Model Context Protocol (MCP) server | `agent-tools mcp` offers each verb as a typed tool | Proposed |
 
-The guard keeps one rule that it has today: it refuses a direct `gh` call. The wrapper makes
-that rule workable. An agent that wants GitHub calls `agent-tools`, and the tool calls `gh`
-itself, only for a GitHub remote.
+The guard keeps the aim of today's `gh` ban, which is the [write scope rule](#the-write-scope-rule).
+A direct `gh` call can write anywhere, and the guard can't read where. So the guard refuses a
+direct `gh` write in a checkout whose `origin` isn't on GitHub. In a checkout whose `origin` is
+on GitHub, the guard refuses it too and points to `agent-tools`, because only `agent-tools`
+runs the lint gate. An agent that wants GitHub calls `agent-tools`, and the tool calls `gh`
+itself. Phase 8 rewrites the "never use `gh`" text in `CLAUDE.md` and `VCS.md` to state the
+aim, with the reason.
 
 A report with diagrams of the doors and the layers backs this section. Each door has an example
 in the report.
@@ -192,8 +207,8 @@ Each Bash script stays in `tools/forgejo/` until the cutover of its group delete
 
 | Rule | Why |
 |---|---|
-| A command talks to `pkg/forge.Forge`, never to a adapter | A new host is a new adapter. No command changes |
-| A adapter turns the answer of a host into the shared row types | The output code never sees a host field |
+| A command talks to `pkg/forge.Forge`, never to an adapter | A new host is a new adapter. No command changes |
+| An adapter turns the answer of a host into the shared row types | The output code never sees a host field |
 | The services and the core sit in `pkg/`, not `internal/` | Go refuses an import from `internal/`. Another Go program can import `pkg/` |
 | The command layer stays in `internal/` | A door calls a command. No program imports one |
 | A write takes text only through `pkg/gate.Send` | `Send` lints, then sends. A command can't skip the lint |
@@ -268,6 +283,50 @@ This keeps one way to do each job, but it means a hard edge at each cutover.
 Each cutover is a flag day for a consuming project. The plan accepts that, because a shim
 would stay forever once a caller depends on it.
 
+## Task runner
+
+`CLAUDE.md` names one runner: [Task](https://taskfile.dev), also called go-task. The user
+decided this on 2026-10-08. Task is a Go program. It reads a `Taskfile.yml`, a YAML file of
+named tasks, and runs them with `task <name>`. It ships as one static binary.
+
+| Rule | Detail |
+|---|---|
+| `CLAUDE.md` tells an agent to run `task <name>` and nothing else | No script path, no `make`, no raw `go` or `agent-tools` call in the working rules |
+| Each task calls `agent-tools` or `go` inside | The task is the stable name. The command behind it can change |
+| `task --list` is the menu | An agent reads it instead of guessing a command |
+| The quality gate is a task | `task check` runs the lint, the tests, and the shell checks that CI runs. The quality gate table in `CLAUDE.md` names it |
+| A skill calls `task` for fixed jobs and `agent-tools` for tracker work | A job such as `task lint` has no host. A call such as `agent-tools pr status 277` needs arguments, so no task wraps it |
+
+A first set of tasks:
+
+```yaml
+version: '3'
+tasks:
+  check:
+    desc: Run every check that CI runs
+    deps: [lint, test]
+  lint:
+    desc: Lint the prose of the changed Markdown files
+    cmds:
+      - agent-tools lint --files {{.CLI_ARGS}}
+  test:
+    desc: Run the Go tests
+    dir: tools/agent-tools
+    cmds:
+      - go test ./...
+  build:
+    desc: Build the four release binaries
+    dir: tools/agent-tools
+    cmds:
+      - ./build.sh
+```
+
+Today the repo has no `Taskfile.yml` and no `Makefile`. Some pages already say `make
+lint-markdown`. Those pages are wrong now, and phase 8 fixes them.
+
+Task is a second binary to install. `install.sh` can install both. See
+[Open questions](#open-questions).
+
 ## In-process prose lint
 
 Today every write calls `tools/vale/lint-prose.sh`. That script needs `vale`, `jq`, and a
@@ -340,14 +399,14 @@ Vale stays a CI and developer tool. It's never a runtime need. The pre-push hook
 | Phase | Work | Done when |
 |---|---|---|
 | 0 | The linter: `pkg/prose`, and an `agent-tools lint <file>` command. The CI job that runs Vale on the corpus | The corpus test shows no difference from Vale |
-| 1 | Core: `pkg/forge` with the Forgejo adapter, `pkg/forge/detect`, `pkg/api`, `pkg/auth`, `pkg/out`, `pkg/gate`, exit codes. The release job and `install.sh` | `install.sh` puts a working `agent-tools` on a clean machine, and `agent-tools pr status` matches the Bash output on a Forgejo remote |
+| 1 | Core: `pkg/forge` with the Forgejo adapter, `pkg/forge/detect`, `pkg/api`, `pkg/auth`, `pkg/out`, `pkg/gate`, exit codes. The release job, `install.sh`, and the first `Taskfile.yml` with `check`, `lint`, `test`, and `build` | `install.sh` puts a working `agent-tools` on a clean machine, and `agent-tools pr status` matches the Bash output on a Forgejo remote |
 | 2 | Reads on the Forgejo adapter: `pr-list`, `issue-list`, `issue-view`, `issue-timeline`, `statuses`, `ci-*`, `runners`, `protection`. Check each command on the GitHub API, and fix the Hosts column | A golden test passes for each. The Hosts column is final. The Bash scripts stay as the reference |
 | 3 | Writes on the Forgejo adapter: `pr`, `issue`, `comment`, `label`, `milestone`, `time`, `stopwatch`, `secret`, `workflow` | A test proves that a lint finding sends nothing |
 | 4 | The GitHub adapter: the `gh api` transport, the login chain, the row mapping, and exit 70 | The same golden tests pass on a fake GitHub for every command that both hosts support |
 | 5 | The cutover, one pull request for each group: `lint` first, then `pr`, `issue`, `comment`, `label` and `milestone`, `ci` and `statuses`, and each other group. Each pull request changes the callers and deletes the scripts and their tests. See [Cutover without shims](#cutover-without-shims) | A search for the deleted script names finds nothing |
 | 6 | `agent-tools watch`: `watch-pr` and `notify-on-failure`. Build and cutover in one pull request | The old test cases pass on the Go code, on both hosts, and no script of the pair stays |
 | 7 | The extra doors the user picks: the Claude Code hook, the MCP server, the Go import | Each door has a test, and calls the same core |
-| 8 | Delete `forgejo-lib.sh` and `forgejo-test-lib.sh`. Rewrite [Forgejo-Scripts.md](../Topics/Forgejo-Scripts.md) as the page for `agent-tools` | Nothing names a `.sh` script of the old pack |
+| 8 | Delete `forgejo-lib.sh` and `forgejo-test-lib.sh`. Rewrite [Forgejo-Scripts.md](../Topics/Forgejo-Scripts.md) as the page for `agent-tools`. Rewrite `CLAUDE.md` and [the version control page](../Topics/VCS.md) so they name only `task`, and state the aim of the old `gh` ban | Nothing names a `.sh` script of the old pack, and every command in `CLAUDE.md` is a `task` call |
 
 Each phase is its own pull request, and phase 5 is many. Phase 0 comes first, because the lint
 is the riskiest part. If the port can't match Vale, the rest of the plan can still use
@@ -376,10 +435,12 @@ reference for the golden tests. The cutover pull request deletes them with the s
    `agent-tools` with the commit of the submodule.
 2. Decide how a project on GitHub installs a binary that a release on `git.grey.ooo` holds.
    One option: a mirror of the release on GitHub.
-3. Decide on the GitHub transport. The plan starts with `gh api`, which reuses the `gh` login.
+3. Decide how `task` reaches a machine. `install.sh` can install it next to `agent-tools`, or
+   a person installs it with a package manager.
+4. Decide on the GitHub transport. The plan starts with `gh api`, which reuses the `gh` login.
    Direct HTTP with `gh auth token` needs no `gh` call per request.
-4. Decide which tools count as watch tools. `watch-pr` and `notify-on-failure` are sure.
+5. Decide which tools count as watch tools. `watch-pr` and `notify-on-failure` are sure.
    `worktree-fleet` may join.
-5. Decide which proposed doors to build: the Claude Code hook, the MCP server, the Go import.
-6. Decide on the phase split. Phases 2 and 3 could merge.
-7. Decide if the PHP repo lint should use the Go linter later. That drops Vale as a developer tool too.
+6. Decide which proposed doors to build: the Claude Code hook, the MCP server, the Go import.
+7. Decide on the phase split. Phases 2 and 3 could merge.
+8. Decide if the PHP repo lint should use the Go linter later. That drops Vale as a developer tool too.
