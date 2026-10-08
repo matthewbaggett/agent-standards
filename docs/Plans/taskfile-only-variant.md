@@ -192,12 +192,12 @@ The live call is network bound. The old script spent most of its time in `tea`. 
 
 | Measure | Old | New |
 |---|---|---|
-| Slice assertions, not the guard | 756 | 95 |
+| Slice assertions, not the guard | 756 | 93 |
 | Slice test time, not the guard | about 49 s | about 10 s |
 | Guard table | 416 rows, 41.6 s | 407 rows, 47 s |
 | All shell tests plus the Taskfile tests | not measured at base | 3 min 4 s |
 
-The new forge and watch tests cover 13 percent of the old assertions. This is a gap. The old tests
+The new forge and watch tests cover 12 percent of the old assertions. This is a gap. The old tests
 checked the tool picking of `fj`, `tea`, and `curl`. That part left on purpose. But most of the
 rest isn't ported. A fair port needs about four times the test lines that this slice wrote.
 
@@ -232,7 +232,7 @@ runs for real. The old `forgejo-test-lib.sh` did the same job with a fake `fj`, 
 | Guard keeps its Perl | The guard needs `perl`, `jq`, and `grep` as before. Plan B moved it. It didn't simplify it |
 | Prose lint stays outside | Vale, `jq`, and PHP stay. See below |
 | Docs sweep not done | 54 lines of Markdown still name a deleted script. The change fixes the three broken links |
-| Test coverage thin | 95 assertions replace 756 |
+| Test coverage thin | 93 assertions replace 756 |
 | Task writes to stdout in CI | When the runner sets `GITHUB_ACTIONS`, as Forgejo Actions does, Task prints a `::error title=...` line on stdout for each failed command. A failing `--status` or `ci-failed` then adds that line to its rows. A test or a caller in CI must unset `GITHUB_ACTIONS`. A Go program prints nothing it didn't mean to print |
 | Tool versions leak in | The first CI run failed on a jq program that jq 1.8 on this machine accepts and the older jq of the runner rejects. The Task shell checks nothing about the tools it calls. A compiled program with a typed JSON reader has no such gap |
 
@@ -339,7 +339,7 @@ The order of work that costs least:
 
 - The docs sweep. 54 lines of Markdown, in `README.md`, `docs/Topics/`, and `skills/`, still name
   a deleted script. Only the broken links have a fix.
-- Test coverage. 95 assertions replace 756.
+- Test coverage. 93 assertions replace 756.
 - A live GitHub run. Only a fake `gh` ran.
 - A CI run. The workflow edits pass `actionlint`, but no runner has run them.
 - `alex` didn't run here. The pre-push hook ran `markdownlint`, Vale, and ShellCheck by hand.

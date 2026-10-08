@@ -36,7 +36,8 @@ tasks:
 
         HERE="{{.ROOT_DIR}}/hooks"
         REPO="{{.ROOT_DIR}}"
-        HOOK=("{{.TASK_EXE}}" -x -t "{{.ROOT_DIR}}/Taskfile.yml" guard)
+        # An absolute path: the no-Vale rows set a short PATH. CI starts Task as plain `task`.
+        HOOK=("$(command -v "{{.TASK_EXE}}")" -x -t "{{.ROOT_DIR}}/Taskfile.yml" guard)
         TMP=$(mktemp -d)
         trap 'rm -rf "$TMP"' EXIT
 
