@@ -1,0 +1,99 @@
+# Prose lint (Vale, the ASD-STE100 style) and the two checks moved from scripts/.
+# Exit codes: 0 clean, 65 findings, 69 no vale or no jq.
+version: '3'
+
+tasks:
+  lint:
+    desc: 'Lint prose. Files go after `--`. With none, lint the Markdown that differs from origin/main'
+    dir: '{{.USER_WORKING_DIR}}'
+    silent: true
+    cmds:
+      - |
+        {{.FORGE_LIB}}
+        set -- {{range .CLI_ARGS_LIST}}{{. | shellQuote}} {{end}}
+        if [ "$#" -eq 0 ]; then
+          set -- $( { git diff --name-only origin/main...HEAD -- '*.md'; git ls-files -mo --exclude-standard -- '*.md'; } | sort -u )
+        fi
+        rc=0
+        for f in "$@"; do
+          [ -f "$f" ] || continue
+          echo "== $f"
+          lint_file "$f" || { r=$?; [ "$r" -le "$rc" ] || rc=$r; }
+        done
+        exit $rc
+
+  lint:text:
+    desc: 'Lint text that no file holds yet. Give a string after `--`, or pipe text on stdin'
+    dir: '{{.USER_WORKING_DIR}}'
+    silent: true
+    cmds:
+      - |
+        {{.FORGE_LIB}}
+        set -- {{range .CLI_ARGS_LIST}}{{. | shellQuote}} {{end}}
+        if [ "$#" -eq 0 ]; then cat >"$T/in.txt"
+        elif [ -f "$1" ]; then cp "$1" "$T/in.txt"
+        else printf '%s\n' "$*" >"$T/in.txt"; fi
+        lint_file "$T/in.txt"
+
+  lint:frontmatter:
+    desc: Check skill and command frontmatter of the repo where you run it
+    dir: '{{.USER_WORKING_DIR}}'
+    silent: true
+    cmds:
+      - |
+        # A file with no frontmatter is not flagged. A block that misses a field its kind needs is.
+        fail=0
+        check_file() {
+          local file="$1" block key
+          shift
+          [ "$(head -n1 "$file")" = "---" ] || return 0
+          block="$(sed -n '2,/^---$/p' "$file" | sed '$d')"
+          for key in "$@"; do
+            if ! grep -qE "^${key}:[[:space:]]*\S" <<<"$block"; then
+              echo "MISSING '${key}:' in frontmatter — $file"
+              fail=1
+            fi
+          done
+        }
+        for f in skills/*/SKILL.md; do check_file "$f" name description; done
+        for f in commands/*.md; do check_file "$f" description; done
+        [ "$fail" -ne 0 ] || echo "check-frontmatter: all present frontmatter blocks are well-formed."
+        exit "$fail"
+
+  lint:doc-paths:
+    desc: Check that a relative link target in Markdown of the repo where you run it resolves
+    dir: '{{.USER_WORKING_DIR}}'
+    silent: true
+    cmds:
+      - |
+        # Links inside a fenced block or an inline code span are skipped. So are URLs, anchors,
+        # and a target that starts with an ellipsis. A symlink is skipped: its repo checks it.
+        fail=0
+        link_targets() {
+          awk '/^[[:space:]]*(```|~~~)/ { fence = !fence; next } !fence' "$1" \
+            | sed -E 's/`[^`]*`//g' | grep -oE '\]\([^)]+\)' | sed -E 's/^\]\((.*)\)$/\1/'
+        }
+        files=()
+        # The old script read a NUL-separated list with `read -d`. mvdan/sh has no `read -d`, so
+        # this reads lines. A file name that holds a newline would break it. None exists.
+        while IFS= read -r f; do
+          [ -L "$f" ] || files+=("$f")
+        done <<<"$(git ls-files --cached --others --exclude-standard -- '*.md')"
+        for file in "${files[@]}"; do
+          [ -f "$file" ] || continue
+          dir="$(dirname "$file")"
+          while IFS= read -r target; do
+            [ -n "$target" ] || continue
+            case "$target" in
+              http://* | https://* | mailto:* | '#'* | '…'* | '...'*) continue ;;
+            esac
+            target="${target%%#*}"
+            [ -n "$target" ] || continue
+            if [ ! -e "$dir/$target" ] && [ ! -e "$target" ]; then
+              echo "BROKEN PATH '$target' — $file"
+              fail=1
+            fi
+          done < <(link_targets "$file")
+        done
+        [ "$fail" -ne 0 ] || echo "check-doc-paths: every relative link target resolves."
+        exit "$fail"

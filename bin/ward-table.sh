@@ -33,6 +33,8 @@ HOLDS=${2:-}
 [ -z "$HOLDS" ] || [ -r "$HOLDS" ] || { echo "ward-table: cannot read $HOLDS" >&2; exit 2; }
 
 FJ="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../tools/forgejo"
+# Two reads moved from scripts into the Taskfile. TASK_EXE names the task binary, as in the tests.
+TASKFILE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../Taskfile.yml"
 
 CACHE=$(mktemp -d)
 trap 'rm -rf "$CACHE"' EXIT
@@ -42,7 +44,11 @@ trap 'rm -rf "$CACHE"' EXIT
 run() {
     local s=$1 out rc=0
     shift
-    out=$("$FJ/$s" "$@" 2>"$CACHE/err") || rc=$?
+    case "$s" in
+        forgejo-pr-status.sh) out=$("${TASK_EXE:-task}" -x -t "$TASKFILE" forge -- pr-status "$@" 2>"$CACHE/err") || rc=$? ;;
+        forgejo-pr-list.sh) out=$("${TASK_EXE:-task}" -x -t "$TASKFILE" forge -- pr-list "$@" 2>"$CACHE/err") || rc=$? ;;
+        *) out=$("$FJ/$s" "$@" 2>"$CACHE/err") || rc=$? ;;
+    esac
     if [ "$rc" -ne 0 ]; then
         cat "$CACHE/err" >&2
         echo "ward-table: $s failed" >&2

@@ -1,0 +1,248 @@
+# The shared shell code of the forge, lint, and watch tasks. Task has no function call between
+# tasks. A task that needs these functions puts `{{.FORGE_LIB}}` at the top of its cmd, and Task
+# pastes the text in. Task runs a cmd in its own Go shell (mvdan/sh), not in Bash. Each cmd is a
+# separate shell, so a function defined in one cmd does not exist in the next cmd of that task.
+# See docs/Plans/taskfile-only-variant.md for every Bash feature that breaks here.
+#
+# Rules this code follows, because of the Task shell:
+#   - Task starts every cmd with `set -e` on (internal/execext/exec.go, "Set -e or errexit by
+#     default"). A script written without -e, such as the old hooks/vcs-guard.sh, must say `set +e`.
+#   - It never uses `read -t`, `read -d`, `printf -v`, `exec 3>&1`, or `trap ... INT TERM`.
+#   - It holds no double open brace. Task reads that as a template.
+#
+# Exit codes: 0 ok, 1 failed, 64 usage, 65 prose lint finding (nothing sent), 69 no tool,
+# 70 host does not offer the command, 77 token refused.
+version: '3'
+
+vars:
+  FORGE_LIB: |
+    set -uo pipefail
+    EX_FAIL=1; EX_USAGE=64; EX_LINT=65; EX_NOTOOL=69; EX_NOHOST=70; EX_DENIED=77
+    T="$(mktemp -d)"
+    cleanup() { rm -rf "$T"; }
+    trap 'rc=$?; cleanup; [ "$rc" -eq 0 ] || diagnose "$rc"' EXIT
+
+    die() { local c="$1"; shift; echo "forge: $*" >&2; exit "$c"; }
+    usage() { echo "usage: $USAGE" >&2; exit 64; }
+
+    # The same words as scripts/task-diagnose.sh gave. Task reports exit 201 for every failure
+    # unless the caller passes -x. This line says what the real code was, so a caller without -x
+    # still learns it. A loose script is not needed. The EXIT trap above calls this.
+    diagnose() {
+      case "$1" in
+        1)  m="the call failed, or the item was not found" ;;
+        2)  m="the pull request conflicts with its base branch (watch)" ;;
+        3)  m="the pull request is closed or merged (watch)" ;;
+        4)  m="the watch timed out (watch)" ;;
+        64) m="usage error, or a write outside the host and owner of origin" ;;
+        65) m="the prose lint found a problem. Nothing was sent" ;;
+        69) m="a needed tool is missing" ;;
+        70) m="this host does not offer the command" ;;
+        77) m="the host refused the token" ;;
+        *)  m="" ;;
+      esac
+      [ -z "$m" ] || echo "task: exit $1 means: $m. Without -x, Task reports 201 and your shell sees that, not $1" >&2
+    }
+
+    need() { command -v "$1" >/dev/null 2>&1 || die "$EX_NOTOOL" "$1 is not installed"; }
+
+    # ---- prose lint -------------------------------------------------------------------------
+    # lint_file <file>: Vale with the .vale.ini of the checkout. Prints findings on stdout.
+    # Returns 0 clean, 65 findings, 69 cannot run. Same rules as the old tools/vale/lint-prose.sh.
+    lint_file() {
+      local f="$1" root json total tmp
+      command -v vale >/dev/null 2>&1 || { echo "lint: vale is not installed, cannot check" >&2; return 69; }
+      command -v jq >/dev/null 2>&1 || { echo "lint: jq is not installed, cannot read the vale output" >&2; return 69; }
+      [ -s "$f" ] || { echo "lint: no input" >&2; return 69; }
+      root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+      [ -f "$root/.vale.ini" ] || { echo "lint: no .vale.ini in $root" >&2; return 69; }
+      tmp="$(mktemp)"; mv "$tmp" "$tmp.md"; tmp="$tmp.md"
+      cp "$f" "$tmp"
+      json="$(cd "$root" && vale --config .vale.ini --output=JSON "$tmp" || true)"
+      rm -f "$tmp"
+      total="$(jq --arg f "$tmp" '(.[$f] // []) | length' <<<"$json" 2>/dev/null || echo bad)"
+      case "$total" in
+        0) echo "lint: clean, no findings."; return 0 ;;
+        bad) echo "lint: vale gave no JSON" >&2; return 69 ;;
+      esac
+      jq -r --arg f "$tmp" '.[$f][] | "line \(.Line): \(.Message)\n  > \(.Match)\n"' <<<"$json"
+      echo "lint: $total finding(s) above. Every one blocks. Fix each one before you post." >&2
+      return 65
+    }
+
+    # lint_send <file>: lint text that is about to leave. A finding or a broken linter ends the
+    # task before any request goes out.
+    lint_send() {
+      local rc=0 out
+      out="$(lint_file "$1" 2>&1)" || rc=$?
+      case "$rc" in
+        0) return 0 ;;
+        65) printf '%s\n' "$out" >&2; die "$EX_LINT" "the prose lint found problems. Nothing was sent" ;;
+        *)  printf '%s\n' "$out" >&2; die "$EX_NOTOOL" "the prose linter could not run (exit $rc). Nothing was sent" ;;
+      esac
+    }
+
+    # A comment that is exactly one claim line skips the lint (issue 217).
+    is_claim_line() {
+      local text re
+      re='^⏳ claim host=[A-Za-z0-9._:?-]+ session=[A-Za-z0-9._:?-]+ pid=[A-Za-z0-9._:?-]+ since=[A-Za-z0-9._:?-]+$'
+      text="$(cat -- "$1" 2>/dev/null; printf x)"
+      text="${text%x}"
+      text="${text%$'\n'}"
+      case "$text" in *$'\n'* | *$'\r'*) return 1 ;; esac
+      [[ "$text" =~ $re ]]
+    }
+
+    # ---- host detection ---------------------------------------------------------------------
+    # detect [owner/name]. Sets FORGE_KIND (forgejo|github), FORGE_HOST, FORGE_REPO,
+    # ORIGIN_HOST, ORIGIN_OWNER. The remote picks the host. No command names a host.
+    # Order: FORGE env, remote host (github.com), built-in list, config file, API probe.
+    detect() {
+      local override="${1:-}" url host="" path="" cfg
+      url="$(git config --get "remote.${FORGE_REMOTE:-origin}.url" 2>/dev/null || true)"
+      if [ -z "$url" ]; then die "$EX_FAIL" "no ${FORGE_REMOTE:-origin} remote"; fi
+      if [[ "$url" =~ ^[a-z+]+://([^@/]+@)?([^/:]+)(:[0-9]+)?/(.+)$ ]]; then
+        host="${BASH_REMATCH[2]}"; path="${BASH_REMATCH[4]}"
+      elif [[ "$url" =~ ^[^@/]+@([^:]+):(.+)$ ]]; then
+        host="${BASH_REMATCH[1]}"; path="${BASH_REMATCH[2]}"
+      fi
+      [ -n "$host" ] || die "$EX_FAIL" "cannot read the host from the remote url"
+      path="${path%.git}"
+      ORIGIN_HOST="$host"; ORIGIN_OWNER="${path%%/*}"
+      FORGE_HOST="$host"; FORGE_REPO="${override:-$path}"
+      [[ "$FORGE_REPO" =~ ^[^/[:space:]]+/[^/[:space:]]+$ ]] \
+        || die "$EX_USAGE" "the repo must look like owner/name, got: $FORGE_REPO"
+      FORGE_KIND=""
+      case "${FORGE:-}" in
+        github | forgejo) FORGE_KIND="$FORGE" ;;
+        "") ;;
+        *) die "$EX_USAGE" "FORGE must be github or forgejo. Got: $FORGE" ;;
+      esac
+      if [ -z "$FORGE_KIND" ]; then
+        case "$host" in github.com) FORGE_KIND=github ;; git.grey.ooo) FORGE_KIND=forgejo ;; esac
+      fi
+      cfg="${XDG_CONFIG_HOME:-$HOME/.config}/agent-tools/hosts"
+      if [ -z "$FORGE_KIND" ] && [ -f "$cfg" ]; then
+        FORGE_KIND="$(awk -v h="$host" '$1 == h { print $2; exit }' "$cfg")"
+      fi
+      if [ -z "$FORGE_KIND" ] && command -v curl >/dev/null 2>&1 \
+        && curl --silent --fail --max-time 5 -o /dev/null "https://$host/api/v1/version"; then
+        FORGE_KIND=forgejo
+      fi
+      [ -n "$FORGE_KIND" ] || die "$EX_FAIL" "cannot tell if $host is Forgejo or GitHub. Set FORGE, or add the host to $cfg"
+    }
+
+    # write_guard: a checkout writes only to the host and owner of its own origin remote.
+    write_guard() {
+      local want have
+      want="$(printf '%s/%s' "$ORIGIN_HOST" "$ORIGIN_OWNER" | tr 'A-Z' 'a-z')"
+      have="$(printf '%s/%s' "$FORGE_HOST" "${FORGE_REPO%%/*}" | tr 'A-Z' 'a-z')"
+      [ "$want" = "$have" ] || die "$EX_USAGE" "write scope: this checkout writes only to $want. Refused a write to $have"
+    }
+
+    # ---- transport --------------------------------------------------------------------------
+    # api <method> <path> [json-file]. Sets BODY and CODE. Returns 0 for 2xx, 77 for 401 or 403,
+    # 1 for anything else. Forgejo goes through curl with ~/.netrc. GitHub goes through gh api.
+    api() {
+      local m="$1" p="$2" f="${3:-}" args
+      BODY=""; CODE=000
+      if [ "$FORGE_KIND" = github ]; then
+        need gh
+        args=(api -X "$m" "$p")
+        [ -z "$f" ] || args+=(--input "$f")
+        if BODY="$(GH_HOST="$FORGE_HOST" gh "${args[@]}" 2>"$T/err")"; then
+          CODE=200
+        else
+          CODE="$(grep -o 'HTTP [0-9][0-9][0-9]' "$T/err" | head -n1 | grep -o '[0-9][0-9][0-9]' || true)"
+          CODE="${CODE:-500}"
+        fi
+      else
+        need curl
+        args=(--silent --show-error --netrc -o "$T/resp" -w '%{http_code}' -X "$m")
+        [ -z "$f" ] || args+=(-H 'Content-Type: application/json' --data-binary "@$f")
+        CODE="$(curl "${args[@]}" "https://$FORGE_HOST/api/v1/$p" 2>"$T/err")" || CODE=000
+        BODY="$(cat "$T/resp" 2>/dev/null || true)"
+        rm -f "$T/resp"
+      fi
+      case "$CODE" in
+        2??) return 0 ;;
+        401 | 403) return 77 ;;
+        *) return 1 ;;
+      esac
+    }
+
+    # call_failed <method> <path>: end the task with the reason of the last api call.
+    call_failed() {
+      local said
+      said="$(jq -r 'select(type == "object") | .message // empty' <<<"$BODY" 2>/dev/null | head -n1 || true)"
+      [ -z "$said" ] || echo "forge: the server said: $said" >&2
+      case "$CODE" in
+        401 | 403) die "$EX_DENIED" "the host refused the token on $1 ${2%%\?*} (HTTP $CODE)" ;;
+      esac
+      die "$EX_FAIL" "$1 ${2%%\?*} failed (HTTP $CODE)"
+    }
+
+    # get <path>: GET, or end the task.
+    get() { api GET "$1" || call_failed GET "$1"; }
+
+    # get_retry <path> [tries]: a busy host answers 504 and works a moment later.
+    get_retry() {
+      local n=1 tries="${2:-3}"
+      while :; do
+        api GET "$1" && return 0
+        case "$CODE" in 401 | 403) call_failed GET "$1" ;; esac
+        [ "$n" -lt "$tries" ] || return 1
+        sleep "${FORGE_RETRY_SLEEP:-2}"
+        n=$((n + 1))
+      done
+    }
+
+    # put <method> <path> <json-file>: a write. One attempt, never retried.
+    put() { write_guard; api "$1" "$2" "$3" || call_failed "$1" "$2"; }
+
+    # pages <path> [cap]: every page of a list, as one JSON array in BODY.
+    pages() {
+      local path="$1" cap="${2:-20}" page=1 rows="[]" join="?" prev="" len
+      case "$path" in *\?*) join="&" ;; esac
+      while [ "$page" -le "$cap" ]; do
+        get "${path}${join}limit=50&per_page=50&page=$page"
+        jq -e 'type == "array"' <<<"$BODY" >/dev/null 2>&1 || break
+        len="$(jq 'length' <<<"$BODY")"
+        [ "$len" -gt 0 ] || break
+        [ "$BODY" != "$prev" ] || break
+        prev="$BODY"
+        rows="$(jq -c -n --argjson a "$rows" --argjson b "$BODY" '$a + $b')"
+        page=$((page + 1))
+      done
+      BODY="$rows"
+    }
+
+    # status_rows <sha>: the newest status of each context, as JSON rows {context,status,target_url}.
+    # GitHub adds its check runs, mapped to the same four words.
+    status_rows() {
+      local rows
+      pages "repos/$FORGE_REPO/commits/$1/statuses"
+      rows="$(jq -c 'map({id, context, status: .status // .state, target_url})' <<<"$BODY")"
+      if [ "$FORGE_KIND" = github ]; then
+        get "repos/$FORGE_REPO/commits/$1/check-runs?per_page=100"
+        rows="$(jq -c -n --argjson a "$rows" --argjson b "$BODY" '$a + ($b.check_runs | map({id, context: .name,
+          status: (if .status != "completed" then "pending"
+                   elif (.conclusion | IN("success", "neutral", "skipped")) then "success"
+                   else "failure" end),
+          target_url: .html_url}))')"
+      fi
+      BODY="$(jq -c 'sort_by(.id) | reverse | unique_by(.context) | map({context, status, target_url})' <<<"$rows")"
+    }
+
+    # ci_summary <sha>: CI in one word: failure, pending, warning, success, none.
+    ci_summary() {
+      status_rows "$1"
+      CI="$(jq -r '(map(.status)) as $s
+        | if ($s | length) == 0 then "none"
+          elif any($s[]; . == "failure" or . == "error") then "failure"
+          elif any($s[]; . == "pending") then "pending"
+          elif any($s[]; . == "warning") then "warning"
+          else "success" end' <<<"$BODY")"
+    }
+
+    forge_line() { echo "forge: kind=$FORGE_KIND host=$FORGE_HOST" >&2; }

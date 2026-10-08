@@ -1,1 +1,0 @@
-../../hooks/vcs-guard.sh

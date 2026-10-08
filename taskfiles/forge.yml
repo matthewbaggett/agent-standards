@@ -1,0 +1,341 @@
+# Tracker work on Forgejo or GitHub: task -x forge -- <name> <args>
+#
+# The git remote picks the host. No command names one. See lib.yml for the detection order, the
+# write scope rule, and the exit codes.
+#
+# Names in this slice: pr-status, pr-list, pr (create, edit, ready, draft, close, merge,
+# comment), issue (comment), issue-list, ci-failed. Any other name runs the old
+# tools/forgejo/forgejo-<name>.sh script when one is left.
+#
+# Output is plain tab-separated rows with no header.
+version: '3'
+
+tasks:
+  forge:
+    desc: 'Tracker work: task -x forge -- <name> <args>. Names: pr-status, pr-list, pr, issue, issue-list, ci-failed'
+    dir: '{{.USER_WORKING_DIR}}'
+    silent: true
+    cmds:
+      - |
+        {{.FORGE_LIB}}
+        set -- {{range .CLI_ARGS_LIST}}{{. | shellQuote}} {{end}}
+        name="${1:-}"
+        [ -n "$name" ] || { USAGE="task -x forge -- <name> <args>. Run: task --list"; usage; }
+        shift
+
+        num() { [[ "$1" =~ ^[0-9]+$ ]] || usage; }
+        # row: join stdin fields of a jq array of arrays is done in jq. These helpers cut tabs.
+        TSV='map(tostring | gsub("[\t\n\r]"; " ")) | join("\t")'
+
+        pr_status() {
+          USAGE="forge pr-status <n> [--repo owner/name]"
+          local n="" repo=""
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              --repo) [ $# -ge 2 ] || usage; repo="$2"; shift 2 ;;
+              -*) usage ;;
+              *) [ -z "$n" ] || usage; n="$1"; shift ;;
+            esac
+          done
+          num "$n"
+          need jq; detect "$repo"
+          get "repos/$FORGE_REPO/pulls/$n"
+          jq -e 'type == "object" and has("number") and (.head | type == "object")' <<<"$BODY" >/dev/null 2>&1 \
+            || die "$EX_FAIL" "the server did not return pull request $n"
+          local pr="$BODY" sha
+          sha="$(jq -r '.head.sha // ""' <<<"$pr")"
+          [ -n "$sha" ] || die "$EX_FAIL" "pull request $n has no head sha"
+          ci_summary "$sha"
+          jq -r --arg ci "$CI" '
+            [ (if .merged == true then "merged" else (.state // "") end),
+              ((.draft // false) | tostring),
+              ((.mergeable // false) | tostring),
+              ((.conflicted_files // []) | join(",")),
+              $ci, (.head.sha // ""), (.html_url // "") ]
+            | '"$TSV" <<<"$pr"
+          forge_line
+        }
+
+        pr_list() {
+          USAGE="forge pr-list [--state open|closed|all] [--label <name>]... [--milestone <title>] [--ci] [--limit <n>] [--repo owner/name]"
+          local state=open ms="" want_ci=0 limit=0 repo="" labels=() lj="[]" rows row ci line text=""
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              --repo) [ $# -ge 2 ] || usage; repo="$2"; shift 2 ;;
+              --state) [ $# -ge 2 ] || usage; state="$2"; shift 2 ;;
+              --label) [ $# -ge 2 ] || usage; labels+=("$2"); shift 2 ;;
+              --milestone) [ $# -ge 2 ] || usage; ms="$2"; shift 2 ;;
+              --limit) [ $# -ge 2 ] || usage; limit="$2"; shift 2 ;;
+              --ci) want_ci=1; shift ;;
+              *) usage ;;
+            esac
+          done
+          case "$state" in open | closed | all) ;; *) usage ;; esac
+          num "$limit"
+          need jq; detect "$repo"
+          pages "repos/$FORGE_REPO/pulls?state=$state"
+          if [ "${#labels[@]}" -gt 0 ]; then lj="$(printf '%s\n' "${labels[@]}" | jq -R . | jq -sc .)"; fi
+          rows="$(jq -c --argjson want "$lj" --arg ms "$ms" --argjson limit "$limit" '
+            sort_by(.number) | reverse
+            | map(select(([.labels[]?.name] as $have | all($want[]; . as $w | $have | index($w) != null))
+                and ($ms == "" or (.milestone.title // "") == $ms)))
+            | (if $limit > 0 then .[0:$limit] else . end) | .[]' <<<"$BODY")"
+          while IFS= read -r row; do
+            [ -n "$row" ] || continue
+            ci=""
+            if [ "$want_ci" -eq 1 ]; then ci_summary "$(jq -r '.head.sha' <<<"$row")"; ci="$CI"; fi
+            line="$(jq -r --arg ci "$ci" '
+              [ (.number | tostring), (.title // ""), (.head.ref // ""), (.base.ref // ""),
+                ((.mergeable // false) | tostring), $ci, ([.labels[]?.name] | join(",")),
+                (.milestone.title // "") ] | '"$TSV" <<<"$row")"
+            text+="$line"$'\n'
+          done <<<"$rows"
+          [ -z "$text" ] || printf '%s' "$text"
+          forge_line
+        }
+
+        issue_list() {
+          USAGE="forge issue-list [--state open|closed|all] [--label <name>]... [--milestone <title>] [--query <text>] [--limit <n>] [--repo owner/name]"
+          local state=open ms="" q="" limit=0 repo="" labels=() lj="[]" qs enc
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              --repo) [ $# -ge 2 ] || usage; repo="$2"; shift 2 ;;
+              --state) [ $# -ge 2 ] || usage; state="$2"; shift 2 ;;
+              --label) [ $# -ge 2 ] || usage; labels+=("$2"); shift 2 ;;
+              --milestone) [ $# -ge 2 ] || usage; ms="$2"; shift 2 ;;
+              --query) [ $# -ge 2 ] || usage; q="$2"; shift 2 ;;
+              --limit) [ $# -ge 2 ] || usage; limit="$2"; shift 2 ;;
+              *) usage ;;
+            esac
+          done
+          case "$state" in open | closed | all) ;; *) usage ;; esac
+          num "$limit"
+          need jq; detect "$repo"
+          enc() { jq -rn --arg v "$1" '$v | @uri'; }
+          qs="state=$state"
+          [ "$FORGE_KIND" = github ] || qs+="&type=issues"
+          if [ "${#labels[@]}" -gt 0 ]; then
+            qs+="&labels=$(enc "$(printf '%s,' "${labels[@]}" | sed 's/,$//')")"
+            lj="$(printf '%s\n' "${labels[@]}" | jq -R . | jq -sc .)"
+          fi
+          [ -z "$ms" ] || qs+="&milestones=$(enc "$ms")"
+          [ -z "$q" ] || qs+="&q=$(enc "$q")"
+          pages "repos/$FORGE_REPO/issues?$qs"
+          # The server filters too, but it ignores a label that does not exist. GitHub lists
+          # pull requests as issues, so the filter drops those rows.
+          jq -r --argjson limit "$limit" --argjson want "$lj" --arg ms "$ms" '
+            sort_by(.number) | reverse
+            | map(select(.pull_request == null
+                and ([.labels[]?.name] as $have | all($want[]; . as $w | $have | index($w) != null))
+                and ($ms == "" or (.milestone.title // "") == $ms or ((.milestone.number // .milestone.id // "") | tostring) == $ms)))
+            | (if $limit > 0 then .[0:$limit] else . end) | .[]
+            | [ (.number | tostring), (.title // ""), (.state // ""), ([.labels[]?.name] | join(",")),
+                (.milestone.title // "") ] | '"$TSV" <<<"$BODY"
+          forge_line
+        }
+
+        # Text goes in by file, never by argument. Read it once, lint that copy, send that copy.
+        stage() { cat -- "$1" >"$T/body.txt" 2>/dev/null && [ -s "$T/body.txt" ] || die "$EX_USAGE" "cannot read a body from $1"; }
+        lint_title() { printf '%s\n' "$1" >"$T/title.txt"; lint_send "$T/title.txt"; }
+        strip_wip() { perl -pe 's/^\s*(?:WIP:|\[WIP\])\s*//i' <<<"$1"; }
+        need_obj() { jq -e "type == \"object\" and has(\"$1\")" <<<"$BODY" >/dev/null 2>&1 || die "$EX_FAIL" "the server did not return the $2"; }
+
+        pr_write() {
+          USAGE="forge pr create <title> --body-file <file> [--base <b>] [--head <b>] [--draft] | edit <n> [--title t] [--body-file f] | ready|draft|close <n> | merge <n> [--method m] [--delete-branch] | comment <n> --body-file <file>   (each takes --repo owner/name)"
+          local verb="${1:-}" n="" title="" have_title=0 bf="" repo="" base="" head="" draft=0 method="" del=0 cur bare new
+          [ $# -gt 0 ] && shift
+          case "$verb" in create | edit | ready | draft | close | merge | comment) ;; *) usage ;; esac
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              --repo) [ $# -ge 2 ] || usage; repo="$2"; shift 2 ;;
+              --body-file) [ $# -ge 2 ] || usage; bf="$2"; shift 2 ;;
+              --title) [ "$verb" = edit ] && [ $# -ge 2 ] || usage; title="$2"; have_title=1; shift 2 ;;
+              --base) [ "$verb" = create ] && [ $# -ge 2 ] || usage; base="$2"; shift 2 ;;
+              --head) [ "$verb" = create ] && [ $# -ge 2 ] || usage; head="$2"; shift 2 ;;
+              --draft) [ "$verb" = create ] || usage; draft=1; shift ;;
+              --method) [ "$verb" = merge ] && [ $# -ge 2 ] || usage; method="$2"; shift 2 ;;
+              --delete-branch) [ "$verb" = merge ] || usage; del=1; shift ;;
+              -*) usage ;;
+              *)
+                if [ "$verb" = create ] && [ "$have_title" -eq 0 ]; then title="$1"; have_title=1
+                elif [ "$verb" != create ] && [ -z "$n" ]; then n="$1"
+                else usage; fi
+                shift ;;
+            esac
+          done
+          case "$verb" in
+            create) [ "$have_title" -eq 1 ] && [ -n "$title" ] && [ -n "$bf" ] || usage ;;
+            comment) num "$n"; [ -n "$bf" ] || usage ;;
+            edit) num "$n"; [ "$have_title" -eq 1 ] || [ -n "$bf" ] || usage ;;
+            merge) num "$n"; method="${method:-merge}"; case "$method" in merge | rebase | rebase-merge | squash) ;; *) usage ;; esac ;;
+            *) num "$n" ;;
+          esac
+          case "$title" in *$'\n'*) die "$EX_USAGE" "a title must have one line" ;; esac
+          need jq
+          # Lint first, before any request and before any host detection can fail late.
+          if [ -n "$bf" ]; then
+            stage "$bf"; bf="$T/body.txt"
+            if [ "$verb" = comment ] && is_claim_line "$bf"; then :; else lint_send "$bf"; fi
+          fi
+          [ "$have_title" -eq 0 ] || lint_title "$title"
+          detect "$repo"
+          # Every verb here writes. Check the scope before the first request of any kind.
+          write_guard
+          case "$verb" in
+            create)
+              if [ -z "$head" ]; then
+                head="$(git symbolic-ref --short HEAD 2>/dev/null || true)"
+                [ -n "$head" ] || die "$EX_USAGE" "no current branch. Pass --head <branch>"
+              fi
+              if [ -z "$base" ]; then
+                get "repos/$FORGE_REPO"
+                base="$(jq -r '.default_branch // empty' <<<"$BODY")"
+                [ -n "$base" ] || die "$EX_FAIL" "cannot read the default branch. Pass --base <branch>"
+              fi
+              # Forgejo marks a draft by a title that starts with `WIP: `. GitHub has a field.
+              local gd=false
+              if [ "$draft" -eq 1 ]; then
+                if [ "$FORGE_KIND" = github ]; then gd=true; else title="WIP: $title"; fi
+              fi
+              jq -n --arg t "$title" --rawfile b "$bf" --arg base "$base" --arg head "$head" --argjson d "$gd" \
+                '{title: $t, body: $b, base: $base, head: $head} + (if $d then {draft: true} else {} end)' >"$T/req.json"
+              put POST "repos/$FORGE_REPO/pulls" "$T/req.json"
+              need_obj number "pull request"
+              jq -r '[(.number | tostring), .html_url] | join("\t")' <<<"$BODY" ;;
+            edit)
+              jq -n --arg t "$title" --argjson ht "$have_title" --rawfile b "${bf:-/dev/null}" --argjson hb "$([ -n "$bf" ] && echo 1 || echo 0)" \
+                '(if $ht == 1 then {title: $t} else {} end) + (if $hb == 1 then {body: $b} else {} end)' >"$T/req.json"
+              put PATCH "repos/$FORGE_REPO/pulls/$n" "$T/req.json"
+              need_obj number "pull request"
+              echo ok ;;
+            ready | draft)
+              get "repos/$FORGE_REPO/pulls/$n"
+              need_obj title "pull request"
+              if [ "$FORGE_KIND" = github ]; then
+                # GitHub needs GraphQL to flip a draft. This host does not offer it over REST.
+                die "$EX_NOHOST" "GitHub flips a draft with GraphQL, not REST. Use the web page"
+              fi
+              cur="$(jq -r '.title' <<<"$BODY")"; bare="$(strip_wip "$cur")"
+              if [ "$verb" = ready ]; then new="$bare"; else new="WIP: $bare"; fi
+              if [ "$new" != "$cur" ]; then
+                jq -n --arg t "$new" '{title: $t}' >"$T/req.json"
+                put PATCH "repos/$FORGE_REPO/pulls/$n" "$T/req.json"
+              fi
+              echo ok ;;
+            close)
+              printf '{"state":"closed"}' >"$T/req.json"
+              put PATCH "repos/$FORGE_REPO/pulls/$n" "$T/req.json"
+              echo ok ;;
+            merge)
+              if [ "$FORGE_KIND" = github ]; then
+                jq -n --arg m "${method/rebase-merge/rebase}" '{merge_method: $m}' >"$T/req.json"
+                put PUT "repos/$FORGE_REPO/pulls/$n/merge" "$T/req.json"
+              else
+                jq -n --arg d "$method" --argjson del "$del" \
+                  '{Do: $d} + (if $del == 1 then {delete_branch_after_merge: true} else {} end)' >"$T/req.json"
+                put POST "repos/$FORGE_REPO/pulls/$n/merge" "$T/req.json"
+              fi
+              # The merge call can answer 200 and leave a draft unmerged. Read it back.
+              get "repos/$FORGE_REPO/pulls/$n"
+              jq -e '.merged == true' <<<"$BODY" >/dev/null 2>&1 || die "$EX_FAIL" "the merge call answered, but pull request $n is not merged"
+              echo ok ;;
+            comment)
+              jq -n --rawfile b "$bf" '{body: $b}' >"$T/req.json"
+              put POST "repos/$FORGE_REPO/issues/$n/comments" "$T/req.json"
+              need_obj id "comment"
+              jq -r '[(.id | tostring), .html_url] | join("\t")' <<<"$BODY" ;;
+          esac
+          forge_line
+        }
+
+        ci_failed() {
+          USAGE="forge ci-failed <pr-index|sha> [--repo owner/name]"
+          local target="" repo="" sha reds rows="" runs run run_id run_sha jobs job job_id job_name name context run_index job_index first
+          while [ $# -gt 0 ]; do
+            case "$1" in
+              --repo) [ $# -ge 2 ] || usage; repo="$2"; shift 2 ;;
+              -*) usage ;;
+              *) [ -z "$target" ] || usage; target="$1"; shift ;;
+            esac
+          done
+          [[ "$target" =~ ^[0-9]{1,6}$ ]] || [[ "$target" =~ ^[0-9A-Fa-f]{7,40}$ ]] || usage
+          need jq; detect "$repo"
+          if [[ "$target" =~ ^[0-9]{1,6}$ ]]; then
+            get "repos/$FORGE_REPO/pulls/$target"
+            sha="$(jq -r '.head.sha // empty' <<<"$BODY")"
+            [ -n "$sha" ] || die "$EX_FAIL" "the server gave no head commit for pull request $target"
+          else
+            sha="$target"
+            if [ "${#sha}" -ne 40 ]; then
+              get "repos/$FORGE_REPO/git/commits/$sha"
+              sha="$(jq -r '.sha // empty' <<<"$BODY")"
+              [ -n "$sha" ] || die "$EX_FAIL" "the server did not find commit $target"
+            fi
+          fi
+          sha="$(tr 'A-F' 'a-f' <<<"$sha")"
+          if [ "$FORGE_KIND" = github ]; then
+            # GitHub keeps run and job ids in the check run itself. It gives no log text over
+            # REST without a zip download, so the last column is the title of the check output.
+            get "repos/$FORGE_REPO/commits/$sha/check-runs?per_page=100"
+            jq -r '.check_runs[] | select(.conclusion | IN("failure", "timed_out", "cancelled", "action_required"))
+              | [ (((.details_url // .html_url // "") | capture("/runs/(?<r>[0-9]+)")?) // {r: ""} | .r), (.id | tostring), .name, (.output.title // "") ]
+              | map(gsub("[\t\n\r]"; " ")) | join("\t")' <<<"$BODY"
+            forge_line; return 0
+          fi
+          status_rows "$sha"
+          reds="$(jq -r '.[] | select(.status == "failure" or .status == "error")
+            | (.target_url // "") as $u
+            | ($u | capture("/actions/runs/(?<r>[0-9]+)/jobs/(?<j>[0-9]+)$")? // {r: "", j: ""}) as $m
+            | [ .context, $m.r, $m.j ] | @tsv' <<<"$BODY")"
+          [ -n "$reds" ] || { forge_line; return 0; }
+          get "repos/$FORGE_REPO/actions/runs?page=1&limit=50&head_sha=$sha"
+          runs="$BODY"
+          jq -e 'type == "object" and (.workflow_runs | type == "array")' <<<"$runs" >/dev/null 2>&1 \
+            || die "$EX_FAIL" "the server did not return a run list"
+          while IFS=$'\t' read -r context run_index job_index; do
+            if [ -z "$run_index" ]; then
+              echo "forge: the status '$context' has no run address, so it has no job to read. Skipped" >&2
+              continue
+            fi
+            run="$(jq -c --argjson i "$run_index" '[.workflow_runs[] | select(.index_in_repo == $i)] | first // empty' <<<"$runs")"
+            [ -n "$run" ] || die "$EX_FAIL" "run index $run_index of '$context' is not among the runs of commit $sha. Printed nothing"
+            run_id="$(jq -r '.id' <<<"$run")"
+            run_sha="$(jq -r '.commit_sha // ""' <<<"$run" | tr 'A-F' 'a-f')"
+            [ "$run_sha" = "$sha" ] || die "$EX_FAIL" "run $run_id belongs to commit ${run_sha:-?}, not to $sha. That log would be a wrong log. Printed nothing"
+            get "repos/$FORGE_REPO/actions/runs/$run_id/jobs"
+            jobs="$(jq -c 'if type == "array" then . elif type == "object" and (.workflow_jobs | type == "array") then .workflow_jobs else empty end' <<<"$BODY")"
+            [ -n "$jobs" ] || die "$EX_FAIL" "the server did not return a job list for run $run_id"
+            name="$(sed -E 's#^[^/]*/ ##; s# \([a-z_]+\)$##' <<<"$context")"
+            job="$(jq -c --arg n "$name" --argjson i "$job_index" '
+              sort_by(.id) as $all
+              | ([$all[] | select(.name == $n)] | sort_by(.attempt // 1) | last) // $all[$i] // empty' <<<"$jobs")"
+            [ -n "$job" ] || die "$EX_FAIL" "run $run_id has no job '$name' and no job at index $job_index"
+            job_id="$(jq -r '.id' <<<"$job")"
+            job_name="$(jq -j '.name // ""' <<<"$job" | tr '\t\n\r' '   ')"
+            if get_retry "repos/$FORGE_REPO/actions/jobs/$job_id/logs"; then
+              first="$(sed -n -E 's/^.*::error( [^:]*)?::(.*)$/\2/p' <<<"$BODY" | head -n1 | tr -d '\n' | tr '\t\r' '  ')"
+            else
+              echo "forge: could not read the log of job $job_id after three tries" >&2
+              first="(log unreadable)"
+            fi
+            rows+="$(printf '%s\t%s\t%s\t%s' "$run_id" "$job_id" "$job_name" "$first")"$'\n'
+          done <<<"$reds"
+          printf '%s' "$rows"
+          forge_line
+        }
+
+        case "$name" in
+          pr-status) pr_status "$@" ;;
+          pr-list) pr_list "$@" ;;
+          issue-list) issue_list "$@" ;;
+          ci-failed) ci_failed "$@" ;;
+          pr) pr_write "$@" ;;
+          issue)
+            # Only `issue comment` is in this slice. The rest runs the old script.
+            if [ "${1:-}" = comment ]; then shift; n="${1:-}"; [ $# -gt 0 ] && shift; pr_write comment "$n" "$@"
+            elif [ -x "{{.ROOT_DIR}}/tools/forgejo/forgejo-issue.sh" ]; then exec "{{.ROOT_DIR}}/tools/forgejo/forgejo-issue.sh" "$@"
+            else die "$EX_NOHOST" "issue $1 is not in this build"; fi ;;
+          *)
+            if [ -x "{{.ROOT_DIR}}/tools/forgejo/forgejo-$name.sh" ]; then exec "{{.ROOT_DIR}}/tools/forgejo/forgejo-$name.sh" "$@"; fi
+            die "$EX_USAGE" "unknown name: $name. Run: task --list" ;;
+        esac

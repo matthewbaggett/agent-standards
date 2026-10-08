@@ -1,0 +1,171 @@
+# Watch a pull request until its CI and its merge state both settle:
+#   task -x watch -- <index> [--repo owner/name] [--remote name] [--interval s] [--timeout s]
+#   task -x watch -- <index> --status     (exit 0 = a watcher is alive, exit 1 = none is)
+#
+# Exit 0 green and clean, 1 a check failed or a read failed, 2 conflict, 3 closed or merged,
+# 4 timeout, 5 another watcher of this index is alive, 64 usage, 69 no tool.
+#
+# Each poll reads the live head sha. The conflict test runs `git merge-tree` on the head and the
+# base, because this Forgejo gives `conflicted_files: null` for a real conflict.
+#
+# What the Task shell changes (see docs/Plans/taskfile-only-variant.md):
+#   - mvdan/sh cannot trap INT or TERM. A killed watcher runs no cleanup. It leaves its pid file
+#     and its two refs behind. `--status` still tells a dead pid from a live one with `kill -0`.
+#     The next watcher of the same index overwrites the refs.
+#   - `$$` is the pid of the Task process, so the pid file names Task, not a child shell.
+#   - A killed Task leaves its `sleep` child running until the sleep ends.
+version: '3'
+
+tasks:
+  watch:
+    desc: 'Watch a pull request until CI and merge state settle: task -x watch -- <index>'
+    dir: '{{.USER_WORKING_DIR}}'
+    silent: true
+    cmds:
+      - |
+        {{.FORGE_LIB}}
+        set -- {{range .CLI_ARGS_LIST}}{{. | shellQuote}} {{end}}
+        USAGE="watch <index> [--repo owner/name] [--remote name] [--interval seconds] [--timeout seconds] | watch <index> --status"
+        index="" repo="" remote="${FORGE_REMOTE:-origin}" interval=30 timeout=3600 status_only=false
+        while [ $# -gt 0 ]; do
+          case "$1" in
+            --repo) [ $# -ge 2 ] || usage; repo="$2"; shift 2 ;;
+            --remote) [ $# -ge 2 ] || usage; remote="$2"; shift 2 ;;
+            --interval) [ $# -ge 2 ] || usage; interval="$2"; shift 2 ;;
+            --timeout) [ $# -ge 2 ] || usage; timeout="$2"; shift 2 ;;
+            --status) status_only=true; shift ;;
+            -*) usage ;;
+            *) [ -z "$index" ] || usage; index="$1"; shift ;;
+          esac
+        done
+        [[ "$index" =~ ^[0-9]+$ ]] || usage
+        [[ "$interval" =~ ^[0-9]+$ ]] && [[ "$timeout" =~ ^[0-9]+$ ]] || usage
+        need jq
+
+        # The pid file lives in the shared git dir, so every worktree sees it.
+        common_dir="$(git rev-parse --path-format=absolute --git-common-dir)"
+        pidfile="$common_dir/watch-pr-$index.pid"
+        live_pid() {
+          local pid
+          pid="$(cat "$pidfile" 2>/dev/null || true)"
+          [[ "$pid" =~ ^[0-9]+$ ]] && /bin/kill -0 "$pid" 2>/dev/null && echo "$pid"
+        }
+
+        if [ "$status_only" = true ]; then
+          if pid="$(live_pid)"; then echo "watching #$index pid=$pid"; exit 0; fi
+          echo "not watching #$index"
+          exit 1
+        fi
+        if pid="$(live_pid)" && [ "$pid" != "$$" ]; then
+          echo "watch: #$index already has a watcher, pid $pid" >&2
+          exit 5
+        fi
+
+        FORGE_REMOTE="$remote"
+        detect "$repo"
+        base_ref="refs/watch-pr/$index/base"
+        head_ref="refs/watch-pr/$index/head"
+        cleanup() {
+          git update-ref -d "$base_ref" 2>/dev/null || true
+          git update-ref -d "$head_ref" 2>/dev/null || true
+          [ "$(cat "$pidfile" 2>/dev/null || true)" != "$$" ] || rm -f "$pidfile"
+          rm -rf "$T"
+        }
+        printf '%s\n' "$$" >"$pidfile"
+
+        finish() { echo "RESULT: $2"; forge_line; exit "$1"; }
+
+        # conflicts <base>: sets CONFLICTED to the conflicting paths, empty for a clean merge.
+        conflicts() {
+          local out st
+          git fetch -q --refmap= --no-write-fetch-head "$remote" \
+            "+refs/heads/$1:$base_ref" "+refs/pull/$index/head:$head_ref" \
+            || die "$EX_FAIL" "git fetch of the pull request failed"
+          # Task runs with errexit on, so a plain `out=$(...); st=$?` ends the task on exit 1.
+          st=0
+          out="$(git merge-tree --write-tree --name-only --no-messages "$base_ref" "$head_ref")" || st=$?
+          CONFLICTED=""
+          case "$st" in
+            0) ;;
+            1) CONFLICTED="$(sed 1d <<<"$out")" ;;
+            *) die "$EX_FAIL" "git merge-tree failed (exit $st)" ;;
+          esac
+        }
+
+        start="$(date +%s)"
+        last=""
+        while :; do
+          get "repos/$FORGE_REPO/pulls/$index"
+          pr="$BODY"
+          state="$(jq -r '.state' <<<"$pr")"
+          if [ "$state" != "open" ]; then
+            [ "$(jq -r '.merged' <<<"$pr")" != true ] || state=merged
+            finish 3 "the pull request is $state"
+          fi
+          sha="$(jq -r '.head.sha' <<<"$pr")"
+          base="$(jq -r '.base.ref' <<<"$pr")"
+
+          status_rows "$sha"
+          statuses="$BODY"
+          # A token without admin rights cannot read the rule. Then no check counts as required.
+          required=""
+          if [ "$FORGE_KIND" = github ]; then
+            if api GET "repos/$FORGE_REPO/branches/$base/protection/required_status_checks"; then
+              required="$(jq -r '.contexts // [] | .[]' <<<"$BODY")"
+            fi
+          elif api GET "repos/$FORGE_REPO/branch_protections/$base"; then
+            required="$(jq -r '.status_check_contexts // [] | .[]' <<<"$BODY")"
+          fi
+
+          total="$(jq 'length' <<<"$statuses")"
+          pending="$(jq '[.[] | select(.status == "pending")] | length' <<<"$statuses")"
+          failed="$(jq -r '.[] | select(.status == "failure" or .status == "error") | "  \(.context)  \(.target_url // "")"' <<<"$statuses")"
+          failed_count=0
+          [ -z "$failed" ] || failed_count="$(wc -l <<<"$failed" | tr -d ' ')"
+
+          missing=""
+          while IFS= read -r pattern; do
+            [ -n "$pattern" ] || continue
+            found=false
+            while IFS= read -r ctx; do
+              # $pattern is a glob on purpose, the way Forgejo reads it.
+              if [[ "$ctx" == $pattern ]]; then found=true; break; fi
+            done <<<"$(jq -r '.[].context' <<<"$statuses")"
+            $found || missing+="  $pattern"$'\n'
+          done <<<"$required"
+
+          conflicts "$base"
+          merge=clean
+          [ -z "$CONFLICTED" ] || merge=conflict
+          if [ -n "$failed" ]; then ci=failed
+          elif [ "$total" -eq 0 ] || [ "$pending" -gt 0 ] || [ -n "$missing" ]; then ci=pending
+          else ci=green; fi
+
+          line="head=${sha:0:7} ci=$ci ($((total - pending))/$total done, $failed_count failed) merge=$merge"
+          if [ "$line" != "$last" ]; then
+            echo "$(date -u +%FT%TZ) #$index $line"
+            last="$line"
+          fi
+
+          if [ -n "$CONFLICTED" ]; then
+            echo "Conflicted files:"
+            echo "  ${CONFLICTED//$'\n'/$'\n'  }"
+            finish 2 "the pull request conflicts with $base"
+          fi
+          if [ -n "$failed" ]; then
+            echo "Failed checks:"
+            echo "$failed"
+            finish 1 "a check failed"
+          fi
+          if [ "$ci" = green ]; then
+            finish 0 "every check passed and the pull request merges cleanly"
+          fi
+          if [ $(( $(date +%s) - start )) -ge "$timeout" ]; then
+            if [ -n "$missing" ]; then
+              echo "Required checks with no status:"
+              printf '%s' "$missing"
+            fi
+            finish 4 "timeout after ${timeout}s"
+          fi
+          sleep "$interval"
+        done

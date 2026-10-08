@@ -75,6 +75,32 @@ esac
 EOF
 chmod +x "$TMP/fakebin/tea"
 
+# The pr-status and pr-list reads moved into the Taskfile. They speak curl, not tea. This fake curl
+# turns a call into the path that the fake tea knows. It drops per_page, which tea never got.
+cat >"$TMP/fakebin/curl" <<'FAKECURL'
+#!/usr/bin/env bash
+out="" url=""
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -o) out="$2"; shift 2 ;;
+        -w | -X | -H | --data-binary) shift 2 ;;
+        https://*) url="$1"; shift ;;
+        *) shift ;;
+    esac
+done
+path="${url#https://*/api/v1/}"
+path="${path//&per_page=50/}"
+# The host is not in the built-in list, so the task probes /api/v1/version to learn it is Forgejo.
+[ "$path" != version ] || exit 0
+if body="$("$(dirname "$0")/tea" api "$path" 2>/dev/null)"; then
+    printf '%s' "$body" >"$out"; printf 200
+else
+    printf '{"message":"not found","url":"x"}' >"$out"; printf 404
+fi
+FAKECURL
+chmod +x "$TMP/fakebin/curl"
+export TASK_EXE="${TASK_EXE:-task}"
+
 printf '1\t178,180\t7\tWaiting on CI\t4m\n2\t190\t-\tCutting the branch\t1m\n3\t178\t-\tReading\t2m\n' >"$TMP/beds.tsv"
 export TEA_LOG="$TMP/tea.log"
 : >"$TEA_LOG"

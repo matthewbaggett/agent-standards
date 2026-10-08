@@ -16,7 +16,7 @@ configuration](https://code.claude.com/docs/en/auto-mode-config.md).
 
 A repo can't carry its own auto mode rules. Put repo rules in two places:
 
-- A hook, such as [`hooks/vcs-guard.sh`](../../hooks/vcs-guard.sh). A hook runs in every
+- A hook, such as [the `guard` task](../../taskfiles/guard.yml). A hook runs in every
   permission mode.
 - `permissions.deny` in the repo's `.claude/settings.json`. See
   [`templates/vcs-guard.settings.json`](../../templates/vcs-guard.settings.json).

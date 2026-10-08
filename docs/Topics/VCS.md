@@ -40,7 +40,7 @@ source of truth. Never push to it, comment on it, or open an issue or pull reque
   [`hooks/check-local-credentials.sh`](../../hooks/check-local-credentials.sh) warns at
   session start when a `settings.local.json` holds a credential.
 
-[`hooks/vcs-guard.sh`](../../hooks/vcs-guard.sh) enforces most of these rules before each
+[the `guard` task](../../taskfiles/guard.yml) enforces most of these rules before each
 `Bash` call, in every permission mode. See the [README](../../README.md#version-control-guard-hook-recommended)
 for how to register it.
 

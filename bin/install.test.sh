@@ -47,18 +47,18 @@ P=$(new_project fresh)
 out=$(check "$P"); rc=$?
 expect "fresh: --check exits 1" $((rc == 1 ? 0 : 1))
 printf '%s' "$out" | grep -q 'stamp is missing'; expect "fresh: the report names the stamp" $?
-printf '%s' "$out" | grep -q 'vcs-guard.sh is missing'; expect "fresh: the report names a missing symlink" $?
+printf '%s' "$out" | grep -q 'check-local-credentials.sh is missing'; expect "fresh: the report names a missing symlink" $?
 [ ! -e "$P/.claude/settings.json" ]; expect "fresh: --check writes nothing" $?
 
 install "$P" >/dev/null; rc=$?
 expect "install exits 0" "$rc"
-for h in vcs-guard.sh check-local-credentials.sh check-workroot-branch.sh triage-loop-stop.sh; do
+for h in check-local-credentials.sh check-workroot-branch.sh triage-loop-stop.sh; do
     [ -e "$P/.claude/hooks/$h" ] && [ -L "$P/.claude/hooks/$h" ]; expect "install links $h" $?
 done
 cmp -s "$P/.claude/check-wiring.sh" "$REPO/hooks/check-wiring.sh"; expect "install copies check-wiring.sh" $?
 [ -x "$P/.claude/check-wiring.sh" ]; expect "the copy is executable" $?
 jq -e '.permissions.deny | index("Bash(gh *)")' "$P/.claude/settings.json" >/dev/null; expect "settings: deny list merged" $?
-jq -e '.hooks.PreToolUse[0].hooks[0].command | test("vcs-guard")' "$P/.claude/settings.json" >/dev/null; expect "settings: vcs-guard registered" $?
+jq -e '.hooks.PreToolUse[0].hooks[0].command | test("guard")' "$P/.claude/settings.json" >/dev/null; expect "settings: guard registered" $?
 jq -e '[.hooks.SessionStart[].hooks[].command] | any(test("check-wiring"))' "$P/.claude/settings.json" >/dev/null; expect "settings: check-wiring registered" $?
 jq -e '[.hooks.Stop[].hooks[].command] | any(test("triage-loop-stop"))' "$P/.claude/settings.json" >/dev/null; expect "settings: triage-loop-stop registered as a Stop hook" $?
 [ "$(tr -d '[:space:]' <"$P/.claude/agent-standards.stamp")" = "$(git -C "$P/.claude/agent-standards" rev-parse HEAD)" ]; expect "the stamp holds the submodule commit" $?
@@ -69,12 +69,11 @@ jq -e '[.hooks.Stop[].hooks[].command] | any(test("triage-loop-stop"))' "$P/.cla
 [ "$(readlink "$P/bin/forgejo-statuses.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-statuses.sh" ]; expect "install links bin/forgejo-statuses.sh into the submodule" $?
 [ -x "$P/bin/forgejo-statuses.sh" ] && [ -f "$P/.claude/agent-standards/tools/forgejo/forgejo-lib.sh" ]; expect "the pack script can run and its lib is there" $?
 [ "$(readlink "$P/bin/forgejo-issue.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-issue.sh" ]; expect "install links bin/forgejo-issue.sh into the submodule" $?
-[ "$(readlink "$P/bin/forgejo-pr.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-pr.sh" ]; expect "install links bin/forgejo-pr.sh into the submodule" $?
 [ "$(readlink "$P/bin/forgejo-comment.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-comment.sh" ]; expect "install links bin/forgejo-comment.sh into the submodule" $?
 [ "$(readlink "$P/bin/forgejo-label.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-label.sh" ]; expect "install links bin/forgejo-label.sh into the submodule" $?
 [ "$(readlink "$P/bin/forgejo-milestone.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-milestone.sh" ]; expect "install links bin/forgejo-milestone.sh into the submodule" $?
 [ "$(readlink "$P/bin/forgejo-time.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-time.sh" ]; expect "install links bin/forgejo-time.sh into the submodule" $?
-for s in secret pr-status pr-list issue-list issue-view issue-timeline ci-runs ci-jobs ci-log ci-failed stopwatch protection runners issue-new workflow; do
+for s in secret issue-view issue-timeline ci-runs ci-jobs ci-log stopwatch protection runners issue-new workflow; do
     [ "$(readlink "$P/bin/forgejo-$s.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-$s.sh" ]; expect "install links bin/forgejo-$s.sh into the submodule" $?
     [ -x "$P/bin/forgejo-$s.sh" ]; expect "bin/forgejo-$s.sh can run" $?
 done
@@ -128,10 +127,10 @@ check "$P" >/dev/null; expect "stale copy: install repairs it" $?
 # --- A real file where a symlink belongs is never overwritten ----------------
 P=$(new_project conflict)
 mkdir -p "$P/.claude/hooks"
-printf '#!/bin/sh\necho mine\n' >"$P/.claude/hooks/vcs-guard.sh"
+printf '#!/bin/sh\necho mine\n' >"$P/.claude/hooks/check-local-credentials.sh"
 out=$(install "$P"); rc=$?
 expect "conflict: install exits 1" $((rc == 1 ? 0 : 1))
-grep -q 'echo mine' "$P/.claude/hooks/vcs-guard.sh"; expect "conflict: the file is untouched" $?
+grep -q 'echo mine' "$P/.claude/hooks/check-local-credentials.sh"; expect "conflict: the file is untouched" $?
 [ ! -e "$P/.claude/agent-standards.stamp" ]; expect "conflict: no stamp is written" $?
 printf '%s' "$out" | grep -q 'not a symlink'; expect "conflict: the report names it" $?
 
@@ -184,7 +183,7 @@ out=$(CLAUDE_PROJECT_DIR="$TMP/wt-a" bash "$TMP/wt-a/.claude/check-wiring.sh"); 
 expect "worktree: check-wiring exits 0" "$rc"
 [ -z "$out" ]; expect "worktree: check-wiring is silent" $?
 [ -f "$TMP/wt-a/.claude/agent-standards/CLAUDE.md" ]; expect "worktree: check-wiring populates the submodule" $?
-[ -e "$TMP/wt-a/.claude/hooks/vcs-guard.sh" ]; expect "worktree: the hook symlink resolves" $?
+[ -e "$TMP/wt-a/.claude/hooks/check-local-credentials.sh" ]; expect "worktree: the hook symlink resolves" $?
 find "$P/.git/worktrees/wt-a/modules" -name alternates | grep -q .; expect "worktree: the clone borrows the main checkout objects" $?
 CLAUDE_PROJECT_DIR="$TMP/wt-a" bash "$TMP/wt-a/.claude/check-wiring.sh" --ci 2>/dev/null; expect "worktree: --ci passes after the heal" $?
 
@@ -219,7 +218,7 @@ rm -rf "$S/.claude"
 bash "$S/bin/install.sh" "$S" >/dev/null; rc=$?
 expect "self: install exits 0" "$rc"
 bash "$S/bin/install.sh" --check "$S" >/dev/null; expect "self: --check passes after install" $?
-[ "$(readlink "$S/.claude/hooks/vcs-guard.sh")" = "../../hooks/vcs-guard.sh" ]; expect "self: hook links into the root" $?
+[ "$(readlink "$S/.claude/hooks/check-local-credentials.sh")" = "../../hooks/check-local-credentials.sh" ]; expect "self: hook links into the root" $?
 [ ! -e "$S/.claude/agent-standards.stamp" ]; expect "self: no stamp is written" $?
 CLAUDE_PROJECT_DIR="$S" bash "$S/hooks/check-wiring.sh" --ci 2>/dev/null; expect "self: check-wiring --ci passes" $?
 rm "$S/.claude/hooks/triage-loop-stop.sh"
@@ -228,7 +227,7 @@ expect "self: a missing stop hook link is reported" $((rc == 0 && $(printf '%s' 
 CLAUDE_PROJECT_DIR="$S" bash "$S/hooks/check-wiring.sh" --ci 2>/dev/null; rc=$?
 expect "self: check-wiring --ci fails on the missing stop hook link, as for any hook" $((rc == 1 ? 0 : 1))
 bash "$S/bin/install.sh" "$S" >/dev/null
-rm "$S/.claude/hooks/vcs-guard.sh"
+rm "$S/.claude/hooks/check-local-credentials.sh"
 CLAUDE_PROJECT_DIR="$S" bash "$S/hooks/check-wiring.sh" --ci 2>/dev/null; rc=$?
 expect "self: check-wiring --ci sees a dangling or missing link" $((rc == 1 ? 0 : 1))
 

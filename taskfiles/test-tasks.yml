@@ -1,0 +1,444 @@
+# Tests of the forge, lint, watch, and check tasks. A test builds a scratch git repo, puts a fake
+# `curl` and a fake `gh` first on PATH, runs `task -x ...` against the real Taskfile, and checks
+# stdout and the exit code. The fake answers from a route table, and it logs each call to
+# $TMP/calls. A write body lands in $TMP/last-<METHOD>.json. This replaces the fake fj, tea, and
+# curl of the old tools/forgejo/forgejo-test-lib.sh. Run all: task test:taskfile
+version: '3'
+
+vars:
+  TEST_LIB: |
+    set +e
+    pass=0 fail=0
+    TMP="$(mktemp -d)"
+    trap 'rm -rf "$TMP"' EXIT
+    ROOT="{{.ROOT_DIR}}"
+    TASK="{{.TASK_EXE}}"
+    mkdir -p "$TMP/bin" "$TMP/fix"
+    : >"$TMP/routes"
+
+    # The fake curl. It reads $TMP/routes: METHOD|glob-of-path|status|fixture-file.
+    cat >"$TMP/bin/curl" <<'FAKE'
+    #!/usr/bin/env bash
+    method=GET out="" wcode="" url="" data=""
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        -X) method="$2"; shift 2 ;;
+        -o) out="$2"; shift 2 ;;
+        -w) wcode="$2"; shift 2 ;;
+        --max-time) shift 2 ;;
+        --data-binary) data="${2#@}"; shift 2 ;;
+        -H) shift 2 ;;
+        https://*) url="$1"; shift ;;
+        *) shift ;;
+      esac
+    done
+    path="${url#https://*/api/v1/}"
+    echo "$method $path" >>"$FAKE_DIR/calls"
+    [ -z "$data" ] || cp "$data" "$FAKE_DIR/last-$method.json"
+    status=404 fix=""
+    while IFS='|' read -r m g st f; do
+      [ "$m" = "$method" ] || continue
+      case "$path" in $g) status="$st"; fix="$f"; break ;; esac
+    done <"$FAKE_DIR/routes"
+    if [ -n "$fix" ] && [ -f "$FAKE_DIR/fix/$fix" ]; then body="$(cat "$FAKE_DIR/fix/$fix")"; else body='{"message":"not found","url":"x"}'; fi
+    if [ -n "$out" ]; then printf '%s' "$body" >"$out"; else printf '%s' "$body"; fi
+    [ -z "$wcode" ] || printf '%s' "$status"
+    case "$status" in 2??) exit 0 ;; *) [ -n "$wcode" ] || exit 22 ;; esac
+    FAKE
+    # The fake gh. `gh api -X METHOD path [--input file]`. Same routes.
+    cat >"$TMP/bin/gh" <<'FAKE'
+    #!/usr/bin/env bash
+    method=GET path="" data=""
+    shift
+    while [ $# -gt 0 ]; do
+      case "$1" in
+        -X) method="$2"; shift 2 ;;
+        --input) data="$2"; shift 2 ;;
+        *) path="$1"; shift ;;
+      esac
+    done
+    echo "gh $method $path" >>"$FAKE_DIR/calls"
+    [ -z "$data" ] || cp "$data" "$FAKE_DIR/last-$method.json"
+    status=404 fix=""
+    while IFS='|' read -r m g st f; do
+      [ "$m" = "$method" ] || continue
+      case "$path" in $g) status="$st"; fix="$f"; break ;; esac
+    done <"$FAKE_DIR/routes"
+    case "$status" in
+      2??) cat "$FAKE_DIR/fix/$fix" 2>/dev/null; exit 0 ;;
+      *) echo "gh: HTTP $status" >&2; exit 1 ;;
+    esac
+    FAKE
+    chmod +x "$TMP/bin/curl" "$TMP/bin/gh"
+
+    # route <method> <glob> <status> <fixture-name> [json]: add a route, and a fixture when given.
+    # A new route goes first, so the newest route for a path wins.
+    route() {
+      { printf '%s|%s|%s|%s\n' "$1" "$2" "$3" "$4"; cat "$TMP/routes"; } >"$TMP/routes.new" && mv "$TMP/routes.new" "$TMP/routes"
+      [ -z "${5:-}" ] || printf '%s' "$5" >"$TMP/fix/$4"
+    }
+
+    # newrepo <dir> <origin-url>: a scratch repo with the prose config the lint reads.
+    newrepo() {
+      git init -q -b main "$1" && git -C "$1" remote add origin "$2"
+      printf 'StylesPath = %s/tools/vale/styles\n\n[*.md]\nBasedOnStyles = ASD-STE100, Microsoft\n' "$ROOT" >"$1/.vale.ini"
+    }
+
+    # run <repo-dir> <task args...>: sets rc, out, err. A task of the caller runs in the repo dir.
+    run() {
+      local d="$1"; shift
+      out="$(cd "$d" && PATH="$TMP/bin:$PATH" FAKE_DIR="$TMP" "$TASK" -x -t "$ROOT/Taskfile.yml" "$@" 2>"$TMP/err")"; rc=$?
+      err="$(cat "$TMP/err")"
+    }
+    # run_in <repo-dir> <stdin-text> <task args...>
+    run_stdin() {
+      local d="$1" text="$2"; shift 2
+      out="$(cd "$d" && printf '%s' "$text" | PATH="$TMP/bin:$PATH" FAKE_DIR="$TMP" "$TASK" -x -t "$ROOT/Taskfile.yml" "$@" 2>"$TMP/err")"; rc=$?
+      err="$(cat "$TMP/err")"
+    }
+
+    # eq <name> <want-rc> <want-out>: the exit code and the stdout must both match.
+    eq() {
+      if [ "$rc" = "$2" ] && [ "$out" = "$3" ]; then pass=$((pass + 1))
+      else fail=$((fail + 1)); printf 'FAIL %s\n  want rc=%s out=[%s]\n  got  rc=%s out=[%s]\n  err=[%s]\n' "$1" "$2" "$3" "$rc" "$out" "$err"; fi
+    }
+    # rc_is <name> <want-rc>: only the exit code.
+    rc_is() {
+      if [ "$rc" = "$2" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); printf 'FAIL %s\n  want rc=%s got rc=%s\n  out=[%s]\n  err=[%s]\n' "$1" "$2" "$rc" "$out" "$err"; fi
+    }
+    # has <name> <haystack> <needle>
+    has() {
+      case "$2" in *"$3"*) pass=$((pass + 1)) ;; *) fail=$((fail + 1)); printf 'FAIL %s\n  missing [%s] in [%s]\n' "$1" "$3" "$2" ;; esac
+    }
+    # hasnt <name> <haystack> <needle>
+    hasnt() {
+      case "$2" in *"$3"*) fail=$((fail + 1)); printf 'FAIL %s\n  found [%s] in [%s]\n' "$1" "$3" "$2" ;; *) pass=$((pass + 1)) ;; esac
+    }
+    done_tests() { printf '%d passed, %d failed\n' "$pass" "$fail"; [ "$fail" -eq 0 ]; }
+
+    SHA=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    PRJ='{"number":277,"state":"open","merged":false,"draft":false,"mergeable":true,"conflicted_files":null,"title":"T","head":{"sha":"'$SHA'","ref":"feat"},"base":{"ref":"main"},"html_url":"https://git.grey.ooo/Grey.ooo/demo/pulls/277"}'
+    printf 'Add the guard hook\n\nThe hook reads the full command.\n' >"$TMP/good.md"
+    printf 'Utilize the new hook; it helps.\n' >"$TMP/bad.md"
+
+tasks:
+  test:taskfile:
+    desc: Run the Taskfile tests (guard, forge, lint, watch, checks)
+    silent: true
+    cmds:
+      - task: test:guard
+      - task: test:forge
+      - task: test:lint
+      - task: test:watch
+      - task: test:checks
+
+  test:forge:
+    desc: Test the forge task against a fake curl and a fake gh
+    silent: true
+    cmds:
+      - |
+        {{.TEST_LIB}}
+        newrepo "$TMP/fj" https://git.grey.ooo/Grey.ooo/demo.git
+        newrepo "$TMP/gh" https://github.com/acme/demo.git
+
+        # --- Forgejo reads ---
+        route GET 'repos/Grey.ooo/demo/pulls/277' 200 pr277.json "$PRJ"
+        route GET 'repos/Grey.ooo/demo/commits/*/statuses*' 200 st.json '[{"id":1,"context":"ci/a","status":"success","target_url":"u"},{"id":2,"context":"ci/b","status":"pending","target_url":"u"}]'
+        run "$TMP/fj" forge -- pr-status 277
+        eq "pr-status row" 0 "open	false	true		pending	$SHA	https://git.grey.ooo/Grey.ooo/demo/pulls/277"
+        has "pr-status names the kind on stderr" "$err" "kind=forgejo host=git.grey.ooo"
+        run "$TMP/fj" forge -- pr-status 999
+        rc_is "pr-status of a missing pull request fails" 1
+        run "$TMP/fj" forge -- pr-status abc
+        rc_is "pr-status usage" 64
+        run "$TMP/fj" forge -- pr-status 277 --bogus
+        rc_is "pr-status unknown flag" 64
+        route GET 'repos/Grey.ooo/demo/pulls/403' 403 denied.json '{"message":"token does not have at least one of required scope(s)","url":"x"}'
+        run "$TMP/fj" forge -- pr-status 403
+        rc_is "a refused token exits 77" 77
+        has "the server words reach stderr" "$err" "token does not have"
+
+        route GET 'repos/Grey.ooo/demo/pulls?state=open*' 200 prs.json '[{"number":5,"title":"Five\tTab","head":{"ref":"h5","sha":"s5"},"base":{"ref":"main"},"mergeable":true,"labels":[{"name":"a"}],"milestone":{"title":"M1"}},{"number":9,"title":"Nine","head":{"ref":"h9","sha":"s9"},"base":{"ref":"main"},"mergeable":false,"labels":[],"milestone":null}]'
+        run "$TMP/fj" forge -- pr-list
+        eq "pr-list newest first, tab cleaned" 0 "$(printf '9\tNine\th9\tmain\tfalse\t\t\t\n5\tFive Tab\th5\tmain\ttrue\t\ta\tM1')"
+        run "$TMP/fj" forge -- pr-list --label a
+        eq "pr-list label filter" 0 "5	Five Tab	h5	main	true		a	M1"
+        run "$TMP/fj" forge -- pr-list --limit 1 --milestone M1
+        eq "pr-list milestone and limit" 0 "5	Five Tab	h5	main	true		a	M1"
+
+        route GET 'repos/Grey.ooo/demo/issues?state=open*' 200 iss.json '[{"number":3,"title":"Three","state":"open","labels":[],"milestone":null},{"number":4,"title":"A PR","state":"open","labels":[],"pull_request":{}}]'
+        run "$TMP/fj" forge -- issue-list
+        eq "issue-list drops a pull request" 0 "3	Three	open		"
+
+        # --- ci-failed on Forgejo ---
+        route GET 'repos/Grey.ooo/demo/commits/*/statuses*' 200 st.json '[{"id":1,"context":"CI / build (push)","status":"failure","target_url":"https://git.grey.ooo/Grey.ooo/demo/actions/runs/7/jobs/0"}]'
+        route GET 'repos/Grey.ooo/demo/actions/runs\?*' 200 runs.json '{"workflow_runs":[{"id":100,"index_in_repo":7,"commit_sha":"'$SHA'"}]}'
+        route GET 'repos/Grey.ooo/demo/actions/runs/100/jobs' 200 jobs.json '[{"id":200,"name":"build","attempt":1}]'
+        route GET 'repos/Grey.ooo/demo/actions/jobs/200/logs' 200 log.txt "$(printf '1 line\n::error::boom here\n2 line')"
+        run "$TMP/fj" forge -- ci-failed 277
+        eq "ci-failed row" 0 "100	200	build	boom here"
+        route GET 'repos/Grey.ooo/demo/actions/runs\?*' 200 runs.json '{"workflow_runs":[{"id":100,"index_in_repo":7,"commit_sha":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"}]}'
+        run "$TMP/fj" forge -- ci-failed 277
+        eq "ci-failed refuses a run of another commit" 1 ""
+
+        # --- Forgejo writes: the lint comes first ---
+        : >"$TMP/calls"
+        run "$TMP/fj" forge -- pr create 'Add the guard hook' --body-file "$TMP/bad.md"
+        rc_is "a body with a finding exits 65" 65
+        hasnt "nothing was sent after a lint finding" "$(cat "$TMP/calls")" "POST"
+        run "$TMP/fj" forge -- pr create 'Utilize the hook' --body-file "$TMP/good.md"
+        rc_is "a title with a finding exits 65" 65
+        hasnt "no request after a title finding" "$(cat "$TMP/calls")" "POST"
+        run "$TMP/fj" forge -- pr create 'Add the guard hook' --body-file "$TMP/nonexistent.md"
+        rc_is "an unreadable body exits 64" 64
+
+        route POST 'repos/Grey.ooo/demo/pulls' 201 created.json '{"number":8,"html_url":"https://git.grey.ooo/Grey.ooo/demo/pulls/8"}'
+        run "$TMP/fj" forge -- pr create "It's a \"quoted\" title" --body-file "$TMP/good.md" --draft --base main --head feat
+        eq "pr create row" 0 "8	https://git.grey.ooo/Grey.ooo/demo/pulls/8"
+        has "a draft is a WIP title on Forgejo" "$(jq -r .title "$TMP/last-POST.json")" 'WIP: It'"'"'s a "quoted" title'
+        eq_body="$(jq -r .body "$TMP/last-POST.json")"
+        has "the body reaches the host" "$eq_body" "The hook reads the full command."
+
+        route POST 'repos/Grey.ooo/demo/issues/8/comments' 201 cm.json '{"id":55,"html_url":"https://git.grey.ooo/Grey.ooo/demo/pulls/8#issuecomment-55"}'
+        run "$TMP/fj" forge -- pr comment 8 --body-file "$TMP/good.md"
+        eq "pr comment row" 0 "55	https://git.grey.ooo/Grey.ooo/demo/pulls/8#issuecomment-55"
+        printf '\xe2\x8f\xb3 claim host=Util%s session=s1 pid=1 since=t\n' ize >"$TMP/claim.md"
+        run "$TMP/fj" forge -- issue comment 8 --body-file "$TMP/claim.md"
+        eq "a claim line skips the lint" 0 "55	https://git.grey.ooo/Grey.ooo/demo/pulls/8#issuecomment-55"
+        printf '\xe2\x8f\xb3 claim host=h session=s pid=1 since=t\nUtil%s it.\n' ize >"$TMP/claim2.md"
+        run "$TMP/fj" forge -- issue comment 8 --body-file "$TMP/claim2.md"
+        rc_is "a claim line plus text is linted" 65
+
+        route PATCH 'repos/Grey.ooo/demo/pulls/8' 200 patched.json '{"number":8,"title":"x"}'
+        run "$TMP/fj" forge -- pr edit 8 --title 'Add the hook'
+        eq "pr edit" 0 "ok"
+        has "edit sends only the title" "$(jq -c . "$TMP/last-PATCH.json")" '"title":"Add the hook"'
+        hasnt "edit sends no body" "$(jq -c . "$TMP/last-PATCH.json")" '"body"'
+
+        # --- the write scope rule ---
+        : >"$TMP/calls"
+        run "$TMP/fj" forge -- pr create 'Add the guard hook' --body-file "$TMP/good.md" --repo manuevo-tech/demo
+        rc_is "a write to another owner exits 64" 64
+        has "the refusal names the scope" "$err" "write scope"
+        hasnt "no request after a scope refusal" "$(cat "$TMP/calls")" "POST"
+        run "$TMP/fj" forge -- pr comment 8 --body-file "$TMP/good.md" --repo manuevo-tech/demo
+        rc_is "a comment to another owner exits 64" 64
+        run "$TMP/fj" forge -- pr-status 277 --repo manuevo-tech/demo
+        rc_is "a read of another owner is allowed to try (404 here)" 1
+        route GET 'repos/Grey.ooo/other/pulls/277' 200 other.json "$PRJ"
+        route GET 'repos/Grey.ooo/other/commits/*/statuses*' 200 st3.json '[]'
+        run "$TMP/fj" forge -- pr-status 277 --repo Grey.ooo/other
+        rc_is "a read of a repo of the same owner works" 0
+        route POST 'repos/Grey.ooo/other/issues/8/comments' 201 cm.json '{"id":56,"html_url":"u"}'
+        run "$TMP/fj" forge -- pr comment 8 --body-file "$TMP/good.md" --repo Grey.ooo/other
+        rc_is "a write to another repo of the same owner works" 0
+
+        # --- GitHub through gh ---
+        route GET 'repos/acme/demo/pulls/12' 200 gpr.json '{"number":12,"state":"open","merged":false,"draft":true,"mergeable":true,"head":{"sha":"'$SHA'","ref":"f"},"base":{"ref":"main"},"html_url":"https://github.com/acme/demo/pull/12"}'
+        route GET 'repos/acme/demo/commits/*/statuses*' 200 gst.json '[]'
+        route GET 'repos/acme/demo/commits/*/check-runs*' 200 gcr.json '{"check_runs":[{"id":9,"name":"lint","status":"completed","conclusion":"success","html_url":"h"},{"id":10,"name":"test","status":"completed","conclusion":"failure","html_url":"https://github.com/acme/demo/actions/runs/31/job/10","output":{"title":"2 tests failed"}}]}'
+        run "$TMP/gh" forge -- pr-status 12
+        eq "pr-status on GitHub" 0 "open	true	true		failure	$SHA	https://github.com/acme/demo/pull/12"
+        has "the kind is github" "$err" "kind=github host=github.com"
+        run "$TMP/gh" forge -- ci-failed 12
+        eq "ci-failed on GitHub" 0 "31	10	test	2 tests failed"
+        route POST 'repos/acme/demo/pulls' 201 gcreated.json '{"number":13,"html_url":"https://github.com/acme/demo/pull/13"}'
+        run "$TMP/gh" forge -- pr create 'Add the guard hook' --body-file "$TMP/good.md" --draft --base main --head f
+        eq "pr create on GitHub" 0 "13	https://github.com/acme/demo/pull/13"
+        has "GitHub takes the draft field" "$(jq -c . "$TMP/last-POST.json")" '"draft":true'
+        hasnt "GitHub takes no WIP prefix" "$(jq -c . "$TMP/last-POST.json")" 'WIP'
+        run "$TMP/gh" forge -- pr create 'Add the guard hook' --body-file "$TMP/good.md" --repo manuevo-tech/demo
+        rc_is "a GitHub write to another owner exits 64" 64
+        route GET 'repos/acme/demo/issues?state=open*' 200 giss.json '[{"number":3,"title":"Three","state":"open","labels":[],"milestone":null},{"number":4,"title":"A PR","state":"open","labels":[],"pull_request":{}}]'
+        run "$TMP/gh" forge -- issue-list
+        eq "issue-list on GitHub drops pull requests" 0 "3	Three	open		"
+
+        # --- host detection ---
+        newrepo "$TMP/other" git@git.example.com:team/app.git
+        route GET 'version' 200 ver.json '{"version":"9"}'
+        route GET 'repos/team/app/pulls/1' 200 op.json "$PRJ"
+        route GET 'repos/team/app/commits/*/statuses*' 200 st2.json '[]'
+        run "$TMP/other" forge -- pr-status 1
+        rc_is "an unknown host that answers the probe is Forgejo" 0
+        has "the scp-style remote gives the host" "$err" "host=git.example.com"
+        mkdir -p "$TMP/cfg/agent-tools"; printf 'git.example.com github\n' >"$TMP/cfg/agent-tools/hosts"
+        : >"$TMP/calls"
+        export FORGE=github
+        run "$TMP/other" forge -- pr-status 1
+        unset FORGE
+        has "FORGE=github makes the fake gh answer" "$(cat "$TMP/calls")" "gh GET repos/team/app/pulls/1"
+        : >"$TMP/calls"
+        export XDG_CONFIG_HOME="$TMP/cfg"
+        run "$TMP/other" forge -- pr-status 1
+        unset XDG_CONFIG_HOME
+        has "the config file picks GitHub for a host" "$(cat "$TMP/calls")" "gh GET repos/team/app/pulls/1"
+        newrepo "$TMP/nokind" https://git.nowhere.test/o/r.git
+        run "$TMP/nokind" forge -- pr-status 1
+        rc_is "a host nobody knows fails" 1
+        export FORGE=bogus
+        run "$TMP/fj" forge -- pr-status 277
+        unset FORGE
+        rc_is "a bad FORGE value is a usage error" 64
+
+        # --- exit codes without -x: Task says 201, the EXIT trap says why ---
+        out="$(cd "$TMP/fj" && PATH="$TMP/bin:$PATH" FAKE_DIR="$TMP" "$TASK" -t "$ROOT/Taskfile.yml" forge -- pr-status abc 2>"$TMP/err")"; rc=$?
+        err="$(cat "$TMP/err")"
+        rc_is "without -x Task exits 201" 201
+        has "without -x the trap prints the real code" "$err" "exit 64"
+
+        # --- a name this slice does not hold ---
+        run "$TMP/fj" forge -- nosuchname
+        rc_is "an unknown name is a usage error" 64
+        done_tests
+
+  test:lint:
+    desc: Test the lint tasks
+    silent: true
+    cmds:
+      - |
+        {{.TEST_LIB}}
+        newrepo "$TMP/r" https://git.grey.ooo/Grey.ooo/demo.git
+        run "$TMP/r" lint:text -- "Add the guard hook."
+        rc_is "clean text exits 0" 0
+        run "$TMP/r" lint:text -- "Util$(printf ize) the hook; it helps."
+        rc_is "text with a finding exits 65" 65
+        has "findings go to stdout" "$out" "Utilize"
+        run_stdin "$TMP/r" "Add the guard hook." lint:text
+        rc_is "stdin text works" 0
+        run_stdin "$TMP/r" "Util$(printf ize) it." lint:text
+        rc_is "stdin finding exits 65" 65
+        run "$TMP/r" lint:text -- "$TMP/good.md"
+        rc_is "a file path works" 0
+        run "$TMP/r" lint -- "$TMP/bad.md"
+        rc_is "lint on a file with a finding exits 65" 65
+        run "$TMP/r" lint:text -- "The \"quoted\" word and the \$x name stay as they are."
+        rc_is "quotes and a dollar sign survive" 0
+        # No vale on PATH: exit 69.
+        mkdir -p "$TMP/novale"
+        for t in jq git bash; do ln -s "$(command -v $t)" "$TMP/novale/$t"; done
+        out="$(cd "$TMP/r" && PATH="$TMP/novale:/usr/bin:/bin" "$TASK" -x -t "$ROOT/Taskfile.yml" lint:text -- "Add the hook." 2>"$TMP/err")"; rc=$?
+        err="$(cat "$TMP/err")"
+        if PATH="$TMP/novale:/usr/bin:/bin" command -v vale >/dev/null 2>&1; then pass=$((pass + 1)); else rc_is "no vale exits 69" 69; fi
+        newrepo "$TMP/nov" https://git.grey.ooo/Grey.ooo/demo.git
+        rm "$TMP/nov/.vale.ini"
+        run "$TMP/nov" lint:text -- "Add the hook."
+        rc_is "no .vale.ini exits 69" 69
+        done_tests
+
+  test:watch:
+    desc: Test the watch task against a fake curl and a real git repo
+    silent: true
+    cmds:
+      - |
+        {{.TEST_LIB}}
+        # A local bare repo stands in for the host. insteadOf maps the https url to it.
+        git init -q --bare -b main "$TMP/remote.git"
+        W="$TMP/work"
+        git init -q -b main "$W"
+        git -C "$W" config user.email t@t; git -C "$W" config user.name t
+        printf 'one\n' >"$W/f.txt"; git -C "$W" add f.txt; git -C "$W" commit -q -m base
+        git -C "$W" remote add origin https://git.grey.ooo/Grey.ooo/demo.git
+        git -C "$W" config "url.$TMP/remote.git.insteadOf" https://git.grey.ooo/Grey.ooo/demo.git
+        git -C "$W" push -q origin main:main
+        base="$(git -C "$W" rev-parse HEAD)"
+        # PR 1: a clean change. PR 2: a change that conflicts with a later main.
+        git -C "$W" switch -q -c clean; printf 'two\n' >"$W/g.txt"; git -C "$W" add g.txt; git -C "$W" commit -q -m clean
+        git -C "$W" push -q origin clean:refs/pull/1/head
+        git -C "$W" switch -q main; git -C "$W" switch -q -c conf; printf 'mine\n' >"$W/f.txt"; git -C "$W" commit -q -am conf
+        git -C "$W" push -q origin conf:refs/pull/2/head
+        git -C "$W" switch -q main; printf 'theirs\n' >"$W/f.txt"; git -C "$W" commit -q -am main2
+        git -C "$W" push -q origin main:main
+        prjson() { printf '{"number":%s,"state":"%s","merged":false,"head":{"sha":"%s"},"base":{"ref":"main"}}' "$1" "${2:-open}" "$SHA"; }
+        route GET 'repos/Grey.ooo/demo/pulls/1' 200 p1.json "$(prjson 1)"
+        route GET 'repos/Grey.ooo/demo/pulls/2' 200 p2.json "$(prjson 2)"
+        route GET 'repos/Grey.ooo/demo/pulls/3' 200 p3.json "$(prjson 3 closed)"
+        route GET 'repos/Grey.ooo/demo/commits/*/statuses*' 200 st.json '[{"id":1,"context":"ci/a","status":"success","target_url":"u"}]'
+
+        run "$W" watch -- 1 --interval 1 --timeout 5
+        rc_is "a green and clean pull request exits 0" 0
+        has "the result line says why" "$out" "RESULT: every check passed"
+        run "$W" watch -- 2 --interval 1 --timeout 5
+        rc_is "a conflict exits 2" 2
+        has "the conflict names the file" "$out" "f.txt"
+        run "$W" watch -- 3 --interval 1 --timeout 5
+        rc_is "a closed pull request exits 3" 3
+        route GET 'repos/Grey.ooo/demo/commits/*/statuses*' 200 st.json '[{"id":1,"context":"ci/a","status":"failure","target_url":"http://x/run"}]'
+        run "$W" watch -- 1 --interval 1 --timeout 5
+        rc_is "a failed check exits 1" 1
+        has "the failed check is listed" "$out" "ci/a"
+        route GET 'repos/Grey.ooo/demo/commits/*/statuses*' 200 st.json '[{"id":1,"context":"ci/a","status":"pending","target_url":"u"}]'
+        run "$W" watch -- 1 --interval 1 --timeout 0
+        rc_is "a pending check at the timeout exits 4" 4
+        # A required check with no status counts as pending, so the watch times out.
+        route GET 'repos/Grey.ooo/demo/commits/*/statuses*' 200 st.json '[{"id":1,"context":"ci/a","status":"success","target_url":"u"}]'
+        route GET 'repos/Grey.ooo/demo/branch_protections/main' 200 prot.json '{"status_check_contexts":["ci/a","ci/required-*"]}'
+        run "$W" watch -- 1 --interval 1 --timeout 0
+        rc_is "a missing required check is not green" 4
+        has "the missing check is named" "$out" "ci/required-*"
+        run "$W" watch -- abc
+        rc_is "watch usage" 64
+
+        # --status and the pid file
+        gd="$(git -C "$W" rev-parse --path-format=absolute --git-common-dir)"
+        run "$W" watch -- 1 --status
+        eq "no pid file: not watching" 1 "not watching #1"
+        printf '99999999\n' >"$gd/watch-pr-1.pid"
+        run "$W" watch -- 1 --status
+        eq "a dead pid: not watching" 1 "not watching #1"
+        # mvdan/sh gives "g1" for $!, not a pid. An outside bash starts the sleeper.
+        sp="$(bash -c 'sleep 30 >/dev/null 2>&1 & echo $!')"
+        printf '%s\n' "$sp" >"$gd/watch-pr-1.pid"
+        run "$W" watch -- 1 --status
+        eq "a live pid: watching" 0 "watching #1 pid=$sp"
+        run "$W" watch -- 1 --interval 1 --timeout 0
+        rc_is "a second watcher of the same index exits 5" 5
+        /bin/kill "$sp" 2>/dev/null
+        rm -f "$gd/watch-pr-1.pid"
+        run "$W" watch -- 1 --interval 1 --timeout 0
+        # The known limit: TERM runs no trap in the Task shell. The pid file stays. --status copes.
+        route GET 'repos/Grey.ooo/demo/commits/*/statuses*' 200 st.json '[{"id":1,"context":"ci/a","status":"pending","target_url":"u"}]'
+        route GET 'repos/Grey.ooo/demo/branch_protections/main' 404 prot.json
+        bash -c "cd '$W' && PATH='$TMP/bin:'\$PATH FAKE_DIR='$TMP' '$TASK' -x -t '$ROOT/Taskfile.yml' watch -- 1 --interval 31 --timeout 100 >/dev/null 2>&1 &"
+        sleep 2
+        wpid="$(cat "$gd/watch-pr-1.pid")"
+        run "$W" watch -- 1 --status
+        eq "a running watcher is seen" 0 "watching #1 pid=$wpid"
+        /bin/kill -TERM "$wpid"
+        sleep 1
+        pkill -f 'sleep 31' 2>/dev/null
+        has "a killed watcher leaves its pid file (limit of the Task shell)" "$(ls "$gd")" "watch-pr-1.pid"
+        run "$W" watch -- 1 --status
+        eq "--status still reports a killed watcher as gone" 1 "not watching #1"
+        run "$W" watch -- 1 --interval 1 --timeout 0
+        hasnt "the next watcher removes the stale pid file" "$(ls "$gd")" "watch-pr-1.pid"
+        hasnt "a finished watcher removes its pid file" "$(ls "$gd")" "watch-pr-1.pid"
+        hasnt "a finished watcher removes its refs" "$(git -C "$W" for-each-ref refs/watch-pr)" "refs/watch-pr"
+        done_tests
+
+  test:checks:
+    desc: Test the frontmatter and doc-path checks
+    silent: true
+    cmds:
+      - |
+        {{.TEST_LIB}}
+        D="$TMP/c"; git init -q -b main "$D"
+        mkdir -p "$D/skills/a" "$D/skills/b" "$D/commands"
+        printf '%s\n' '---' 'name: a' 'description: x' '---' 'body' >"$D/skills/a/SKILL.md"
+        printf 'no frontmatter at all\n' >"$D/skills/b/SKILL.md"
+        printf '%s\n' '---' 'description: y' '---' >"$D/commands/c.md"
+        run "$D" lint:frontmatter
+        rc_is "well-formed frontmatter passes" 0
+        printf '%s\n' '---' 'name: a' '---' >"$D/skills/a/SKILL.md"
+        run "$D" lint:frontmatter
+        rc_is "a missing description fails" 1
+        has "the missing key is named" "$out" "MISSING 'description:'"
+
+        printf '# Doc\n\n[ok](other.md) and [web](https://x.test/y) and [anchor](#top)\n\n```\n[skip](nowhere.md)\n```\n\nInline `[skip2](gone.md)` is code.\n' >"$D/doc.md"
+        printf '# Other\n' >"$D/other.md"
+        run "$D" lint:doc-paths
+        rc_is "good links pass" 0
+        printf '[bad](missing.md#frag)\n' >"$D/bad.md"
+        run "$D" lint:doc-paths
+        rc_is "a broken link fails" 1
+        has "the broken target is named" "$out" "BROKEN PATH 'missing.md'"
+        done_tests

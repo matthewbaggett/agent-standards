@@ -266,15 +266,6 @@ ft_eq "the sent body is the claim line" "$(req_body 'REQ POST repos/o/r/issues/7
 FORGEJO_TOOL=tea ft_run "an issue body that is a claim line is still linted" "$S" create "T" --body-file "$FT_CLAIM_FILE"
 ft_has "linter read the body" "$(cat "$FT_WORK/linted.log")" "claim"
 
-# A fake linter on PATH is ignored. The real path decides.
-# shellcheck disable=SC2016
-printf '#!/usr/bin/env bash\necho fake >>"$FT_WORK/fake.log"\nexit 1\n' >"$FT_WORK/bin/lint-prose.sh"
-chmod +x "$FT_WORK/bin/lint-prose.sh"
-ft_run "a fake linter on PATH is ignored" "$S" comment 7 --body-file "$LB"
-ft_eq "exit" "$FT_RC" 0
-ft_eq "the fake never ran" "$([ -e "$FT_WORK/fake.log" ] && echo ran || echo no)" no
-rm -f "$FT_WORK/bin/lint-prose.sh"
-
 # A change to the file after the lint is not what goes out.
 STUB_LINT_MUTATE="$LB" ft_run "the file changes during the lint" "$S" comment 7 --body-file "$LB"
 ft_eq "exit" "$FT_RC" 0

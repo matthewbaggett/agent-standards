@@ -43,7 +43,12 @@ jobs:
         run: |
           curl -sSfL "https://github.com/errata-ai/vale/releases/download/v3.21.0/vale_3.21.0_Linux_64-bit.tar.gz" \
             | sudo tar -xz -C /usr/local/bin vale
-      - run: hooks/vcs-guard.test.sh
+      - name: Install Task
+        # The Taskfile is the only runner. Pin the version, and put it on PATH for later steps.
+        run: |
+          sh -c "$(curl -sSfL https://taskfile.dev/install.sh)" -- -d -b "$RUNNER_TEMP/bin" v3.54.0
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: task -x test:guard
 
   installer:
     name: Installer
@@ -51,13 +56,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: jq --version
+      - name: Install Task
+        # The Taskfile is the only runner. Pin the version, and put it on PATH for later steps.
+        run: |
+          sh -c "$(curl -sSfL https://taskfile.dev/install.sh)" -- -d -b "$RUNNER_TEMP/bin" v3.54.0
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
       - run: bin/install.test.sh
       - name: Wiring check auto-update
         run: hooks/check-wiring.test.sh
       - name: Pre-push hook
         run: git-hooks/pre-push.test.sh
-      - name: Task exit-code diagnosis
-        run: scripts/task-diagnose.test.sh
+      - name: Taskfile tests (forge, lint, watch, checks)
+        run: |
+          sudo curl -sSfL "https://github.com/errata-ai/vale/releases/download/v3.21.0/vale_3.21.0_Linux_64-bit.tar.gz" -o "$RUNNER_TEMP/vale.tgz"
+          sudo tar -xz -C /usr/local/bin -f "$RUNNER_TEMP/vale.tgz" vale
+          task -x test:forge test:lint test:watch test:checks
       - name: Session scripts
         run: bin/session-scripts.test.sh
       - name: Worktree scripts
@@ -88,7 +101,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: ./scripts/check-frontmatter.sh
+      - name: Install Task
+        # The Taskfile is the only runner. Pin the version, and put it on PATH for later steps.
+        run: |
+          sh -c "$(curl -sSfL https://taskfile.dev/install.sh)" -- -d -b "$RUNNER_TEMP/bin" v3.54.0
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: task -x lint:frontmatter
 
   svg:
     name: SVG files are valid images
@@ -170,7 +188,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: ./scripts/check-doc-paths.sh
+      - name: Install Task
+        # The Taskfile is the only runner. Pin the version, and put it on PATH for later steps.
+        run: |
+          sh -c "$(curl -sSfL https://taskfile.dev/install.sh)" -- -d -b "$RUNNER_TEMP/bin" v3.54.0
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: task -x lint:doc-paths
 
   tree-sync:
     name: Tree in sync

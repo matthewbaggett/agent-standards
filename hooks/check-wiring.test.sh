@@ -121,8 +121,8 @@ printf '%s' "$out" | grep -q 'auto-update skipped: git fetch failed'; expect "fe
 
 # --- Flag on, a file the installer must not overwrite stops the update --------
 P=$(new_project blocked "auto-update=true")
-rm "$P/.claude/hooks/vcs-guard.sh"
-printf '#!/bin/sh\necho mine\n' >"$P/.claude/hooks/vcs-guard.sh"
+rm "$P/.claude/hooks/check-local-credentials.sh"
+printf '#!/bin/sh\necho mine\n' >"$P/.claude/hooks/check-local-credentials.sh"
 "${GIT[@]}" -C "$P" add -A 2>/dev/null
 "${GIT[@]}" -C "$P" commit -q -m "Own the guard"
 upstream_commit four
@@ -130,7 +130,7 @@ before=$(sub_head "$P")
 out=$(wiring "$P")
 [ "$(sub_head "$P")" = "$before" ]; expect "blocked: the pin did not move" $?
 printf '%s' "$out" | grep -q 'auto-update skipped: a file blocks the installer'; expect "blocked: one line says why" $?
-grep -q 'echo mine' "$P/.claude/hooks/vcs-guard.sh"; expect "blocked: the file is untouched" $?
+grep -q 'echo mine' "$P/.claude/hooks/check-local-credentials.sh"; expect "blocked: the file is untouched" $?
 
 # --- Flag on, a pin that is not behind upstream stops the update --------------
 P=$(new_project ahead "auto-update=true")

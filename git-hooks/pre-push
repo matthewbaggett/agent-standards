@@ -126,9 +126,13 @@ while read -r local_ref local_sha _remote_ref remote_sha; do
 
     # These four check this repo's own layout, so they run only inside agent-standards itself.
     if [ "$root" = "$STD" ]; then
-        for check in scripts/check-frontmatter.sh scripts/check-doc-paths.sh bin/lint-svg.sh tools/git/lint-tree-sync.sh; do
-            [ -x "$root/$check" ] || continue
-            out=$("$root/$check" 2>&1) || {
+        for check in "task -x lint:frontmatter" "task -x lint:doc-paths" bin/lint-svg.sh tools/git/lint-tree-sync.sh; do
+            case "$check" in
+                task*) command -v task >/dev/null 2>&1 || continue ;;
+                *) [ -x "$root/$check" ] || continue ;;
+            esac
+            # shellcheck disable=SC2086  # $check is one command with its words, on purpose
+            out=$(cd "$root" && $check 2>&1) || {
                 note "$check failed (informational):"
                 printf '%s\n' "$out" | tail -n 15 | sed 's/^/    /'
             }

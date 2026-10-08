@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SessionStart check: is the agent-standards submodule actually there, and do the symlinks
 # that depend on it resolve? It also reports a project whose .claude/settings.json doesn't
-# register the PreToolUse VCS guard, hooks/vcs-guard.sh. It names a missing triage-loop stop
+# register the PreToolUse VCS guard (the `guard` task). It names a missing triage-loop stop
 # hook, hooks/triage-loop-stop.sh, through the installer's drift list.
 #
 # This file is COPIED into each consuming repo as .claude/check-wiring.sh, never symlinked
@@ -232,12 +232,12 @@ if [ -f "$installer" ]; then
     [ -n "$drift" ] || drift=""
 fi
 
-# The VCS guard (hooks/vcs-guard.sh) only runs when .claude/settings.json registers it. Without
+# The VCS guard (the `guard` task) only runs when .claude/settings.json registers it. Without
 # it, the VCS and language rules live in prose alone. This is a separate finding from a broken
 # submodule: the working agreement still loads, so it gets its own, shorter warning below.
 unguarded=""
-if [ ! -f "$installer" ] && ! grep -qF 'vcs-guard.sh' .claude/settings.json 2>/dev/null; then
-    unguarded=".claude/settings.json doesn't register the PreToolUse hook .claude/hooks/vcs-guard.sh"
+if [ ! -f "$installer" ] && ! grep -qF 'task -x guard' .claude/settings.json 2>/dev/null; then
+    unguarded=".claude/settings.json doesn't register the PreToolUse hook (the command task -x guard)"
 fi
 
 # The triage-loop stop hook (hooks/triage-loop-stop.sh) reminds the nurse to walk the beads. With

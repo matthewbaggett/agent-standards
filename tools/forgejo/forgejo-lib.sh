@@ -63,21 +63,22 @@ forgejo_stage_body() {
   [ -s "$2" ] || forgejo_die "$FORGEJO_EX_USAGE" "cannot read a body from $1"
 }
 
-# forgejo_lint_file <file>: run the ASD-STE100 prose lint on a file. A finding prints on stderr
-# and exits 65. A linter that is missing, not executable, or exits with any other code exits 69.
-# Nothing turns it off. No flag, no variable, and no PATH entry changes which linter runs: the
-# path comes from the folder of this file, `tools/vale/lint-prose.sh`. That path is right in the
-# agent-standards repo and in a consuming project's submodule alike.
+# forgejo_lint_file <file>: run the ASD-STE100 prose lint on a file, through `task lint:text`. A
+# finding prints on stderr and exits 65. A missing `task`, or a Taskfile that can't run Vale, exits
+# 69. Nothing turns it off. The Taskfile path comes from the folder of this file, so it is right in
+# the agent-standards repo and in a consuming project's submodule alike. `task` itself comes from
+# PATH, as does every other tool. The lint is the one in taskfiles/lint.yml. See
+# docs/Plans/taskfile-only-variant.md.
 # Every script that sends text calls this on every title, body, and comment, before any tool call.
 forgejo_lint_file() {
-  local file="$1" linter="$FORGEJO_LIB_DIR/../vale/lint-prose.sh" out rc=0
-  if [ ! -f "$linter" ] || [ ! -x "$linter" ]; then
-    forgejo_die "$FORGEJO_EX_NOTOOL" "the prose linter is missing or not executable: $linter. Nothing was sent"
+  local file="$1" taskfile="$FORGEJO_LIB_DIR/../../Taskfile.yml" out rc=0
+  if ! command -v task >/dev/null 2>&1 || [ ! -f "$taskfile" ]; then
+    forgejo_die "$FORGEJO_EX_NOTOOL" "the prose linter needs task and $taskfile. Nothing was sent"
   fi
-  out="$("$linter" "$file" 2>&1)" || rc=$?
+  out="$(task -x -t "$taskfile" lint:text -- "$file" 2>&1)" || rc=$?
   case "$rc" in
     0) return 0 ;;
-    1)
+    65)
       printf '%s\n' "$out" >&2
       forgejo_die "$FORGEJO_EX_LINT" "the prose lint found problems. Nothing was sent"
       ;;

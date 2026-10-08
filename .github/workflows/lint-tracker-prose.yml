@@ -15,9 +15,9 @@ name: Lint tracker prose
 # scripts/check-text-attribution.sh is the same rule, applied to this workflow's own extracted
 # PR/comment body instead.
 #
-# Uses tools/vale/lint-prose.sh (not lint-prose-quality.php) — the script built for exactly this: text
+# Uses `task lint:text` (not lint-prose-quality.php) — the script built for exactly this: text
 # that has no path in the repo and never will (README.md's row for it says so). This repo's own
-# copy (bin/lint-prose.sh) is what the checkout below finds.
+# Taskfile (taskfiles/lint.yml) is what the checkout below finds.
 #
 # Posts with the `GREYOOO_WRITE_PAT` org secret (already set at the Grey.ooo org level, so
 # nothing to create per repo) — its name is the only evidence of scope available without
@@ -86,6 +86,12 @@ jobs:
 
       - name: Show the Vale version
         run: vale --version
+
+      - name: Install Task
+        # The image holds no Task yet. Move this step into the image when it ships Task.
+        run: |
+          sh -c "$(curl -sSfL https://taskfile.dev/install.sh)" -- -d -b "$RUNNER_TEMP/bin" v3.54.0
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Extract the PR/comment body
         id: extract
@@ -161,7 +167,7 @@ jobs:
           for attempt in 1 2 3 4 5; do
             printf '%s' "$body" > /tmp/tracker-body.md
             set +e
-            ./bin/lint-prose.sh /tmp/tracker-body.md > /tmp/lint-out.txt 2>&1
+            task -x lint:text -- /tmp/tracker-body.md > /tmp/lint-out.txt 2>&1
             lint_status=$?
             ./scripts/check-text-attribution.sh /tmp/tracker-body.md > /tmp/attribution-out.txt 2>&1
             attribution_status=$?

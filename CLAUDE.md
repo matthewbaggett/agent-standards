@@ -39,7 +39,7 @@
 > project's own `docker-compose.yml` just to get a tool. See [Tooling.md](docs/Topics/Tooling.md).
 >
 > **A hook enforces the VCS rules. Auto mode rules go in user settings only.**
-> [`hooks/vcs-guard.sh`](hooks/vcs-guard.sh) refuses `gh`, a force-push, `--no-verify`, a
+> [the `guard` task](taskfiles/guard.yml) refuses `gh`, a force-push, `--no-verify`, a
 > commit on `main`, and an AI-attribution line, in every permission mode. The auto mode
 > classifier never reads `autoMode` from a repo's `.claude/settings.json`. Put it in
 > `~/.claude/settings.json`, with `"$defaults"` first in each list. See

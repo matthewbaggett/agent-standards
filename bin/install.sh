@@ -7,7 +7,6 @@
 #
 #   | Piece                                   | Install does                      |
 #   |-----------------------------------------|-----------------------------------|
-#   | .claude/hooks/vcs-guard.sh              | Symlinks it into the submodule    |
 #   | .claude/hooks/check-local-credentials.sh| Symlinks it into the submodule    |
 #   | .claude/hooks/check-workroot-branch.sh  | Symlinks it into the submodule    |
 #   | .claude/hooks/triage-loop-stop.sh       | Symlinks it, and registers it as  |
@@ -75,13 +74,13 @@ SETTINGS="$ROOT/.claude/settings.json"
 STAMP="$ROOT/.claude/agent-standards.stamp"
 # Each entry is the source path in agent-standards. The link takes the file's base name.
 HOOKS=(
-    hooks/vcs-guard.sh hooks/check-local-credentials.sh hooks/check-workroot-branch.sh
+    hooks/check-local-credentials.sh hooks/check-workroot-branch.sh
     hooks/triage-loop-stop.sh
     bin/heal-main.sh bin/refresh-main.sh bin/reap-stacks.sh bin/headroom.sh bin/stop-stack.sh
     bin/worktree-create.sh bin/worktree-remove.sh bin/worktree-fleet.sh bin/worktree-common.sh
 )
 # Scripts that a skill runs as bin/<name>. The link goes in the project's bin/.
-BINS=(bin/ward-table.sh bin/find-triage-loop.sh tools/forgejo/forgejo-statuses.sh tools/forgejo/forgejo-issue.sh tools/forgejo/forgejo-pr.sh tools/forgejo/forgejo-comment.sh tools/forgejo/forgejo-label.sh tools/forgejo/forgejo-secret.sh tools/forgejo/forgejo-milestone.sh tools/forgejo/forgejo-time.sh tools/forgejo/forgejo-pr-status.sh tools/forgejo/forgejo-pr-list.sh tools/forgejo/forgejo-issue-list.sh tools/forgejo/forgejo-issue-view.sh tools/forgejo/forgejo-issue-timeline.sh tools/forgejo/forgejo-ci-runs.sh tools/forgejo/forgejo-ci-jobs.sh tools/forgejo/forgejo-ci-log.sh tools/forgejo/forgejo-ci-failed.sh tools/forgejo/forgejo-stopwatch.sh tools/forgejo/forgejo-protection.sh tools/forgejo/forgejo-runners.sh tools/forgejo/forgejo-issue-new.sh tools/forgejo/forgejo-workflow.sh)
+BINS=(bin/ward-table.sh bin/find-triage-loop.sh tools/forgejo/forgejo-statuses.sh tools/forgejo/forgejo-issue.sh tools/forgejo/forgejo-comment.sh tools/forgejo/forgejo-label.sh tools/forgejo/forgejo-secret.sh tools/forgejo/forgejo-milestone.sh tools/forgejo/forgejo-time.sh tools/forgejo/forgejo-issue-view.sh tools/forgejo/forgejo-issue-timeline.sh tools/forgejo/forgejo-ci-runs.sh tools/forgejo/forgejo-ci-jobs.sh tools/forgejo/forgejo-ci-log.sh tools/forgejo/forgejo-stopwatch.sh tools/forgejo/forgejo-protection.sh tools/forgejo/forgejo-runners.sh tools/forgejo/forgejo-issue-new.sh tools/forgejo/forgejo-workflow.sh)
 FRAGMENTS=(
     "$SUB/templates/vcs-guard.settings.json" "$SUB/templates/wiring.settings.json"
     "$SUB/templates/session.settings.json" "$SUB/templates/triage-loop.settings.json"

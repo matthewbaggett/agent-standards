@@ -4,7 +4,7 @@
 # `install.sh` wires into `.git/hooks/`. See docs/Topics/VCS.md's "Suggested git hooks
 # (opt-in)".
 #
-# Prompts for a PR title and body, lints both with bin/lint-prose.sh (the script built for
+# Prompts for a PR title and body, lints both with `task lint:text` (the script built for
 # exactly this — text with no file yet, per README.md's own table row), shows every finding,
 # and asks whether to proceed. Advisory: a finding never forces a rewrite, but it does force a
 # decision — "fix it" or "accept it, here's why" — same standard skills/file-an-issue/SKILL.md
@@ -58,14 +58,14 @@ printf '%s\n' "$TITLE" > "$TITLE_PATH"
 
 lint_one() {
     local label=$1 path=$2
-    if [ -x "$root/bin/lint-prose.sh" ]; then
-        if ! "$root/bin/lint-prose.sh" "$path"; then
+    if command -v task >/dev/null 2>&1 && [ -f "$root/Taskfile.yml" ]; then
+        if ! (cd "$root" && task -x lint:text -- "$path"); then
             echo "  ^ findings above are in the $label"
             return 1
         fi
         return 0
     fi
-    echo "pre-pr: bin/lint-prose.sh not found — skipping the $label's prose lint" >&2
+    echo "pre-pr: task or the Taskfile is missing — skipping the $label's prose lint" >&2
     return 0
 }
 
