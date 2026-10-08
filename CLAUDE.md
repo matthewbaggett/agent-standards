@@ -5,14 +5,21 @@
   Keep anything repo-specific (stack tables, paths, commands) in the importing file, not here.
 -->
 
-> **Forgejo (`git.grey.ooo`) is canonical. GitHub is a read-only mirror.** Always use the
-> Forgejo scripts of `tools/forgejo/` to create, edit, comment on, label, milestone, time,
-> merge, or close an issue or PR (`forgejo-issue.sh`, `forgejo-pr.sh`, `forgejo-comment.sh`,
-> `forgejo-label.sh`, `forgejo-milestone.sh`, `forgejo-time.sh`). Each script lints its own
-> text. See [Forgejo-Scripts.md](docs/Topics/Forgejo-Scripts.md). For a read that no script
-> covers, use `fj`. `tea` stays a fallback where `fj` has no command. Never use `gh`, not even
-> to only read. See [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints), the Version
-> Control System (VCS) reference.
+> **Run every command through `task`.** The only runner is [Task](https://taskfile.dev). Run
+> `task --list` to see every task. Run `task check` before you commit. Pass arguments after
+> `--`. Don't call a script, `make`, `go`, `fj`, `tea`, or `gh` yourself. When no task does
+> the job, add a task to `Taskfile.yml`, then call it. A project that imports this file
+> includes the `Taskfile.yml` of this repo. See [the Go plan](docs/Plans/forgejo-go-app.md).
+>
+> **Forgejo (`git.grey.ooo`) is canonical. GitHub is a read-only mirror.** Run every tracker
+> action with `task forge -- <name> <args>`: create, edit, comment on, label, milestone,
+> time, merge, or close an issue or PR. For example, `task forge -- pr-status 277`, or
+> `task forge -- issue comment 276 --body-file note.md`. The names are the
+> `forgejo-<name>.sh` scripts of `tools/forgejo/`. Each one lints its own text. See
+> [Forgejo-Scripts.md](docs/Topics/Forgejo-Scripts.md). A read that no task covers needs a new
+> task. The aim of the old `gh` ban: a project on `git.grey.ooo` never writes to GitHub,
+> chiefly never to the `manuevo-tech` org. See the Version Control System (VCS) reference,
+> [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints).
 >
 > **Commit and push permission depends on the repo's [working agreement
 > mode](docs/Topics/VCS.md#working-agreement-mode).** Ask-permission mode (the default) asks
@@ -128,13 +135,13 @@ These habits catch a change reported as done before it actually is:
   checks are. A clean local run doesn't guarantee a healthy PR. CI runs on the freshly
   merged result and can surface integration problems with what's landed on `main` since then,
   environment differences, or checks that don't run locally. After you push, check the run
-  rather than assume it passed (`watch-pr.sh <index>`, or `forgejo-pr-status.sh <index>`), and watch it through to
+  rather than assume it passed (`task watch -- <index>`, or `task forge -- pr-status <index>`), and watch it through to
   green, fixing anything red, before you hand the work off. **Reproduce it locally with
-  `/ci-local` first.** The pipeline defined in `.github/workflows/*.yml` runs on Forgejo Actions
+  `task ci-local -- -j <job>` first** (the `/ci-local` command explains how). The pipeline defined in `.github/workflows/*.yml` runs on Forgejo Actions
   through `act`, so a local `act` run catches most failures before you ever push. That beats
   relying on a push-and-watch loop.
 - **Green CI isn't the same as mergeable.** Whenever you watch a PR for a check to resolve,
-  watch its merge state at the same time (`forgejo-pr-status.sh <index>`, or the
+  watch its merge state at the same time (`task forge -- pr-status <index>`, or the
   PR page for conflicts, required review, or protection status). `main` can move underneath the
   branch while CI runs, turning a clean run into a conflicted PR. Keep watching both until they
   hold *at the same time*. If either regresses (new commits on `main` cause a conflict, a

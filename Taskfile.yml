@@ -1,0 +1,103 @@
+# The one runner for this repo. CLAUDE.md names `task` and nothing else.
+# Install: `brew install go-task`, or see https://taskfile.dev/installation/.
+# `task --list` prints every task. See docs/Plans/forgejo-go-app.md.
+#
+# Pass arguments after `--`: `task forge -- pr-status 277`. Each task builds its argument list
+# with `CLI_ARGS_LIST` and `shellQuote`, so a title with spaces or an apostrophe stays one word.
+#
+# A consuming project includes this file, so its callers see the same names:
+#
+#   includes:
+#     agent-standards:
+#       taskfile: .claude/agent-standards/Taskfile.yml
+#       flatten: true
+#
+# A task that acts on the caller's repo (lint, forge, watch, ci-local) runs in the folder where
+# the caller typed `task`. It finds its scripts through TASKFILE_DIR. The tasks check, test,
+# lint:shell, and lint:frontmatter check this repo and make no sense in a project.
+#
+# Today a task runs a Bash script. When `agent-tools` ships, a task body changes to call it.
+# The task names stay, so a caller never changes.
+version: '3'
+
+tasks:
+  default:
+    desc: List every task
+    silent: true
+    cmds:
+      - task --list
+
+  check:
+    desc: Run the local checks (prose, shell, frontmatter, tests). CI also runs markdownlint, actionlint, SVG, and gitleaks
+    deps: [lint, lint:shell, lint:frontmatter, test]
+
+  lint:
+    desc: 'Lint prose. Files go after `--`. With none, lint the Markdown that differs from origin/main'
+    dir: '{{.USER_WORKING_DIR}}'
+    silent: true
+    cmds:
+      - |
+        set -- {{range .CLI_ARGS_LIST}}{{. | shellQuote}} {{end}}
+        if [ "$#" -eq 0 ]; then
+          set -- $( { git diff --name-only origin/main...HEAD -- '*.md'; git ls-files -mo --exclude-standard -- '*.md'; } | sort -u )
+        fi
+        rc=0
+        for f in "$@"; do
+          [ -f "$f" ] || continue
+          echo "== $f"
+          "{{.TASKFILE_DIR}}/tools/vale/lint-prose.sh" "$f" || rc=1
+        done
+        exit $rc
+
+  lint:shell:
+    desc: ShellCheck every tracked shell script, the same set as CI
+    silent: true
+    cmds:
+      - git ls-files -z 'bin/*.sh' 'hooks/*.sh' 'scripts/*.sh' 'tools/*.sh' 'languages/*.sh' | xargs -0 shellcheck
+
+  lint:frontmatter:
+    desc: Check skill and command frontmatter
+    silent: true
+    cmds:
+      - ./scripts/check-frontmatter.sh
+
+  test:
+    desc: 'Run the shell tests. Name one after `--` to run only the tests whose path contains it'
+    silent: true
+    cmds:
+      - |
+        set -- {{range .CLI_ARGS_LIST}}{{. | shellQuote}} {{end}}
+        pattern="${1:-.}"
+        rc=0
+        for t in $(git ls-files '*.test.sh' | grep -- "$pattern"); do
+          echo "== $t"
+          "./$t" || { echo "FAILED: $t"; rc=1; }
+        done
+        exit $rc
+
+  ci-local:
+    desc: 'Run one CI job locally with act. Pass `-j <job>`. `act -l` lists the jobs'
+    dir: '{{.USER_WORKING_DIR}}'
+    silent: true
+    cmds:
+      - act {{.CLI_ARGS}}
+
+  forge:
+    desc: 'Tracker work: task forge -- <name> <args>, for example `task forge -- pr-status 277`. Names are the forgejo-<name>.sh scripts'
+    dir: '{{.USER_WORKING_DIR}}'
+    silent: true
+    cmds:
+      - |
+        set -- {{range .CLI_ARGS_LIST}}{{. | shellQuote}} {{end}}
+        name="${1:?usage: task forge -- <name> <args>. Run: task --list}"
+        shift
+        exec "{{.TASKFILE_DIR}}/tools/forgejo/forgejo-${name}.sh" "$@"
+
+  watch:
+    desc: 'Watch a pull request until CI and merge state settle: task watch -- <index>'
+    dir: '{{.USER_WORKING_DIR}}'
+    silent: true
+    cmds:
+      - |
+        set -- {{range .CLI_ARGS_LIST}}{{. | shellQuote}} {{end}}
+        exec "{{.TASKFILE_DIR}}/tools/forgejo/watch-pr.sh" "$@"

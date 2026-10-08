@@ -135,7 +135,7 @@ logic. It passes its arguments to a command and returns the exit code.
 | Skills and agents | `/babysit-ci`, `/triage-loop`, `/issue-triage` | Decided |
 | Terminal | A person | Decided |
 | Forgejo Actions | CI lint, watch, and the release build | Decided |
-| Task runner | `task check`, `task lint`, `task test`, and `task build` call the binary. `CLAUDE.md` names only `task` | Decided |
+| Task runner | `task check`, `task lint`, `task test`, and `task build` call the binary. `CLAUDE.md` names only `task`. Shipped in this pull request | Decided |
 | Git hooks | `pre-commit` and `pre-push` run `agent-tools lint` | Decided |
 | Claude Code hook | `agent-tools guard` replaces `hooks/vcs-guard.sh` and its Vale call | Proposed |
 | Go programs | Another Go tool imports `pkg/forge` or `pkg/prose` | Proposed |
@@ -291,38 +291,37 @@ named tasks, and runs them with `task <name>`. It ships as one static binary.
 
 | Rule | Detail |
 |---|---|
-| `CLAUDE.md` tells an agent to run `task <name>` and nothing else | No script path, no `make`, no raw `go` or `agent-tools` call in the working rules |
-| Each task calls `agent-tools` or `go` inside | The task is the stable name. The command behind it can change |
+| `CLAUDE.md` tells an agent to run `task <name>` and nothing else | No script path, no `make`, no raw `go`, `fj`, `tea`, `gh`, or `agent-tools` call in the working rules |
+| Each task calls a script or a binary inside | The task is the stable name. The command behind it can change |
 | `task --list` is the menu | An agent reads it instead of guessing a command |
-| The quality gate is a task | `task check` runs the lint, the tests, and the shell checks that CI runs. The quality gate table in `CLAUDE.md` names it |
-| A skill calls `task` for fixed jobs and `agent-tools` for tracker work | A job such as `task lint` has no host. A call such as `agent-tools pr status 277` needs arguments, so no task wraps it |
+| Tracker work goes through `task forge -- <name> <args>` | Arguments after `--` reach the command, with quoting kept. A title with a space stays one word |
+| A job with no host is its own task | `task lint`, `task test`, `task check`, `task ci-local`, and `task watch` |
+| A missing job gets a new task | An agent adds it to `Taskfile.yml` and calls it. It never reaches for another tool |
+| A consuming project includes the `Taskfile.yml` | `includes` with `flatten: true` keeps the names. A task that acts on the caller's repo runs in the folder where the caller typed `task` |
 
-A first set of tasks:
+### What shipped in the draft pull request
 
-```yaml
-version: '3'
-tasks:
-  check:
-    desc: Run every check that CI runs
-    deps: [lint, test]
-  lint:
-    desc: Lint the prose of the changed Markdown files
-    cmds:
-      - agent-tools lint --files {{.CLI_ARGS}}
-  test:
-    desc: Run the Go tests
-    dir: tools/agent-tools
-    cmds:
-      - go test ./...
-  build:
-    desc: Build the four release binaries
-    dir: tools/agent-tools
-    cmds:
-      - ./build.sh
-```
+The `Taskfile.yml` at the repo root exists. It wraps the Bash scripts that exist today:
 
-Today the repo has no `Taskfile.yml` and no `Makefile`. Some pages already say `make
-lint-markdown`. Those pages are wrong now, and phase 8 fixes them.
+| Task | Runs |
+|---|---|
+| `task check` | `lint`, `lint:shell`, `lint:frontmatter`, and `test` |
+| `task lint -- <files>` | `tools/vale/lint-prose.sh` on each file. With no file, the Markdown that differs from `origin/main` |
+| `task test -- <pattern>` | Every tracked `*.test.sh`, or the ones whose path has the pattern |
+| `task forge -- <name> <args>` | `tools/forgejo/forgejo-<name>.sh` |
+| `task watch -- <index>` | `tools/forgejo/watch-pr.sh` |
+| `task ci-local -- -j <job>` | `act` |
+
+`CLAUDE.md` now names only `task`. When `agent-tools` ships, each cutover changes the body
+of a task. A command such as `task forge -- pr-status 277` then becomes `agent-tools pr
+status 277` inside the task, and the `CLAUDE.md` example changes with it. Phase 1 adds the
+tasks `build` and `install` for the Go program.
+
+`task check` doesn't cover everything CI covers. CI also runs markdownlint, actionlint, the
+SVG check, and gitleaks. Those need tools that this machine may lack.
+
+Some pages still say `make lint-markdown`. The repo has no Makefile. Phase 8 fixes those
+pages.
 
 Task is a second binary to install. `install.sh` can install both. See
 [Open questions](#open-questions).
@@ -399,14 +398,14 @@ Vale stays a CI and developer tool. It's never a runtime need. The pre-push hook
 | Phase | Work | Done when |
 |---|---|---|
 | 0 | The linter: `pkg/prose`, and an `agent-tools lint <file>` command. The CI job that runs Vale on the corpus | The corpus test shows no difference from Vale |
-| 1 | Core: `pkg/forge` with the Forgejo adapter, `pkg/forge/detect`, `pkg/api`, `pkg/auth`, `pkg/out`, `pkg/gate`, exit codes. The release job, `install.sh`, and the first `Taskfile.yml` with `check`, `lint`, `test`, and `build` | `install.sh` puts a working `agent-tools` on a clean machine, and `agent-tools pr status` matches the Bash output on a Forgejo remote |
+| 1 | Core: `pkg/forge` with the Forgejo adapter, `pkg/forge/detect`, `pkg/api`, `pkg/auth`, `pkg/out`, `pkg/gate`, exit codes. The release job, `install.sh`, and the `build` and `install` tasks | `install.sh` puts a working `agent-tools` on a clean machine, and `agent-tools pr status` matches the Bash output on a Forgejo remote |
 | 2 | Reads on the Forgejo adapter: `pr-list`, `issue-list`, `issue-view`, `issue-timeline`, `statuses`, `ci-*`, `runners`, `protection`. Check each command on the GitHub API, and fix the Hosts column | A golden test passes for each. The Hosts column is final. The Bash scripts stay as the reference |
 | 3 | Writes on the Forgejo adapter: `pr`, `issue`, `comment`, `label`, `milestone`, `time`, `stopwatch`, `secret`, `workflow` | A test proves that a lint finding sends nothing |
 | 4 | The GitHub adapter: the `gh api` transport, the login chain, the row mapping, and exit 70 | The same golden tests pass on a fake GitHub for every command that both hosts support |
 | 5 | The cutover, one pull request for each group: `lint` first, then `pr`, `issue`, `comment`, `label` and `milestone`, `ci` and `statuses`, and each other group. Each pull request changes the callers and deletes the scripts and their tests. See [Cutover without shims](#cutover-without-shims) | A search for the deleted script names finds nothing |
 | 6 | `agent-tools watch`: `watch-pr` and `notify-on-failure`. Build and cutover in one pull request | The old test cases pass on the Go code, on both hosts, and no script of the pair stays |
 | 7 | The extra doors the user picks: the Claude Code hook, the MCP server, the Go import | Each door has a test, and calls the same core |
-| 8 | Delete `forgejo-lib.sh` and `forgejo-test-lib.sh`. Rewrite [Forgejo-Scripts.md](../Topics/Forgejo-Scripts.md) as the page for `agent-tools`. Rewrite `CLAUDE.md` and [the version control page](../Topics/VCS.md) so they name only `task`, and state the aim of the old `gh` ban | Nothing names a `.sh` script of the old pack, and every command in `CLAUDE.md` is a `task` call |
+| 8 | Delete `forgejo-lib.sh` and `forgejo-test-lib.sh`. Rewrite [Forgejo-Scripts.md](../Topics/Forgejo-Scripts.md) as the page for `agent-tools`. Rewrite [the version control page](../Topics/VCS.md) so each command is a `task` call. Change the body of each task to call `agent-tools` | Nothing names a `.sh` script of the old pack, and every command in `CLAUDE.md` is a `task` call |
 
 Each phase is its own pull request, and phase 5 is many. Phase 0 comes first, because the lint
 is the riskiest part. If the port can't match Vale, the rest of the plan can still use
