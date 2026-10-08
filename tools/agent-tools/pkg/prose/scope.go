@@ -150,7 +150,7 @@ func splitFrontMatter(src string) (front, rest string) {
 }
 
 // frontMatterBlocks reads the top-level text values of a YAML block as blocks of prose. Vale reads
-// these and no others: a list item or a nested value is left alone.
+// these and no others: a list item or a nested value stays out.
 func (s *scoper) frontMatterBlocks(front string) {
 	var doc yaml.Node
 	if err := yaml.Unmarshal([]byte(front), &doc); err != nil || len(doc.Content) == 0 {
@@ -192,7 +192,7 @@ func (s *scoper) frontMatterBlocks(front string) {
 	}
 }
 
-// parse reads Markdown and returns its prose. Code, raw HTML, and link addresses are left out.
+// parse reads Markdown and returns its prose. Code, raw HTML, and link addresses stay out.
 func parse(src string) *parsed {
 	front, rest := splitFrontMatter(src)
 	b := []byte(src)
@@ -206,7 +206,7 @@ func parse(src string) *parsed {
 	if front != "" {
 		s.frontMatterBlocks(front)
 	}
-	// The body is read from the blanked source, so that its line numbers stay the same.
+	// The parser reads the body from the blanked source, so that its line numbers stay the same.
 	body := []byte(rest)
 	s.src = body
 	s.lineStarts = []int{0}
@@ -288,7 +288,7 @@ func (s *scoper) emit(n ast.Node, kind string, level int) {
 			ends = append(ends, to)
 		}
 		for i := 0; i < len(str); {
-			// An entity such as &mdash; reads as the character that it names.
+			// An HTML entity reads as the character that it names.
 			if str[i] == '&' {
 				if loc := reEntity.FindStringIndex(str[i:]); loc != nil && loc[0] == 0 {
 					if dec := html.UnescapeString(str[i : i+loc[1]]); dec != str[i:i+loc[1]] {
@@ -338,8 +338,8 @@ func (s *scoper) emit(n ast.Node, kind string, level int) {
 			case *ast.String:
 				add(string(v.Value), s.find(v.Value))
 			case *ast.AutoLink:
-				// An address that stands for itself is not prose. A www address, which the
-				// link points elsewhere, is read as text.
+				// An address that stands for itself isn't prose. A www address, which the
+				// link points elsewhere, counts as text.
 				label := v.Label(s.src)
 				at := s.find(label)
 				if v.AutoLinkType == ast.AutoLinkEmail || !bytes.Equal(label, v.URL(s.src)) {

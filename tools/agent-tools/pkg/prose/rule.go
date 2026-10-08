@@ -23,7 +23,7 @@ type Finding struct {
 
 // ruleFile is the YAML of one rule. Only the fields that the six supported kinds read are here.
 // A key that this struct doesn't name makes the loader fail, so a new Vale feature never passes
-// as a rule that silently does nothing.
+// as a rule that does nothing.
 type ruleFile struct {
 	Extends     string                 `yaml:"extends"`
 	Message     string                 `yaml:"message"`

@@ -18,7 +18,7 @@ import (
 // The oracle test. Real Vale reads a corpus, and so does the Go linter. The two must report the
 // same findings: the rule, the line, the matched text, and the message.
 //
-// The test skips when `vale` is missing, unless REQUIRE_VALE is set, as CI sets it. It skips with
+// The test skips when `vale` is missing, unless the REQUIRE_VALE variable holds a value. CI gives it one. It skips with
 // -short too.
 //
 //	ORACLE_FILES=docs/Topics/VCS.md go test ./agent-tools/pkg/prose -run Oracle -v
@@ -115,7 +115,7 @@ func runVale(t *testing.T, root string, files []string) map[string][]valeAlert {
 	args := append([]string{"--config", ini, "--output=JSON"}, files...)
 	cmd := exec.Command("vale", args...)
 	cmd.Dir = root
-	// Vale exits non-zero when it finds anything. That is its normal answer.
+	// Vale exits non-zero when it finds anything. That's its normal answer.
 	out, _ := cmd.Output()
 	got := map[string][]valeAlert{}
 	if err := json.Unmarshal(out, &got); err != nil {
@@ -128,9 +128,9 @@ func runVale(t *testing.T, root string, files []string) map[string][]valeAlert {
 // file|check|line. The test fails on a difference that isn't here, and on an entry that no
 // difference matches any more, so the list can only shrink or grow on purpose.
 //
-// Every entry is a place where Vale drops an alert that its own rule would give. It finds a match
+// Every entry is a place where Vale drops a finding that its own rule would give. It finds a match
 // in the block text, then looks for the match in the source, and some shapes of markup around the
-// match make the search fail. The Go linter keeps the alert.
+// match make the search fail. The Go linter keeps the finding.
 var knownDifferences = map[string]string{
 	"skills/ask-me-questions/SKILL.md|Microsoft.QuestionMarks|185": "a question mark ends a strong span",
 	"skills/ask-me-questions/SKILL.md|Microsoft.QuestionMarks|186": "a question mark ends a strong span",

@@ -118,7 +118,7 @@ func (l *Linter) Lint(src string) []Finding {
 func regexpMust(expr string) *regexp.Regexp { return regexp.MustCompile(expr) }
 
 // Counts returns the numbers that the readability metrics read for a Markdown text. The tests
-// use it to check the summary against Vale.
+// use it to compare the summary with Vale.
 func Counts(src string) map[string]float64 {
 	d := summarize.NewDocument(parse(src).summary)
 	return map[string]float64{

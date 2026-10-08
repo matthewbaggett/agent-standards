@@ -29,7 +29,7 @@ func (o *occurrence) check(b *block, _ *state) []Finding {
 	if !((o.rf.Max > 0 && n > o.rf.Max) || (o.rf.Min > 0 && n < o.rf.Min)) {
 		return nil
 	}
-	// The first match that is not code. A match of mask characters is code.
+	// The first match that isn't code. A match of mask characters is code.
 	for _, m := range locs {
 		if strings.TrimSpace(m.text) == "" || isCode(m.text) {
 			continue

@@ -22,7 +22,7 @@ type state struct {
 
 var wrapSpace = regexp.MustCompile(`[ \t]+`)
 
-// literalTerm reports whether a term is plain text. A period is allowed, because a name such as
+// literalTerm reports whether a term is plain text. A period can occur, because a name such as
 // Node.js holds one and never means "any character".
 func literalTerm(term string) bool {
 	bare := strings.ReplaceAll(term, ".", "")
@@ -30,7 +30,7 @@ func literalTerm(term string) bool {
 }
 
 // termPattern turns an exception into a pattern: a literal term has its periods escaped, and
-// whitespace between words matches a line wrap as well as a space.
+// whitespace between words matches a line wrap and a space.
 func termPattern(term string) string {
 	if literalTerm(term) {
 		term = strings.ReplaceAll(term, ".", `\.`)
@@ -85,7 +85,7 @@ func exceptionRe(exceptions []string) (*regex, error) {
 }
 
 // phraseRe matches the exceptions that hold a space, so that a match inside a longer phrase can
-// be let through.
+// pass.
 func phraseRe(exceptions []string) *regex {
 	var phrases []string
 	for _, term := range exceptions {

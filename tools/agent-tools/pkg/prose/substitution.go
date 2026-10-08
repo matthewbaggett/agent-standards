@@ -170,7 +170,7 @@ func matchToken(expected, observed string) bool {
 	return re.matches(observed)
 }
 
-// isPhrase reports whether s holds only letters, digits, spaces, and hyphens: text that is no
+// isPhrase reports whether s holds only letters, digits, spaces, and hyphens: text that can't be a
 // pattern.
 func isPhrase(s string) bool {
 	for _, r := range s {
