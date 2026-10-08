@@ -1,0 +1,29 @@
+# Utilize the Words to Avoid
+
+We utilize the tool in order to start the job. This is approximately ten minutes of work, and it is
+sufficient for a prior review. Subsequent steps commence after that. Ensure that you obtain a copy;
+purchase nothing. The report is not complete. You cannot skip it, and we did not skip it.
+
+However, this sentence starts with a banned word. The test was written by the team, and the bug was
+fixed by a developer. It is being checked now and has been checked twice.
+
+Use and/or in a sentence, then find out whether the check is run by the CI.
+
+- A list item that utilizes a word; it holds a semicolon.
+- Another item, which does not pass.
+
+> A quote that is not clean. We are sure it should not pass.
+
+| Name | Note |
+|---|---|
+| Cell one | We utilize this |
+| Cell two | It is fine |
+
+The word `utilize` in code is masked, and so is `in order to`. A [link to utilize](https://example.com/utilize)
+and a bare address https://example.com/utilize stay out of the text. An image ![utilize alt](pic.png) has alt text.
+
+```text
+utilize in order to; ensure
+```
+
+Do you know? Yes, I do! Is it so? Yes -- it is. Wait... Done.
