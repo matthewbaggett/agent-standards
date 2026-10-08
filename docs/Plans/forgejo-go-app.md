@@ -192,24 +192,29 @@ No shim keeps an old name. See [Cutover without shims](#cutover-without-shims).
 
 ## Layout
 
-The code lives in `tools/agent-tools/`. The user decided this on 2026-10-08.
+The code lives in `tools/agent-tools/`. The user decided this on 2026-10-08. The Go module root
+is `tools/`, one folder up. The reason: the lint rules are `go:embed` files, and the embed can
+only reach files inside the module. The rules stay in `tools/vale/styles/`. If the project moves
+to its own repo, this reason goes with it. See [Own repository](#own-repository).
 
 ```text
-tools/agent-tools/
+tools/
   go.mod
-  cmd/agent-tools/main.go    argument parsing and exit codes
-  internal/cmd/<noun>/       the command layer, one package for each noun
-  pkg/forge/                 the Forge interface, the row types, and the capability list
-  pkg/forge/detect/          remote to adapter
-  pkg/forge/forgejo/         the Forgejo adapter
-  pkg/forge/github/          the GitHub adapter
-  pkg/prose/                 the in-process linter
-  pkg/watch/                 the poll loop for CI and merge state
-  pkg/api/                   the HTTP client, paging, and error text
-  pkg/auth/                  the login chain of each adapter
-  pkg/out/                   tab-separated output and the cleaner
-  pkg/gate/                  lint, then send
-  pkg/testserver/            fake Forgejo and GitHub servers for tests
+  vale/styles/embed.go       builds the rule files into the binary
+  agent-tools/
+    cmd/agent-tools/main.go  argument parsing and exit codes
+    internal/cmd/<noun>/     the command layer, one package for each noun
+    pkg/forge/               the Forge interface, the row types, and the capability list
+    pkg/forge/detect/        remote to adapter
+    pkg/forge/forgejo/       the Forgejo adapter
+    pkg/forge/github/        the GitHub adapter
+    pkg/prose/               the in-process linter (built in phase 0)
+    pkg/watch/               the poll loop for CI and merge state
+    pkg/api/                 the HTTP client, paging, and error text
+    pkg/auth/                the login chain of each adapter
+    pkg/out/                 tab-separated output and the cleaner
+    pkg/gate/                lint, then send
+    pkg/testserver/          fake Forgejo and GitHub servers for tests
 ```
 
 Each Bash script stays in `tools/forgejo/` until the cutover of its group deletes it.
@@ -407,11 +412,49 @@ Vale stays a CI and developer tool. It's never a runtime need. The pre-push hook
 - The PHP linter does diff scoping, code-comment masking, and a baseline. The port doesn't
   copy those. They serve repo files. The app lints only the text it sends.
 
+### What phase 0 found
+
+[Pull request 278](https://git.grey.ooo/Grey.ooo/agent-standards/pulls/278) holds phase 0.
+The checkers were the cheap part. The scoper took most of the work, as the plan said. Vale's scoping holds rules
+that no document states, and the oracle test found each one.
+
+| Vale behaviour | How the port matches it |
+|---|---|
+| A code span reads as a run of asterisks, one for each rune | The scoper writes the same run. A rule can't match it, and the words around it keep their place |
+| A bare address, and a link whose text is its address, read as asterisks | The same mask |
+| The text of an image is a block of its own, and the summary leaves it out | The scoper emits a block of kind alt |
+| An emphasis (one marker) after a code span loses its text, until a link, an image, or strong text ends the loss. Code inside the emphasis ends it too | A small state machine in the scoper. This is a quirk of Vale, and the port copies it so that the findings agree |
+| Front matter values are text: the top-level strings only, with no sentence rules, and one finding for each matched text | A block of kind meta, and a dedup in `Lint` |
+| The readability counts read paragraphs, list items, and quotes, and no heading, cell, or alt text | A summary string that the scoper builds |
+| Raw HTML blocks are prose | `htmlblock.go` reads them with `golang.org/x/net/html` |
+| The case converters of the capitalization rules never know an exception by its name, because Vale hands them the exceptions after it turns them into patterns | The port does the same |
+| A finding shows its match with line breaks as spaces in the message, and with the line break in the match field | `flat()` for the message |
+
+How well it matches:
+
+| Corpus | Result |
+|---|---|
+| The Markdown of this repo, and four fixtures with 95 findings | Same findings. The test lists eight known differences |
+| The counts under the readability scores, same corpus | Same on every file |
+| 863 Markdown files of Go module docs, 37,841 findings | About 98 in 100 agree. The counts agree on 98 files in 100 |
+
+The rest are cases where Vale drops a finding around inline markup, or puts one on a wrong line.
+The port reports what the rule says. The test keeps a list of the known cases, and it fails when
+a case appears or goes away without a change to the list.
+
+Two things follow for the plan:
+
+- Vale stays in CI as the oracle until the cutover of `lint`. The cutover must accept the
+  known differences, or fix them in the port. A difference where the port finds more than Vale is
+  safe to accept for a prose lint. A difference where it finds less needs a fix.
+- The run time is 0.8 seconds for a 1,500 line file, and 0.4 for Vale. A PR body takes under
+  a second.
+
 ## Phases
 
 | Phase | Work | Done when |
 |---|---|---|
-| 0 | The linter: `pkg/prose`, and an `agent-tools lint <file>` command. The CI job that runs Vale on the corpus | The corpus test shows no difference from Vale |
+| 0 | The linter: `pkg/prose`, and an `agent-tools lint <file>` command. The CI job that runs Vale on the corpus. Built in pull request 278 | The corpus test shows no difference from Vale, except the cases that it lists |
 | 1 | Core: `pkg/forge` with the Forgejo adapter, `pkg/forge/detect`, `pkg/api`, `pkg/auth`, `pkg/out`, `pkg/gate`, exit codes. The release job and the bootstrap command | The bootstrap command puts a working `agent-tools` on a clean machine, and `agent-tools pr status` matches the Bash output on a Forgejo remote |
 | 2 | Reads on the Forgejo adapter: `pr-list`, `issue-list`, `issue-view`, `issue-timeline`, `statuses`, `ci-*`, `runners`, `protection`. Check each command on the GitHub API, and fix the Hosts column | A golden test passes for each. The Hosts column is final. The Bash scripts stay as the reference |
 | 3 | Writes on the Forgejo adapter: `pr`, `issue`, `comment`, `label`, `milestone`, `time`, `stopwatch`, `secret`, `workflow` | A test proves that a lint finding sends nothing |
