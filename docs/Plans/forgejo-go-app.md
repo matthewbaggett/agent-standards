@@ -1,11 +1,22 @@
-# Plan: One binary for Forgejo
+# Plan: One binary for agent tools
 
 This plan is a design note. It adds no code. It asks whether to replace the Bash scripts of
-`tools/forgejo/` with one Go program. The [script pack plan](forgejo-script-pack.md) holds the
-design that the scripts follow today.
+`tools/forgejo/` with one Go program, named `agent-tools`. The [script pack
+plan](forgejo-script-pack.md) holds the design that the scripts follow today.
 
 Written on 2026-10-08 from `main`. The pack has about 20 scripts and 20 test files. Together
 they hold 7,759 lines.
+
+## The name
+
+The binary is `agent-tools`, not `forgejo`. Forgejo is one group of commands in it. The
+binary also holds the prose lint and the PR watchers. The user decided this on 2026-10-08.
+
+| Group | Holds |
+|---|---|
+| `agent-tools forgejo` | The Forgejo scripts: pull requests, issues, CI, labels, time |
+| `agent-tools lint` | The ASD-STE100 prose lint |
+| `agent-tools watch` | The PR watcher and the failure notifier |
 
 ## Why change
 
@@ -15,8 +26,9 @@ they hold 7,759 lines.
 | `fj pr comment` prints no comment id. `fj` has no body-from-file. `tea api` exits 0 on a 404 | The quirks go away with the tools |
 | `forgejo-lib.sh` needs `perl`, `jq`, and `curl` | One static binary |
 | `forgejo-test-lib.sh` (401 lines) fakes the tools | `go test` with `httptest` fakes the server |
-| About 20 script names to learn | One command: `forgejo pr create`, `forgejo issue list` |
+| About 20 script names to learn | One command: `agent-tools forgejo pr create` |
 | Every writing script must call the lint. A new script can forget | One send function. Every write goes through it |
+| Each place that needs the tooling has its own copy of the logic | One core. Many thin entrypoints. See [Entrypoints](#entrypoints) |
 
 ## What stays the same
 
@@ -26,62 +38,99 @@ they hold 7,759 lines.
 - The text always comes from a file, never from the command line.
 - The lint runs on every title, body, and comment, before any request. Nothing turns it off.
 - The prose lint rules stay the YAML files of `tools/vale/styles/`. The app runs them in
-  process. See [Prose lint without Vale](#in-process-prose-lint).
-- The tool line on stderr stays, as `forgejo: tool=api`.
+  process. See [In-process prose lint](#in-process-prose-lint).
+- The tool line on stderr stays, as `agent-tools: tool=api`.
+
+## Entrypoints
+
+Every place that needs the tooling gets a thin door over the same core. A door holds no
+logic. It passes its arguments to a command and returns the exit code.
+
+| Door | Used by | Status |
+|---|---|---|
+| Skills and agents | `/babysit-ci`, `/triage-loop`, `/issue-triage` | Decided |
+| Terminal | A person | Decided |
+| Legacy shims | Consuming projects that link `forgejo-*.sh` into `bin/` | Decided |
+| Forgejo Actions | CI lint, watch, and the release build | Decided |
+| Git hooks | `pre-commit` and `pre-push` run `agent-tools lint` | Decided |
+| Claude Code hook | `agent-tools guard` replaces `hooks/vcs-guard.sh` and its Vale call | Proposed |
+| Go programs | Another Go tool imports `pkg/forgejo` or `pkg/prose` | Proposed |
+| Model Context Protocol (MCP) server | `agent-tools mcp` offers each verb as a typed tool | Proposed |
 
 ## Command map
 
-One binary, named `forgejo`. The first word is the noun. The second word is the verb. A
+The first word is the group. The second word is the noun. The third word is the verb. A
 script of today becomes a verb group, so the pack keeps its shape.
 
 | Script of today | Command | Kind |
 |---|---|---|
-| `forgejo-pr-status.sh` | `forgejo pr status <n>` | Read |
-| `forgejo-pr-list.sh` | `forgejo pr list` | Read |
-| `forgejo-pr.sh` | `forgejo pr create\|edit\|ready\|draft\|close\|merge\|comment` | Write |
-| `forgejo-issue-list.sh`, `-new`, `-view`, `-timeline` | `forgejo issue list\|new\|view\|timeline` | Read |
-| `forgejo-issue.sh` | `forgejo issue create\|edit\|label\|close\|comment` | Write |
-| `forgejo-comment.sh` | `forgejo comment list\|edit\|delete` | Read and write |
-| `forgejo-label.sh`, `forgejo-milestone.sh` | `forgejo label ...`, `forgejo milestone ...` | Read and write |
-| `forgejo-time.sh`, `forgejo-stopwatch.sh` | `forgejo time ...`, `forgejo stopwatch list` | Read and write |
-| `forgejo-statuses.sh` | `forgejo statuses <sha>` | Read |
-| `forgejo-ci-runs.sh`, `-jobs`, `-failed`, `-log` | `forgejo ci runs\|jobs\|failed\|log` | Read |
-| `forgejo-workflow.sh` | `forgejo workflow dispatch` | Write |
-| `forgejo-protection.sh`, `forgejo-runners.sh`, `forgejo-secret.sh` | `forgejo protection`, `forgejo runners`, `forgejo secret ...` | Read and write |
-| `watch-pr.sh` | `forgejo pr watch <n>` | Read, long poll |
-| `notify-on-failure.sh` | `forgejo pr notify` | Read, long poll |
+| `forgejo-pr-status.sh` | `agent-tools forgejo pr status <n>` | Read |
+| `forgejo-pr-list.sh` | `agent-tools forgejo pr list` | Read |
+| `forgejo-pr.sh` | `agent-tools forgejo pr create\|edit\|ready\|draft\|close\|merge\|comment` | Write |
+| `forgejo-issue-list.sh`, `-new`, `-view`, `-timeline` | `agent-tools forgejo issue list\|new\|view\|timeline` | Read |
+| `forgejo-issue.sh` | `agent-tools forgejo issue create\|edit\|label\|close\|comment` | Write |
+| `forgejo-comment.sh` | `agent-tools forgejo comment list\|edit\|delete` | Read and write |
+| `forgejo-label.sh`, `forgejo-milestone.sh` | `agent-tools forgejo label ...`, `... milestone ...` | Read and write |
+| `forgejo-time.sh`, `forgejo-stopwatch.sh` | `agent-tools forgejo time ...`, `... stopwatch list` | Read and write |
+| `forgejo-statuses.sh` | `agent-tools forgejo statuses <sha>` | Read |
+| `forgejo-ci-runs.sh`, `-jobs`, `-failed`, `-log` | `agent-tools forgejo ci runs\|jobs\|failed\|log` | Read |
+| `forgejo-workflow.sh` | `agent-tools forgejo workflow dispatch` | Write |
+| `forgejo-protection.sh`, `forgejo-runners.sh`, `forgejo-secret.sh` | `agent-tools forgejo protection`, `... runners`, `... secret ...` | Read and write |
+| `lint-prose.sh` | `agent-tools lint <file>` | Read |
+| `watch-pr.sh` | `agent-tools watch pr <n>` | Read, long poll |
+| `notify-on-failure.sh` | `agent-tools watch notify` | Read, long poll |
 
 Every old name stays as a one-line shim until phase 6. See [Phases](#phases).
 
 ## Layout
 
+The code lives in `tools/agent-tools/`. The user decided this on 2026-10-08.
+
 ```text
-tools/forgejo/
+tools/agent-tools/
   go.mod
-  cmd/forgejo/main.go        argument parsing and exit codes
-  internal/api/              the HTTP client, auth, paging, and error text
-  internal/cmd/<noun>/       one package for each noun
-  internal/out/              tab-separated output and the cleaner
-  internal/prose/            the in-process linter
-  internal/testserver/       a fake Forgejo server for tests
-  forgejo-*.sh               the shims, until phase 6
+  cmd/agent-tools/main.go    argument parsing and exit codes
+  internal/cmd/<group>/      the command layer, one package for each group
+  pkg/forgejo/               typed pull request, issue, and CI calls
+  pkg/prose/                 the in-process linter
+  pkg/watch/                 the poll loop for CI and merge state
+  pkg/api/                   the HTTP client, paging, and error text
+  pkg/auth/                  the login chain
+  pkg/out/                   tab-separated output and the cleaner
+  pkg/gate/                  lint, then send
+  pkg/testserver/            a fake Forgejo server for tests
 ```
+
+The shims stay in `tools/forgejo/` until phase 6.
 
 | Rule | Why |
 |---|---|
-| A write command takes text only through `internal/api.Send` | `Send` lints, then sends. A command can't skip the lint |
-| A read command returns rows. `internal/out` prints them | One place owns the tab format |
+| The services and the core sit in `pkg/`, not `internal/` | Go refuses an import from `internal/`. Another Go program can import `pkg/` |
+| The command layer stays in `internal/` | A door calls a command. No program imports one |
+| A write command takes text only through `pkg/gate.Send` | `Send` lints, then sends. A command can't skip the lint |
+| A read command returns rows. `pkg/out` prints them | One place owns the tab format |
 | A command never calls `os.Exit` | `main` maps an error to an exit code. A test can read the error |
+
+## Auth
+
+The user decided this on 2026-10-08. The app reads a login in this order:
+
+1. The `FORGEJO_TOKEN` variable.
+2. A `~/.netrc` line for the host.
+3. The `tea` config: the `url`, `user`, and `token` of its login.
+
+The app never reads the `fj` keyring. The host of the user has a `tea` login and no
+`~/.netrc`, so a netrc-only app would not run there.
 
 ## Costs and risks
 
 | Risk | Note |
 |---|---|
 | The repo has no Go code | It needs a `go.mod`, a CI job, and a row in the quality gate table |
-| Consuming projects symlink scripts from a submodule | The shims fetch a pinned binary. See [Distribution](#distribution) |
-| Auth | `fj` and `tea` hold the logins today. The app must read `~/.netrc` and the `tea` config, or take a token variable |
+| Consuming projects symlink scripts from a submodule | The shims fetch a binary. See [Distribution](#distribution) |
 | Callers parse the output | A golden test for each command must prove the output is byte-equal to the old output |
-| `watch-pr.sh` and `notify-on-failure.sh` do long polling | Port them last. They need care with time and signals |
+| The watchers do long polling | Port them late. They need care with time and signals |
+| The scope grew | One binary now holds three groups. A bug in the core hits all three |
 
 ## Distribution
 
@@ -90,15 +139,17 @@ and committed binaries are out.
 
 | Piece | Rule |
 |---|---|
-| Build | A Forgejo Actions job cross-builds a static binary for `darwin` and `linux`, on `arm64` and `amd64`. It runs on every tag |
+| Build | A Forgejo Actions job cross-builds a static binary for `darwin` and `linux`, on `arm64` and `amd64`. That makes four binaries. It runs on every merge to `main` |
 | Publish | The job attaches the four binaries and a `SHA256SUMS` file to a Forgejo release |
-| Pin | The repo holds a `tools/forgejo/VERSION` file. A submodule bump moves the pin, so the binary always matches the shims |
-| Fetch | The shim checks `~/.cache/agent-standards/forgejo/<version>/`. When the binary is missing, it downloads the one for the host OS and CPU |
+| Fetch | The shim checks `~/.cache/agent-standards/agent-tools/<version>/`. When the binary is missing, it downloads the one for the host OS and CPU |
 | Verify | The shim compares the download with `SHA256SUMS` before it runs it. A mismatch exits 69 and runs nothing |
 | Offline | A cached binary runs with no network. A first run with no network exits 69 and says why |
+| Login | The fetch uses the same login chain as the app. See [Auth](#auth) |
 
-The release page of a private repo needs a token. The shim reads the same `~/.netrc` login
-that the app uses.
+A release for every merge breaks the idea of a `VERSION` file. A pull request can't name a
+release that doesn't exist yet. How the shim finds its release is open. One option: the shim
+names the release by the commit of its own checkout. A checkout with no release then needs a
+fallback. See [Open questions](#open-questions).
 
 ## In-process prose lint
 
@@ -127,7 +178,7 @@ temp file. The goal: the binary lints the text itself, with the same rules.
 
 ### Design
 
-The package `internal/prose` has four parts.
+The package `pkg/prose` has four parts.
 
 | Part | Job |
 |---|---|
@@ -171,13 +222,14 @@ Vale stays a CI and developer tool. It's never a runtime need. The pre-push hook
 
 | Phase | Work | Done when |
 |---|---|---|
-| 0 | The linter: `internal/prose`, and a `forgejo lint <file>` command. The CI job that runs Vale on the corpus | The corpus test shows no difference from Vale |
-| 1 | Core: config, auth, API client, output cleaner, lint hook, exit codes | `forgejo version` and `forgejo pr status` match the Bash output |
+| 0 | The linter: `pkg/prose`, and an `agent-tools lint <file>` command. The CI job that runs Vale on the corpus | The corpus test shows no difference from Vale |
+| 1 | Core: `pkg/api`, `pkg/auth`, `pkg/out`, `pkg/gate`, exit codes. The release job and the fetch shim | `agent-tools version` runs from a shim on a clean machine, and `agent-tools forgejo pr status` matches the Bash output |
 | 2 | Reads: `pr-list`, `issue-list`, `issue-view`, `issue-timeline`, `statuses`, `ci-*`, `runners`, `protection` | A golden test passes for each |
 | 3 | Writes: `pr`, `issue`, `comment`, `label`, `milestone`, `time`, `stopwatch`, `secret`, `workflow` | A test proves that a lint finding sends nothing |
 | 4 | Each `forgejo-*.sh` becomes a one-line shim that calls the binary | No skill changes. Every old test still passes |
-| 5 | `watch-pr` and `notify-on-failure` | The old test files pass on the Go code |
-| 6 | Delete the shims and the Bash tests. Update the skills and [Forgejo-Scripts.md](../Topics/Forgejo-Scripts.md) | Nothing names a `.sh` script |
+| 5 | `agent-tools watch`: `watch-pr` and `notify-on-failure` | The old test files pass on the Go code |
+| 6 | The extra doors the user picks: the Claude Code hook, the MCP server, the Go import | Each door has a test, and calls the same core |
+| 7 | Delete the shims and the Bash tests. Update the skills and [Forgejo-Scripts.md](../Topics/Forgejo-Scripts.md) | Nothing names a `.sh` script |
 
 Each phase is its own pull request. Phase 0 comes first, because the lint is the riskiest
 part. If the port can't match Vale, the rest of the plan can still use `lint-prose.sh` from
@@ -189,7 +241,7 @@ between two phases.
 | Layer | Tool | Proves |
 |---|---|---|
 | Unit | `go test` | Each parser, each row printer, each exit code |
-| Fake server | `httptest` in `internal/testserver` | Each command sends the right request and prints the right rows. A lint finding sends nothing |
+| Fake server | `httptest` in `pkg/testserver` | Each command sends the right request and prints the right rows. A lint finding sends nothing |
 | Golden | Saved output of the Bash script, for the same fake answers | The new output is byte-equal to the old output |
 | Lint oracle | Real Vale in CI | The Go linter finds what Vale finds |
 | Live | One read-only run on `git.grey.ooo`, by hand | The fake server matches the real one |
@@ -199,8 +251,9 @@ safety net for the golden tests.
 
 ## Open questions
 
-1. Pick a home for the Go code: `tools/forgejo/` next to the shims, or a new `tools/forgejo-go/`.
-2. Decide on auth: read the `fj` and `tea` logins, or only `~/.netrc` and a token variable.
-3. Decide on the phase split. Phases 2 and 3 could merge.
-4. Decide when a release happens: every tag, or only a tag of the Go code.
+1. Decide how a shim finds its release when every merge makes one.
+2. Decide which tools count as watch tools. `watch-pr` and `notify-on-failure` are sure.
+   `worktree-fleet` may join.
+3. Decide which proposed doors to build: the Claude Code hook, the MCP server, the Go import.
+4. Decide on the phase split. Phases 2 and 3 could merge.
 5. Decide if the PHP repo lint should use the Go linter later. That drops Vale as a developer tool too.
