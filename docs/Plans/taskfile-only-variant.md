@@ -233,6 +233,7 @@ runs for real. The old `forgejo-test-lib.sh` did the same job with a fake `fj`, 
 | Prose lint stays outside | Vale, `jq`, and PHP stay. See below |
 | Docs sweep not done | 54 lines of Markdown still name a deleted script. The change fixes the three broken links |
 | Test coverage thin | 95 assertions replace 756 |
+| Task writes to stdout in CI | When the runner sets `GITHUB_ACTIONS`, as Forgejo Actions does, Task prints a `::error title=...` line on stdout for each failed command. A failing `--status` or `ci-failed` then adds that line to its rows. A test or a caller in CI must unset `GITHUB_ACTIONS`. A Go program prints nothing it didn't mean to print |
 | Tool versions leak in | The first CI run failed on a jq program that jq 1.8 on this machine accepts and the older jq of the runner rejects. The Task shell checks nothing about the tools it calls. A compiled program with a typed JSON reader has no such gap |
 
 ## The `gh` path
@@ -266,7 +267,7 @@ subset of the Plan A distribution job.
 The container image `ghcr.io/matthewbaggett/act-runner:php8.5-tools` is the better home. Move the
 install step there when someone owns the image.
 
-## Readability and diff-ability
+## Readability and review
 
 | Point | Result |
 |---|---|

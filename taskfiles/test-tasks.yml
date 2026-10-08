@@ -8,6 +8,9 @@ version: '3'
 vars:
   TEST_LIB: |
     set +e
+    # CI sets some of these. Task prints `::error` lines on stdout when GITHUB_ACTIONS is set,
+    # and the forge task reads FORGEJO_TOKEN. A test must not see either.
+    unset GITHUB_ACTIONS FORGEJO_TOKEN GH_TOKEN GITHUB_TOKEN FORGE XDG_CONFIG_HOME
     pass=0 fail=0
     TMP="$(mktemp -d)"
     trap 'rm -rf "$TMP"' EXIT
