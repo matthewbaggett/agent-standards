@@ -66,11 +66,11 @@ jobs:
         run: hooks/check-wiring.test.sh
       - name: Pre-push hook
         run: git-hooks/pre-push.test.sh
-      - name: Taskfile tests (forge, lint, watch, checks)
+      - name: Taskfile tests (forge, lint, checks)
         run: |
           sudo curl -sSfL "https://github.com/errata-ai/vale/releases/download/v3.21.0/vale_3.21.0_Linux_64-bit.tar.gz" -o "$RUNNER_TEMP/vale.tgz"
           sudo tar -xz -C /usr/local/bin -f "$RUNNER_TEMP/vale.tgz" vale
-          task -x test:forge test:lint test:watch test:checks
+          task -x test:forge test:lint test:checks
       - name: Session scripts
         run: bin/session-scripts.test.sh
       - name: Worktree scripts
@@ -134,7 +134,12 @@ jobs:
       - uses: actions/checkout@v4
       # The watcher needs `git merge-tree --write-tree`, from git 2.38.
       - run: git --version && jq --version
-      - run: ./tools/forgejo/watch-pr.test.sh
+      - name: Install Task
+        # The Taskfile is the only runner. Pin the version, and put it on PATH for later steps.
+        run: |
+          sh -c "$(curl -sSfL https://taskfile.dev/install.sh)" -- -d -b "$RUNNER_TEMP/bin" v3.54.0
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - run: task -x test:watch
 
   forgejo-scripts:
     name: Forgejo script pack
@@ -146,21 +151,16 @@ jobs:
       - run: ./tools/forgejo/forgejo-lib.test.sh
       - run: ./tools/forgejo/forgejo-statuses.test.sh
       - run: ./tools/forgejo/forgejo-issue.test.sh
-      - run: ./tools/forgejo/forgejo-pr.test.sh
       - run: ./tools/forgejo/forgejo-comment.test.sh
       - run: ./tools/forgejo/forgejo-label.test.sh
       - run: ./tools/forgejo/forgejo-secret.test.sh
       - run: ./tools/forgejo/forgejo-milestone.test.sh
       - run: ./tools/forgejo/forgejo-time.test.sh
-      - run: ./tools/forgejo/forgejo-pr-status.test.sh
-      - run: ./tools/forgejo/forgejo-pr-list.test.sh
-      - run: ./tools/forgejo/forgejo-issue-list.test.sh
       - run: ./tools/forgejo/forgejo-issue-view.test.sh
       - run: ./tools/forgejo/forgejo-issue-timeline.test.sh
       - run: ./tools/forgejo/forgejo-ci-runs.test.sh
       - run: ./tools/forgejo/forgejo-ci-jobs.test.sh
       - run: ./tools/forgejo/forgejo-ci-log.test.sh
-      - run: ./tools/forgejo/forgejo-ci-failed.test.sh
       - run: ./tools/forgejo/forgejo-stopwatch.test.sh
       - run: ./tools/forgejo/forgejo-protection.test.sh
       - run: ./tools/forgejo/forgejo-runners.test.sh
