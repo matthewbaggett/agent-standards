@@ -249,8 +249,9 @@ and committed binaries are out. The user also decided that no legacy shim stays.
 | Piece | Rule |
 |---|---|
 | Build | A Forgejo Actions job cross-builds a static binary for `darwin` and `linux`, on `arm64` and `amd64`. That makes four binaries. It runs on every merge to `main` |
-| Publish | The job attaches the four binaries, a `SHA256SUMS` file, and `install.sh` to a Forgejo release |
-| Install | `install.sh` runs once on a machine. It downloads the binary for the host OS and CPU, compares it with `SHA256SUMS`, and puts it at `~/.local/bin/agent-tools`. A mismatch exits 69 and installs nothing |
+| Build Task | The same job builds `task` from a pinned release of the go-task source, for the same four platforms. See [Where the runner comes from](#where-the-runner-comes-from) |
+| Publish | The job attaches the eight binaries (four of `agent-tools`, four of `task`), a `SHA256SUMS` file, and `install.sh` to a Forgejo release |
+| Install | `install.sh` runs once on a machine. It downloads the binaries for the host OS and CPU, compares each with `SHA256SUMS`, and puts them at `~/.local/bin/agent-tools` and `~/.local/bin/task`. A mismatch exits 69 and installs nothing |
 | Update | `agent-tools self-update` does the same steps for a newer release |
 | Offline | An installed binary runs with no network |
 | Login | The download uses the Forgejo login chain. See [Auth](#auth) |
@@ -294,8 +295,10 @@ named tasks, and runs them with `task <name>`. It ships as one static binary.
 | `CLAUDE.md` tells an agent to run `task <name>` and nothing else | No script path, no `make`, no raw `go`, `fj`, `tea`, `gh`, or `agent-tools` call in the working rules |
 | Each task calls a script or a binary inside | The task is the stable name. The command behind it can change |
 | `task --list` is the menu | An agent reads it instead of guessing a command |
-| Tracker work goes through `task forge -- <name> <args>` | Arguments after `--` reach the command, with quoting kept. A title with a space stays one word |
-| A job with no host is its own task | `task lint`, `task test`, `task check`, `task ci-local`, and `task watch` |
+| Tracker work goes through `task -x forge -- <name> <args>` | Arguments after `--` reach the command, with quoting kept. A title with a space stays one word |
+| A job with no host is its own task | `task -x lint`, `task -x test`, `task -x check`, `task -x ci-local`, and `task -x watch` |
+| Add `-x` to a call | Without it, Task turns every failure into exit code 201 and hides the exit codes of the scripts: 64, 65, 69, 70, 77, and 0 to 4 of the watcher. Task has no setting for this |
+| A failing task says why | A task that wraps a script calls `scripts/task-diagnose.sh` on failure. It prints one line that names the meaning of the exit code. A call without `-x` still tells the caller what went wrong |
 | A missing job gets a new task | An agent adds it to `Taskfile.yml` and calls it. It never reaches for another tool |
 | A consuming project includes the `Taskfile.yml` | `includes` with `flatten: true` keeps the names. A task that acts on the caller's repo runs in the folder where the caller typed `task` |
 
@@ -307,15 +310,19 @@ The `Taskfile.yml` at the repo root exists. It wraps the Bash scripts that exist
 |---|---|
 | `task check` | `lint`, `lint:shell`, `lint:frontmatter`, and `test` |
 | `task lint -- <files>` | `tools/vale/lint-prose.sh` on each file. With no file, the Markdown that differs from `origin/main` |
+| `task lint:text -- "<text>"` | The same lint on a string, or on text piped on stdin |
 | `task test -- <pattern>` | Every tracked `*.test.sh`, or the ones whose path has the pattern |
 | `task forge -- <name> <args>` | `tools/forgejo/forgejo-<name>.sh` |
 | `task watch -- <index>` | `tools/forgejo/watch-pr.sh` |
 | `task ci-local -- -j <job>` | `act` |
 
-`CLAUDE.md` now names only `task`. When `agent-tools` ships, each cutover changes the body
-of a task. A command such as `task forge -- pr-status 277` then becomes `agent-tools pr
-status 277` inside the task, and the `CLAUDE.md` example changes with it. Phase 1 adds the
-tasks `build` and `install` for the Go program.
+`CLAUDE.md` now names only `task`. Every skill and doc in this repo calls `task -x …` in place
+of a script. The Claude Code guard, `hooks/vcs-guard.sh`, reads a `task -x forge -- <name>`
+call as it reads the script call, so the lint pre-check and the `PATH` rule still apply.
+When `agent-tools` ships, each cutover changes the body of a task. A command such as
+`task -x forge -- pr-status 277` then becomes `agent-tools pr status 277` inside the task,
+and the `CLAUDE.md` example changes with it. Phase 1 adds the tasks `build` and `install`
+for the Go program.
 
 `task check` doesn't cover everything CI covers. CI also runs markdownlint, actionlint, the
 SVG check, and gitleaks. Those need tools that this machine may lack.
@@ -323,8 +330,35 @@ SVG check, and gitleaks. Those need tools that this machine may lack.
 Some pages still say `make lint-markdown`. The repo has no Makefile. Phase 8 fixes those
 pages.
 
-Task is a second binary to install. `install.sh` can install both. See
-[Open questions](#open-questions).
+### Where the runner comes from
+
+| Piece | Source |
+|---|---|
+| The `Taskfile.yml` | This repo. It sits at the root. A consuming project includes it |
+| The `task` program | The open-source go-task project, `github.com/go-task/task`, from taskfile.dev |
+| Today | A person installs it, for example with `brew install go-task`. This machine had none, so the tests of this change ran a copy built with `go install` |
+| Planned | The user decided on 2026-10-08 that CI builds it. The release job builds `task` from a pinned version of the go-task source for four platforms, and publishes the binaries beside `agent-tools`. `install.sh` installs both. A machine needs no package manager, no Go, and no access to the go-task site |
+
+The pin is one line in the release job. A bump of the pin is a normal pull request. The job
+checks the go-task licence file, which is MIT, and ships it beside the binaries.
+
+## Own repository
+
+The user raised on 2026-10-08 that the Go project may move to its own repo. This section is a
+proposal. Nothing moves yet.
+
+| Question | Proposal |
+|---|---|
+| Name | `Grey.ooo/agent-tools` on `git.grey.ooo` |
+| What moves | `tools/agent-tools/` with its tests, `install.sh`, and the release job. The Go code owns its own `go.mod`, versions, and releases |
+| What stays | The rules, the docs, the skills, the hooks, and the `Taskfile.yml`. This repo stays the home of the working rules |
+| The lint rules | The binary embeds `tools/vale/styles/`. The new repo needs them at build time. See [Open questions](#open-questions) |
+| Releases | A release of the new repo holds `agent-tools`, `task`, `SHA256SUMS`, and `install.sh`. A merge to `main` of the new repo makes one |
+| Pinning | A repo that installs the tools needs a way to say which release it wants. This repo can hold that line, which also answers the pin question |
+| Phases | Phases 0 and 1 run in the new repo. The cutovers (phase 5) run here, because the callers live here |
+
+A split gives the Go code its own tests, its own releases, and its own history. It costs a
+second repo to keep in step with this one. The plan stays in this repo until the user decides.
 
 ## In-process prose lint
 
@@ -434,8 +468,10 @@ reference for the golden tests. The cutover pull request deletes them with the s
    `agent-tools` with the commit of the submodule.
 2. Decide how a project on GitHub installs a binary that a release on `git.grey.ooo` holds.
    One option: a mirror of the release on GitHub.
-3. Decide how `task` reaches a machine. `install.sh` can install it next to `agent-tools`, or
-   a person installs it with a package manager.
+3. Decide if the Go project moves to its own repo. See [Own repository](#own-repository). If
+   it moves, decide where the lint rules live. One option: the new repo takes the rules as a
+   pinned copy of this repo. Another option: the rules move to the new repo, and this repo
+   calls `agent-tools lint`.
 4. Decide on the GitHub transport. The plan starts with `gh api`, which reuses the `gh` login.
    Direct HTTP with `gh auth token` needs no `gh` call per request.
 5. Decide which tools count as watch tools. `watch-pr` and `notify-on-failure` are sure.

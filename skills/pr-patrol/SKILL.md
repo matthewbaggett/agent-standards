@@ -2,7 +2,7 @@
 name: pr-patrol
 description: A patrol that never ends. Each pass fixes a red main first. Then it finds every open PR with red CI or a merge conflict, works each one to green and mergeable in parallel, one background worker per PR, then starts the next pass. When a pass finds nothing to fix, it sleeps about an hour and patrols again. Only the user can stop it.
 argument-hint: "[once] [prs=2020,2049] [max]  optional: once runs one pass with no loop. prs= limits the pass to those PRs. max is the most workers at once (default 4)"
-allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(gh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Read, Grep, Glob, Edit, Write, Skill, Agent, ScheduleWakeup, TaskCreate, TaskList, TaskUpdate
+allowed-tools: Bash(task *), Bash(gh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Read, Grep, Glob, Edit, Write, Skill, Agent, ScheduleWakeup, TaskCreate, TaskList, TaskUpdate
 ---
 
 Find the open PRs that can't merge, fix them, and then look again. Forever.
@@ -23,9 +23,9 @@ review. One carries a claim from another live session. One carries a park for it
 **Red is a property of one job on one commit.** A PR, or `main`, counts as red when at least
 one of its jobs counts as red on its live head. Read it from the commit statuses API, never from
 a one-call view such as the combined status, which might drop a row (`VCS.md`).
-`forgejo-pr-status.sh` reads the commit statuses, so its `ci` word is safe.
+`task -x forge -- pr-status` reads the commit statuses, so its `ci` word is safe.
 
-1. **Read every status on the commit**: `forgejo-statuses.sh <sha> --latest --description`.
+1. **Read every status on the commit**: `task -x forge -- statuses <sha> --latest --description`.
    Its columns are the context, the state, the target address, and the description. With
    `--latest` it keeps the newest row for each context (step 2).
 2. **Keep only the newest row per context.** A context gets one row per state change, and a
@@ -91,7 +91,7 @@ own timer uses, such as `/triage-loop auto` (`ROUND.md` bead 7). In `once` mode:
 - Don't start `/loop`. Don't call `ScheduleWakeup`. The caller's timer is the patrol's clock.
 - Run Steps 0 to 3 as written. Dispatch workers the same way: background `Agent`s, no
   `isolation`, each on its own scratch worktree. Wait inside the turn for the batch (poll
-  with `watch-pr.sh <index> --timeout <seconds>`, bounded) before the pass report. Park what won't finish, per [Parking](#parking).
+  with `task -x watch -- <index> --timeout <seconds>`, bounded) before the pass report. Park what won't finish, per [Parking](#parking).
 - End with the pass report. Name every PR that's still sick or still running, so the caller
   can show them as **Waiting**.
 - A caller that finds a live `/pr-patrol` loop session (`list_sessions`, title or branch
@@ -109,7 +109,7 @@ to skip the list walk. It combines with `once` and with `max`:
 
 In scoped mode:
 
-- **Skip the list of open PRs.** Read only the named PRs with `forgejo-pr-status.sh <index>`. Run Step 1's
+- **Skip the list of open PRs.** Read only the named PRs with `task -x forge -- pr-status <index>`. Run Step 1's
   sort on those alone.
 - **Still verify each one.** The caller's verdict is a hint, not proof. Run the same
   `git merge-tree` and live-head status checks. A named PR that turns out healthy, waiting on
@@ -159,22 +159,22 @@ Read the host from `git remote get-url origin`.
 
 | Task | Forgejo (scripts) | GitHub (`gh`) |
 |---|---|---|
-| Open PRs | `forgejo-pr-list.sh --limit 100` (columns: index, title, head, base, mergeable, ci, labels, milestone) | `gh pr list --state open --limit 100 --json number,title,headRefName,baseRefName,labels,isDraft` |
-| Live head sha | `forgejo-pr-status.sh <n>` (column 6) | `gh pr view <n> --json headRefOid -q .headRefOid` |
-| CI state of that sha | `forgejo-statuses.sh <sha> --latest`, or `watch-pr.sh <n>` to wait until the checks end | `gh pr checks <n> --json name,state` |
-| A failing job's log | `forgejo-ci-failed.sh <n>` (run id, job id, name, first error line), then `forgejo-ci-log.sh <job-id> --tail 80`. Read one log at a time | `gh run view <run-id> --log-failed` |
+| Open PRs | `task -x forge -- pr-list --limit 100` (columns: index, title, head, base, mergeable, ci, labels, milestone) | `gh pr list --state open --limit 100 --json number,title,headRefName,baseRefName,labels,isDraft` |
+| Live head sha | `task -x forge -- pr-status <n>` (column 6) | `gh pr view <n> --json headRefOid -q .headRefOid` |
+| CI state of that sha | `task -x forge -- statuses <sha> --latest`, or `task -x watch -- <n>` to wait until the checks end | `gh pr checks <n> --json name,state` |
+| A failing job's log | `task -x forge -- ci-failed <n>` (run id, job id, name, first error line), then `task -x forge -- ci-log <job-id> --tail 80`. Read one log at a time | `gh run view <run-id> --log-failed` |
 | Re-run one failed job | The web page's per-job re-run icon, see `/babysit-ci` | `gh run rerun <run-id> --failed` |
-| Comment | `forgejo-pr.sh comment <n> --body-file <file>` | `gh pr comment <n> --body-file <file>` |
-| Claim label | `forgejo-issue.sh label <n> --add "⏳in-progress"` | `gh pr edit <n> --add-label "⏳in-progress"` |
+| Comment | `task -x forge -- pr comment <n> --body-file <file>` | `gh pr comment <n> --body-file <file>` |
+| Claim label | `task -x forge -- issue label <n> --add "⏳in-progress"` | `gh pr edit <n> --add-label "⏳in-progress"` |
 
-The rest of this file writes the Forgejo form. Swap in the right column on GitHub. `forgejo-pr-list.sh` prints the head, base, and labels. See
+The rest of this file writes the Forgejo form. Swap in the right column on GitHub. `task -x forge -- pr-list` prints the head, base, and labels. See
 [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) for the scripts.
 
 - [ ] **Every watcher that should run does run.** A session restart kills a background
-      `watch-pr.sh` and leaves no notice. The claim stays on the PR, but nothing watches it.
+      `task -x watch --` and leaves no notice. The claim stays on the PR, but nothing watches it.
       For each open PR that carries this session's claim and isn't green and mergeable yet, run
-      `watch-pr.sh <index> --status`. Exit 1 means no live watcher. Then start
-      `watch-pr.sh <index>` again in the background, or under Monitor. Exit 0 means leave it.
+      `task -x watch -- <index> --status`. Exit 1 means no live watcher. Then start
+      `task -x watch -- <index>` again in the background, or under Monitor. Exit 0 means leave it.
       The script writes its pid to `watch-pr-<index>.pid` in the git common dir, so a killed
       watcher shows as a dead pid. A second start of a live watcher exits 5, so a restart is safe
       to repeat.
@@ -210,11 +210,11 @@ the base branch. Walk `main`'s first-parent history from the tip. For each job, 
 first commit where that job is green or red, as [What "red" means](#what-red-means) sorts it.
 Skip running, not run, and `skipped`, because a docs-only merge skips the heavy jobs.
 
-This loop reads the status description with `forgejo-statuses.sh --latest --description`.
+This loop reads the status description with `task -x forge -- statuses --latest --description`.
 
 ```bash
 for c in $(git log --first-parent --format=%H origin/main -15); do
-  forgejo-statuses.sh "$c" --latest --description 2>/dev/null \
+  task -x forge -- statuses "$c" --latest --description 2>/dev/null \
     | awk -F'\t' '$2=="success"
                   || (($2=="failure" || $2=="error") && $4!="Has been cancelled")
                   { print $1 "\t" $2 }'
@@ -277,7 +277,7 @@ For each PR, take these in order. The first row that matches decides:
   `VCS.md`, *Updating a branch from `main`*: one person wrote every commit, no other
   checkout, a lease on the push. Never a bare `--force`.
 - **Read the first `::error::` line of a red job before you call it an E2E fault.** Column 4 of
-  `forgejo-ci-failed.sh <n>` holds it. A job named `E2E (Playwright)` can fail before a test
+  `task -x forge -- ci-failed <n>` holds it. A job named `E2E (Playwright)` can fail before a test
   runs. Its log then says `E2E_STOPPED: Test or Lint failed on this commit before the suite
   started. This is not an E2E failure.` The status reads red, and it looks like an E2E fault.
   Fix the upstream job first. The script refuses to print a row for a run of another commit, so a
@@ -295,9 +295,9 @@ Order the work: the main worker first (step 0), then conflicts (a conflict makes
 moot), then red, oldest first. For each PR, up to the cap:
 
 1. **Claim it** with the label and the claim line (`VCS.md`, *Claiming work in flight*), right
-   before its dispatch. Use `forgejo-issue.sh label <n> --add "⏳in-progress"` and
-   `forgejo-issue.sh comment <n> --body-file <file>`. Release with `forgejo-comment.sh delete
-   <comment-id>` and `forgejo-issue.sh label <n> --rm "⏳in-progress"`.
+   before its dispatch. Use `task -x forge -- issue label <n> --add "⏳in-progress"` and
+   `task -x forge -- issue comment <n> --body-file <file>`. Release with `task -x forge -- comment delete
+   <comment-id>` and `task -x forge -- issue label <n> --rm "⏳in-progress"`.
 2. **Dispatch one background `Agent`** (`subagent_type: general-purpose`). Don't set
    `run_in_background: false`, and don't pass `isolation: "worktree"`. The worker builds its
    own worktree on the PR's real branch (`/resolve-pr-conflicts` Phase 4).
@@ -360,7 +360,7 @@ itself, so every session and every pass reads the same state.
 
 ```bash
 printf '%s\n' "patrol: parked head=<sha> reason=<one line>" > <file>
-forgejo-pr.sh comment <n> --body-file <file>
+task -x forge -- pr comment <n> --body-file <file>
 ```
 
 The script lints the line before it sends it. A finding exits 65 and sends nothing. Shorten
@@ -375,7 +375,7 @@ the reason, and run the script again.
 - **A park expires on its own.** Step 1 matches the comment with the *current* head sha. A
   new push from anyone means the PR gets a fresh look.
 - **Write the reason so the owner can act on it.** Name the failing test or the conflicting
-  file. Write it in ASD-STE100. `forgejo-pr.sh comment` lints it, and sends nothing on a
+  file. Write it in ASD-STE100. `task -x forge -- pr comment` lints it, and sends nothing on a
   finding.
 
 ## The pass report
@@ -405,5 +405,5 @@ one line only:
 | Retry soon after a tool failure | `ScheduleWakeup` with `delaySeconds: 900` |
 | Stop, when the user asks | `ScheduleWakeup` with `stop: true` |
 | Conflict test, no checkout | `git merge-tree --write-tree --name-only origin/<base> origin/<head>`, exit 1 means a conflict |
-| Find this PR's park comments | `forgejo-comment.sh list <n> \| awk -F'\t' 'index($4, "patrol: parked") == 1 { print $1 "\t" $4 }'` (id in column 1, body in column 4) |
-| Park a PR | `forgejo-pr.sh comment <n> --body-file <file>` |
+| Find this PR's park comments | `task -x forge -- comment list <n> \| awk -F'\t' 'index($4, "patrol: parked") == 1 { print $1 "\t" $4 }'` (id in column 1, body in column 4) |
+| Park a PR | `task -x forge -- pr comment <n> --body-file <file>` |

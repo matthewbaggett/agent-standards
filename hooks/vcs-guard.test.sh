@@ -185,6 +185,9 @@ check allow "$GOOD" "git log --grep 'curl -X POST git.grey.ooo'"
 S=tools/forgejo
 check deny  "$GOOD" "PATH=/tmp/fake:\$PATH $S/forgejo-issue.sh create 'Add x'"
 check deny  "$GOOD" "PATH=/tmp/fake $S/forgejo-pr.sh comment 12 --body-file b.md"
+check deny  "$GOOD" "PATH=/tmp/fake task -x forge -- pr comment 12 --body-file b.md"
+check deny  "$GOOD" "env PATH=/tmp/fake task forge -- time add 12 5m"
+check deny  "$GOOD" "export PATH=/tmp/fake; task -x watch -- 12"
 check deny  "$GOOD" "env PATH=/tmp/fake $S/forgejo-comment.sh add 12 --body-file b.md"
 check deny  "$GOOD" "export PATH=/tmp/fake:\$PATH && $S/forgejo-label.sh add 12 bug"
 check deny  "$GOOD" "export PATH=/tmp/fake; $S/forgejo-time.sh add 12 5m"
@@ -293,27 +296,27 @@ check deny  "$GOOD" 'if fj pr merge 12; then echo ok; fi'
 check deny  "$GOOD" 'while true; do tea issues close 12; done'
 check deny  "$GOOD" "for n in 1 2; do curl -X POST $F/issues; done"
 # the refusal names the script
-says "$GOOD" 'tea issues create --title "Add x"' 'forgejo-issue.sh create'
-says "$GOOD" 'tea issues edit 12 --add-labels bug' 'forgejo-issue.sh label'
-says "$GOOD" 'tea issues close 12' 'forgejo-issue.sh close'
-says "$GOOD" 'tea pulls create --title "Add x"' 'forgejo-pr.sh create'
-says "$GOOD" 'tea pulls merge 12' 'forgejo-pr.sh merge'
-says "$GOOD" 'tea pulls edit 12 --title x' 'forgejo-pr.sh ready'
-says "$GOOD" 'tea comment 12 "Add x"' 'forgejo-issue.sh comment'
-says "$GOOD" 'tea comments delete 9' 'forgejo-comment.sh delete'
-says "$GOOD" 'tea labels create x' 'forgejo-label.sh create'
-says "$GOOD" 'tea milestones create --title v1' 'forgejo-milestone.sh create'
-says "$GOOD" 'tea milestones issues add v1 12' 'forgejo-issue.sh edit'
-says "$GOOD" 'tea times add 12 1h' 'forgejo-time.sh add'
-says "$GOOD" 'tea api -X POST repos/{owner}/{repo}/issues/12/comments -f body=x' 'forgejo-comment.sh'
-says "$GOOD" 'tea api -X PUT repos/{owner}/{repo}/issues/12/labels -d {}' 'forgejo-label.sh'
-says "$GOOD" 'tea api -X PUT repos/{owner}/{repo}/actions/secrets/KEY -d @v.json' 'forgejo-secret.sh'
-says "$GOOD" 'fj issue comment 12 "Add x"' 'forgejo-issue.sh comment'
-says "$GOOD" 'fj pr create "Add x"' 'forgejo-pr.sh create'
-says "$GOOD" 'fj pr merge 12' 'forgejo-pr.sh merge'
-says "$GOOD" 'fj issue edit 12 labels --add bug' 'forgejo-issue.sh label'
-says "$GOOD" 'fj pr edit 12 comment 1 "x"' 'forgejo-comment.sh edit'
-says "$GOOD" 'fj repo labels create x' 'forgejo-label.sh create'
+says "$GOOD" 'tea issues create --title "Add x"' 'task -x forge -- issue create'
+says "$GOOD" 'tea issues edit 12 --add-labels bug' 'task -x forge -- issue label'
+says "$GOOD" 'tea issues close 12' 'task -x forge -- issue close'
+says "$GOOD" 'tea pulls create --title "Add x"' 'task -x forge -- pr create'
+says "$GOOD" 'tea pulls merge 12' 'task -x forge -- pr merge'
+says "$GOOD" 'tea pulls edit 12 --title x' 'task -x forge -- pr ready'
+says "$GOOD" 'tea comment 12 "Add x"' 'task -x forge -- issue comment'
+says "$GOOD" 'tea comments delete 9' 'task -x forge -- comment delete'
+says "$GOOD" 'tea labels create x' 'task -x forge -- label create'
+says "$GOOD" 'tea milestones create --title v1' 'task -x forge -- milestone create'
+says "$GOOD" 'tea milestones issues add v1 12' 'task -x forge -- issue edit'
+says "$GOOD" 'tea times add 12 1h' 'task -x forge -- time add'
+says "$GOOD" 'tea api -X POST repos/{owner}/{repo}/issues/12/comments -f body=x' 'task -x forge -- comment'
+says "$GOOD" 'tea api -X PUT repos/{owner}/{repo}/issues/12/labels -d {}' 'task -x forge -- label'
+says "$GOOD" 'tea api -X PUT repos/{owner}/{repo}/actions/secrets/KEY -d @v.json' 'task -x forge -- secret'
+says "$GOOD" 'fj issue comment 12 "Add x"' 'task -x forge -- issue comment'
+says "$GOOD" 'fj pr create "Add x"' 'task -x forge -- pr create'
+says "$GOOD" 'fj pr merge 12' 'task -x forge -- pr merge'
+says "$GOOD" 'fj issue edit 12 labels --add bug' 'task -x forge -- issue label'
+says "$GOOD" 'fj pr edit 12 comment 1 "x"' 'task -x forge -- comment edit'
+says "$GOOD" 'fj repo labels create x' 'task -x forge -- label create'
 says "$GOOD" 'fj pr close 12' 'A read stays allowed'
 
 # Reads pass
@@ -460,6 +463,12 @@ check allow "$GOOD" "$S/forgejo-label.sh rename 3 '⏳in-progress'"
 check deny  "$GOOD" "$S/forgejo-milestone.sh create 'Utilize the hook'"
 check deny  "$GOOD" "$S/forgejo-milestone.sh create 'Wave one' --desc 'Utilize the hook'"
 check allow "$GOOD" "$S/forgejo-milestone.sh create 'Wave one' --due 2026-12-01 --desc 'The first wave of work.'"
+# the same texts reach the lint through `task forge`, with or without -x
+check deny  "$GOOD" "task -x forge -- milestone create 'Utilize the hook'"
+check deny  "$GOOD" "task forge -- milestone create 'Wave one' --desc 'Utilize the hook'"
+check allow "$GOOD" "task -x forge -- milestone create 'Wave one' --due 2026-12-01 --desc 'The first wave of work.'"
+check allow "$GOOD" "task -x forge -- pr-status 12"
+check allow "$GOOD" "task -x lint -- docs/x.md"
 # a file the same command writes does not exist yet. The script lints it.
 check allow "$GOOD" "printf 'Utilize it' > $TMP/not-yet.md && $S/forgejo-issue.sh comment 12 --body-file $TMP/not-yet.md"
 check allow "$GOOD" "$S/forgejo-issue.sh comment 12 --body-file \"\$F\""

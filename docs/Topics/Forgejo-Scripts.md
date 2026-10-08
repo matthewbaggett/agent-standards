@@ -3,6 +3,13 @@
 A skill asks the Forgejo tracker a question through a script. It never names `fj`, `tea`, or
 `curl`. Each script picks the tool, cleans the output, and says which tool it used.
 
+**Run every script through Task.** `task -x forge -- <name> <args>` runs
+`tools/forgejo/forgejo-<name>.sh`. `task -x watch -- <n>` runs `watch-pr.sh`. Always add `-x`.
+Without it, Task turns each failure into exit code 201 and hides the exit codes below. The
+headings of this page keep the file name of each script, so the anchors of old links still
+work. A [plan](../Plans/forgejo-go-app.md) replaces these scripts with one Go program. The task
+names stay the same.
+
 The [design note](../Plans/forgejo-script-pack.md) holds the full list of scripts and the
 build order. This page lists the scripts that exist now. It grows with each pull request of
 the build order. Issue [#165](https://git.grey.ooo/Grey.ooo/agent-standards/issues/165) tracks
@@ -13,7 +20,7 @@ the work.
 | Rule | Detail |
 |---|---|
 | Tool order | `fj`, then `tea`, then `curl --netrc`. A script uses the first tool that exists on the machine, has a login for the host, and covers every column the script prints |
-| Coverage decides | If `fj` can't print a column, the script skips `fj` for that call. `fj` reads no commit statuses, so `forgejo-statuses.sh` starts with `tea` |
+| Coverage decides | If `fj` can't print a column, the script skips `fj` for that call. `fj` reads no commit statuses, so `task -x forge -- statuses` starts with `tea` |
 | Raw API calls | `tea api` and `curl` share one helper, `forgejo_api`. It tries `tea api`, then `curl --netrc` |
 | Login check | `fj auth list` and `tea login list` must name the host. `curl` needs only the binary. A public repo needs no login, and `--netrc` sends one when `~/.netrc` has it |
 | The tool line | The script prints `forgejo: tool=fj`, `forgejo: tool=tea`, or `forgejo: tool=curl` on stderr when it ends |
@@ -22,36 +29,36 @@ the work.
 | Output | Plain text. Tab-separated. One row on each line. No header. A skill reads a column by position |
 | Clean text | No terminal colour code, no U+2068, no U+2069, and no `STYLE()` text. One function, `forgejo_clean`, strips all three. A tab or a newline inside a field becomes a space |
 | Messages | Messages and the tool line go to stderr. Stdout holds data only |
-| Exit codes | 0 ok. 1 the call failed or the item isn't found. 64 usage error. 65 the prose lint found a problem. 69 no usable tool, or the linter can't run. 77 the server refused the token (`forgejo-protection.sh` and `forgejo-runners.sh` only) |
+| Exit codes | 0 ok. 1 the call failed or the item isn't found. 64 usage error. 65 the prose lint found a problem. 69 no usable tool, or the linter can't run. 77 the server refused the token (`task -x forge -- protection` and `task -x forge -- runners` only) |
 | Lint | A script that sends text lints it first and sends nothing on a finding. See [Text you send](#text-you-send) |
 
 ## Which script to call
 
 | Task | Script |
 |---|---|
-| Read the state of each CI check on one commit | `forgejo-statuses.sh` |
-| Create, retitle, label, close, or comment on an issue. Give an issue a milestone | `forgejo-issue.sh` |
-| Create, edit, mark ready, mark draft, close, merge, or comment on a pull request | `forgejo-pr.sh` |
-| List the comments of an issue with their ids. Edit or delete a comment by id. Release a claim comment | `forgejo-comment.sh` |
-| List the labels of the repo with their ids and colours. Make a label. Rename a label | `forgejo-label.sh` |
-| List the Actions secrets of the repo by name. Set or delete one. The value never goes on a command line | `forgejo-secret.sh` |
-| List the milestones of the repo with their progress. View one. Make a milestone | `forgejo-milestone.sh` |
-| Start a manual run of a workflow that has a `workflow_dispatch` trigger | `forgejo-workflow.sh` |
-| Log time on an issue. List the time entries. Total the time of an issue, or your own time | `forgejo-time.sh` |
-| Read one pull request: state, draft, mergeable, conflicted files, CI word, head sha, and web address | `forgejo-pr-status.sh` |
-| Wait on one pull request until its checks and its merge state settle | `watch-pr.sh` |
-| List pull requests with head, base, mergeable, labels, and milestone. Filter them | `forgejo-pr-list.sh` |
-| List or search issues by state, label, milestone, or text | `forgejo-issue-list.sh` |
-| List the issues newer than one index. Read the highest issue or pull request index | `forgejo-issue-new.sh` |
-| Read one issue: header row with id and web address, then the body | `forgejo-issue-view.sh` |
-| Read the timeline of an issue or pull request. Check whether a claim is stale | `forgejo-issue-timeline.sh` |
-| List CI runs. Find the runs of a branch, a pull request, or a commit | `forgejo-ci-runs.sh` |
-| List the jobs of one CI run | `forgejo-ci-jobs.sh` |
-| Read the log of one CI job | `forgejo-ci-log.sh` |
-| List the red jobs of a pull request or a commit, with run id, job id, and first error line | `forgejo-ci-failed.sh` |
-| Check for a stopwatch that still runs | `forgejo-stopwatch.sh` |
-| List the branch protection rules: required checks and approvals | `forgejo-protection.sh` |
-| List the CI runners with their labels and uuid. Needs an admin token | `forgejo-runners.sh` |
+| Read the state of each CI check on one commit | `task -x forge -- statuses` |
+| Create, retitle, label, close, or comment on an issue. Give an issue a milestone | `task -x forge -- issue` |
+| Create, edit, mark ready, mark draft, close, merge, or comment on a pull request | `task -x forge -- pr` |
+| List the comments of an issue with their ids. Edit or delete a comment by id. Release a claim comment | `task -x forge -- comment` |
+| List the labels of the repo with their ids and colours. Make a label. Rename a label | `task -x forge -- label` |
+| List the Actions secrets of the repo by name. Set or delete one. The value never goes on a command line | `task -x forge -- secret` |
+| List the milestones of the repo with their progress. View one. Make a milestone | `task -x forge -- milestone` |
+| Start a manual run of a workflow that has a `workflow_dispatch` trigger | `task -x forge -- workflow` |
+| Log time on an issue. List the time entries. Total the time of an issue, or your own time | `task -x forge -- time` |
+| Read one pull request: state, draft, mergeable, conflicted files, CI word, head sha, and web address | `task -x forge -- pr-status` |
+| Wait on one pull request until its checks and its merge state settle | `task -x watch --` |
+| List pull requests with head, base, mergeable, labels, and milestone. Filter them | `task -x forge -- pr-list` |
+| List or search issues by state, label, milestone, or text | `task -x forge -- issue-list` |
+| List the issues newer than one index. Read the highest issue or pull request index | `task -x forge -- issue-new` |
+| Read one issue: header row with id and web address, then the body | `task -x forge -- issue-view` |
+| Read the timeline of an issue or pull request. Check whether a claim is stale | `task -x forge -- issue-timeline` |
+| List CI runs. Find the runs of a branch, a pull request, or a commit | `task -x forge -- ci-runs` |
+| List the jobs of one CI run | `task -x forge -- ci-jobs` |
+| Read the log of one CI job | `task -x forge -- ci-log` |
+| List the red jobs of a pull request or a commit, with run id, job id, and first error line | `task -x forge -- ci-failed` |
+| Check for a stopwatch that still runs | `task -x forge -- stopwatch` |
+| List the branch protection rules: required checks and approvals | `task -x forge -- protection` |
+| List the CI runners with their labels and uuid. Needs an admin token | `task -x forge -- runners` |
 
 Every read of the tracker now has a script. A read that has none gets an issue, not a one-off
 `tea api` line. Don't name a script that isn't in this table.
@@ -65,7 +72,7 @@ Every read of the tracker now has a script. A read that has none gets an issue, 
 **Call:**
 
 ```bash
-forgejo-statuses.sh <sha> [--latest] [--description] [--repo owner/name]
+task -x forge -- statuses <sha> [--latest] [--description] [--repo owner/name]
 ```
 
 **Output:** Three columns, tab-separated. With `--description`, four.
@@ -82,7 +89,7 @@ The API lists every status ever posted for the commit, newest first. A re-run ad
 reads every page of the list.
 
 **Use it when:** You need to know which checks passed, which failed, and which still run, for
-a commit sha. For a whole pull request, call `forgejo-pr-status.sh`.
+a commit sha. For a whole pull request, call `task -x forge -- pr-status`.
 
 ### `forgejo-issue.sh`
 
@@ -91,11 +98,11 @@ a commit sha. For a whole pull request, call `forgejo-pr-status.sh`.
 **Call:**
 
 ```bash
-forgejo-issue.sh create <title> --body-file <file> [--repo owner/name]
-forgejo-issue.sh edit <n> [--title <title>] [--milestone <title|id|none>] [--body-file <file>] [--repo owner/name]
-forgejo-issue.sh label <n> [--add <label>]... [--rm <label>]... [--repo owner/name]
-forgejo-issue.sh close <n> [--repo owner/name]
-forgejo-issue.sh comment <n> --body-file <file> [--repo owner/name]
+task -x forge -- issue create <title> --body-file <file> [--repo owner/name]
+task -x forge -- issue edit <n> [--title <title>] [--milestone <title|id|none>] [--body-file <file>] [--repo owner/name]
+task -x forge -- issue label <n> [--add <label>]... [--rm <label>]... [--repo owner/name]
+task -x forge -- issue close <n> [--repo owner/name]
+task -x forge -- issue comment <n> --body-file <file> [--repo owner/name]
 ```
 
 **Output:** Tab-separated, no header.
@@ -135,13 +142,13 @@ script reads its text and fails when it says the label doesn't exist.
 **Call:**
 
 ```bash
-forgejo-pr.sh create <title> --body-file <file> [--base <branch>] [--head <branch>] [--draft] [--repo owner/name]
-forgejo-pr.sh edit <n> [--title <title>] [--body-file <file>] [--repo owner/name]
-forgejo-pr.sh ready <n> [--repo owner/name]
-forgejo-pr.sh draft <n> [--repo owner/name]
-forgejo-pr.sh close <n> [--repo owner/name]
-forgejo-pr.sh merge <n> [--method merge|rebase|rebase-merge|squash] [--delete-branch] [--repo owner/name]
-forgejo-pr.sh comment <n> --body-file <file> [--repo owner/name]
+task -x forge -- pr create <title> --body-file <file> [--base <branch>] [--head <branch>] [--draft] [--repo owner/name]
+task -x forge -- pr edit <n> [--title <title>] [--body-file <file>] [--repo owner/name]
+task -x forge -- pr ready <n> [--repo owner/name]
+task -x forge -- pr draft <n> [--repo owner/name]
+task -x forge -- pr close <n> [--repo owner/name]
+task -x forge -- pr merge <n> [--method merge|rebase|rebase-merge|squash] [--delete-branch] [--repo owner/name]
+task -x forge -- pr comment <n> --body-file <file> [--repo owner/name]
 ```
 
 **Output:** Tab-separated, no header.
@@ -175,14 +182,14 @@ makes one attempt and never falls back to another tool.
 ### `forgejo-label.sh`
 
 **Answers:** Which labels the repo has, and how to make or rename one. The verb is the first
-argument. To put a label on an issue, call `forgejo-issue.sh label`.
+argument. To put a label on an issue, call `task -x forge -- issue label`.
 
 **Call:**
 
 ```bash
-forgejo-label.sh list [--repo owner/name]
-forgejo-label.sh create <name> <color> [--desc <text>] [--repo owner/name]
-forgejo-label.sh rename <id> <name> [--repo owner/name]
+task -x forge -- label list [--repo owner/name]
+task -x forge -- label create <name> <color> [--desc <text>] [--repo owner/name]
+task -x forge -- label rename <id> <name> [--repo owner/name]
 ```
 
 **Output:** Tab-separated, no header.
@@ -217,9 +224,9 @@ reaching a command line, a log, or the transcript. The verb is the first argumen
 **Call:**
 
 ```bash
-forgejo-secret.sh list [--repo owner/name]
-forgejo-secret.sh set <name> (--value-file <file|-> | --from-env <VAR>) [--repo owner/name]
-forgejo-secret.sh delete <name> [--repo owner/name]
+task -x forge -- secret list [--repo owner/name]
+task -x forge -- secret set <name> (--value-file <file|-> | --from-env <VAR>) [--repo owner/name]
+task -x forge -- secret delete <name> [--repo owner/name]
 ```
 
 **Output:** Tab-separated, no header.
@@ -251,9 +258,9 @@ issue.
 **Call:**
 
 ```bash
-forgejo-comment.sh list <n> [--repo owner/name]
-forgejo-comment.sh edit <comment-id> --body-file <file> [--repo owner/name]
-forgejo-comment.sh delete <comment-id> [--repo owner/name]
+task -x forge -- comment list <n> [--repo owner/name]
+task -x forge -- comment edit <comment-id> --body-file <file> [--repo owner/name]
+task -x forge -- comment delete <comment-id> [--repo owner/name]
 ```
 
 **Output:** Tab-separated, no header.
@@ -279,14 +286,14 @@ can't run exits 69. A comment of one exact claim line skips the lint. See [The c
 ### `forgejo-milestone.sh`
 
 **Answers:** Which milestones the repo has, how far each one is, and how to make one. The verb is
-the first argument. To put an issue in a milestone, call `forgejo-issue.sh edit --milestone`.
+the first argument. To put an issue in a milestone, call `task -x forge -- issue edit --milestone`.
 
 **Call:**
 
 ```bash
-forgejo-milestone.sh list [--state open|closed|all] [--repo owner/name]
-forgejo-milestone.sh view <id|title> [--repo owner/name]
-forgejo-milestone.sh create <title> [--due YYYY-MM-DD] [--desc <text>] [--repo owner/name]
+task -x forge -- milestone list [--state open|closed|all] [--repo owner/name]
+task -x forge -- milestone view <id|title> [--repo owner/name]
+task -x forge -- milestone create <title> [--due YYYY-MM-DD] [--desc <text>] [--repo owner/name]
 ```
 
 **Output:** Tab-separated, no header.
@@ -318,9 +325,9 @@ argument. It replaces `tea times add`, `tea times list '#<n>' --total`, and the 
 **Call:**
 
 ```bash
-forgejo-time.sh add <n> <duration> [--repo owner/name]
-forgejo-time.sh list [<n>] [--mine] [--repo owner/name]
-forgejo-time.sh total [<n>] [--mine] [--repo owner/name]
+task -x forge -- time add <n> <duration> [--repo owner/name]
+task -x forge -- time list [<n>] [--mine] [--repo owner/name]
+task -x forge -- time total [<n>] [--mine] [--repo owner/name]
 ```
 
 A duration is hours, minutes, and seconds, each optional, in that order. For example `1h25m`,
@@ -357,14 +364,14 @@ trigger.
 **Call:**
 
 ```bash
-forgejo-workflow.sh dispatch <workflow-file> --ref <branch|tag> [--repo owner/name]
+task -x forge -- workflow dispatch <workflow-file> --ref <branch|tag> [--repo owner/name]
 ```
 
 **Output:** `ok`. The server answers with no body, so the script prints no run id. Find the run
-afterwards with [`forgejo-ci-runs.sh`](#forgejo-ci-runssh).
+afterwards with [`task -x forge -- ci-runs`](#forgejo-ci-runssh).
 
 **Tools:** `tea`, then `curl`. Both mean the raw API. `fj actions dispatch`
-exists, but a write that sends no text uses the raw API, as `forgejo-secret.sh` does. So `fj`
+exists, but a write that sends no text uses the raw API, as `task -x forge -- secret` does. So `fj`
 isn't tried. A write makes one attempt and never falls back. The script sends no prose, so it has no lint step. The workflow
 needs a `workflow_dispatch` trigger, or the server refuses and the script exits 1.
 
@@ -388,7 +395,7 @@ exits 1.
 **Call:**
 
 ```bash
-forgejo-pr-status.sh <n> [--repo owner/name]
+task -x forge -- pr-status <n> [--repo owner/name]
 ```
 
 **Output:** One row, seven columns, tab-separated.
@@ -409,10 +416,10 @@ prove the merge is clean. Test it with `git merge-tree`, as [VCS.md](VCS.md) say
 The `ci` word comes from the commit statuses of the head sha, not from the combined view,
 because a one-call view can drop a row. The script keeps the newest row for each context, then
 takes the worst: `failure` (or `error`), then `pending`, then `warning`, then `success`. A commit
-with no statuses is `none`. For the rows behind the word, call `forgejo-statuses.sh <head-sha>`.
+with no statuses is `none`. For the rows behind the word, call `task -x forge -- statuses <head-sha>`.
 
 **Use it when:** You ask whether a pull request is green, a draft, or ready to merge. To wait on
-one pull request, call `watch-pr.sh <n>`.
+one pull request, call `task -x watch -- <n>`.
 
 ### `watch-pr.sh`
 
@@ -422,15 +429,15 @@ script polls until it knows both, or until the timeout. See [VCS.md](VCS.md) for
 **Call:**
 
 ```bash
-watch-pr.sh <n> [--repo owner/name] [--remote <name>] [--interval <seconds>] [--timeout <seconds>]
+task -x watch -- <n> [--repo owner/name] [--remote <name>] [--interval <seconds>] [--timeout <seconds>]
 ```
 
 The defaults are `--remote origin`, `--interval 30`, and `--timeout 3600`. A project links the
-script into its `bin/` as `bin/watch-pr.sh`.
+script into its `bin/` as `task -x watch --`.
 
 **The pid file.** The script writes its pid to `watch-pr-<n>.pid` in the git common dir, and it
 removes the file when it ends. A session restart kills the watcher and leaves the file. Call
-`watch-pr.sh <n> --status` to tell the two cases apart. It prints `watching #<n> pid=<pid>` and
+`task -x watch -- <n> --status` to tell the two cases apart. It prints `watching #<n> pid=<pid>` and
 exits 0 when a watcher is alive. It prints `not watching #<n>` and exits 1 when none is. A second
 watcher of the same index prints a note and exits 5. `/pr-patrol` runs the status check at the top
 of each pass and restarts a missing watcher.
@@ -460,7 +467,7 @@ once, after the `RESULT:` line. The tool is the one that answered the last read.
 
 - Each poll reads the live head sha, so a push during the watch moves the watch with it.
 - The check list is the newest status of each context, from the full list of statuses, as
-  `forgejo-pr-status.sh` reads it. The combined view can drop a row.
+  `task -x forge -- pr-status` reads it. The combined view can drop a row.
 - The conflict check runs `git merge-tree` on the head and the base, fetched from `--remote`. It
   doesn't trust the API, which gives `conflicted_files: null` for a real conflict.
 - The script reads the rule of the base branch. A required check with no status counts as
@@ -478,7 +485,7 @@ the background, or under Monitor.
 **Call:**
 
 ```bash
-forgejo-pr-list.sh [--state open|closed|all] [--label <name>]... [--milestone <title>] [--ci] [--limit <n>] [--repo owner/name]
+task -x forge -- pr-list [--state open|closed|all] [--label <name>]... [--milestone <title>] [--ci] [--limit <n>] [--repo owner/name]
 ```
 
 **Output:** One row for each pull request, newest first. Eight columns, tab-separated.
@@ -490,7 +497,7 @@ forgejo-pr-list.sh [--state open|closed|all] [--label <name>]... [--milestone <t
 | 3 `head` | The head branch |
 | 4 `base` | The base branch |
 | 5 `mergeable` | `true` or `false`, as Forgejo says |
-| 6 `ci` | Empty. With `--ci`, the word of `forgejo-pr-status.sh`. `--ci` costs one more request for each row |
+| 6 `ci` | Empty. With `--ci`, the word of `task -x forge -- pr-status`. `--ci` costs one more request for each row |
 | 7 `labels` | Label names, comma-separated. Empty when none |
 | 8 `milestone` | The milestone title. Empty when none |
 
@@ -507,7 +514,7 @@ keeps the newest rows after the filter.
 **Call:**
 
 ```bash
-forgejo-issue-list.sh [--state open|closed|all] [--label <name>]... [--milestone <title|id>] [--query <text>] [--limit <n>] [--repo owner/name]
+task -x forge -- issue-list [--state open|closed|all] [--label <name>]... [--milestone <title|id>] [--query <text>] [--limit <n>] [--repo owner/name]
 ```
 
 **Output:** One row for each issue, newest first. Five columns, tab-separated.
@@ -535,8 +542,8 @@ duplicate before you file an issue.
 **Call:**
 
 ```bash
-forgejo-issue-new.sh <index> [--state open|all] [--kind issue|any] [--repo owner/name]
-forgejo-issue-new.sh --top [--repo owner/name]
+task -x forge -- issue-new <index> [--state open|all] [--kind issue|any] [--repo owner/name]
+task -x forge -- issue-new --top [--repo owner/name]
 ```
 
 **Output:** One row for each issue with an index over `<index>`, newest first. Four columns, tab-separated.
@@ -564,7 +571,7 @@ runs the sentinel between rounds. Issues and pull requests share one index space
 **Call:**
 
 ```bash
-forgejo-issue-view.sh <n> [--repo owner/name]
+task -x forge -- issue-view <n> [--repo owner/name]
 ```
 
 **Output:** A header row, a blank line, then the body.
@@ -576,8 +583,8 @@ forgejo-issue-view.sh <n> [--repo owner/name]
 | Body | The text of the issue, with its own newlines and no carriage return |
 
 It works for a pull request too, because Forgejo stores a pull request as an issue. For the merge
-state of a pull request, call `forgejo-pr-status.sh`. For comment ids, call
-`forgejo-comment.sh list`.
+state of a pull request, call `task -x forge -- pr-status`. For comment ids, call
+`task -x forge -- comment list`.
 
 **Use it when:** You read an issue, or you need its global id.
 
@@ -588,7 +595,7 @@ state of a pull request, call `forgejo-pr-status.sh`. For comment ids, call
 **Call:**
 
 ```bash
-forgejo-issue-timeline.sh <n> [--repo owner/name]
+task -x forge -- issue-timeline <n> [--repo owner/name]
 ```
 
 **Output:** One row for each event, oldest first. Five columns, tab-separated.
@@ -611,14 +618,14 @@ a later comment, commit, or push. See [VCS.md](VCS.md).
 **Call:**
 
 ```bash
-forgejo-ci-runs.sh [--branch <name|#n>] [--sha <sha>] [--status <status>] [--limit <n>] [--repo owner/name]
+task -x forge -- ci-runs [--branch <name|#n>] [--sha <sha>] [--status <status>] [--limit <n>] [--repo owner/name]
 ```
 
 **Output:** One row for each run, newest first. Seven columns, tab-separated.
 
 | Column | Value |
 |---|---|
-| 1 `run-id` | The global id. `forgejo-ci-jobs.sh` takes this one |
+| 1 `run-id` | The global id. `task -x forge -- ci-jobs` takes this one |
 | 2 `index` | The number in the web address, such as `1148`. It's not the run-id |
 | 3 `status` | `success`, `failure`, `running`, `waiting`, `cancelled`, or another word that Forgejo gives. The server leaves `conclusion` null, so this column holds the outcome |
 | 4 `branch` | A push run holds the branch name, such as `main`. A pull request run holds `#<n>`. The server gives no branch name for a pull request |
@@ -642,14 +649,14 @@ So the script always sends `page`, and reads 50 runs a page until it holds enoug
 **Call:**
 
 ```bash
-forgejo-ci-jobs.sh <run-id> [--repo owner/name]
+task -x forge -- ci-jobs <run-id> [--repo owner/name]
 ```
 
 **Output:** One row for each job, oldest first. Five columns, tab-separated.
 
 | Column | Value |
 |---|---|
-| 1 `job-id` | The id that `forgejo-ci-log.sh` takes. It's not the task id |
+| 1 `job-id` | The id that `task -x forge -- ci-log` takes. It's not the task id |
 | 2 `name` | The name of the job |
 | 3 `status` | `success`, `failure`, `running`, `waiting`, `cancelled`, `skipped`, or another word that Forgejo gives |
 | 4 `attempt` | The attempt number. A re-run of one job adds a row with a higher number |
@@ -661,7 +668,7 @@ has the called job `ASD-STE100 (Vale)-1`. The script marks a job `no-log` when `
 empty or missing. This rule matched every wrapper job in the runs checked. Only one workflow
 here calls a reusable workflow, so the rule has had little testing.
 
-Take the `run-id` from column 1 of `forgejo-ci-runs.sh`. `tea actions runs view` breaks on this
+Take the `run-id` from column 1 of `task -x forge -- ci-runs`. `tea actions runs view` breaks on this
 server, because the job list is a bare array.
 
 **Use it when:** You look for the failed job of a red run.
@@ -673,7 +680,7 @@ server, because the job list is a bare array.
 **Call:**
 
 ```bash
-forgejo-ci-log.sh <job-id> [--tail <n>] [--repo owner/name]
+task -x forge -- ci-log <job-id> [--tail <n>] [--repo owner/name]
 ```
 
 **Output:** The plain log text, as the runner wrote it. Each line starts with a time stamp. The
@@ -685,7 +692,7 @@ too. A job that doesn't exist exits 1.
 
 A wrapper job has no log file. The server answers 500 with `open logs for task <n>: ... file does
 not exist`, and both `tea` and `curl` fail. The script prints `job <id> has no log` on stderr
-and exits 1. Run `forgejo-ci-jobs.sh` on the run. A row marked `no-log` is a wrapper. Read the
+and exits 1. Run `task -x forge -- ci-jobs` on the run. A row marked `no-log` is a wrapper. Read the
 log of the called job. `tea` and `curl` give the same result on a wrapper job. Both read a real job
 without a fault. A failure of the default tool on a real job is probably a transient `504`,
 which the retry covers.
@@ -705,7 +712,7 @@ error line of each.
 **Call:**
 
 ```bash
-forgejo-ci-failed.sh <pr-index|sha> [--repo owner/name]
+task -x forge -- ci-failed <pr-index|sha> [--repo owner/name]
 ```
 
 **Output:** One row for each red status (`failure` or `error`). Four columns, tab-separated.
@@ -713,7 +720,7 @@ forgejo-ci-failed.sh <pr-index|sha> [--repo owner/name]
 | Column | Value |
 |---|---|
 | 1 `run-id` | The global id of the run. It's not the run index in the web address |
-| 2 `job-id` | The global id of the job. `forgejo-ci-log.sh` takes this one. It's not the job index in the web address |
+| 2 `job-id` | The global id of the job. `task -x forge -- ci-log` takes this one. It's not the job index in the web address |
 | 3 `job-name` | The name of the job |
 | 4 `first-error` | The text of the first `::error::` line in the log of the job. Empty when the log has none. `(log unreadable)` when three reads failed |
 
@@ -742,7 +749,7 @@ Actions address has no run, so the script names it on stderr and skips it. A com
 status prints nothing and exits 0.
 
 **Use it when:** A pull request has a red check. Run it first, then read the log of the row with
-`forgejo-ci-log.sh <job-id> --tail 80`.
+`task -x forge -- ci-log <job-id> --tail 80`.
 
 ### `forgejo-stopwatch.sh`
 
@@ -751,7 +758,7 @@ status prints nothing and exits 0.
 **Call:**
 
 ```bash
-forgejo-stopwatch.sh [--check]
+task -x forge -- stopwatch [--check]
 ```
 
 **Output:** One row for each running stopwatch. Four columns, tab-separated: `repo` (as
@@ -772,7 +779,7 @@ reviews a merge needs.
 **Call:**
 
 ```bash
-forgejo-protection.sh [<branch>] [--repo owner/name]
+task -x forge -- protection [<branch>] [--repo owner/name]
 ```
 
 **Output:** One row for each rule. Five columns, tab-separated.
@@ -794,7 +801,7 @@ script exits 77 with one line on stderr. Exit 77 means the server refused the to
 mean the repo has no rule. The script never uses `fj`, because `fj` has no branch protection.
 
 **Use it when:** Forgejo refuses a merge and the run is green. Read the required contexts, and compare
-them with the contexts of `forgejo-statuses.sh`. Or check a job that no rule requires.
+them with the contexts of `task -x forge -- statuses`. Or check a job that no rule requires.
 
 ### `forgejo-runners.sh`
 
@@ -803,7 +810,7 @@ them with the contexts of `forgejo-statuses.sh`. Or check a job that no rule req
 **Call:**
 
 ```bash
-forgejo-runners.sh
+task -x forge -- runners
 ```
 
 **Output:** One row for each runner, sorted by `id`. Six columns, tab-separated.
@@ -827,7 +834,7 @@ exit 77. It prints no rows. It prints one line on stderr with the words of the s
 route. Ask an admin for the list. The script never uses `fj`, because `fj` has no runner list.
 
 **Use it when:** A job failed on one runner. Take the `uuid` from the first line of
-`forgejo-ci-log.sh <job-id>`, and find the name here.
+`task -x forge -- ci-log <job-id>`, and find the name here.
 
 ## A scoped token for a worktree session
 
@@ -867,7 +874,7 @@ prose lint on the title, the body, and the comment. The guard lints the same tex
 ### The claim line
 
 A claim line is four `key=value` fields, not a sentence. The readability checks of the linter fail
-it every time. So `forgejo-issue.sh comment`, `forgejo-pr.sh comment`, and `forgejo-comment.sh
+it every time. So `task -x forge -- issue comment`, `task -x forge -- pr comment`, and `task -x forge -- comment
 edit` send it without the lint. The check sits in one place, `forgejo_lint_comment` in
 `forgejo-lib.sh`. The text must match this shape, in the version control page, [Version Control System](VCS.md#the-claim-line):
 
@@ -894,7 +901,7 @@ When the guard lints a script call, it must skip the same exact shape. Other too
    script.
 3. If no script does the task, don't write a one-off line. File an issue to add a
    script. Then use the new script.
-4. Put `Bash(forgejo-*)` and `Bash(watch-pr.sh *)` in the skill's `allowed-tools`. Drop
+4. Put `Bash(task *)` in the skill's `allowed-tools`. Drop
    `Bash(tea *)` and `Bash(fj *)` when no other line needs them.
 
 To write a script:
@@ -903,7 +910,7 @@ To write a script:
 |---|---|
 | Place it | `tools/forgejo/forgejo-<noun>[-<question>].sh`, with the executable bit set |
 | Source the library | `. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/forgejo-lib.sh"` |
-| Use the helpers | `forgejo_resolve_repo`, `forgejo_pick` or `forgejo_api`, `forgejo_clean`, `forgejo_tool_line`. A script that sends text also calls `forgejo_stage_body`, then `forgejo_lint_file` or `forgejo_lint_title` before any tool call. A verb that sends a comment calls `forgejo_lint_comment` in place of `forgejo_lint_file`. Copy the order from `forgejo-pr.sh` |
+| Use the helpers | `forgejo_resolve_repo`, `forgejo_pick` or `forgejo_api`, `forgejo_clean`, `forgejo_tool_line`. A script that sends text also calls `forgejo_stage_body`, then `forgejo_lint_file` or `forgejo_lint_title` before any tool call. A verb that sends a comment calls `forgejo_lint_comment` in place of `forgejo_lint_file`. Copy the order from `task -x forge -- pr` |
 | Test it | `tools/forgejo/forgejo-<name>.test.sh`. Source `forgejo-test-lib.sh`. It stubs `fj`, `tea`, and `curl` on `PATH`. Cover each tool, the forced tool, a failed call, clean output, and usage errors. Copy `forgejo-statuses.test.sh` |
 | Wire the test | Add a `run:` line to the `forgejo-scripts` job in `.github/workflows/ci.yml` |
 | Link it | Add the path to `BINS` in `bin/install.sh`. The installer links it into a project's `bin/`. The library gets no link |

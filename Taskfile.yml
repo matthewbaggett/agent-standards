@@ -2,8 +2,13 @@
 # Install: `brew install go-task`, or see https://taskfile.dev/installation/.
 # `task --list` prints every task. See docs/Plans/forgejo-go-app.md.
 #
-# Pass arguments after `--`: `task forge -- pr-status 277`. Each task builds its argument list
+# Pass arguments after `--`: `task -x forge -- pr-status 277`. Each task builds its argument list
 # with `CLI_ARGS_LIST` and `shellQuote`, so a title with spaces or an apostrophe stays one word.
+#
+# Always add `-x`. Without it, Task turns every failure into exit code 201 and hides the exit
+# codes of the scripts. Task has no setting for this. So a task that wraps a script also calls
+# scripts/task-diagnose.sh when the script fails. It prints one line that says what the exit code
+# means. A call without `-x` still tells the caller what went wrong.
 #
 # A consuming project includes this file, so its callers see the same names:
 #
@@ -45,8 +50,22 @@ tasks:
         for f in "$@"; do
           [ -f "$f" ] || continue
           echo "== $f"
-          "{{.TASKFILE_DIR}}/tools/vale/lint-prose.sh" "$f" || rc=1
+          "{{.TASKFILE_DIR}}/tools/vale/lint-prose.sh" "$f" || { r=$?; [ "$r" -gt "$rc" ] && rc=$r; }
         done
+        [ "$rc" -eq 0 ] || "{{.TASKFILE_DIR}}/scripts/task-diagnose.sh" lint "$rc"
+        exit $rc
+
+  lint:text:
+    desc: 'Lint text that no file holds yet. Give a string after `--`, or pipe text on stdin'
+    dir: '{{.USER_WORKING_DIR}}'
+    interactive: true
+    silent: true
+    cmds:
+      - |
+        set -- {{range .CLI_ARGS_LIST}}{{. | shellQuote}} {{end}}
+        "{{.TASKFILE_DIR}}/tools/vale/lint-prose.sh" "$@" && exit 0
+        rc=$?
+        "{{.TASKFILE_DIR}}/scripts/task-diagnose.sh" lint "$rc" text
         exit $rc
 
   lint:shell:
@@ -83,21 +102,29 @@ tasks:
       - act {{.CLI_ARGS}}
 
   forge:
-    desc: 'Tracker work: task forge -- <name> <args>, for example `task forge -- pr-status 277`. Names are the forgejo-<name>.sh scripts'
+    desc: 'Tracker work: task -x forge -- <name> <args>, for example `task -x forge -- pr-status 277`. Names are the forgejo-<name>.sh scripts'
     dir: '{{.USER_WORKING_DIR}}'
     silent: true
     cmds:
       - |
         set -- {{range .CLI_ARGS_LIST}}{{. | shellQuote}} {{end}}
-        name="${1:?usage: task forge -- <name> <args>. Run: task --list}"
+        name="${1:?usage: task -x forge -- <name> <args>. Run: task --list}"
         shift
-        exec "{{.TASKFILE_DIR}}/tools/forgejo/forgejo-${name}.sh" "$@"
+        "{{.TASKFILE_DIR}}/tools/forgejo/forgejo-${name}.sh" "$@" && exit 0
+        rc=$?
+        "{{.TASKFILE_DIR}}/scripts/task-diagnose.sh" forge "$rc" "$name"
+        exit $rc
 
   watch:
-    desc: 'Watch a pull request until CI and merge state settle: task watch -- <index>'
+    desc: 'Watch a pull request until CI and merge state settle: task -x watch -- <index>'
     dir: '{{.USER_WORKING_DIR}}'
     silent: true
     cmds:
       - |
         set -- {{range .CLI_ARGS_LIST}}{{. | shellQuote}} {{end}}
-        exec "{{.TASKFILE_DIR}}/tools/forgejo/watch-pr.sh" "$@"
+        "{{.TASKFILE_DIR}}/tools/forgejo/watch-pr.sh" "$@" && exit 0
+        rc=$?
+        # With --status, exit 1 means that no watcher runs. It is an answer, not a failure.
+        for a in "$@"; do [ "$a" = "--status" ] && exit $rc; done
+        "{{.TASKFILE_DIR}}/scripts/task-diagnose.sh" watch "$rc" pr
+        exit $rc

@@ -171,8 +171,8 @@ closed PR for that message. That's one cause. A failed required check is another
 Read the cause without merging:
 
 ```bash
-forgejo-pr-status.sh <index>
-forgejo-protection.sh main
+task -x forge -- pr-status <index>
+task -x forge -- protection main
 ```
 
 The merge API itself gives the exact reason. In the run it said that not all required status
