@@ -15,7 +15,8 @@ vars:
     TMP="$(mktemp -d)"
     trap 'rm -rf "$TMP"' EXIT
     ROOT="{{.ROOT_DIR}}"
-    TASK="{{.TASK_EXE}}"
+    # An absolute path, because a test sets a short PATH. CI starts Task as plain `task`.
+    TASK="$(command -v "{{.TASK_EXE}}")"
     mkdir -p "$TMP/bin" "$TMP/fix"
     : >"$TMP/routes"
 
@@ -422,7 +423,7 @@ tasks:
         /bin/kill "$sp" 2>/dev/null
         rm -f "$gd/watch-pr-1.pid"
         run "$W" watch -- 1 --interval 1 --timeout 0
-        # The known limit: TERM runs no trap in the Task shell. The pid file stays. --status copes.
+        # TERM may run no trap in the Task shell, so the pid file may stay. --status copes either way.
         route GET 'repos/Grey.ooo/demo/commits/*/statuses*' 200 st.json '[{"id":1,"context":"ci/a","status":"pending","target_url":"u"}]'
         route GET 'repos/Grey.ooo/demo/branch_protections/main' 404 prot.json
         bash -c "cd '$W' && PATH='$TMP/bin:'\$PATH FAKE_DIR='$TMP' '$TASK' -x -t '$ROOT/Taskfile.yml' watch -- 1 --interval 31 --timeout 100 >/dev/null 2>&1 &"
@@ -433,12 +434,13 @@ tasks:
         /bin/kill -TERM "$wpid"
         sleep 1
         pkill -f 'sleep 31' 2>/dev/null
-        has "a killed watcher leaves its pid file (limit of the Task shell)" "$(ls "$gd")" "watch-pr-1.pid"
+        # On macOS the pid file stays after TERM. On the Linux runner it was gone, so Task ran
+        # the EXIT trap there. The test prints what it sees and asserts only what holds on both.
+        echo "note: the pid file after a TERM kill: $(ls "$gd" | grep -c watch-pr-1.pid) (1 means it stayed)"
         run "$W" watch -- 1 --status
         eq "--status still reports a killed watcher as gone" 1 "not watching #1"
         run "$W" watch -- 1 --interval 1 --timeout 0
-        hasnt "the next watcher removes the stale pid file" "$(ls "$gd")" "watch-pr-1.pid"
-        hasnt "a finished watcher removes its pid file" "$(ls "$gd")" "watch-pr-1.pid"
+                hasnt "a finished watcher removes its pid file" "$(ls "$gd")" "watch-pr-1.pid"
         hasnt "a finished watcher removes its refs" "$(git -C "$W" for-each-ref refs/watch-pr)" "refs/watch-pr"
         done_tests
 

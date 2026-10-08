@@ -222,7 +222,7 @@ runs for real. The old `forgejo-test-lib.sh` did the same job with a fake `fj`, 
 
 | Limit | Effect |
 |---|---|
-| No signal traps | A killed watcher leaves its pid file and its two refs. `--status` still sees the dead pid with `kill -0`. A test shows this. A `sleep` child outlives the killed Task process |
+| No signal traps | The shell can't trap `INT` or `TERM`. On macOS a killed watcher left its pid file and its two refs. On the Linux runner the same kill left no pid file. The cleanup depends on the platform. `--status` sees a dead pid with `kill -0` in both cases. A `sleep` child outlives the killed Task process on macOS |
 | No Bash | 5 programs can't move without a rewrite. Another 46 files need a review |
 | No shared function | A 281-line paste in every command. A change to the library changes every command |
 | No shellcheck on the logic | `lint:shell` reads `*.sh` files only. Nothing checks the shell inside YAML. `task -n -v <name>` prints the compiled text. A manual run of ShellCheck on that text found 5 to 25 findings per task, mostly unused variables. Nobody wired it into CI |
@@ -323,8 +323,8 @@ forge, lint, and check commands. The Task runner is already decided and already 
 the Taskfile work isn't wasted.
 
 Plan B shouldn't take the fleet scripts, the watcher in production, or the guard. Those need
-signals, background jobs, or a real parser. The Task shell fails at all three. A watcher that
-leaves a pid file after a kill is a fault that Plan A doesn't have. A guard that has 650
+signals, background jobs, or a real parser. The Task shell fails at all three. A watcher whose
+cleanup depends on the platform is a fault that Plan A doesn't have. A guard that has 650
 lines of Perl in YAML is harder to trust than a Go program with unit tests.
 
 The order of work that costs least:

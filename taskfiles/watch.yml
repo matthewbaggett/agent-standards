@@ -9,9 +9,10 @@
 # base, because this Forgejo gives `conflicted_files: null` for a real conflict.
 #
 # What the Task shell changes (see docs/Plans/taskfile-only-variant.md):
-#   - mvdan/sh cannot trap INT or TERM. A killed watcher runs no cleanup. It leaves its pid file
-#     and its two refs behind. `--status` still tells a dead pid from a live one with `kill -0`.
-#     The next watcher of the same index overwrites the refs.
+#   - mvdan/sh cannot trap INT or TERM. On macOS a killed watcher ran no cleanup in the tests of
+#     this change. It left its pid file and its two refs behind. On the Linux CI runner the pid
+#     file was gone after the same kill. `--status` tells a dead pid from a live one with
+#     `kill -0`, so both cases work. The next watcher of the same index overwrites the refs.
 #   - `$$` is the pid of the Task process, so the pid file names Task, not a child shell.
 #   - A killed Task leaves its `sleep` child running until the sleep ends.
 version: '3'
