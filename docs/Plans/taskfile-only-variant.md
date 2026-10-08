@@ -341,7 +341,8 @@ The order of work that costs least:
   a deleted script. Only the broken links have a fix.
 - Test coverage. 93 assertions replace 756.
 - A live GitHub run. Only a fake `gh` ran.
-- A CI run. The workflow edits pass `actionlint`, but no runner has run them.
-- `alex` didn't run here. The pre-push hook ran `markdownlint`, Vale, and ShellCheck by hand.
+- The CI jobs that moved depend on a fresh install of Task from the go-task site on each run.
+  All 20 checks of the pull request passed at the last commit, after four fixes of faults that
+  only the runner showed. `markdownlint`, Vale, ShellCheck, and `alex` also ran clean.
 - The ShellCheck run on compiled task text is manual.
 - `hooks/stop-recap.test.sh` fails at base and still fails. This change didn't cause it.
