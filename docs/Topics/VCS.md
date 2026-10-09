@@ -1193,6 +1193,24 @@ pull request sitting "ready" while it's actually not.
 - **Strip it again once the rework finishes**, using the same criteria and the same
   command as the first time the pull request left draft.
 
+### Parked or blocked: A draft, a comment, and a label
+
+**A parked or blocked pull request is a draft.** It carries a comment that gives the reason,
+and a label. The rule covers issues too.
+
+| Label | Means |
+|---|---|
+| `blocked` | The item waits on a dependency or an outside event |
+| `parked` | The owner chose to wait |
+
+| Item | Do all three |
+|---|---|
+| A pull request | `forgejo-pr.sh draft <index>`. Then `forgejo-pr.sh comment` with the reason. Then `forgejo-issue.sh label <index> --add parked` (or `blocked`) |
+| An issue | Post the comment. Add the label. Add no draft state, because Forgejo has none for an issue |
+
+A CI job that marks a pull request ready must leave `WIP:` on a pull request with either label.
+Remove the label first when the wait ends. Then run `forgejo-pr.sh ready <index>`.
+
 ### Pure-docs pull requests: Ready once the lint passes
 
 **A pull request whose diff is documentation and nothing else starts as a draft too.**
