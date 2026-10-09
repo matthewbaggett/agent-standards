@@ -1384,6 +1384,19 @@ Name the PR in the round report, with each blocked issue as a link. Put the PR f
 issues by number and title. Do this each round until the PR merges or closes. A PR that nobody
 claims for two rounds goes to the front of the admission list.
 
+### Park or block a PR or an issue: Draft, comment, label
+
+`blocked` means the item waits on a dependency or an outside event. `parked` means the owner
+chose to wait. The rule is the same for both labels (issue 2220).
+
+| Item | Do all three |
+|---|---|
+| A PR | Add `WIP:` with `forgejo-pr.sh draft <index>`. Post a comment that gives the reason with `forgejo-pr.sh comment`. Set the label with `forgejo-issue.sh label <index> --add parked` (or `blocked`) |
+| An issue | Post a comment that gives the reason. Set the label. Set no draft state, because Forgejo has none for an issue |
+
+The CI job `Ready for review` leaves `WIP:` in place on a PR with either label. Remove the label
+first when the wait ends. Then run `forgejo-pr.sh ready <index>`.
+
 ### A merge frees a patient: Recount in the same turn
 
 **A patient waits when its files overlap a PR with a treating worker. A discharged PR doesn't
