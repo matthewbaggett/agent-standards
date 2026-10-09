@@ -1206,7 +1206,7 @@ and a label. The rule covers issues too.
 | Item | Do all three |
 |---|---|
 | A pull request | `forgejo-pr.sh draft <index>`. Then `forgejo-pr.sh comment` with the reason. Then `forgejo-issue.sh label <index> --add parked` (or `blocked`) |
-| An issue | Post the comment. Set the label. Set no draft state, because Forgejo has none for an issue |
+| An issue | Post the comment. Add the label. Add no draft state, because Forgejo has none for an issue |
 
 A CI job that marks a pull request ready must leave `WIP:` on a pull request with either label.
 Remove the label first when the wait ends. Then run `forgejo-pr.sh ready <index>`.

@@ -287,7 +287,7 @@ For each PR, take these in order. The first row that matches decides:
   the conflict test, and it's cheap.
 - **Park a PR in three steps.** `blocked` means the PR waits on a dependency or an outside
   event. `parked` means the owner chose to wait. Add `WIP:` with `forgejo-pr.sh draft <index>`.
-  Post the reason with `forgejo-pr.sh comment`. Set the label with
+  Post the reason with `forgejo-pr.sh comment`. Add the label with
   `forgejo-issue.sh label <index> --add parked` (or `blocked`). An issue gets the comment and
   the label, and no draft state. A PR with either label stays a draft, because `Ready for
   review` skips it (issue 2220).
