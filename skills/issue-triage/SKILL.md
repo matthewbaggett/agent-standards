@@ -191,7 +191,7 @@ session:
 - **This doesn't relax what's worth asking.** The Ask and Don't-ask table still applies in
   full. Presence is a reason to ask *sooner*, not a reason to ask *more of the wrong things*.
 
-A background worker admitted by `/triage-loop auto` has no user in front of it, regardless of
+A background worker admitted by `/triage-loop` (auto mode) has no user in front of it, regardless of
 whether someone is watching the nurse's own session. The *Auto, the background workers* "ask
 nobody" rule stands. This section is about the nurse's own questions, not a worker's.
 

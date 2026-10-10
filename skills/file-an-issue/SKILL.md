@@ -292,8 +292,8 @@ triage-loop session on the machine. Never list sessions and pick one on your own
    than failing. That's the intended fallback, not a reason to spawn a second worker on the
    same project.
 5. **If you find none, start one in a fresh work chip.** Don't start a background worker: this
-   should be a standing loop the user can see and stop, not unattended treatment of the tracker
-   (`/triage-loop`'s own attended-by-default rule). Skip this step entirely on a project that
+   should be a standing loop the user can see and stop, not unattended treatment of the tracker.
+   Start the chip with `/triage-loop interactive`, because a bare `/triage-loop` runs auto. Skip this step entirely on a project that
    hasn't adopted `/triage-loop`. Say that you filed the issue, and that this project runs
    nothing else to pick it up automatically. Skip it too when no local checkout of the target
    repo exists. The project root for the chip is a checkout whose `origin` matches the target
