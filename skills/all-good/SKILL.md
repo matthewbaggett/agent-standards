@@ -149,7 +149,7 @@ session](../triage-loop/SKILL.md#archiving-a-finished-session).
 
 | Session | On a clean verdict |
 |---|---|
-| A treating session, attended | Archives itself, with no question, after the other tests in the triage-loop skill hold |
+| A treating session, interactive | Archives itself, with no question, after the other tests in the triage-loop skill hold |
 | A plain session that ran `/all-good` | Archives itself, with no question |
 | The triage nurse | Skips the step. It never archives itself |
 | A background worker | Has no session to archive. It ends when it returns |

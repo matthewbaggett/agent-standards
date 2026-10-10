@@ -95,7 +95,7 @@ digraph round_beads_detail {
   a3 -> a4  [label="  no"];
   a4 -> a4y [label="  yes"];
   a4 -> a5  [label="  no"];
-  a5 -> a5c [label="  attended"];
+  a5 -> a5c [label="  interactive"];
   a5 -> a5w [label="  auto"];
   a5c -> a1 [style=dashed, label="  next patient", constraint=false];
   a5w -> a1 [style=dashed, constraint=false];
@@ -245,7 +245,7 @@ digraph round_beads_detail {
   i2n -> d1;
   i4 -> d1  [label="  no"];
   d1 -> d2  [label="  yes"];
-  d2 -> d2c [label="  attended"];
+  d2 -> d2c [label="  interactive"];
   d2 -> d2w [label="  auto"];
 
   // ---- Bead 10: an orphan claim -------------------------------------------------------

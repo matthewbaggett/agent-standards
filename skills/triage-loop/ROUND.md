@@ -186,7 +186,7 @@ you spawned, or a status request you sent, doesn't count twice.
    |---|---|
    | A live `/pr-patrol` loop session exists (`list_sessions`, title or branch `pr-patrol`) | Hand it the PRs and do nothing else. Two patrols claim the same PRs |
    | None, and the round is **auto** | Run `/pr-patrol once` yourself, in this turn. It dispatches its own workers on scratch worktrees and returns a pass report. Report every PR that's still sick as **Waiting**. This round's timer is the patrol's clock |
-   | None, and you run **attended** | Offer `/pr-patrol` as a work chip. If the user selects it, it runs as its own loop |
+   | None, and you run **interactive** | Offer `/pr-patrol` as a work chip. If the user selects it, it runs as its own loop |
 
    **Name the PRs you found.** Run `/pr-patrol once prs=<idx>,<idx>`, with the indexes that
    beads 5 to 7 and Phase 5 steps 3a and 3b already flagged. Add `main` to the list when bead 5
