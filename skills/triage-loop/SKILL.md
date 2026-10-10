@@ -1084,9 +1084,9 @@ mode works. With no widget, print only the counts.
   `bin/ward-table.sh <scratchpad>/beds.tsv [<scratchpad>/holds.tsv]`. It reads each PR title, each
   issue title (one read for each distinct issue), and each CI state, and prints the Markdown table with linked numbers and a CI bar. After the beds, it
   adds a row for each open PR that no bed owns. This costs few tokens.
-- **The widget is the richer view.** Render it on a round report, and when something changes: a
-  PR opens, CI turns red or green, or a bed gets stuck. See *Widgets* below. On a quiet
-  heartbeat, paste the compact table. With no widget, the script's Markdown is the table.
+- **The widget is the richer view.** Render it on a meaningful round (see [Output](#output)),
+  and when something changes: a PR opens, CI turns red or green, or a bed gets stuck. See
+  *Widgets* below. On a quiet round or heartbeat, paste the compact table. With no widget, the script's Markdown is the table.
 
 #### Widgets: Buttons send requests
 
@@ -1584,8 +1584,21 @@ The counts come from the last full read of the issue list (bead 1c). The time is
 that read, in the form that `date -u +%FT%TZ` prints. Add `(this round)` when the round read the list. Write `not read` where a count is
 unknown. The Stop hook holds a round report with no `Backlog:` second line.
 
-Then the ward board (`/issue-triage`, *The board*), then the bed count
-from Phase 2 (the arithmetic, not the answer). Then:
+**A round is meaningful when one of these happened in it.** This is the working definition:
+
+- A PR opened, merged, or turned ready.
+- A check changed state on `main` or on a bed's PR.
+- A bed started or finished.
+- The owner has a decision to make.
+
+**A meaningful round renders the ward board as a visual.** Use the widget (see
+[Widgets](#widgets-buttons-send-requests)). A recap in text isn't enough. **A quiet round prints
+the compact table** from `bin/ward-table.sh`. A round that matches none of the four cases is
+quiet. A request for a short recap doesn't turn a meaningful round into a quiet one. With no
+widget, print the Markdown table in both cases.
+
+Then the ward board (`/issue-triage`, *The board*), as the visual or the compact table by the
+rule in this section. Then the bed count from Phase 2 (the arithmetic, not the answer). Then:
 
 1. **Admitted.** The bed table from *The bed table*. It has these columns: bed, PR, issue
    (number and title), description, status, and time since the last update. Add a row for each open PR
