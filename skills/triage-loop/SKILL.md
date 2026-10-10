@@ -1,7 +1,7 @@
 ---
 name: triage-loop
-description: Triage the tracker the way /issue-triage does. Then run the backlog as a ward. Measure how many beds (worktree stacks) this machine can carry, admit that many patients (issue groups) whose treatment can't touch the same files, and hand each to its own worker. Attended by default (one work chip per patient), or auto (background workers heartbeating onto the task list). A re-run tops the ward back up.
-argument-hint: "[n] [auto]  optional: cap the beds. `auto` admits to background workers instead of work chips"
+description: Triage the tracker the way /issue-triage does. Then run the backlog as a ward. Measure how many beds (worktree stacks) this machine can carry, admit that many patients (issue groups) whose treatment can't touch the same files, and hand each to its own worker. Auto by default (background workers heartbeating onto the task list), or interactive (one work chip per patient). A re-run tops the ward back up.
+argument-hint: "[n] [interactive]  optional: cap the beds. `interactive` admits to work chips instead of background workers"
 model: haiku
 allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(bin/find-triage-loop.sh *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
@@ -26,26 +26,27 @@ what makes the skill safe to re-run.
 | Count the beds and read the ward | Treat a patient (the worker does that, in its own bed) |
 | Admit patients, and keep the obs chart | Claim an index. See *Admission doesn't claim*, Phase 4. |
 
-## Two modes: Attended and auto
+## Two modes: Auto and interactive
 
-**Attended is the default. `auto` is opt-in, per invocation.** The two modes differ only in who
+**Auto is the default. `interactive` is opt-in, per invocation.** The two modes differ only in who
 does the treating, and in how the nurse hears about it. Everything else is identical: the
 assessment, the bed count, the isolation rule, and the admission notes.
 
-| | **Attended** (default) | **Auto** (`/triage-loop auto`) |
+| | **Auto** (default) | **Interactive** (`/triage-loop interactive`) |
 |---|---|---|
-| A patient goes to | A **work chip** (`mcp__ccd_session__spawn_task`) | A **background worker** (`Agent`, `isolation: "worktree"`) |
-| Treatment starts | When the user selects the chip | Immediately, unattended |
-| The worker is | A full session with its own window | A background subagent with no window |
-| Progress reaches the nurse as | Nothing until the handover | A **heartbeat** every time the worker's state changes |
-| The nurse tracks it on | The ward board | The ward board **and the obs chart** (the task list) |
-| Finishing looks like | A handover message, then *ready to archive* | The worker's final result, plus the harness's task notification |
-| The human gate on committing | The selection | **None.** Invoking `auto` is the permission. |
+| A patient goes to | A **background worker** (`Agent`, `isolation: "worktree"`) | A **work chip** (`mcp__ccd_session__spawn_task`) |
+| Treatment starts | Immediately, unattended | When the user selects the chip |
+| The worker is | A background subagent with no window | A full session with its own window |
+| Progress reaches the nurse as | A **heartbeat** every time the worker's state changes | Nothing until the handover |
+| The nurse tracks it on | The ward board **and the obs chart** (the task list) | The ward board |
+| Finishing looks like | The worker's final result, plus the harness's task notification | A handover message, then *ready to archive* |
+| The human gate on committing | **None.** Running the default is the permission. | The selection |
 
-**That last row is the whole decision.** In attended mode, a person approves each admission by
+**That last row is the whole decision.** In interactive mode, a person approves each admission by
 selecting it. In auto mode, nobody does. The branches get cut, the commits get made, and the
-draft PRs get opened while the user is elsewhere. Nothing ever assumes or infers `auto`. The
-user must type it. A bare `/triage-loop` is always attended.
+draft PRs get opened while the user is elsewhere. A bare `/triage-loop` is auto. A user who wants
+the human gate types `interactive`. Nothing else switches the mode. Never infer `interactive`
+from context.
 
 **The nurse takes no commit permission, and needs none.** `Write` is for scratchpad files staged
 for a `forgejo-*.sh` script, not for repo source. A decision that implies a code change becomes an issue, not a
@@ -71,7 +72,7 @@ A read goes through a read script, such as `forgejo-pr-status.sh`, `forgejo-pr-l
 | Argument | Effect |
 |---|---|
 | `n` (a number) | A hard cap on the beds admitted. It only ever lowers the measured figure. `/triage-loop 2` on a ward measuring 4 beds admits 2. On a ward measuring 1, it still admits 1. Leave it empty to use the measurement. |
-| `auto` | Admit to background workers instead of work chips. Anything else, including an empty argument, runs attended. |
+| `interactive` | Admit to work chips instead of background workers. Anything else, including an empty argument, runs auto. |
 
 ## The ward, in plain terms
 
@@ -87,9 +88,9 @@ literal everywhere in this file.
 | **Patient** | One group of issues, as `/issue-triage` Phase 3 forms them. One bed holds one patient. |
 | **Presenting complaints** | The issues in that group. The group's lead is the **primary complaint**. |
 | **Chart** | The verification `/issue-triage` wrote back, stamped with the commit it verified |
-| **Admission card** | Attended mode: one `spawn_task` chip. It waits at the nurses' station and does nothing until the user selects it. |
-| **Admitted** | Treatment has started on a taken bed, because the user selected a card, or because `auto` started a worker |
-| **Worker** | Whoever treats the patient: a **treating session** (attended) or a **background worker** (auto). The admission notes are the same either way. |
+| **Admission card** | Interactive mode: one `spawn_task` chip. It waits at the nurses' station and does nothing until the user selects it. |
+| **Admitted** | Treatment has started on a taken bed, because the user selected a card, or because auto mode started a worker |
+| **Worker** | Whoever treats the patient: a **treating session** (interactive) or a **background worker** (auto). The admission notes are the same either way. |
 | **Admission notes** | The `prompt`: everything the worker gets, because it gets nothing else |
 | **Obs chart** | The harness task list. One task per bed, `activeForm` carrying that bed's latest heartbeat. |
 | **Heartbeat** | A background worker's five-word synopsis of what it's doing right now |
@@ -114,8 +115,8 @@ round on an unresolved box lets a bed get admitted over another session's live c
 patients end up cross-contaminating the same files.
 
 - [ ] **Every tracker write goes through a `forgejo-*.sh` script, never `gh`, `fj`, or `tea`.**
-- [ ] **Decide the mode explicitly.** Choose `auto` only if the user typed it. A bare
-      `/triage-loop` is always attended. Never infer it from context.
+- [ ] **Decide the mode explicitly.** Choose `interactive` only if the user typed it. A bare
+      `/triage-loop` is always auto. Never infer it from context.
 - [ ] **Note this session's own worktree (`pwd`) before admitting anyone.** Every admission
       card needs it as the handover address. A session can't learn its own id any other way.
 - [ ] **The wiring is clean before any admission.** Run the gate in Phase 4, [The wiring
@@ -218,7 +219,7 @@ Report it, and say that the consult chip waits for the user.
 
 **The nurse doesn't ask. It sends the questions to a consult, and keeps working.** An
 `AskUserQuestion` popup inside a timed round stops the round until somebody answers it. When
-nobody is at the keyboard, the loop stalls. When the round runs unattended, the popup can't
+nobody is at the keyboard, the loop stalls. When the round runs in auto mode, the popup can't
 open at all. A consult chip removes both faults. It waits at the nurses' station and does
 nothing until the user selects it.
 
@@ -529,7 +530,7 @@ Three rules the greedy walk doesn't encode:
   not just a worktree scan for the *branch name*, before finishing recovered work. The two
   searches catch different failure modes, and this session needed both. It ran one and missed the
   other.
-- **Name what the user will see the bed as, too.** Attended: the session's title, per `VCS.md`'s
+- **Name what the user will see the bed as, too.** Interactive: the session's title, per `VCS.md`'s
   *Session titles mirror the branch*. Use `#<lead-index> <branch>` until a PR exists, and
   `PR#<index> <branch>` after. The session titles *itself* on start, rather than the user renaming
   a dozen of them by hand afterward. Auto: the task's `subject` and the worker's label, off the
@@ -559,7 +560,7 @@ the ward's beds as `working`. See [Story-Boards.md](../../docs/Topics/Story-Boar
 | Event | The move |
 |---|---|
 | Auto mode: you spawn the worker | The patient's cards go to In Progress at once. A worker has them |
-| Attended mode: you show the card | No move yet. A card nobody selects leaves the board as it was. The next round's board bead moves the cards once the claim label is on |
+| Interactive mode: you show the card | No move yet. A card nobody selects leaves the board as it was. The next round's board bead moves the cards once the claim label is on |
 | Discharge | Closed issues go to Done. The rest go back by the stage rules. Take the bed out of `working` first |
 
 ### The wiring gate: Before any admission
@@ -675,10 +676,10 @@ at the user's expense:
   doesn't wake by itself. Only a `SendMessage` from the nurse resumes it, with its context. A
   precise hand-back lets the nurse fix the cause and resume the worker. Staged work stays in
   the worktree.
-- **How to report.** This is the one part the two modes write differently: the attended list or
+- **How to report.** This is the one part the two modes write differently: the interactive list or
   the auto list below.
 
-### Attended: The admission cards
+### Interactive: The admission cards
 
 One `spawn_task` per admitted patient. Cards wait at the nurses' station and do nothing until
 selected, so they start no treatment on their own and need no permission.
@@ -689,7 +690,7 @@ selected, so they start no treatment on their own and need no permission.
 | `tldr` | One or two plain sentences on what the session will do. No paths, no indexes. |
 | `prompt` | The admission notes given earlier, verbatim, plus the three reporting rules below. It's self-contained: the session runs with none of this conversation. |
 
-The notes tell an attended session three more things:
+The notes tell an interactive session three more things:
 
 - **That it can't title itself, so it shouldn't try.** `set_session_title` refuses
   `session_id: "self"`. **The nurse titles the beds, from outside**: `#<idx> <branch>` at
@@ -1463,7 +1464,7 @@ accident, or a slug typed by hand. So check the message before you act on it:
 by default. That frees the actual bed (RAM, containers, ports, and disk), and the user can still
 reopen the session from the Archived list afterward.
 
-**Attended mode only.** A background worker has no session to archive. It ends when it returns,
+**Interactive mode only.** A background worker has no session to archive. It ends when it returns,
 and the harness removes its isolation worktree if the tree came back unchanged. Its obs row is
 the thing to close, not a session.
 
@@ -1622,4 +1623,4 @@ repo, or the user, can ask for short replies. Shorten the prose. Keep the `Main 
 the `Backlog:` line, the line for each bead, and the `Beads walked:` line.
 
 Don't narrate the phases, and don't restate the tracker changes Phase 1 already reported. The
-admissions are the artefact: the cards in attended mode, the obs chart in auto.
+admissions are the artefact: the cards in interactive mode, the obs chart in auto.

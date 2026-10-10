@@ -492,7 +492,7 @@
 <title>a5&#45;&gt;a5c</title>
 <path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M347.1,-3504.55C363.72,-3496.58 383.76,-3487.18 402,-3479.18 409.27,-3475.99 416.93,-3472.74 424.55,-3469.57"/>
 <polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="425.16,-3472.35 431.49,-3466.71 423.03,-3467.18 425.16,-3472.35"/>
-<text xml:space="preserve" text-anchor="middle" x="426" y="-3480.73" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;attended</text>
+<text xml:space="preserve" text-anchor="middle" x="426" y="-3480.73" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;interactive</text>
 </g>
 <!-- a5w -->
 <g id="node25" class="node">
@@ -1081,7 +1081,7 @@
 <title>d2&#45;&gt;d2c</title>
 <path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M418.83,-1370.5C376.83,-1359.4 311.12,-1342.03 257.91,-1327.97"/>
 <polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="258.62,-1325.26 250.17,-1325.92 257.19,-1330.68 258.62,-1325.26"/>
-<text xml:space="preserve" text-anchor="middle" x="365.97" y="-1340.19" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;attended</text>
+<text xml:space="preserve" text-anchor="middle" x="365.97" y="-1340.19" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;interactive</text>
 </g>
 <!-- d2w -->
 <g id="node60" class="node">
