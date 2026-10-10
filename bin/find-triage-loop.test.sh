@@ -29,8 +29,17 @@ check() { # name, expected stdout, expected stderr, actual stdout, actual stderr
         echo "FAIL $1: stdout '$4' (want '$2'), stderr '$5' (want '$3')"
     fi
 }
+check_bad() { # name: the last run must exit 3 and warn on stderr
+    if [ "$rc" = 3 ] && [ -n "$err" ]; then
+        pass=$((pass + 1))
+    else
+        fail=$((fail + 1))
+        echo "FAIL $1: exit '$rc', stderr '$err' (want exit 3 and a warning)"
+    fi
+}
 run() { # root, then stdin from the rest of the lines
     out=$("$SCRIPT" "$1" 2>"$TMP/err" <<<"$2")
+    rc=$?
     err=$(cat "$TMP/err")
 }
 
@@ -91,6 +100,40 @@ run "$TMP/projA" "a${T}$TMP/projA${T}triage-loop${T}main${T}2026-10-04T01:00:00Z
 b${T}$TMP/projA${T}triage-loop${T}main${T}2026-10-04T02:00:00Z${T}False
 c${T}$TMP/projA${T}triage-loop${T}main${T}2026-10-04T03:00:00Z${T}true"
 check "count skips archived" "b" "chose 1 of 2" "$out" "$err"
+
+# JSON from list_sessions, piped with no change. Other entries do not match.
+JSON='[
+  {"sessionId":"j1","cwd":"'"$TMP"'/projA/.claude/worktrees/bed-1","title":"Triage loop 3","branch":"triage-loop-3-a90425","lastActivityAt":"2026-10-08T08:42:56.390Z","isArchived":false,"isRunning":true},
+  {"sessionId":"j2","cwd":"'"$TMP"'/projA","title":"Fix a bug","branch":"fix/x","lastActivityAt":"2026-10-08T09:00:00Z","isArchived":false},
+  {"sessionId":"j3","cwd":"'"$TMP"'/projA","title":"triage-loop","branch":"main","lastActivityAt":"2026-10-08T10:00:00Z","isArchived":true}
+]'
+run "$TMP/projA" "$JSON"
+check "json array" "j1" "" "$out" "$err"
+check "json exit" "0" "" "$rc" ""
+
+# JSON with two matches: the latest wins. The sessions may sit in an object.
+run "$TMP/projA" '{"sessions":[{"sessionId":"a","cwd":"'"$TMP"'/projA","title":"triage-loop","lastActivityAt":"1"},{"sessionId":"b","cwd":"'"$TMP"'/projA","title":"triage-loop","lastActivityAt":"2"}]}'
+check "json object, two matches" "b" "chose 1 of 2" "$out" "$err"
+
+# An empty JSON array is an empty result: no output, exit 0.
+run "$TMP/projA" "[]"
+check "json empty array" "" "" "$out" "$err"
+check "json empty array exit" "0" "" "$rc" ""
+
+# Malformed input: a warning on stderr and exit 3.
+run "$TMP/projA" "this is not a session list"
+check "malformed text stdout" "" "" "$out" ""
+check_bad "malformed text"
+
+# Too few tab-separated fields: the same warning.
+run "$TMP/projA" "s1${T}$TMP/projA${T}triage-loop"
+check_bad "short line"
+
+# JSON that is not a session list: the same warning.
+run "$TMP/projA" '{"error":"nope"}'
+check_bad "json object"
+run "$TMP/projA" '[not json'
+check_bad "broken json"
 
 echo "find-triage-loop.test:$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

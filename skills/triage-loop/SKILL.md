@@ -171,13 +171,21 @@ handover to an address that doesn't resolve. The nurse then waits out the `/loop
 reports that already went out.
 
 **So address the nurse by its worktree. That's unambiguous and self-describing.** Take `pwd`
-now, and have each card tell its worker to run `list_sessions` and pipe the listing through
+now, and have each card tell its worker to run `list_sessions` and give the JSON it returns to
 `bin/find-triage-loop.sh "<the nurse's pwd>"`. The script matches the project root, so a
 nurse in a worktree and a nurse in the main checkout both resolve. It prints one session id or
 nothing. The worker messages that id and no other. It never lists sessions and picks on its own.
-The listing lines carry six tab-separated fields: `id`, `cwd`, `title`, `branch`,
-`lastActivityAt`, `isArchived`. The script skips a session with `isArchived` set to `true`,
-because `send_message` refuses an archived session.
+The call, with the JSON pasted unchanged into a quoted heredoc:
+
+```bash
+bin/find-triage-loop.sh "<the nurse's pwd>" <<'JSON'
+[{"sessionId":"local_abc","cwd":"/path/to/project","title":"Triage loop 3","branch":"triage-loop-3","lastActivityAt":"2026-10-08T08:42:56.390Z","isArchived":false}]
+JSON
+```
+
+The script skips a session with `isArchived` set to `true`, because `send_message` refuses an
+archived session. Exit 3 with a warning on stderr means the input was bad. It doesn't mean
+that no triage loop exists. Check the pasted JSON and run the call again.
 
 **Run `/issue-triage`'s Phases 1 to 5 unchanged. Don't restate them here.** Gather issues,
 comments, and open PRs with mergeability. Verify each claim by reading the code. Order into
@@ -269,10 +277,10 @@ The consult's `prompt` carries these:
   clears it. It lints each body in ASD-STE100 style before it reaches a script.
 - **The handover address, as the nurse's worktree path** (Phase 1 says why).
 - **The report, after the consult updates the issues, and never before.** The consult runs
-  `list_sessions`, pipes the listing through `bin/find-triage-loop.sh "<the nurse's pwd>"`, and
-  sends the one id it prints one message with `mcp__ccd_session_mgmt__send_message`. It
-  passes `isArchived` as the sixth field of each line, so the script skips an archived
-  session. It sends nothing when the script prints nothing, and it never picks a session itself. The message names the updated issues and nothing
+  `list_sessions`, gives the JSON to `bin/find-triage-loop.sh "<the nurse's pwd>"` unchanged
+  (see Phase 1), and sends the one id it prints one message with
+  `mcp__ccd_session_mgmt__send_message`. The script skips an archived session. It sends
+  nothing when the script prints nothing, and it never picks a session itself. The message names the updated issues and nothing
   more:
 
   ```text
@@ -698,10 +706,10 @@ The notes tell an attended session three more things:
   worker spends a call discovering the refusal.
 - **The handover address, as a worktree path rather than an id** (Phase 1 says why), **and when
   to use it.** On finishing (draft PR opened, blocked, or handed back), the worker runs
-  `list_sessions` and pipes the listing through `bin/find-triage-loop.sh "<the nurse's pwd>"`.
-  The script prints the id of the one triage-loop session in the nurse's project, or nothing.
-  The worker passes `isArchived` as the sixth field of each line. The script skips an archived
-  session, because `send_message` refuses it. The worker then sends that one session the outcome and the closed index or indexes, with `mcp__ccd_session_mgmt__send_message`.
+  `list_sessions` and gives the JSON to `bin/find-triage-loop.sh "<the nurse's pwd>"`
+  unchanged (see Phase 1). The script prints the id of the one triage-loop session in the
+  nurse's project, or nothing. The script skips an archived session, because `send_message`
+  refuses it. The worker then sends that one session the outcome and the closed index or indexes, with `mcp__ccd_session_mgmt__send_message`.
   That's what lets the nurse re-count the beds without waiting out a full `/loop` interval. It's
   unavailable in unattended sessions (scheduled-task runs, remote-dispatched). Those fall back to
   the timer, which is why Phase 5 still recounts from the tracker rather than trusting handovers
@@ -1545,7 +1553,7 @@ the full list of rules that keep the loop on its plan and running.
 | Name the runner that ran a failed job | `forgejo-ci-log.sh <job-id> \| head -1`, then match the `uuid` in `forgejo-runners.sh` |
 | Get the handover address | `pwd`. A session can't learn its own id. `get_session` and `set_session_title` both refuse `"self"`, and `$CLAUDE_CODE_SESSION_ID` is the *transcript* id, a different namespace. |
 | Title a bed (**the nurse does this, not the bed**) | `mcp__ccd_session_mgmt__set_session_title` by id. It refuses `"self"`, so a worker can't title itself. |
-| A treating session: hand over on finishing | `mcp__ccd_session_mgmt__list_sessions`, pipe it through `bin/find-triage-loop.sh "<the nurse's pwd>"`, then `mcp__ccd_session_mgmt__send_message` to the one id it prints |
+| A treating session: hand over on finishing | `mcp__ccd_session_mgmt__list_sessions`, give its JSON unchanged to `bin/find-triage-loop.sh "<the nurse's pwd>"`, then `mcp__ccd_session_mgmt__send_message` to the one id it prints |
 | Open a bed unattended (auto) | `Agent` with `isolation: "worktree"`, `run_in_background: true` |
 | A background worker: heartbeat | `SendMessage` to `"main"`. `summary` is the five words. |
 | Start a safe manual run of a scheduled workflow | `forgejo-workflow.sh dispatch <workflow>.yml --ref <branch>`. See *A run that waits on its timer* |
