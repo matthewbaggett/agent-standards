@@ -2,6 +2,7 @@
 name: triage-loop
 description: Triage the tracker the way /issue-triage does. Then run the backlog as a ward. Measure how many beds (worktree stacks) this machine can carry, admit that many patients (issue groups) whose treatment can't touch the same files, and hand each to its own worker. Attended by default (one work chip per patient), or auto (background workers heartbeating onto the task list). A re-run tops the ward back up.
 argument-hint: "[n] [auto]  optional: cap the beds. `auto` admits to background workers instead of work chips"
+model: haiku
 allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(bin/find-triage-loop.sh *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
 
@@ -774,7 +775,9 @@ Per patient, in this order:
    would have used. Set `description` to the patient: the presenting complaints as URLs, the
    branch, the territory. `activeForm` starts as `Opening the bed`.
 2. **`Agent`.** Set `description` to the branch's short description, and `prompt` to the
-   admission notes plus the reporting rules below, with `isolation: "worktree"`.
+   admission notes plus the reporting rules below, with `isolation: "worktree"` and
+   `model: "sonnet"`. The nurse runs on Haiku (the `model: haiku` line of the front matter).
+   Set `model` on every worker spawn. An unset `model` makes the worker inherit Haiku.
 3. **`TaskUpdate`.** Set `status: "in_progress"`, and `owner` to the agent's name from the spawn
    result. The owner is what ties a heartbeat to a row when four of them arrive at once.
 
@@ -1546,7 +1549,7 @@ the full list of rules that keep the loop on its plan and running.
 | Get the handover address | `pwd`. A session can't learn its own id. `get_session` and `set_session_title` both refuse `"self"`, and `$CLAUDE_CODE_SESSION_ID` is the *transcript* id, a different namespace. |
 | Title a bed (**the nurse does this, not the bed**) | `mcp__ccd_session_mgmt__set_session_title` by id. It refuses `"self"`, so a worker can't title itself. |
 | A treating session: hand over on finishing | `mcp__ccd_session_mgmt__list_sessions`, pipe it through `bin/find-triage-loop.sh "<the nurse's pwd>"`, then `mcp__ccd_session_mgmt__send_message` to the one id it prints |
-| Open a bed unattended (auto) | `Agent` with `isolation: "worktree"`, `run_in_background: true` |
+| Open a bed unattended (auto) | `Agent` with `isolation: "worktree"`, `run_in_background: true`, `model: "sonnet"` |
 | A background worker: heartbeat | `SendMessage` to `"main"`. `summary` is the five words. |
 | Start a safe manual run of a scheduled workflow | `forgejo-workflow.sh dispatch <workflow>.yml --ref <branch>`. See *A run that waits on its timer* |
 | Open a bed's obs row, then keep it | `TaskCreate`, then `TaskGet` plus `TaskUpdate` per heartbeat |
