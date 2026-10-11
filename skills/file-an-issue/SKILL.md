@@ -257,17 +257,22 @@ triage-loop session on the machine. Never list sessions and pick one on your own
    reads the slug with `git remote get-url origin`.
 3. **List the sessions, and feed them to the script.** Call
    `mcp__ccd_session_mgmt__list_sessions`. Raise `limit` if the default doesn't cover enough
-   history. Write one line for each session, with six tab-separated fields: `id`, `cwd`,
-   `title`, `branch`, `lastActivityAt`, `isArchived`. Pipe the lines to the script:
+   history. Give the JSON it returns to the script with no change. Paste the JSON into a
+   quoted heredoc:
 
    ```bash
-   printf '%s\t%s\t%s\t%s\t%s\t%s\n' ... | bin/find-triage-loop.sh "<project root>"
+   bin/find-triage-loop.sh "<project root>" <<'JSON'
+   [{"sessionId":"local_abc","cwd":"/path/to/project","title":"Triage loop 3","branch":"triage-loop-3","lastActivityAt":"2026-10-08T08:42:56.390Z","isArchived":false}]
+   JSON
    ```
 
-   The script prints one session id, or nothing. It skips a session whose `isArchived` field
-   is `true`, because `send_message` refuses an archived session. Always send the sixth field.
-   Without it, the script can't tell an archived session from a live one. With two matches it prints the
-   latest and says `chose 1 of 2` on stderr. Mention that in your output.
+   The script reads `sessionId`, `cwd`, `title`, `branch`, `lastActivityAt` and `isArchived`.
+   It also takes tab-separated lines with those six fields. The script prints one session id,
+   or nothing. Nothing means no triage loop runs here. It skips a session whose `isArchived`
+   is `true`, because `send_message` refuses an archived session. With two matches it prints
+   the latest and says `chose 1 of 2` on stderr. Mention that in your output. Exit 3 with a
+   warning on stderr means the input was bad. Check what you pasted. Don't read that as "no
+   triage loop".
 4. **If the script printed an id, message that session and only that one.** Send the target
    slug, the index, and the title only. Never send the body. The worker re-reads the tracker
    itself on its next round. A second copy of the report in a chat message is exactly the
