@@ -241,6 +241,14 @@ you spawned, or a status request you sent, doesn't count twice.
     timer](#the-timer)). Confirm that the timer runs at that interval. Then print the report
     ([Output](SKILL.md#output)), and run [Before the turn ends](#before-the-turn-ends).
 
+    **Choose the board form for the report.** The `Main CI:` line comes first, and the board
+    follows it. A round is meaningful when a PR
+    opened, merged, or turned ready. Three other events also make it meaningful. A check
+    changed state on `main` or on a bed's PR. A bed started or finished. The owner has a
+    decision to make.
+    A meaningful round renders the ward board as a visual. A quiet round prints the compact
+    table. See [Output](SKILL.md#output).
+
 ## The flow
 
 ![The ward round, bead by bead](images/round-beads.svg)
