@@ -1,0 +1,27 @@
+---
+title: Front matter is not prose and holds utilize
+---
+
+# A Heading With Title Case
+
+## Another heading, with punctuation.
+
+### What is an API gateway?
+
+Setext heading Utilize
+======================
+
+A paragraph with an emphasis *utilize* word, a **strong utilize** word, and an `inline code` span.
+The next line of the same paragraph has a ~~struck utilize~~ word.
+
+1. An ordered item with utilize.
+2. A second ordered item.
+
+   A nested paragraph in the item that uses utilize.
+
+* A bullet with a [link text](https://example.com) and an <https://example.com/auto> autolink.
+* A bullet with an entity &mdash; and an ampersand &amp; here.
+
+<p>An HTML paragraph that we utilize in order to test.</p>
+
+<!-- an HTML comment that holds utilize -->

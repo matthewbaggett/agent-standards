@@ -1,0 +1,7 @@
+# Acronyms
+
+The World Health Organization (WHO) sets the rules. WHO publishes them. NASA and the FBI use them too.
+
+A second paragraph uses WHO again, and the API and the HTTP layer, but never defines them.
+
+Another paragraph defines the Application Programming Interface (API) late. The ASD and the MIT are exceptions.

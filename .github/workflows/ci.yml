@@ -69,6 +69,34 @@ jobs:
       - name: This repo matches its own install
         run: bin/install.sh --check
 
+  agent-tools:
+    name: agent-tools (Go)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: tools/go.mod
+      # The oracle test compares the Go linter with real Vale. Same release as lint-prose.yml.
+      - name: Install Vale
+        run: |
+          curl -sSfL "https://github.com/errata-ai/vale/releases/download/v3.21.0/vale_3.21.0_Linux_64-bit.tar.gz" \
+            | sudo tar -xz -C /usr/local/bin vale
+      - name: Format
+        working-directory: tools
+        run: test -z "$(gofmt -l agent-tools vale/styles)"
+      - name: Vet
+        working-directory: tools
+        run: go vet ./...
+      - name: Build
+        working-directory: tools
+        run: go build ./...
+      - name: Test, with the Vale oracle
+        working-directory: tools
+        env:
+          REQUIRE_VALE: "1"
+        run: go test ./...
+
   actionlint:
     name: actionlint
     runs-on: ubuntu-latest
