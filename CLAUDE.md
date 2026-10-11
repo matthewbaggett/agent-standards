@@ -46,6 +46,12 @@ what you just did. Prefer prose over bullet lists of self-evident steps. Prefer 
 sentence over a paragraph. Depth is fine when the task genuinely needs it. Otherwise, default
 to brevity, and let the user ask for more.
 
+**Name each issue and pull request with its title.** Each mention of an issue or a pull request
+gives the number as a link, with the title beside it. A bare number forces the reader to look
+it up. This holds in chat replies, task rows, and tracker comments. It needs no title when the
+same sentence already names it. Example: [#281](https://git.grey.ooo/Grey.ooo/agent-standards/issues/281),
+Name each issue and PR with its title in every reply.
+
 ## Asking a decision: Offer buttons, with a recap
 
 A choice is sometimes genuinely the user's to make: which of two approaches, confirming a
