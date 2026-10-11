@@ -136,10 +136,11 @@ var knownDifferences = map[string]string{
 	"skills/ask-me-questions/SKILL.md|Microsoft.QuestionMarks|186": "a question mark ends a strong span",
 	"skills/ask-me-questions/SKILL.md|Microsoft.QuestionMarks|188": "a question mark ends a strong span",
 	"skills/ask-me-questions/SKILL.md|Microsoft.QuestionMarks|190": "a question mark ends a strong span",
-	"skills/triage-loop/ROUND.md|Microsoft.QuestionMarks|398":      "a question mark ends a strong span",
-	"skills/triage-loop/SKILL.md|Microsoft.QuestionMarks|292":      "a question mark ends a strong span",
+	"skills/triage-loop/ROUND.md|Microsoft.QuestionMarks|406":      "a question mark ends a strong span",
+	"skills/triage-loop/SKILL.md|Microsoft.QuestionMarks|302":      "a question mark ends a strong span",
 	"skills/resolve-pr-conflicts/SKILL.md|Microsoft.Passive|670":   "a match that crosses a line break in a list item",
-	"skills/triage-loop/ROUND.md|Microsoft.Passive|433":            "a match that crosses a line break in a list item",
+	"skills/triage-loop/ROUND.md|Microsoft.Passive|441":            "a match that crosses a line break in a list item",
+	"skills/file-an-issue/SKILL.md|Microsoft.Quotes|274":           "a match that crosses a line break in a list item",
 }
 
 func key(a valeAlert) string {
