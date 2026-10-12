@@ -153,7 +153,7 @@ note what you'd ask, and ask at the end of the phase that raised it:
 | 6, Unstick or start | A conflict where both sides were intentional and picking one is a product call. Implementation forks that diverge in cost, impact, or reversibility |
 
 If a phase raises more than four, ask the ones that change what you do next. Carry the rest
-into the issue body under `## What is *not* established`. That's what the section is for.
+into the issue body under `## What stays open`. That's what the section is for.
 
 | Ask | Don't ask |
 |---|---|
@@ -808,11 +808,11 @@ Use this issue-body shape when the analysis is partly inferred. The split is the
 reader knows which half to trust:
 
 ```markdown
-## What is established
+## Known facts
 - <verified fact> (`src/Foo/Bar.php:42`)
 - <verified fact> (landed in `abc1234`, 2026-05-01)
 
-## What is *not* established
+## What stays open
 - <the inference>, not checked because <reason>
 - <the unknown that changes the approach if it goes the other way>
 
@@ -828,14 +828,14 @@ Keep `Done when` items observable. "Investigate the mailer" isn't a completion c
 nowhere but in the head of whoever filed it, and no amount of reading the code recovers it. A
 confidently written body about the wrong feature is worse than the title was. Collect the
 questions across *all* the `needs-scoping` issues. Ask the four that most change the approach
-in one `AskUserQuestion` call. Write the answers into `## What is established`, attributed so a
+in one `AskUserQuestion` call. Write the answers into `## Known facts`, attributed so a
 reader knows they came from the person who filed it, not from the code:
 
 ```markdown
 - Digest emails are per-organisation, not per-user (confirmed during triage, 2026-08-07)
 ```
 
-What you didn't get to ask goes under `## What is *not* established` as an open question, not
+What you didn't get to ask goes under `## What stays open` as an open question, not
 as a guess. `needs-scoping` stays on until it's answered.
 
 A body rewrite uses `forgejo-issue.sh edit <idx> --body-file <file>`. It replaces the whole

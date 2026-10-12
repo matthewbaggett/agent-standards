@@ -156,7 +156,7 @@ title and the body, and sends nothing on a finding. See
 
 ```bash
 cat > "$SCRATCH/issue-body.md" <<'EOF'
-## What is established
+## Known facts
 - <the regression, as this pass found it>
 - <the command or log that shows it> (`composer audit`, or a link to the failed run)
 

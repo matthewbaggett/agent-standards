@@ -105,12 +105,12 @@ the report, rather than take it straight from what the user said. The split is t
 whoever reads it next knows which half to trust:
 
 ```markdown
-## What is established
+## Known facts
 - <what the user actually said, tightened> — reported by the user, <date>
 - <a fact you verified while reading the code> (`src/Foo/Bar.php:42`)
 - <an answer from Phase 2, if any> — decided <date>, during filing
 
-## What is *not* established
+## What stays open
 - <anything genuinely still open, and why it wasn't worth a question — see Phase 2>
 
 ## Done when
@@ -127,9 +127,14 @@ starts it. A one-off operational task can go on the repo's exempt list instead. 
 A repo with no `docs/story-boards.md` has no boards yet. Skip the pick, and say so.
 
 A report that's fully concrete, with a clear repro and a small fixed scope, doesn't need the
-three-heading shape forced onto it. Plain prose is fine when there's nothing established or
-not-established to split. Keep `Done when` observable either way. "Fix the mailer" isn't a
+three-heading shape forced onto it. Plain prose is fine when there's no known fact or open
+question to split. Keep `Done when` observable either way. "Fix the mailer" isn't a
 completion criterion. "A queued message reaches the test mailbox and an E2E test asserts it" is.
+
+**Lint the draft before you show it.** Write the draft body to a scratch file. Run
+`./bin/lint-prose.sh <draft path>` on it, and run it again on the title text. Fix every
+finding and run it again. Show the draft only when the lint exits 0. Phase 4 lints the text
+a second time. This step stops the user from approving text that Phase 4 then rejects.
 
 **Then show the draft back and get an explicit go-ahead. This is the validation step, and it
 isn't the same as Phase 2's questions.** Phase 2 fills gaps only the user can fill. This step
