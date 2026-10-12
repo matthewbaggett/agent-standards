@@ -96,8 +96,17 @@ Checked on Forgejo 16.0.1 (Gitea 1.22 base), on 2026-09-27.
 | `/api/v1` ignores the session cookie | A browser tab can't call it. It uses the web routes |
 | The web routes want the session cookie | A token doesn't reach them |
 
-So every board action runs in a logged-in browser tab. Use Claude-in-Chrome. The in-app
-Browser pane has no Forgejo session.
+The Forgejo source (`routers/web/web.go`) shows why. The project routes sit in the
+session-only auth group. The "mixed" group takes a token, but it holds only raw files,
+archives, and attachments. Since Forgejo 16 a web write checks the `Origin` and
+`Sec-Fetch-Site` headers (`crossOriginProtection`) and no longer checks a token. A `curl` call
+sends neither header, so a session cookie is all that a board call needs.
+
+So a script can drive a board with no browser. Run `forgejo-session.sh login` once. Then
+[`forgejo-board.sh`](Forgejo-Scripts.md#forgejo-boardsh) lists, reads, adds, and moves. The
+browser tab is the fallback: use Claude-in-Chrome, because the in-app Browser pane has no
+Forgejo session. Nobody has yet tested the `add` and `move` writes of the script on a live
+board.
 
 ## The web routes
 
