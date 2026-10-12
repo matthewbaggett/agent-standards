@@ -212,7 +212,7 @@ than anywhere else, because a ward's whole risk is two sessions touching one ind
 
 **Before reporting an empty ward, clear the questions that are emptying it.** `/issue-triage`
 Phase 5 already asked the four `needs-scoping` questions that most change the approach, and left
-the rest under `## What is *not* established`. A ward has more reason to clear that backlog than
+the rest under `## What stays open`. A ward has more reason to clear that backlog than
 a single-lane pass does. Every answer can make a whole extra patient fit for admission, not just
 move the one group the round already started. If `needs-scoping` or an open question is the
 reason fewer patients are admissible than there are beds, **offer a consult chip** (next
@@ -242,7 +242,7 @@ answer can make a patient fit for admission. Harvest these from Phase 1:
 | Source | Blocks |
 |---|---|
 | A `needs-scoping` issue in an ordered group | The whole group |
-| A bullet under `## What is *not* established` that the group's plan depends on | The group, or one of its presenting complaints |
+| A bullet under `## What stays open` that the group's plan depends on | The group, or one of its presenting complaints |
 | A `blocked` issue whose comment names a decision, not an external wait | That issue, and each group that needs it |
 | A hand-back that states a question (Phase 5) | That patient's re-admission |
 
