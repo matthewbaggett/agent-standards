@@ -49,6 +49,8 @@ the work.
 | List the jobs of one CI run | `forgejo-ci-jobs.sh` |
 | Read the log of one CI job | `forgejo-ci-log.sh` |
 | List the red jobs of a pull request or a commit, with run id, job id, and first error line | `forgejo-ci-failed.sh` |
+| List project boards. Read one. Put issues on one. Move cards between columns | `forgejo-board.sh` |
+| Keep the web session that `forgejo-board.sh` writes need | `forgejo-session.sh` |
 | Check for a stopwatch that still runs | `forgejo-stopwatch.sh` |
 | List the branch protection rules: required checks and approvals | `forgejo-protection.sh` |
 | List the CI runners with their labels and uuid. Needs an admin token | `forgejo-runners.sh` |
@@ -828,6 +830,60 @@ route. Ask an admin for the list. The script never uses `fj`, because `fj` has n
 
 **Use it when:** A job failed on one runner. Take the `uuid` from the first line of
 `forgejo-ci-log.sh <job-id>`, and find the name here.
+
+### `forgejo-session.sh`
+
+**Answers:** How a script gets the web session that the project board routes need.
+
+**Call:**
+
+```bash
+forgejo-session.sh login [--user <name>] [--repo owner/name]
+forgejo-session.sh import [--repo owner/name]
+forgejo-session.sh status | logout [--repo owner/name]
+```
+
+**Output:** `ok`. Exit 77 from `status` means there is no session, or the server no longer
+accepts it.
+
+**Tools:** `curl` only. The cookie jar is `~/.config/forgejo/session.<host>.jar`, mode 600. Set
+`FORGEJO_SESSION_JAR` to move it. `login` reads the password from `FORGEJO_PASSWORD`, or asks
+with no echo. The password never goes on a command line. A login that needs a two-factor code
+exits 1. Copy the `i_like_gitea` cookie from a browser and pipe it to `import` then.
+
+**Use it when:** `forgejo-board.sh` exits 77. A human runs it, because it needs the password.
+
+### `forgejo-board.sh`
+
+**Answers:** What a project board holds, and how a script changes it with no browser.
+
+**Call:**
+
+```bash
+forgejo-board.sh list [--state open|closed] [--repo owner/name]
+forgejo-board.sh view <board id> [--repo owner/name]
+forgejo-board.sh add <board id> <issue number>... [--repo owner/name]
+forgejo-board.sh move <board id> <column id|column title> <issue number>... [--repo owner/name]
+```
+
+**Output:** Tab-separated, no header.
+
+| Verb | Columns |
+|---|---|
+| `list` | `id`, `title`, `url` |
+| `view` | `column id`, `column title`, `issue id`, `issue number`, `title`. One row for each card. An empty column has no row |
+| `add`, `move` | `ok` |
+
+**Tools:** `curl` only. Forgejo has no API for boards, so the script calls the web routes. A
+read of a public repo needs no session. `add` and `move` need one, from
+[`forgejo-session.sh`](#forgejo-sessionsh), and exit 77 without it. The routes take no Cross-Site Request Forgery (CSRF)
+token on Forgejo 16: they check the `Origin` and `Sec-Fetch-Site` headers, and `curl` sends
+neither. `move` takes a column id or a column title, and it sends the whole column in order.
+The script sends no prose, so it has no lint step. See
+[Story-Boards.md](Story-Boards.md#the-web-routes).
+
+**Use it when:** `/issue-triage` or the ward reads a board, or moves a card. It replaces the
+browser tab for those steps. It doesn't start a board, and it doesn't close one.
 
 ## A scoped token for a worktree session
 
