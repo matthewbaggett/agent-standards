@@ -5,7 +5,7 @@ argument-hint: "<freetext>  the issue, in your own words, refined and confirmed 
 
 Invoke the `file-an-issue` skill via the Skill tool, passing `$ARGUMENTS` as its args.
 
-Some clients don't load a skill that's a symlink, and the Skill tool then answers "Unknown skill".
+Some clients don't load a skill that's a symlink, and the Skill tool then answers `Unknown skill`.
 If that happens, don't stop. Read `.claude/skills/file-an-issue/SKILL.md` and follow it yourself, with
 `$ARGUMENTS` as its arguments. Its `allowed-tools` line is then advice, not a limit.
 
