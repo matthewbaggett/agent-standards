@@ -240,6 +240,8 @@ you spawned, or a status request you sent, doesn't count twice.
 13. **The timer.** Pick the next interval from the round's results (see [The
     timer](#the-timer)). Confirm that the timer runs at that interval. Then print the report
     ([Output](SKILL.md#output)), and run [Before the turn ends](#before-the-turn-ends).
+    **In `once` mode,** pick no interval, and check no timer. Print the report, and end the
+    turn. See [Once mode](#once-mode).
 
     **Choose the board form for the report.** The `Main CI:` line comes first, and the board
     follows it. A round is meaningful when a PR
@@ -356,6 +358,25 @@ Do these steps in order:
 6. **Confirm it runs.** Run `ListAgents` once, a minute later. If the send failed, treat the
    worktree as abandoned work, and follow Phase 3's rule on a patient's own abandoned branch.
 
+## Once mode
+
+**`/triage-loop once` walks the beads one time, and the turn ends.** A scheduled task runs it, so
+no person is present and no later turn exists. Walk every bead in order, as in any round. Only
+these beads change. See [Once](SKILL.md#once-one-round-for-a-scheduled-task) for the rules.
+
+| Bead | What changes in `once` mode |
+|---|---|
+| 1 | A stuck worker that needs a decision from the user reports **Waiting** on a human. Merge nothing, and mark no PR ready, even when a handover asks for it. |
+| 1b | Unchanged. Read the mark file, triage each new issue, and raise the mark. Bead 1b is the only intake of new issues, because no sentinel runs. |
+| 4 | Admit auto workers only, up to `n`, or 2 with no `n`. A failed wiring gate reports **Waiting** on the user. Ask no button question. |
+| 11 | An issue that fits no story reports **Waiting** on the human. Ask no button question. |
+| 12 | List each green PR, as in any round. State that its merge waits on a human. |
+| 13 | Pick no interval. Print the report, and end the turn. |
+
+**Never merge, mark ready, or run an image publish in `once` mode.** List each such action in
+the report as waiting on a human. Every other bead runs as written. The report still opens with
+the `Main CI:` line and ends with the beads walked.
+
 ## The timer
 
 **Back off only when every bead reports Nothing, or Waiting on a human.** A round that finds a
@@ -372,6 +393,9 @@ The steps, the ceiling, and the rule that the loop never stops are in
 [the skill file](SKILL.md#the-timer-never-stops-itself-it-backs-off-instead).
 
 ## The sentinel between rounds
+
+**In `once` mode, arm no sentinel.** The turn ends after one round, so a `Monitor` has nobody to
+wake. Bead 1b is the only intake. The rest of this section is for a looping ward.
 
 **The 30-minute timer is too slow for a new issue.** The `/file-an-issue` message is the only
 other wake-up, and it exists only for issues filed through that skill. A person in the web UI,
@@ -429,7 +453,9 @@ going.
 
 ### Before the turn ends
 
-Check each box before every turn ends, also a short turn that only answered one handover.
+Check each box before every turn ends, also a short turn that only answered one handover. **In
+`once` mode, skip the timer box, and skip the sentinel box.** Check the first two boxes, and one more:
+the report lists each merge, ready-mark, and image publish as waiting on a human.
 
 - [ ] **Every bead reported in this round.** If a signal cut the walk short, the walk started
       again and finished.

@@ -1,7 +1,7 @@
 ---
 name: triage-loop
 description: Triage the tracker the way /issue-triage does. Then run the backlog as a ward. Measure how many beds (worktree stacks) this machine can carry, admit that many patients (issue groups) whose treatment can't touch the same files, and hand each to its own worker. Auto by default (background workers heartbeating onto the task list), or interactive (one work chip per patient). A re-run tops the ward back up.
-argument-hint: "[n] [interactive]  optional: cap the beds. `interactive` admits to work chips instead of background workers"
+argument-hint: "[n] [interactive] [once]  optional: cap the beds. `interactive` admits to work chips instead of background workers. `once` runs one round with no timer, for a scheduled task"
 model: haiku
 allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(bin/find-triage-loop.sh *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
@@ -48,6 +48,29 @@ draft PRs get opened while the user is elsewhere. A bare `/triage-loop` is auto.
 the human gate types `interactive`. Nothing else switches the mode. Never infer `interactive`
 from context.
 
+### Once: One round for a scheduled task
+
+**`once` runs one ward round and ends. It's a third argument, not a third admission mode.** A
+scheduled task has no live session for a timer, no session to wake, and nobody to answer a
+button. So `once` takes away everything that needs a person or a later turn. It works with `n`.
+It works with `interactive` too, but see the last row.
+
+| In `once` mode | Rule |
+|---|---|
+| The timer | None. Never call `CronList`, `CronCreate`, `CronDelete`, or `ScheduleWakeup`. No back-off. [`ROUND.md`](ROUND.md) bead 13 only prints the report. |
+| The sentinel | None. Never call `Monitor`. Bead 1b still reads the mark file and triages each new issue. |
+| Questions | None. Never call `AskUserQuestion`. Report each question as **Waiting** on a human. Offer no consult chip. |
+| Merge, ready, publish | Never merge a PR. Never mark a PR ready. Never run an image publish. List each such action in the report as waiting on a human. |
+| Workers | Auto workers only. Admit up to `n` beds. With no `n`, the default cap is 2. The measured bed count still applies, and it can only lower the cap. |
+| The report | Unchanged. It opens with the `Main CI:` line and ends with the beads walked. |
+| With `interactive` | A work chip needs a person to select it, and a scheduled task has none. Admit nobody to a chip. Report the patients as **Waiting** on a human. |
+
+**Schedule it as a local scheduled task that runs `/triage-loop once`.** A local task has the
+`git.grey.ooo` credentials, the Forgejo scripts, and the worktree stacks that a round needs.
+Nobody has shown that a cloud routine has them. **Don't run it beside the `/loop` timer.** The
+timer's rounds and the task's rounds would claim the same beds and read the same mark file.
+Stop the timer first, or leave `once` unscheduled.
+
 **The nurse takes no commit permission, and needs none.** `Write` is for scratchpad files staged
 for a `forgejo-*.sh` script, not for repo source. A decision that implies a code change becomes an issue, not a
 diff.
@@ -67,12 +90,13 @@ A read goes through a read script, such as `forgejo-pr-status.sh`, `forgejo-pr-l
 [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) and
 `.claude/agent-standards/docs/Topics/VCS.md`.
 
-**Arguments (both optional, either order):**
+**Arguments (all optional, any order):**
 
 | Argument | Effect |
 |---|---|
-| `n` (a number) | A hard cap on the beds admitted. It only ever lowers the measured figure. `/triage-loop 2` on a ward measuring 4 beds admits 2. On a ward measuring 1, it still admits 1. Leave it empty to use the measurement. |
+| `n` (a number) | A hard cap on the beds admitted. It only ever lowers the measured figure. `/triage-loop 2` on a ward measuring 4 beds admits 2. On a ward measuring 1, it still admits 1. Leave it empty to use the measurement. With `once`, an empty `n` means a cap of 2. |
 | `interactive` | Admit to work chips instead of background workers. Anything else, including an empty argument, runs auto. |
+| `once` | Run one round and end. No timer, no back-off, no sentinel, no button question, and no merge. See [Once](#once-one-round-for-a-scheduled-task). |
 
 ## The ward, in plain terms
 
@@ -116,7 +140,8 @@ patients end up cross-contaminating the same files.
 
 - [ ] **Every tracker write goes through a `forgejo-*.sh` script, never `gh`, `fj`, or `tea`.**
 - [ ] **Decide the mode explicitly.** Choose `interactive` only if the user typed it. A bare
-      `/triage-loop` is always auto. Never infer it from context.
+      `/triage-loop` is always auto. Never infer it from context. Choose `once` only if the
+      user, or the scheduled task, typed it.
 - [ ] **Note this session's own worktree (`pwd`) before admitting anyone.** Every admission
       card needs it as the handover address. A session can't learn its own id any other way.
 - [ ] **The wiring is clean before any admission.** Run the gate in Phase 4, [The wiring
@@ -148,10 +173,14 @@ patients end up cross-contaminating the same files.
       index the ward has seen. Bead 1b of [`ROUND.md`](ROUND.md) reads it, and raises it only
       after the triage.
 - [ ] **The sentinel runs.** A `Monitor` polls for a new issue every two minutes, and the nurse
-      arms it again each round. See [`ROUND.md`](ROUND.md#the-sentinel-between-rounds).
+      arms it again each round. See [`ROUND.md`](ROUND.md#the-sentinel-between-rounds). In
+      `once` mode, skip this box.
 - [ ] **Make sure a timer runs.** Look for this skill's job with `CronList`. If none runs, start
       one at the base interval: `/loop 30m /triage-loop`. Each turn ends with that check again
-      ([`ROUND.md`](ROUND.md#before-the-turn-ends)).
+      ([`ROUND.md`](ROUND.md#before-the-turn-ends)). In `once` mode, skip this box.
+- [ ] **In `once` mode, ask nothing, and finish nothing.** Call no `AskUserQuestion`,
+      `CronCreate`, `CronDelete`, `Monitor`, or `ScheduleWakeup`. Never merge, mark ready, or
+      publish an image. List each such action in the report as waiting on a human.
 
 ![The ward round cycle](images/ward-round-cycle.svg)
 
@@ -1487,6 +1516,11 @@ the thing to close, not a session.
 Pair this with `/loop` for the timer, rather than building one here: `/loop 30m /triage-loop`.
 Pick the interval based on how fast this repo's CI actually turns a PR around. A round that fires
 before anything could have landed produces an identical board and no admissions.
+
+**A scheduled task uses `once` and has no timer here.** Its own schedule is the clock. Run
+`/triage-loop once` from a local scheduled task, and never beside the `/loop` timer. See
+[Once](#once-one-round-for-a-scheduled-task). Everything below this line about the timer
+doesn't apply to a `once` round.
 
 ### The timer never stops itself. It backs off instead
 
