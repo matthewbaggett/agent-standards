@@ -128,7 +128,7 @@ literal everywhere in this file.
 | **Bed-blocker** | A discharged patient's stack still up and idle, holding a bed nobody is using |
 | **CI-wait** | A bed whose worker has pushed and is only polling a check: no edits, no compute. It counts free for the next admission. See *Bed lifecycle*. |
 | **Ward round** | One iteration of Phase 5 |
-| **Not fit for admission** | `blocked`, still `needs-scoping`, or claimed by another session. A bot-owned tracking issue isn't a patient at all. See `/issue-triage`, *Ignore bot-owned tracking issues* |
+| **Not fit for admission** | `blocked`, still `needs-scoping`, or claimed by another session. An issue with the `ignore` label, or a bot-owned tracking issue, isn't a patient at all. See `/issue-triage`, *Ignore bot-owned tracking issues* |
 
 ---
 
