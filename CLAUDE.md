@@ -37,6 +37,8 @@
 >
 > **Turn on the task-list tool, and check it, from `.claude/settings.json`.** This needs extra
 > submodule wiring, not only the `@` import. See [TaskList.md](docs/Topics/TaskList.md).
+>
+> **Never ask the user to paste a secret into chat.** See [Secret-Capture.md](docs/Topics/Secret-Capture.md).
 
 ## Answering style: Clear, concise, short
 
