@@ -463,12 +463,15 @@ them.
 
 ### Ignore bot-owned tracking issues
 
-Ignore a bot-owned tracking issue. The main case is Renovate's Dependency Dashboard. It carries
-the title "Dependency Dashboard" and the `renovate` user opened it. It lists bot updates and is
-not work to do. The user decided this on 2026-10-04.
+Ignore every issue that carries the `ignore` label. Ignore a bot-owned tracking issue too, even
+when it has no label yet. The main case is Renovate's Dependency Dashboard. It carries the title
+"Dependency Dashboard" and the `renovate` user opened it. It lists bot updates and isn't work
+to do. The user decided this on 2026-10-04. The user added the `ignore` label on 2026-10-13.
 
 Don't read it for work. Don't group, label, or milestone it. Don't comment on it. Don't
-admit it as a patient. Don't count it as open work. Reports don't list it as waiting.
+admit it as a patient. Don't count it as open work. Reports don't list it as waiting. Don't
+mention it at all when you meet it: not in a board, a table, a count, or a reply. Drop it from
+the list before you print anything.
 
 A Renovate PR is different. It's a normal PR and stays in scope.
 
