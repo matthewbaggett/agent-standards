@@ -4,7 +4,7 @@ A fresh, read-only agent works through this list once a week. It checks the fact
 It doesn't trust the docs. The goal is to test the project's own assumptions and its
 security model, and to say if the project still heads the right way.
 
-**Rules for the agent**
+## Rules for the agent
 
 - Edit no file. Write to no tracker. Return the answer only.
 - Cite a file and a line for each claim. A claim with no citation counts as unknown.
