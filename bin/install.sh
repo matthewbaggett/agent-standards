@@ -76,7 +76,7 @@ STAMP="$ROOT/.claude/agent-standards.stamp"
 # Each entry is the source path in agent-standards. The link takes the file's base name.
 HOOKS=(
     hooks/vcs-guard.sh hooks/check-local-credentials.sh hooks/check-workroot-branch.sh
-    hooks/triage-loop-stop.sh
+    hooks/triage-loop-stop.sh hooks/check-green-claims.sh
     bin/heal-main.sh bin/refresh-main.sh bin/reap-stacks.sh bin/headroom.sh bin/stop-stack.sh
     bin/worktree-create.sh bin/worktree-remove.sh bin/worktree-fleet.sh bin/worktree-common.sh
 )
