@@ -300,10 +300,8 @@ The chip's fields:
 The consult's `prompt` carries these:
 
 - **The repo, and the instruction to run `/ask-me-questions`** on these questions only.
-- **Each question, with its source and what it blocks.** Give the issue as a full web address.
+- **Each question, with its source and what it blocks.** Give the issue as a full web address. State each question as in [State a pending decision in place](#state-a-pending-decision-in-place).
   Name the patient it blocks. The consult then skips that skill's Phase 1 harvest for them.
-  Follow [State a pending decision in place](#state-a-pending-decision-in-place) for each one.
-  A bare link makes the user open the issue to learn the choice.
 - **The rules of that skill that apply here.** It writes to the tracker only: no commit, no
   push, no branch. It asks through `AskUserQuestion` popups, never in prose. It writes each
   answer back into the issue body, and removes `needs-scoping` or `blocked` when the answer
@@ -330,7 +328,7 @@ The consult's `prompt` carries these:
   `/ask-me-questions` Phase 6 chip would start a second consult that the nurse can't see. Put
   those questions under *Still open* in the report. The nurse offers the next consult.
 
-**With no `spawn_task` tool this session,** approximate the consult inline, but only in a
+**No `spawn_task` tool this session?** Then approximate the consult inline, but only in a
 round that the user started by hand and watches. Ask through `AskUserQuestion`, write the
 answers back the way `/ask-me-questions` Phase 5 does, and re-run this phase's grouping. A timed
 round never asks inline. It reports the blocking questions and goes on.
