@@ -881,6 +881,13 @@ subagent has none of them. It gets `SendMessage` instead:
   nurse-side `Monitor` on the PR's commit statuses, rather than resuming the worker again just to
   ask it to keep waiting. Only resume the worker for something that needs *it*: a fresh conflict,
   a genuinely red check, or the final claim-release and time-log once everything is green.
+- **Hand up a fault your task doesn't own.** A worker can meet a fault that's not in its diff.
+  An example is a CI job that fails from a runner network fault. The worker sends one
+  `SendMessage` to `"main"`. The first line names the fault. The message lists the run links and
+  the issues that track the fault. Then the worker goes on with its own task. It doesn't fix the
+  fault and it doesn't wait for a fix. It doesn't run the job again more than once. The nurse
+  starts a new session for the fault. See *A fault a worker hands up* in
+  [the round notes](ROUND.md#a-fault-a-worker-hands-up).
 
 ### Bed lifecycle: Treating, `CI-wait`, discharged
 

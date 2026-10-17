@@ -257,6 +257,14 @@ gate, screenshot and video evidence, and claiming work in flight. It also includ
 pull request") stands as permission for those five steps. It grants no permission for
 anything else.
 
+**A fault outside the task goes up to triage, in both modes.** A worker can meet a fault that
+its own task doesn't own. An example is a CI job that fails from a runner network fault, not
+from the diff. The worker sends the fault to the triage session with `SendMessage` to `"main"`.
+The message names the fault, gives the run links, and names the issues that track it. The
+worker keeps its own task and doesn't fix the fault. Triage starts a new session for it. That
+session finds the cause, writes it up, and fixes it. See
+[the triage-loop round](../../skills/triage-loop/ROUND.md#a-fault-a-worker-hands-up).
+
 **A bare `git push --force` is off the table in both modes, always.** "Update the pull
 request" means new commits on top of what's already pushed. The one exception is a rebase
 onto `main`, under the guards below. Pull request mode automates *that* it pushes, not *how*.
