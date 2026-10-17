@@ -330,7 +330,7 @@ The consult's `prompt` carries these:
   `/ask-me-questions` Phase 6 chip would start a second consult that the nurse can't see. Put
   those questions under *Still open* in the report. The nurse offers the next consult.
 
-**No `spawn_task` tool this session?** Then approximate the consult inline, but only in a
+**With no `spawn_task` tool this session,** approximate the consult inline, but only in a
 round that the user started by hand and watches. Ask through `AskUserQuestion`, write the
 answers back the way `/ask-me-questions` Phase 5 does, and re-run this phase's grouping. A timed
 round never asks inline. It reports the blocking questions and goes on.
