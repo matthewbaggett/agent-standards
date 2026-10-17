@@ -300,7 +300,7 @@ The chip's fields:
 The consult's `prompt` carries these:
 
 - **The repo, and the instruction to run `/ask-me-questions`** on these questions only.
-- **Each question, with its source and what it blocks.** Give the issue as a full web address.
+- **Each question, with its source and what it blocks.** Give the issue as a full web address. State each question as in [State a pending decision in place](#state-a-pending-decision-in-place).
   Name the patient it blocks. The consult then skips that skill's Phase 1 harvest for them.
 - **The rules of that skill that apply here.** It writes to the tracker only: no commit, no
   push, no branch. It asks through `AskUserQuestion` popups, never in prose. It writes each
@@ -706,6 +706,9 @@ at the user's expense:
   green-and-mergeable is `/babysit-ci`'s job.** Telling a flake from a regression, re-running one
   job, and re-checking for a fresh conflict are all that skill's job. Don't repeat ad-hoc prose
   per worker.
+- **A hand-back that stops on a decision states the decision.** Put it in the final result.
+  Follow [State a pending decision in place](#state-a-pending-decision-in-place). The nurse
+  copies it into the report. A question with no options sends the nurse to the tracker.
 - **A refused hook is a hand-back. Don't wait it out.** If a hook refuses a command (the commit
   guard, the wiring check, or any other `PreToolUse` refusal), quote the exact message and the
   directory it names. Then stop, and report. Don't bypass the hook with `--no-verify` or
@@ -878,6 +881,13 @@ subagent has none of them. It gets `SendMessage` instead:
   nurse-side `Monitor` on the PR's commit statuses, rather than resuming the worker again just to
   ask it to keep waiting. Only resume the worker for something that needs *it*: a fresh conflict,
   a genuinely red check, or the final claim-release and time-log once everything is green.
+- **Hand up a fault your task doesn't own.** A worker can meet a fault that's not in its diff.
+  An example is a CI job that fails from a runner network fault. The worker sends one
+  `SendMessage` to `"main"`. The first line names the fault. The message lists the run links and
+  the issues that track the fault. Then the worker goes on with its own task. It doesn't fix the
+  fault and it doesn't wait for a fix. It doesn't run the job again more than once. The nurse
+  starts a new session for the fault. See *A fault a worker hands up* in
+  [the round notes](ROUND.md#a-fault-a-worker-hands-up).
 
 ### Bed lifecycle: Treating, `CI-wait`, discharged
 
@@ -1668,6 +1678,29 @@ rule in this section. Then the bed count from Phase 2 (the arithmetic, not the a
    the next interval, and why.
 
 Every index, PR, branch, run and path is a link (`/issue-triage`, *Link everything you name*).
+
+### State a pending decision in place
+
+**A report that names a pending decision states the decision where it names it.** A bare "waits
+on a human" or "needs a decision" forces the reader to open the issue to learn the choice. This
+rule applies in three places:
+
+- The round report, under each item that waits on a human (items 5 and 8, and bead 12).
+- A worker hand-back that stops on a decision, in the final result of the worker.
+- A consult chip that carries blocking questions, in its `prompt` and in the report it sends.
+
+Each such item carries these parts:
+
+| Part | Content |
+|---|---|
+| Decision | One sentence that says what the choice is |
+| Options | One line for each option, with its cost and what it unblocks |
+| Recommendation | The option you pick, and a short reason |
+| Link | The issue, as a link with its title, for the full detail |
+| Buttons | One button for each option, where the harness has buttons. Otherwise the option lines stand alone |
+
+A decision that shows only a link, or only the words "see the issue," breaks this rule. An item that waits
+on an event, with no choice to make (a CI run, a runner fix), needs no decision block.
 
 End every round report with one line, `Beads walked: <the bead numbers you walked>`, such as
 `Beads walked: 0-13`. The Stop hook holds a round report that lacks it, or that lacks the

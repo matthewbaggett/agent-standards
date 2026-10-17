@@ -470,3 +470,24 @@ the report lists each merge, ready-mark, and image publish as waiting on a human
 
 **A turn that ends with no timer ends the loop.** Nobody sees it until the PRs go red again.
 The timer check is the last action of every turn.
+
+## A fault a worker hands up
+
+**A worker meets a fault that its task doesn't own.** It sends the nurse a message. The
+message names the fault, gives the run links, and names the issues that track it. The worker
+keeps its own task. The fix isn't its job.
+
+Do these steps in order:
+
+1. **Check for a tracker.** Run `forgejo-issue-list.sh` for an open issue on the same fault.
+   Use the issues the worker names. If none is open, file one, and link the run.
+2. **Check for a live session.** Run `ListAgents`. If a session already works on this fault,
+   send it the new run links. Don't start a second one.
+3. **Start a new session for the fault.** In auto mode, spawn one `Agent` with
+   `isolation: "worktree"` and `run_in_background: true`. In interactive mode, run
+   `spawn_task`. Give it the fault, the run links, and the issue numbers. Its job has three
+   parts. It finds the cause. It writes the cause up in the issue. It fixes it, in its own PR.
+4. **Take a bed for it.** The new session counts as a patient. Do the bed arithmetic.
+5. **Tell the worker.** Send it one line with the issue number. It goes on with its task.
+   It may run the failed job again once. It never waits on the fix.
+6. **Show it on the obs chart.** Add one row for the new session.
