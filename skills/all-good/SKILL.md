@@ -2,7 +2,7 @@
 name: all-good
 description: Sweep the current checkout for anything uncommitted, such as staged or unstaged edits, untracked files, gitignored-but-present secrets or config, and stray stashes. Say whether to salvage each finding into a PR, discard it, or back it up somewhere durable before the checkout disappears. It prints a plain "All good" or a list worth reading. It's read-only, with one exception. In a worktree, it copies a secret-shaped file that the main checkout lacks into the main checkout. It reports everything else and never acts. On a clean verdict, the calling session archives itself, unless it's the triage nurse.
 argument-hint: "(no arguments. Checks the current checkout: cd first to point it elsewhere)"
-allowed-tools: Bash(git *), Bash(find *), Bash(ls *), Bash(stat *), Bash(du *), Bash(readlink *), Read
+allowed-tools: Bash(git *), Bash(find *), Bash(ls *), Bash(stat *), Bash(du *), Bash(readlink *), Bash(cmp *), Bash(cp *), Bash(mkdir *), Read
 ---
 
 This is a pre-flight and wrap-up check on **the one checkout you're sitting in**. Run it before
@@ -120,7 +120,7 @@ Rules for the copy:
 - Never print a file's contents or a diff of it. `cmp -s` and its exit code are the only
   comparison.
 - Copy a file once. Never delete the worktree copy.
-- If the copy fails, or the main checkout path can't be written, the file stays a plain
+- If the copy fails, or the main checkout path has no write access, the file stays a plain
   `Protect` finding with no copy made.
 - The copy lands in the main checkout's working tree. The main checkout's `.gitignore` must
   cover the new path. Check with `git -C <main> check-ignore -q <path>`. If it doesn't, don't
