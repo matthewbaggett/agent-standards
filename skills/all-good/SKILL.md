@@ -78,7 +78,7 @@ a liveness check](#stashes-need-a-liveness-check-not-just-a-list).
 | **Gitlink drift** | `M <submodule-path>`, no non-submodule content | Noise. Don't list it as a finding. |
 | **Regenerable artifact** | Build output, a cache, a lockfile-derived directory a `.gitignore` rule already names as generated | Safe to discard. Name it in the report, don't dwell on it. |
 | **Real work, untracked or uncommitted** | A code, doc, or test edit, or a new file that looks like part of the task | **Salvage.** Recommend committing it to the current branch if it belongs to this task. Recommend its own branch first if it doesn't. See `VCS.md`'s *before you commit* rule: "the diff is the task and nothing else." |
-| **Secret- or config-shaped, only on this disk** | `.env.local`, a key or cert, a token file, or anything matching the patterns below | **Protect, don't commit.** It should never reach git. That's why it's ignored or untracked in the first place. In a worktree, compare it with the main checkout and copy it there by default. See [Secret files in a worktree](#secret-files-in-a-worktree-copy-to-the-main-checkout). In the main checkout itself, it has no other copy: flag it by name and path only, and recommend that the user copy it somewhere durable (a password manager, the org's own credential store, an encrypted backup). Never print its contents. |
+| **Secret- or config-shaped, only on this disk** | `.env.local`, a key or cert, a token file, or anything matching the patterns below | **Protect, don't commit.** It should never reach git. That's why it's ignored or untracked in the first place. In a worktree, compare it with the main checkout and copy it there by default. See [Secret files in a worktree](#secret-files-in-a-worktree-copy-to-the-main-checkout). In the main checkout itself, it has no other copy. Flag it by name and path only. Recommend that the user copy it somewhere durable (a password manager, the org's own credential store, an encrypted backup). Never print its contents. |
 | **A stash entry** | `git stash list` output | See below. This repo shares its stash stack across every worktree of it, so "is this even yours" is part of the classification. |
 
 **Secret/config pattern list.** This is a starting point, not a full list. Use judgment on
@@ -99,14 +99,14 @@ has no git tracking or has a gitignore rule, **and** (b) has no copy anywhere ex
 Name the path and the pattern that matched. That's enough to let a human decide. Printing the
 value defeats the entire point of flagging it.
 
-### Secret files in a worktree: copy to the main checkout
+### Secret files in a worktree: Copy to the main checkout
 
-A worktree is temporary. The main checkout is not. Find the main checkout: it is the first
+A worktree is temporary. The main checkout stays. Find the main checkout: it's the first
 `worktree` path in `git worktree list --porcelain`. When that path equals
-`git rev-parse --show-toplevel`, you are in the main checkout. Skip this section and use the
+`git rev-parse --show-toplevel`, you're in the main checkout. Skip this section and use the
 Protect row as written.
 
-For each secret-shaped file that is ignored or untracked in the worktree, compare it with the
+For each secret-shaped file that git ignores or doesn't track in the worktree, compare it with the
 same relative path in the main checkout. Use `cmp -s`, which prints nothing.
 
 | Main checkout | Action | Report |
