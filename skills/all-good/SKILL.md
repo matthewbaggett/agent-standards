@@ -1,6 +1,6 @@
 ---
 name: all-good
-description: Sweep the current checkout for anything uncommitted, such as staged or unstaged edits, untracked files, gitignored-but-present secrets or config, and stray stashes. Say whether to salvage each finding into a PR, discard it, or back it up somewhere durable before the checkout disappears. It prints a plain "All good" or a list worth reading. It's read-only, with one exception: in a worktree, it copies a secret-shaped file that the main checkout lacks into the main checkout. It reports everything else and never acts. On a clean verdict, the calling session archives itself, unless it's the triage nurse.
+description: Sweep the current checkout for anything uncommitted, such as staged or unstaged edits, untracked files, gitignored-but-present secrets or config, and stray stashes. Say whether to salvage each finding into a PR, discard it, or back it up somewhere durable before the checkout disappears. It prints a plain "All good" or a list worth reading. It's read-only, with one exception. In a worktree, it copies a secret-shaped file that the main checkout lacks into the main checkout. It reports everything else and never acts. On a clean verdict, the calling session archives itself, unless it's the triage nurse.
 argument-hint: "(no arguments. Checks the current checkout: cd first to point it elsewhere)"
 allowed-tools: Bash(git *), Bash(find *), Bash(ls *), Bash(stat *), Bash(du *), Bash(readlink *), Read
 ---
