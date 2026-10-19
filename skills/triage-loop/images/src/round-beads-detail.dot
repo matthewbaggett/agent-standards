@@ -165,6 +165,33 @@ digraph round_beads_detail {
   s5 -> s4 [label="  yes"];
   s5 -> s6 [label="  no: one runner"];
 
+  // ---- Bead 6b: deployed failures ------------------------------------------------------
+  subgraph cluster_failures {
+    label=<<b>Bead 6b: deployed failures</b>>; style="rounded,dashed"; color="#fbbf24"; fontcolor="#fde68a";
+    fontname="Helvetica"; fontsize=13; margin=14;
+    f1 [style="rounded,filled,dashed", label=<<b>6b  Does the project ship /failure-triage?</b><br/><font point-size="11" color="#cbd5e1">.claude/skills/failure-triage/SKILL.md</font>>];
+    f2 [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+        label=<<b>Run /failure-triage once</b><br/><font point-size="11" color="#86efac">sweep staging and production, group the kinds</font>>];
+    f3 [style="rounded,filled,dashed", label=<<b>Could it reach each environment?</b>>];
+    f3n [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
+         label=<<b>Waiting</b><br/><font point-size="11" color="#fde68a">on access. Name the environment</font>>];
+    f4 [style="rounded,filled,dashed", label=<<b>Did it file, comment, or acknowledge?</b>>];
+    f4y [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>Acted</b><br/><font point-size="11" color="#86efac">one issue per kind. Bead 1b triages it next walk</font>>];
+    f4n [fillcolor="#2a1212", color="#f87171", fontcolor="#fecaca", label=<<b>Nothing new</b>>];
+    { rank=same; f3; f3n; }
+    { rank=same; f4y; f4n; }
+  }
+  s1 -> f1 [label="  no"];
+  s4 -> f1;
+  s6 -> f1;
+  f1 -> f2  [label="  yes"];
+  f2 -> f3;
+  f3 -> f3n [label="  no"];
+  f3 -> f4  [label="  yes"];
+  f4 -> f4y [label="  yes"];
+  f4 -> f4n [label="  no"];
+
   // ---- Bead 7: a sick PR with no live claim -------------------------------------------
   subgraph cluster_sick {
     label=<<b>Bead 7: a sick PR with no live claim</b>>; style="rounded,dashed"; color="#fbbf24"; fontcolor="#fde68a";
@@ -188,9 +215,10 @@ digraph round_beads_detail {
     { rank=same; k4; k4n; }
     { rank=same; k5c; k5r; }
   }
-  s1 -> k1 [label="  no"];
-  s4 -> k1;
-  s6 -> k1;
+  f1 -> k1  [label="  no"];
+  f3n -> k1;
+  f4y -> k1;
+  f4n -> k1;
   k1 -> k2  [label="  yes"];
   k2 -> k2y [label="  yes"];
   k2 -> k3  [label="  no"];

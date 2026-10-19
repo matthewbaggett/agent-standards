@@ -29,7 +29,7 @@ you spawned, or a status request you sent, doesn't count twice.
    start of each round, after each handover or merge, and after about ten tool calls inside
    one turn. End each re-read with one line that says which beads you walked. Walk the beads in
    order every round, also when the ward looks quiet. A short state check isn't the walk.
-   Write one report line for each of beads 1b, 1c, and 5 to 11.
+   Write one report line for each of beads 1b, 1c, 5 to 6, 6b, and 7 to 11.
 1. **Signals.** Read every handover, final result, and "background task has ended" notice since
    the last round. A finish signal frees a bed. A merge to `main`, or a closed PR, can free a
    waiting patient, so treat it as a signal too. That includes a merge that the nurse made in
@@ -178,6 +178,38 @@ you spawned, or a status request you sent, doesn't count twice.
    | One runner stops responding or fails, and the others are healthy | Keep the re-runs going, one job at a time (bead 8). A re-run usually lands on another runner. Don't take the runner offline. That's the user's call |
    | Every re-run fails the same way, on any runner (for example, each disk is full) | Stop every re-run on those PRs. Hold them until the issue clears. The PRs report **Waiting**, on that issue |
 
+   **6b. Deployed failures.** Beads 5 to 6 read CI. This bead reads the running estate. A tenant
+   outage leaves a Failure row on the deployed environment, but no PR and no CI run, so no other
+   bead sees it. Run it only when the project ships a failure sweep:
+   `.claude/skills/failure-triage/SKILL.md` exists. If it doesn't, the bead reports **Nothing**,
+   and the report says `no failure sweep in this project`.
+
+   **Run `/failure-triage once`.** It sweeps the Failure tables of staging and production,
+   groups the rows into kinds, and files or updates one deduplicated issue for each new
+   platform-fault kind. Then it acknowledges the rows it handled, so the next sweep starts
+   from only what's new. The `once` argument stops it from pacing itself. It never calls
+   `ScheduleWakeup`, and it starts no `/loop`. The round owns the timer.
+
+   **Run it on every walk where a bead acted, and at most once for each round.** A second
+   walk in the same round reads the same tables. It reports **Waiting** on the first walk's
+   result.
+
+   **Take the filed issue as new work.** The sweep files an issue, and bead 1b triages it on
+   the next walk, as it does for any issue that arrives from outside the ward. Don't admit it
+   from this bead. The issue flows through the normal triage and the admission test.
+
+   **A tenant fault isn't a fault of the ward.** The sweep acknowledges a tenant kind with
+   few organizations and files nothing. Name the kind in the report, and no more.
+
+   The sweep writes to Forgejo, and to the Failure rows through `app:failure:acknowledge`. It
+   writes nothing else. It needs no free bed, and takes no time on any index.
+
+   | The sweep | Result |
+   |---|---|
+   | Filed an issue, commented on one, or acknowledged a row | **Acted**. Name each issue as a link, with its title |
+   | An environment was unreachable (SSH, a changed host key, a missing command) | **Waiting** on access. Name the environment and the error, and don't work round it. A changed host key is the user's to confirm |
+   | Every kind was already handled, or nothing failed in the window | **Nothing**. Give the deploy count beside it, so a quiet window reads as quiet, not as idle |
+
 7. **A sick PR with no live claim.** The PR has a conflict, or its own diff turns CI red. Check
    for a live claim first: the label, the claim line, and `git worktree list`. Then pick the
    route:
@@ -271,8 +303,10 @@ flowchart TD
     B4 -->|no| B5{5 main red?}
     B5 -->|yes| A5[Read one log, name the cause and the runner] --> B6
     B5 -->|no| B6{6 Same fault on unrelated PRs?}
-    B6 -->|yes| A6[File or update one issue, hold re-runs only if all fail] --> B7
-    B6 -->|no| B7{7 Sick PR, no live claim?}
+    B6 -->|yes| A6[File or update one issue, hold re-runs only if all fail] --> B6b
+    B6 -->|no| B6b{6b Project ships /failure-triage?}
+    B6b -->|yes| A6b[Run /failure-triage once, one issue per new platform-fault kind] --> B7
+    B6b -->|no| B7{7 Sick PR, no live claim?}
     B7 -->|yes| A7[Hand to PR-queue bed, or admit it] --> B8
     B7 -->|no| B8{8 Infra red, or stuck 10 min?}
     B8 -->|yes| A8[Cancel, re-run one job] --> B9
@@ -369,6 +403,7 @@ these beads change. See [Once](SKILL.md#once-one-round-for-a-scheduled-task) for
 | 1 | A stuck worker that needs a decision from the user reports **Waiting** on a human. Merge nothing, and mark no PR ready, even when a handover asks for it. |
 | 1b | Unchanged. Read the mark file, triage each new issue, and raise the mark. Bead 1b is the only intake of new issues, because no sentinel runs. |
 | 4 | Admit auto workers only, up to `n`, or 2 with no `n`. A failed wiring gate reports **Waiting** on the user. Ask no button question. |
+| 6b | Unchanged. Run `/failure-triage once`. It asks no question and starts no timer. An unreachable environment reports **Waiting** on access. |
 | 11 | An issue that fits no story reports **Waiting** on the human. Ask no button question. |
 | 12 | List each green PR, as in any round. State that its merge waits on a human. |
 | 13 | Pick no interval. Print the report, and end the turn. |
@@ -459,7 +494,10 @@ the report lists each merge, ready-mark, and image publish as waiting on a human
 
 - [ ] **Every bead reported in this round.** If a signal cut the walk short, the walk started
       again and finished.
-- [ ] **The report printed**, with the `Backlog:` line second, one line for each of beads 1b and 1c, and one for each bead from 5 to 12.
+- [ ] **The report printed**, with the `Backlog:` line second, one line for each of beads 1b and 1c, and one for each bead from 5 to 12, bead 6b included.
+- [ ] **The failure sweep ran, or the report says why not (bead 6b).** The line names each
+      environment swept, each issue it filed or commented on, each row count it acknowledged, and
+      each environment it couldn't reach.
 - [ ] **A timer runs.** `CronList` shows this skill's job at the interval that bead 13 picked.
       In a dynamic `/loop`, you called `ScheduleWakeup` in this turn. If neither is true, start
       the timer again at the base interval: `/loop 30m /triage-loop`.
