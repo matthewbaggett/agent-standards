@@ -761,7 +761,7 @@ doesn't go unseen.
 
 | Where | What happens |
 |---|---|
-| Session start, through `check-wiring.sh` | A warning with the list of changed files. Claude runs the installer, runs the check again, and says in one line what changed. It asks no question, and never commits on `main` |
+| Session start, through `check-wiring.sh` | A status warning with the list of changed files. It orders no change to `.claude/`, and Claude asks no question about it. Only the `/triage-loop` wiring gate and a person run the installer |
 | A `git commit` or `git push`, through `vcs-guard.sh` | A refusal, until the install matches |
 | CI, through `check-wiring.sh --ci` | A failed job |
 

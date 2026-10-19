@@ -91,6 +91,15 @@ installer is an automatic yes. The fix was one command, and the question only st
 | The installer edits `.claude/settings.json` and links hooks, which the auto mode classifier guards | Source: `bin/install.sh` |
 | The classifier refused the nurse's `install.sh` run once, with the reason "Self-Modification" | Observed |
 | A session must not ask a peer to do what its own permissions block | Source: the `SendMessage` tool description calls it permission laundering |
+| A session-start warning that ordered the installer run made an unrelated auto mode session try it. The classifier denied it as `Unauthorized Persistence`. The user had asked only to read a file | Observed 2026-10-19, in a scratch repo with the merged text of PR 314 |
+| The same installer, run by a `SessionStart` hook, ran in full. A hook isn't a tool call, so the classifier doesn't judge it | Observed 2026-10-19, same scratch repo |
+| A session that the user told to run the installer ran it, with no denial | Observed 2026-10-19, same scratch repo |
+
+The classifier takes authority from the words of the user. Hook text and rule text give none.
+So the session-start warning is a status report. It orders no change to `.claude/`. The run
+sits in the wiring gate, which the user started with `/triage-loop`. No test has run the gate itself
+under auto mode, so the hand-back below stays. A later change can let the
+`SessionStart` hook run the installer, which the second row shows to work.
 
 So the rule is this. The nurse runs the installer in the failing checkout, runs `--ci` again,
 and says in one line what changed. It asks no question, in auto mode or once mode. It never

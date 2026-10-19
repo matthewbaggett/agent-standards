@@ -1681,9 +1681,9 @@ rule in this section. Then the bed count from Phase 2 (the arithmetic, not the a
    tracking issues*).
 6. **Next round.** What has to change before another round would admit anybody new.
 7. **The beads.** One line for bead 1b: each issue it triaged, as a link, and the new mark. One line for bead 1c: the read it ran, or the reason it didn't. Then one line for each of [`ROUND.md`](ROUND.md) beads 5 to 11, with bead 6b after bead 6: acted, waiting (on
-   what), or nothing. Name each runner fault, each held re-run, each PR handed on or admitted,
-   each failure kind filed or commented on (bead 6b), each status request, each claim released,
-   and each card placed or moved. This section is
+   what), or nothing. Name each runner fault, each held re-run, and each PR handed on or admitted.
+   Name each failure kind filed or commented on (bead 6b), each status request, each claim
+   released, and each card placed or moved. This section is
    mandatory, also on a quiet round.
 8. **Waiting on a human.** Each green, mergeable PR, as a link, with its issue number and title after it,
    once per round (bead 12). Then
