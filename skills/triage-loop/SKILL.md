@@ -1714,7 +1714,7 @@ Each such item carries these parts:
 List a decision in the round report as in this example. Put the block under the item, with
 the options as list lines:
 
-```
+```markdown
 - [#12](https://git.grey.ooo/Grey.ooo/agent-standards/issues/12) Drop the old API. Waiting on a decision: keep it or drop it?
   - Keep: costs a shim, unblocks the release.
   - Drop: costs a major version, unblocks the cleanup.
