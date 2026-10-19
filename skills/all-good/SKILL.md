@@ -1,8 +1,8 @@
 ---
 name: all-good
-description: Sweep the current checkout for anything uncommitted, such as staged or unstaged edits, untracked files, gitignored-but-present secrets or config, and stray stashes. Say whether to salvage each finding into a PR, discard it, or back it up somewhere durable before the checkout disappears. It prints a plain "All good" or a list worth reading. It's read-only. It reports and never acts. On a clean verdict, the calling session archives itself, unless it's the triage nurse.
+description: Sweep the current checkout for anything uncommitted, such as staged or unstaged edits, untracked files, gitignored-but-present secrets or config, and stray stashes. Say whether to salvage each finding into a PR, discard it, or back it up somewhere durable before the checkout disappears. It prints a plain "All good" or a list worth reading. It's read-only, with one exception. In a worktree, it copies a secret-shaped file that the main checkout lacks into the main checkout. It reports everything else and never acts. On a clean verdict, the calling session archives itself, unless it's the triage nurse.
 argument-hint: "(no arguments. Checks the current checkout: cd first to point it elsewhere)"
-allowed-tools: Bash(git *), Bash(find *), Bash(ls *), Bash(stat *), Bash(du *), Bash(readlink *), Read
+allowed-tools: Bash(git *), Bash(find *), Bash(ls *), Bash(stat *), Bash(du *), Bash(readlink *), Bash(cmp *), Bash(cp *), Bash(mkdir *), Read
 ---
 
 This is a pre-flight and wrap-up check on **the one checkout you're sitting in**. Run it before
@@ -12,11 +12,15 @@ anything here about to get lost?" This isn't [`ward-cleanup`](../ward-cleanup/SK
 skill checks the checkout you're in right now, and it cares about content, not beds. Run it
 standalone whenever you want the answer. It doesn't need a bigger workflow around it.
 
-**Read-only. It reports. It doesn't commit, discard, stash, or back anything up itself.** The
-human or the calling skill decides whether to act on a finding: committing it, deleting it, or
-copying a secret somewhere safe. That's the same rule `ward-cleanup` follows. The one step that
-follows a clean verdict, [the self archive](#archive-the-session-after-a-clean-verdict), belongs
-to the calling session. This skill doesn't take it.
+**Read-only, with one exception. It reports. It doesn't commit, discard, or stash anything.**
+The human or the calling skill decides whether to act on a finding: committing it or deleting
+it. That's the same rule `ward-cleanup` follows. The one exception is a secret-shaped file in a
+worktree. The skill copies it into the main checkout, because a worktree gets reaped and the
+main checkout stays. See [Secret files in a
+worktree](#secret-files-in-a-worktree-copy-to-the-main-checkout). The skill never overwrites a
+file, never deletes the worktree copy, and never prints a secret. The one step that follows a
+clean verdict, [the self archive](#archive-the-session-after-a-clean-verdict), belongs to the
+calling session. This skill doesn't take it.
 
 ## What "uncommitted" covers here
 
@@ -74,7 +78,7 @@ a liveness check](#stashes-need-a-liveness-check-not-just-a-list).
 | **Gitlink drift** | `M <submodule-path>`, no non-submodule content | Noise. Don't list it as a finding. |
 | **Regenerable artifact** | Build output, a cache, a lockfile-derived directory a `.gitignore` rule already names as generated | Safe to discard. Name it in the report, don't dwell on it. |
 | **Real work, untracked or uncommitted** | A code, doc, or test edit, or a new file that looks like part of the task | **Salvage.** Recommend committing it to the current branch if it belongs to this task. Recommend its own branch first if it doesn't. See `VCS.md`'s *before you commit* rule: "the diff is the task and nothing else." |
-| **Secret- or config-shaped, only on this disk** | `.env.local`, a key or cert, a token file, or anything matching the patterns below | **Protect, don't commit.** It should never reach git. That's why it's ignored or untracked in the first place. But it also has no other copy. Flag it by name and path only. Never print its contents. Recommend that the user copy it somewhere durable (a password manager, the org's own credential store, an encrypted backup) before anyone removes this checkout or loses the disk. |
+| **Secret- or config-shaped, only on this disk** | `.env.local`, a key or cert, a token file, or anything matching the patterns below | **Protect, don't commit.** It should never reach git. That's why it's ignored or untracked in the first place. In a worktree, compare it with the main checkout and copy it there by default. See [Secret files in a worktree](#secret-files-in-a-worktree-copy-to-the-main-checkout). In the main checkout itself, it has no other copy. Flag it by name and path only. Recommend that the user copy it somewhere durable (a password manager, the org's own credential store, an encrypted backup). Never print its contents. |
 | **A stash entry** | `git stash list` output | See below. This repo shares its stash stack across every worktree of it, so "is this even yours" is part of the classification. |
 
 **Secret/config pattern list.** This is a starting point, not a full list. Use judgment on
@@ -94,6 +98,34 @@ has no git tracking or has a gitignore rule, **and** (b) has no copy anywhere ex
 **Never `cat`, `Read`, or otherwise surface a suspected secret file's contents in the report.**
 Name the path and the pattern that matched. That's enough to let a human decide. Printing the
 value defeats the entire point of flagging it.
+
+### Secret files in a worktree: Copy to the main checkout
+
+A worktree is temporary. The main checkout stays. Find the main checkout: it's the first
+`worktree` path in `git worktree list --porcelain`. When that path equals
+`git rev-parse --show-toplevel`, you're in the main checkout. Skip this section and use the
+Protect row as written.
+
+For each secret-shaped file that git ignores or doesn't track in the worktree, compare it with the
+same relative path in the main checkout. Use `cmp -s`, which prints nothing.
+
+| Main checkout | Action | Report |
+|---|---|---|
+| Has the same bytes | None | Nothing. It's not a finding. |
+| Has no such file | Make the parent directory if it's missing. Copy the file with `cp -p`. | A `Protect` row that says `copied to main` |
+| Has a different file | Never overwrite it. Copy the worktree file beside it as `<name>.from-worktree`. Overwrite an earlier `.from-worktree` file only if `cmp -s` shows the same bytes. | A `Protect` row that says `differs from main: copied as <name>.from-worktree`. The user merges the two files. |
+
+Rules for the copy:
+
+- Never print a file's contents or a diff of it. `cmp -s` and its exit code are the only
+  comparison.
+- Copy a file once. Never delete the worktree copy.
+- If the copy fails, or the main checkout path has no write access, the file stays a plain
+  `Protect` finding with no copy made.
+- The copy lands in the main checkout's working tree. The main checkout's `.gitignore` must
+  cover the new path. Check with `git -C <main> check-ignore -q <path>`. If it doesn't, don't
+  copy. Report the file as `Protect`, and say the main checkout would track it.
+- A `.from-worktree` file is a leftover until the user merges it. Name it in the report.
 
 ### Stashes need a liveness check, not just a list
 
@@ -122,7 +154,8 @@ discard / stash-needs-owner):
 | Verdict | What | Where | Why it matters |
 |---|---|---|---|
 | Salvage | Uncommitted edit to UserRepository.php | app/src/Repository/ | Looks like part of this task, not yet committed |
-| Protect | .env.local | repo root | Untracked, matches a secret pattern, no other copy |
+| Protect | .env.local | repo root | Untracked, matches a secret pattern. Copied to main, so it now has another copy |
+| Protect | services/terraform.tfvars | services/ | Differs from main. Copied as terraform.tfvars.from-worktree. Merge by hand |
 | Discard | var/cache/ | app/var/cache | Matches a "generated" gitignore rule |
 | Stash? | stash@{0} "wip-foo" | — | 3 days old, no owner tag — confirm before touching |
 ```
@@ -158,8 +191,10 @@ session](../triage-loop/SKILL.md#archiving-a-finished-session).
 
 - **Not a multi-worktree sweep.** `ward-cleanup` covers every worktree on the machine and cares
   about disk and beds. This covers the one checkout you're in and cares about content.
-- **Not a secret-rotation or backup tool.** It says a secret exists only here, and that someone
-  should back it up somewhere durable. It doesn't copy it, upload it, or open any vault itself.
+- **Not a secret-rotation or backup tool.** In the main checkout, it says a secret exists only
+  here, and that someone should back it up somewhere durable. In a worktree, it copies the
+  secret into the main checkout and goes no further. It doesn't rotate it, upload it, overwrite
+  a main copy, or open any vault itself.
 - **Not an autocommitter.** Even in a repo running [PR
   mode](../../docs/Topics/VCS.md#working-agreement-mode), "salvage this" is a recommendation
   here, not an action this skill takes on its own.

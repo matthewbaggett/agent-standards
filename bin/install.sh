@@ -77,6 +77,7 @@ STAMP="$ROOT/.claude/agent-standards.stamp"
 HOOKS=(
     hooks/vcs-guard.sh hooks/check-local-credentials.sh hooks/check-workroot-branch.sh
     hooks/triage-loop-stop.sh hooks/check-green-claims.sh
+    hooks/check-named-work.sh
     bin/heal-main.sh bin/refresh-main.sh bin/reap-stacks.sh bin/headroom.sh bin/stop-stack.sh
     bin/worktree-create.sh bin/worktree-remove.sh bin/worktree-fleet.sh bin/worktree-common.sh
 )

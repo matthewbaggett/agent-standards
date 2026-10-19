@@ -257,6 +257,12 @@ gate, screenshot and video evidence, and claiming work in flight. It also includ
 pull request") stands as permission for those five steps. It grants no permission for
 anything else.
 
+**Pull request mode works the pull request's own follow-up steps without asking.** The steps
+are to watch CI, fix a red check, resolve a conflict, and mark the pull request ready. Each
+step is in scope. Do all the steps in the same turn. Don't end a turn with a "which one next"
+question when every option is in scope. Ask only for a decision that only the user can make.
+See [Work every in-scope step](../../CLAUDE.md#work-every-in-scope-step-dont-ask-which-one-next).
+
 **A fault outside the task goes up to triage, in both modes.** A worker can meet a fault that
 its own task doesn't own. An example is a CI job that fails from a runner network fault, not
 from the diff. The worker sends the fault to the triage session with `SendMessage` to `"main"`.
