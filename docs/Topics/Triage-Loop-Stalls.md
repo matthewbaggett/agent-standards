@@ -22,8 +22,8 @@ flowchart TD
     C --> D[Each worker finishes, then the guard refuses git commit]
     D --> E[The guard reads CLAUDE_PROJECT_DIR, not the worker's tree]
     E --> F[An install in the worker's own tree fixes nothing]
-    F --> G[The nurse can't run the installer]
-    G --> H[The user runs it by hand, twice]
+    F --> G[The nurse runs the installer in the failing checkout]
+    G --> H[The nurse runs the check again, and asks no one]
     D --> I[Each worker ends its turn as completed]
     I --> J[The nurse polls for a PR that can't exist]
 ```
@@ -35,7 +35,7 @@ flowchart TD
 | 1 | The nurse read a stale-install warning and admitted anyway | Source, and observed | A wiring gate before admission | Skill text |
 | 2 | A refused commit left a worker idle, and a finished worker doesn't wake | Source, and observed | Hand-back rules in the notes, and a stuck-worker step | Skill text |
 | 3 | The guard checked a different tree than the worker's own | Source, and observed | The guard reads the commit's own tree and names it | **Enforcement** |
-| 4 | The nurse couldn't run the installer | Source, and observed | The gate gives the user the exact command | Skill text |
+| 4 | The nurse asked the user to run the installer | Source, and observed | The nurse runs the installer, checks again, and asks no one | Skill text |
 | 5 | The nurse polled a PR instead of reading the worker | Observed | Read `ListAgents`, the worktree, and the hand-back | Skill text |
 | 6 | Three parallel admissions raced on `.git/config` | Observed | Admit one at a time, or retry once | Skill text |
 | 7 | `tea pulls merge` hid the real refusal | Source, and observed | Read the real reason. A force needs the user's word | Skill text, and `VCS.md` |
@@ -67,9 +67,9 @@ the tree the whole time.
 `--ci` is the same check the guard runs, so a pass here means the guard passes. The plain
 `check-wiring.sh` call always exits 0, so it can't gate anything.
 
-When a check fails, the nurse puts one button question to the user. It leads with a recap of
-the decision. It names the exact installer command for each checkout that needs it. The nurse
-can't run the installer, for the reasons in the next section.
+When a check fails because the install is stale, the nurse runs the installer in the failing
+checkout and runs the check again. It asks the user nothing. See the next section. A check
+that still fails after the installer is the only case that reports **Waiting** on the user.
 
 The third check matters most. The installer writes the stamp in the working copy. That clears
 the guard on that checkout. The committed stamp on `main` stays stale, so each new worktree
@@ -78,19 +78,28 @@ hides the fault. The durable fix is one commit on `main` that carries the stamp.
 that commit from `templates/workflows/restamp-agent-standards.yml`. See
 [Session-Scripts.md](Session-Scripts.md#a-pin-bump-with-a-stale-stamp).
 
-## Why the nurse can't run the installer (stall 4)
+## The nurse runs the installer (stall 4)
+
+On 2026-10-04 the rules told the nurse not to run the installer. The user ran it by hand. On
+2026-10-19 an auto mode session stopped to ask about the installer. The user answered that the
+installer is an automatic yes. The fix was one command, and the question only stalled the loop.
 
 | Fact | Evidence |
 |---|---|
-| The session-start text tells the agent not to run the installer by itself for a bump that the user didn't ask for | Source: `hooks/check-wiring.sh` |
-| The auto mode classifier refused the nurse's `install.sh` run, with the reason "Self-Modification" | Observed |
-| The installer edits `.claude/settings.json` and links hooks, which is what the classifier guards | Source: `bin/install.sh` |
+| A stale install is one command to fix: `bin/install.sh` in the failing checkout | Source: `bin/install.sh` |
+| The installer is safe to run again. It keeps each settings key the project owns | Source: `bin/install.test.sh` |
+| The installer edits `.claude/settings.json` and links hooks, which the auto mode classifier guards | Source: `bin/install.sh` |
+| The classifier refused the nurse's `install.sh` run once, with the reason "Self-Modification" | Observed |
 | A session must not ask a peer to do what its own permissions block | Source: the `SendMessage` tool description calls it permission laundering |
 
-So the nurse must not hand the installer to a worker either. The user runs it. The user can
-also add an `autoMode.allow` entry to `~/.claude/settings.json` that permits the installer in
-the project's checkouts. That entry loosens a security guard. It's the user's choice, and the
-[Auto-Mode.md](Auto-Mode.md) template leaves it out on purpose.
+So the rule is this. The nurse runs the installer in the failing checkout, runs `--ci` again,
+and says in one line what changed. It asks no question, in auto mode or once mode. It never
+commits on `main`. A `chore/` branch carries the change to a PR in PR mode. In ask mode the
+change waits for a commit permission. If the check still fails, or the classifier refuses the
+installer, the nurse hands back with the exact message. It doesn't ask a worker to run the
+installer. The user can add an `autoMode.allow` entry to `~/.claude/settings.json` that permits
+the installer in the project's checkouts. That entry loosens a security guard. It's the user's
+choice, and the [Auto-Mode.md](Auto-Mode.md) template leaves it out on purpose.
 
 ## The guard checks the wrong tree (stall 3)
 

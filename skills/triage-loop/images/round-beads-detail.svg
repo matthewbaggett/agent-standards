@@ -23,8 +23,8 @@
 </g>
 <g id="clust7" class="cluster">
 <title>cluster_admit</title>
-<path fill="#0f172a" stroke="#818cf8" stroke-dasharray="5,2" d="M145,-3815.52C145,-3815.52 791,-3815.52 791,-3815.52 797,-3815.52 803,-3821.52 803,-3827.52 803,-3827.52 803,-4376.7 803,-4376.7 803,-4382.7 797,-4388.7 791,-4388.7 791,-4388.7 145,-4388.7 145,-4388.7 139,-4388.7 133,-4382.7 133,-4376.7 133,-4376.7 133,-3827.52 133,-3827.52 133,-3821.52 139,-3815.52 145,-3815.52"/>
-<text xml:space="preserve" text-anchor="start" x="408.75" y="-4373.35" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#c7d2fe">Bead 4: admission</text>
+<path fill="#0f172a" stroke="#818cf8" stroke-dasharray="5,2" d="M144,-3815.52C144,-3815.52 791,-3815.52 791,-3815.52 797,-3815.52 803,-3821.52 803,-3827.52 803,-3827.52 803,-4376.7 803,-4376.7 803,-4382.7 797,-4388.7 791,-4388.7 791,-4388.7 144,-4388.7 144,-4388.7 138,-4388.7 132,-4382.7 132,-4376.7 132,-4376.7 132,-3827.52 132,-3827.52 132,-3821.52 138,-3815.52 144,-3815.52"/>
+<text xml:space="preserve" text-anchor="start" x="408.25" y="-4373.35" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#c7d2fe">Bead 4: admission</text>
 </g>
 <g id="clust14" class="cluster">
 <title>cluster_main</title>
@@ -263,22 +263,22 @@
 <!-- g1 -->
 <g id="node13" class="node">
 <title>g1</title>
-<path fill="#1e293b" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5,2" d="M475.16,-4353.2C475.16,-4353.2 158.84,-4353.2 158.84,-4353.2 152.84,-4353.2 146.84,-4347.2 146.84,-4341.2 146.84,-4341.2 146.84,-4323.92 146.84,-4323.92 146.84,-4317.92 152.84,-4311.92 158.84,-4311.92 158.84,-4311.92 475.16,-4311.92 475.16,-4311.92 481.16,-4311.92 487.16,-4317.92 487.16,-4323.92 487.16,-4323.92 487.16,-4341.2 487.16,-4341.2 487.16,-4347.2 481.16,-4353.2 475.16,-4353.2"/>
-<text xml:space="preserve" text-anchor="start" x="247.25" y="-4333.21" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#e2e8f0">4 &#160;Is the wiring clean?</text>
-<text xml:space="preserve" text-anchor="start" x="167" y="-4322.11" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1">the nurse&#39;s checkout, the main checkout, the pin on origin/main</text>
+<path fill="#1e293b" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5,2" d="M474.16,-4353.2C474.16,-4353.2 157.84,-4353.2 157.84,-4353.2 151.84,-4353.2 145.84,-4347.2 145.84,-4341.2 145.84,-4341.2 145.84,-4323.92 145.84,-4323.92 145.84,-4317.92 151.84,-4311.92 157.84,-4311.92 157.84,-4311.92 474.16,-4311.92 474.16,-4311.92 480.16,-4311.92 486.16,-4317.92 486.16,-4323.92 486.16,-4323.92 486.16,-4341.2 486.16,-4341.2 486.16,-4347.2 480.16,-4353.2 474.16,-4353.2"/>
+<text xml:space="preserve" text-anchor="start" x="246.25" y="-4333.21" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#e2e8f0">4 &#160;Is the wiring clean?</text>
+<text xml:space="preserve" text-anchor="start" x="166" y="-4322.11" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1">the nurse&#39;s checkout, the main checkout, the pin on origin/main</text>
 </g>
 <!-- b3&#45;&gt;g1 -->
 <g id="edge16" class="edge">
 <title>b3&#45;&gt;g1</title>
-<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M261.31,-4430.01C272.23,-4411.1 288.27,-4383.32 300.33,-4362.43"/>
-<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="302.6,-4364.11 304.17,-4355.78 297.75,-4361.31 302.6,-4364.11"/>
-<text xml:space="preserve" text-anchor="middle" x="287.93" y="-4398.25" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;no</text>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M261.13,-4430.01C271.84,-4411.19 287.55,-4383.57 299.42,-4362.71"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="301.84,-4364.12 303.36,-4355.78 296.97,-4361.35 301.84,-4364.12"/>
+<text xml:space="preserve" text-anchor="middle" x="287.49" y="-4398.25" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;no</text>
 </g>
 <!-- b3a&#45;&gt;g1 -->
 <g id="edge17" class="edge">
 <title>b3a&#45;&gt;g1</title>
-<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M496.7,-4431.09C459.74,-4411.04 403.07,-4380.27 363.27,-4358.67"/>
-<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="364.77,-4356.3 356.41,-4354.95 362.1,-4361.23 364.77,-4356.3"/>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M496.52,-4431.09C459.4,-4411.04 402.46,-4380.27 362.48,-4358.67"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="363.95,-4356.28 355.58,-4354.94 361.29,-4361.21 363.95,-4356.28"/>
 </g>
 <!-- b1s&#45;&gt;b1b -->
 <g id="edge6" class="edge">
@@ -311,30 +311,30 @@
 <!-- g1n -->
 <g id="node14" class="node">
 <title>g1n</title>
-<path fill="#2a230a" stroke="#facc15" stroke-width="1.6" d="M777.16,-4353.2C777.16,-4353.2 562.84,-4353.2 562.84,-4353.2 556.84,-4353.2 550.84,-4347.2 550.84,-4341.2 550.84,-4341.2 550.84,-4323.92 550.84,-4323.92 550.84,-4317.92 556.84,-4311.92 562.84,-4311.92 562.84,-4311.92 777.16,-4311.92 777.16,-4311.92 783.16,-4311.92 789.16,-4317.92 789.16,-4323.92 789.16,-4323.92 789.16,-4341.2 789.16,-4341.2 789.16,-4347.2 783.16,-4353.2 777.16,-4353.2"/>
-<text xml:space="preserve" text-anchor="start" x="608.12" y="-4333.21" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#fef08a">Waiting on the user</text>
-<text xml:space="preserve" text-anchor="start" x="571" y="-4322.11" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#fde68a">admit nobody, give the installer command</text>
+<path fill="#2a230a" stroke="#facc15" stroke-width="1.6" d="M776.53,-4353.2C776.53,-4353.2 561.47,-4353.2 561.47,-4353.2 555.47,-4353.2 549.47,-4347.2 549.47,-4341.2 549.47,-4341.2 549.47,-4323.92 549.47,-4323.92 549.47,-4317.92 555.47,-4311.92 561.47,-4311.92 561.47,-4311.92 776.53,-4311.92 776.53,-4311.92 782.53,-4311.92 788.53,-4317.92 788.53,-4323.92 788.53,-4323.92 788.53,-4341.2 788.53,-4341.2 788.53,-4347.2 782.53,-4353.2 776.53,-4353.2"/>
+<text xml:space="preserve" text-anchor="start" x="607.12" y="-4333.21" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#fef08a">Waiting on the user</text>
+<text xml:space="preserve" text-anchor="start" x="569.62" y="-4322.11" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#fde68a">still failing after the installer: admit nobody</text>
 </g>
 <!-- g1&#45;&gt;g1n -->
 <g id="edge18" class="edge">
 <title>g1&#45;&gt;g1n</title>
-<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M487.81,-4332.56C505.47,-4332.56 523.2,-4332.56 540.29,-4332.56"/>
-<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="540.16,-4335.36 548.16,-4332.56 540.16,-4329.76 540.16,-4335.36"/>
-<text xml:space="preserve" text-anchor="middle" x="519" y="-4337.11" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;no</text>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M486.81,-4332.56C504.32,-4332.56 521.9,-4332.56 538.87,-4332.56"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="538.66,-4335.36 546.66,-4332.56 538.66,-4329.76 538.66,-4335.36"/>
+<text xml:space="preserve" text-anchor="middle" x="517.81" y="-4337.11" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;no</text>
 </g>
 <!-- a1 -->
 <g id="node15" class="node">
 <title>a1</title>
-<path fill="#1e293b" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5,2" d="M577.28,-4271.92C577.28,-4271.92 390.72,-4271.92 390.72,-4271.92 384.72,-4271.92 378.72,-4265.92 378.72,-4259.92 378.72,-4259.92 378.72,-4242.64 378.72,-4242.64 378.72,-4236.64 384.72,-4230.64 390.72,-4230.64 390.72,-4230.64 577.28,-4230.64 577.28,-4230.64 583.28,-4230.64 589.28,-4236.64 589.28,-4242.64 589.28,-4242.64 589.28,-4259.92 589.28,-4259.92 589.28,-4265.92 583.28,-4271.92 577.28,-4271.92"/>
-<text xml:space="preserve" text-anchor="start" x="447.62" y="-4251.93" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#e2e8f0">A bed free?</text>
-<text xml:space="preserve" text-anchor="start" x="398.88" y="-4240.83" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1">Phase 2. A CI&#45;wait bed counts free.</text>
+<path fill="#1e293b" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5,2" d="M576.28,-4271.92C576.28,-4271.92 389.72,-4271.92 389.72,-4271.92 383.72,-4271.92 377.72,-4265.92 377.72,-4259.92 377.72,-4259.92 377.72,-4242.64 377.72,-4242.64 377.72,-4236.64 383.72,-4230.64 389.72,-4230.64 389.72,-4230.64 576.28,-4230.64 576.28,-4230.64 582.28,-4230.64 588.28,-4236.64 588.28,-4242.64 588.28,-4242.64 588.28,-4259.92 588.28,-4259.92 588.28,-4265.92 582.28,-4271.92 576.28,-4271.92"/>
+<text xml:space="preserve" text-anchor="start" x="446.62" y="-4251.93" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#e2e8f0">A bed free?</text>
+<text xml:space="preserve" text-anchor="start" x="397.88" y="-4240.83" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1">Phase 2. A CI&#45;wait bed counts free.</text>
 </g>
 <!-- g1&#45;&gt;a1 -->
 <g id="edge19" class="edge">
 <title>g1&#45;&gt;a1</title>
-<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M360.01,-4311.14C382.02,-4300.69 408.98,-4287.89 432.14,-4276.9"/>
-<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="433.2,-4279.5 439.22,-4273.54 430.8,-4274.44 433.2,-4279.5"/>
-<text xml:space="preserve" text-anchor="middle" x="421.75" y="-4287.47" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;yes</text>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M359.01,-4311.14C381.02,-4300.69 407.98,-4287.89 431.14,-4276.9"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="432.2,-4279.5 438.22,-4273.54 429.8,-4274.44 432.2,-4279.5"/>
+<text xml:space="preserve" text-anchor="middle" x="420.75" y="-4287.47" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;yes</text>
 </g>
 <!-- m1 -->
 <g id="node26" class="node">
@@ -346,22 +346,22 @@
 <!-- g1n&#45;&gt;m1 -->
 <g id="edge20" class="edge">
 <title>g1n&#45;&gt;m1</title>
-<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M789.74,-4311.9C847.31,-4298.93 904,-4279.3 904,-4252.28 904,-4252.28 904,-4252.28 904,-3849.16 904,-3808.87 803.45,-3779.27 721.18,-3761.78"/>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M789.25,-4311.98C847.07,-4299.04 904,-4279.41 904,-4252.28 904,-4252.28 904,-4252.28 904,-3849.16 904,-3808.87 803.45,-3779.27 721.18,-3761.78"/>
 <polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="721.98,-3759.09 713.57,-3760.19 720.83,-3764.57 721.98,-3759.09"/>
 </g>
 <!-- a1n -->
 <g id="node16" class="node">
 <title>a1n</title>
-<path fill="#2a230a" stroke="#facc15" stroke-width="1.6" d="M302.91,-4271.92C302.91,-4271.92 159.09,-4271.92 159.09,-4271.92 153.09,-4271.92 147.09,-4265.92 147.09,-4259.92 147.09,-4259.92 147.09,-4242.64 147.09,-4242.64 147.09,-4236.64 153.09,-4230.64 159.09,-4230.64 159.09,-4230.64 302.91,-4230.64 302.91,-4230.64 308.91,-4230.64 314.91,-4236.64 314.91,-4242.64 314.91,-4242.64 314.91,-4259.92 314.91,-4259.92 314.91,-4265.92 308.91,-4271.92 302.91,-4271.92"/>
-<text xml:space="preserve" text-anchor="start" x="207.38" y="-4251.93" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#fef08a">Waiting</text>
-<text xml:space="preserve" text-anchor="start" x="167.25" y="-4240.83" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#fde68a">name the ceiling that binds</text>
+<path fill="#2a230a" stroke="#facc15" stroke-width="1.6" d="M301.91,-4271.92C301.91,-4271.92 158.09,-4271.92 158.09,-4271.92 152.09,-4271.92 146.09,-4265.92 146.09,-4259.92 146.09,-4259.92 146.09,-4242.64 146.09,-4242.64 146.09,-4236.64 152.09,-4230.64 158.09,-4230.64 158.09,-4230.64 301.91,-4230.64 301.91,-4230.64 307.91,-4230.64 313.91,-4236.64 313.91,-4242.64 313.91,-4242.64 313.91,-4259.92 313.91,-4259.92 313.91,-4265.92 307.91,-4271.92 301.91,-4271.92"/>
+<text xml:space="preserve" text-anchor="start" x="206.38" y="-4251.93" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#fef08a">Waiting</text>
+<text xml:space="preserve" text-anchor="start" x="166.25" y="-4240.83" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#fde68a">name the ceiling that binds</text>
 </g>
 <!-- a1&#45;&gt;a1n -->
 <g id="edge21" class="edge">
 <title>a1&#45;&gt;a1n</title>
-<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M378.33,-4251.28C360.84,-4251.28 342.81,-4251.28 325.61,-4251.28"/>
-<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="325.72,-4248.48 317.72,-4251.28 325.72,-4254.08 325.72,-4248.48"/>
-<text xml:space="preserve" text-anchor="middle" x="346.81" y="-4255.83" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;no</text>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M377.33,-4251.28C359.84,-4251.28 341.81,-4251.28 324.61,-4251.28"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="324.72,-4248.48 316.72,-4251.28 324.72,-4254.08 324.72,-4248.48"/>
+<text xml:space="preserve" text-anchor="middle" x="345.81" y="-4255.83" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;no</text>
 </g>
 <!-- a2 -->
 <g id="node17" class="node">
@@ -373,14 +373,14 @@
 <!-- a1&#45;&gt;a2 -->
 <g id="edge22" class="edge">
 <title>a1&#45;&gt;a2</title>
-<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M378.32,-4239.36C357.59,-4234.35 336.66,-4227.11 318.5,-4216.64 310.55,-4212.06 303.34,-4205.35 297.28,-4198.48"/>
-<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="299.76,-4197.09 292.52,-4192.69 295.44,-4200.64 299.76,-4197.09"/>
-<text xml:space="preserve" text-anchor="middle" x="329.75" y="-4206.19" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;yes</text>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M377.22,-4239.53C356.5,-4234.51 335.6,-4227.22 317.5,-4216.64 309.83,-4212.16 302.9,-4205.63 297.07,-4198.91"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="299.27,-4197.18 292.08,-4192.7 294.91,-4200.69 299.27,-4197.18"/>
+<text xml:space="preserve" text-anchor="middle" x="328.75" y="-4206.19" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;yes</text>
 </g>
 <!-- a1n&#45;&gt;m1 -->
 <g id="edge35" class="edge">
 <title>a1n&#45;&gt;m1</title>
-<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M146.57,-4240.69C105.97,-4230.88 66,-4211.04 66,-4171 66,-4171 66,-4171 66,-3849.16 66,-3759.57 350.96,-3744.15 510.65,-3742.54"/>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M145.6,-4240.42C105.41,-4230.52 66,-4210.69 66,-4171 66,-4171 66,-4171 66,-3849.16 66,-3759.57 350.96,-3744.15 510.65,-3742.54"/>
 <polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="510.42,-3745.34 518.39,-3742.47 510.37,-3739.74 510.42,-3745.34"/>
 </g>
 <!-- a2n -->
@@ -400,15 +400,15 @@
 <!-- a3 -->
 <g id="node19" class="node">
 <title>a3</title>
-<path fill="#1e293b" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5,2" d="M579.16,-4106.72C579.16,-4106.72 346.84,-4106.72 346.84,-4106.72 340.84,-4106.72 334.84,-4100.72 334.84,-4094.72 334.84,-4094.72 334.84,-4082.72 334.84,-4082.72 334.84,-4076.72 340.84,-4070.72 346.84,-4070.72 346.84,-4070.72 579.16,-4070.72 579.16,-4070.72 585.16,-4070.72 591.16,-4076.72 591.16,-4082.72 591.16,-4082.72 591.16,-4094.72 591.16,-4094.72 591.16,-4100.72 585.16,-4106.72 579.16,-4106.72"/>
-<text xml:space="preserve" text-anchor="start" x="355" y="-4084.12" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#e2e8f0">Territory overlaps a Treating bed?</text>
+<path fill="#1e293b" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5,2" d="M578.16,-4106.72C578.16,-4106.72 345.84,-4106.72 345.84,-4106.72 339.84,-4106.72 333.84,-4100.72 333.84,-4094.72 333.84,-4094.72 333.84,-4082.72 333.84,-4082.72 333.84,-4076.72 339.84,-4070.72 345.84,-4070.72 345.84,-4070.72 578.16,-4070.72 578.16,-4070.72 584.16,-4070.72 590.16,-4076.72 590.16,-4082.72 590.16,-4082.72 590.16,-4094.72 590.16,-4094.72 590.16,-4100.72 584.16,-4106.72 578.16,-4106.72"/>
+<text xml:space="preserve" text-anchor="start" x="354" y="-4084.12" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#e2e8f0">Territory overlaps a Treating bed?</text>
 </g>
 <!-- a2&#45;&gt;a3 -->
 <g id="edge24" class="edge">
 <title>a2&#45;&gt;a3</title>
-<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M325.64,-4148.58C352.17,-4137.22 385.19,-4123.06 412.21,-4111.49"/>
-<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="413.3,-4114.07 419.55,-4108.34 411.09,-4108.92 413.3,-4114.07"/>
-<text xml:space="preserve" text-anchor="middle" x="392.83" y="-4124.91" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;yes</text>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M325.38,-4148.58C351.77,-4137.22 384.61,-4123.06 411.48,-4111.49"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="412.53,-4114.08 418.77,-4108.35 410.32,-4108.94 412.53,-4114.08"/>
+<text xml:space="preserve" text-anchor="middle" x="392.27" y="-4124.91" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;yes</text>
 </g>
 <!-- a2n&#45;&gt;m1 -->
 <g id="edge36" class="edge">
@@ -419,16 +419,16 @@
 <!-- a3y -->
 <g id="node20" class="node">
 <title>a3y</title>
-<path fill="#2a230a" stroke="#facc15" stroke-width="1.6" d="M259.16,-4109.36C259.16,-4109.36 158.84,-4109.36 158.84,-4109.36 152.84,-4109.36 146.84,-4103.36 146.84,-4097.36 146.84,-4097.36 146.84,-4080.08 146.84,-4080.08 146.84,-4074.08 152.84,-4068.08 158.84,-4068.08 158.84,-4068.08 259.16,-4068.08 259.16,-4068.08 265.16,-4068.08 271.16,-4074.08 271.16,-4080.08 271.16,-4080.08 271.16,-4097.36 271.16,-4097.36 271.16,-4103.36 265.16,-4109.36 259.16,-4109.36"/>
-<text xml:space="preserve" text-anchor="start" x="167" y="-4089.37" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#fef08a">Waiting room</text>
-<text xml:space="preserve" text-anchor="start" x="183.5" y="-4078.27" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#fde68a">next in line</text>
+<path fill="#2a230a" stroke="#facc15" stroke-width="1.6" d="M258.16,-4109.36C258.16,-4109.36 157.84,-4109.36 157.84,-4109.36 151.84,-4109.36 145.84,-4103.36 145.84,-4097.36 145.84,-4097.36 145.84,-4080.08 145.84,-4080.08 145.84,-4074.08 151.84,-4068.08 157.84,-4068.08 157.84,-4068.08 258.16,-4068.08 258.16,-4068.08 264.16,-4068.08 270.16,-4074.08 270.16,-4080.08 270.16,-4080.08 270.16,-4097.36 270.16,-4097.36 270.16,-4103.36 264.16,-4109.36 258.16,-4109.36"/>
+<text xml:space="preserve" text-anchor="start" x="166" y="-4089.37" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="13.00" fill="#fef08a">Waiting room</text>
+<text xml:space="preserve" text-anchor="start" x="182.5" y="-4078.27" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#fde68a">next in line</text>
 </g>
 <!-- a3&#45;&gt;a3y -->
 <g id="edge25" class="edge">
 <title>a3&#45;&gt;a3y</title>
-<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M334.15,-4088.72C316.18,-4088.72 298.25,-4088.72 281.81,-4088.72"/>
-<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="281.91,-4085.92 273.91,-4088.72 281.91,-4091.52 281.91,-4085.92"/>
-<text xml:space="preserve" text-anchor="middle" x="303" y="-4093.27" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;yes</text>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M333.15,-4088.72C315.18,-4088.72 297.25,-4088.72 280.81,-4088.72"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="280.91,-4085.92 272.91,-4088.72 280.91,-4091.52 280.91,-4085.92"/>
+<text xml:space="preserve" text-anchor="middle" x="302" y="-4093.27" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;yes</text>
 </g>
 <!-- a4 -->
 <g id="node21" class="node">
@@ -440,15 +440,15 @@
 <!-- a3&#45;&gt;a4 -->
 <g id="edge26" class="edge">
 <title>a3&#45;&gt;a4</title>
-<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M428.89,-4069.93C408.26,-4059.17 381.64,-4045.28 358.91,-4033.43"/>
-<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="360.36,-4031.03 351.97,-4029.81 357.77,-4035.99 360.36,-4031.03"/>
-<text xml:space="preserve" text-anchor="middle" x="405.1" y="-4043.63" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;no</text>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" d="M428.11,-4069.93C407.62,-4059.17 381.17,-4045.28 358.6,-4033.43"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="360.1,-4031.06 351.71,-4029.82 357.49,-4036.01 360.1,-4031.06"/>
+<text xml:space="preserve" text-anchor="middle" x="404.54" y="-4043.63" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;no</text>
 </g>
 <!-- a3y&#45;&gt;a1 -->
 <g id="edge33" class="edge">
 <title>a3y&#45;&gt;a1</title>
-<path fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="5,2" d="M271.71,-4101.62C287.14,-4104.35 303.64,-4107.11 319,-4109.36 396.46,-4120.69 616.88,-4090.95 669,-4149.36 681.21,-4163.05 681.59,-4177.29 669,-4190.64 632.34,-4229.5 465.66,-4165.78 429,-4204.64 422.81,-4211.2 424.57,-4217.72 430.27,-4223.68"/>
-<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="428.22,-4225.63 436.17,-4228.57 431.79,-4221.31 428.22,-4225.63"/>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="5,2" d="M270.71,-4101.62C286.14,-4104.36 302.64,-4107.12 318,-4109.36 395.68,-4120.71 616.73,-4090.79 669,-4149.36 681.22,-4163.05 681.59,-4177.3 669,-4190.64 632.18,-4229.66 464.82,-4165.62 428,-4204.64 421.81,-4211.2 423.57,-4217.72 429.27,-4223.68"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="427.22,-4225.62 435.17,-4228.57 430.79,-4221.31 427.22,-4225.62"/>
 </g>
 <!-- a3y&#45;&gt;m1 -->
 <!-- a4y -->
@@ -481,8 +481,8 @@
 <!-- a4y&#45;&gt;a1 -->
 <g id="edge34" class="edge">
 <title>a4y&#45;&gt;a1</title>
-<path fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="5,2" d="M619.25,-4028.74C621.94,-4036.76 625.32,-4045.98 629,-4054.08 642.88,-4084.64 718.78,-4152.34 683,-4190.64 651.67,-4224.17 508.33,-4171.11 477,-4204.64 473,-4208.92 471.86,-4214.47 472.26,-4220.22"/>
-<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="469.46,-4220.51 473.76,-4227.82 474.96,-4219.42 469.46,-4220.51"/>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="5,2" d="M619.25,-4028.74C621.94,-4036.76 625.32,-4045.98 629,-4054.08 642.9,-4084.69 718.79,-4152.36 683,-4190.64 651.36,-4224.48 506.64,-4170.8 475,-4204.64 470.99,-4208.93 469.92,-4214.49 470.43,-4220.24"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="467.65,-4220.64 472.11,-4227.84 473.12,-4219.43 467.65,-4220.64"/>
 </g>
 <!-- a4y&#45;&gt;m1 -->
 <!-- a5c -->
@@ -516,16 +516,16 @@
 <!-- a5c&#45;&gt;a1 -->
 <g id="edge31" class="edge">
 <title>a5c&#45;&gt;a1</title>
-<path fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="5,2" d="M482.07,-3871.58C479.39,-3899.13 479.46,-3947.65 508,-3972.8 546.25,-4006.51 702.07,-3949.67 737,-3986.8 749.57,-4000.16 748.21,-4013.56 737,-4028.08 721.98,-4047.54 698.52,-4022.62 683.5,-4042.08 642.99,-4094.56 738.65,-4139.06 697,-4190.64 678.43,-4213.63 660.59,-4197.17 632,-4204.64 606.85,-4211.21 579.59,-4219.33 555.4,-4226.89"/>
-<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="554.76,-4224.15 547.97,-4229.23 556.44,-4229.5 554.76,-4224.15"/>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="5,2" d="M482.07,-3871.58C479.39,-3899.13 479.46,-3947.65 508,-3972.8 546.25,-4006.51 702.07,-3949.67 737,-3986.8 749.57,-4000.16 748.21,-4013.56 737,-4028.08 721.98,-4047.54 698.52,-4022.62 683.5,-4042.08 642.99,-4094.56 738.73,-4139.12 697,-4190.64 678.12,-4213.94 660.02,-4197.1 631,-4204.64 605.73,-4211.2 578.33,-4219.35 554.06,-4226.94"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="553.38,-4224.22 546.59,-4229.3 555.07,-4229.56 553.38,-4224.22"/>
 <text xml:space="preserve" text-anchor="middle" x="714.25" y="-4043.63" font-family="Helvetica,sans-Serif" font-size="11.00" fill="#cbd5e1"> &#160;next patient</text>
 </g>
 <!-- a5c&#45;&gt;m1 -->
 <!-- a5w&#45;&gt;a1 -->
 <g id="edge32" class="edge">
 <title>a5w&#45;&gt;a1</title>
-<path fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="5,2" d="M347.73,-3868.01C378.37,-3874.34 409.17,-3880.93 424,-3884.8 570.9,-3923.13 660.1,-3864.47 750,-3986.8 804.62,-4061.13 776,-4125.19 711,-4190.64 694.48,-4207.27 646.95,-4221.01 599.62,-4231.08"/>
-<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="599.19,-4228.31 591.92,-4232.68 600.33,-4233.79 599.19,-4228.31"/>
+<path fill="none" stroke="#94a3b8" stroke-width="1.4" stroke-dasharray="5,2" d="M347.73,-3868.01C378.37,-3874.34 409.17,-3880.93 424,-3884.8 570.9,-3923.13 660.1,-3864.47 750,-3986.8 804.62,-4061.13 776.09,-4125.29 711,-4190.64 694.35,-4207.35 646.45,-4221.11 598.82,-4231.18"/>
+<polygon fill="#94a3b8" stroke="#94a3b8" stroke-width="1.4" points="598.33,-4228.42 591.06,-4232.78 599.47,-4233.91 598.33,-4228.42"/>
 </g>
 <!-- m2 -->
 <g id="node27" class="node">

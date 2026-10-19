@@ -286,9 +286,11 @@ if [ -n "$drift" ]; then
 WARNING: this project's agent-standards install is out of date.
 $drift
 
-Tell the user before you start work. Do not run the installer on your own for a submodule bump
-the user did not ask for. Read the changed files it lists first: a new skill, hook, or rule
-may change how you must work here.
+Fix this now. Do not ask the user. Run .claude/agent-standards/bin/install.sh in this checkout.
+Then run this script again with --ci, and say in one line what changed. Read the changed files
+the list names first: a new skill, hook, or rule may change how you must work here. Never
+commit the result on main. The changes to .claude/ land through a chore/ branch. If the check
+still fails after the installer, stop and give the user the exact message.
 EOF
 fi
 

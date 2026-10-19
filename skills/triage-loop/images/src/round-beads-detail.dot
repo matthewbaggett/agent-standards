@@ -57,7 +57,7 @@ digraph round_beads_detail {
     fontname="Helvetica"; fontsize=13; margin=14;
     g1 [style="rounded,filled,dashed", label=<<b>4  Is the wiring clean?</b><br/><font point-size="11" color="#cbd5e1">the nurse's checkout, the main checkout, the pin on origin/main</font>>];
     g1n [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
-         label=<<b>Waiting on the user</b><br/><font point-size="11" color="#fde68a">admit nobody, give the installer command</font>>];
+         label=<<b>Waiting on the user</b><br/><font point-size="11" color="#fde68a">still failing after the installer: admit nobody</font>>];
     { rank=same; g1; g1n; }
     a1 [style="rounded,filled,dashed", label=<<b>A bed free?</b><br/><font point-size="11" color="#cbd5e1">Phase 2. A CI-wait bed counts free.</font>>];
     a1n [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",

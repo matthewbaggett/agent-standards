@@ -145,8 +145,9 @@ you spawned, or a status request you sent, doesn't count twice.
    asks the user before it archives another session by id, and never archives itself.
 4. **Admission.** Run the [wiring gate](SKILL.md#the-wiring-gate-before-any-admission) first.
    Use the consumer script, or `hooks/check-wiring.sh` in `agent-standards`. Skip the gate only
-   when neither exists. If a check fails, admit nobody, ask the user for the installer command, and report
-   **Waiting** on the user. Then count the beds (Phase 2). Admit each isolated patient that
+   when neither exists. If a check fails, run the installer in the failing checkout, run the check again, and
+   say in one line what changed. Ask the user nothing. If the check still fails, admit nobody and
+   report **Waiting** on the user, with the exact message. Then count the beds (Phase 2). Admit each isolated patient that
    fits (Phases 3 and 4), one worker at a time. If no bed is free, or nobody is admissible,
    this bead reports **Waiting** or **Nothing**, and the walk goes on to bead 5.
 
@@ -297,7 +298,7 @@ flowchart TD
     B1c -->|no| B2
     B2 --> B3[3 Discharge]
     B3 --> W4{4 Wiring clean?}
-    W4 -->|no| AW[Admit nobody, ask the user for the installer] --> B5
+    W4 -->|no| AW[Run the installer, check again. Still failing: admit nobody] --> B5
     W4 -->|yes| B4{Bed free and patient admissible?}
     B4 -->|yes| A4[Admit] --> B5
     B4 -->|no| B5{5 main red?}
@@ -379,7 +380,7 @@ Do these steps in order:
 
    | It waits on | Do this | Result |
    |---|---|---|
-   | A wiring fault from the commit guard | Run the [wiring gate](SKILL.md#the-wiring-gate-before-any-admission) in the directory the message names. Ask the user for the installer command. Don't run it, and don't ask a worker to | **Waiting** on the user |
+   | A wiring fault from the commit guard | Run the [wiring gate](SKILL.md#the-wiring-gate-before-any-admission) in the directory the message names. A stale install: run the installer there, then run the gate again. Ask the user nothing, and don't ask a worker to run it. Report only a fault that survives the installer | **Waiting** on the user, only when the gate still fails |
    | A decision only the user can make | Put it to the user as a button question, with a recap | **Waiting** on the user |
    | A permission the nurse lacks | Ask the user. A request your own permissions block, sent to a peer, is permission laundering | **Waiting** on the user |
    | A fault the nurse can fix, such as a stale check or a lock | Fix it | Go to step 5 |
@@ -402,7 +403,7 @@ these beads change. See [Once](SKILL.md#once-one-round-for-a-scheduled-task) for
 |---|---|
 | 1 | A stuck worker that needs a decision from the user reports **Waiting** on a human. Merge nothing, and mark no PR ready, even when a handover asks for it. |
 | 1b | Unchanged. Read the mark file, triage each new issue, and raise the mark. Bead 1b is the only intake of new issues, because no sentinel runs. |
-| 4 | Admit auto workers only, up to `n`, or 2 with no `n`. A failed wiring gate reports **Waiting** on the user. Ask no button question. |
+| 4 | Admit auto workers only, up to `n`, or 2 with no `n`. A stale install gets the installer, run by the nurse. A gate that still fails reports **Waiting** on the user. Ask no button question. |
 | 6b | Unchanged. Run `/failure-triage once`. It asks no question and starts no timer. An unreachable environment reports **Waiting** on access. |
 | 11 | An issue that fits no story reports **Waiting** on the human. Ask no button question. |
 | 12 | List each green PR, as in any round. State that its merge waits on a human. |
@@ -477,7 +478,7 @@ going.
 | A step blocks the beds: disk full, no reap, the container runtime at its limit | Admit nobody new. Walk every other bead. Beads 5 to 12 need no free bed |
 | The harness compacted the context, or a long side task ran | Read this page and the skill file again before the next action. Start again at bead 0 |
 | A finish signal arrives in the middle of side work | Walk the beads first. Then go back to the side work. A free bed comes before the nurse's own tasks |
-| A hook refuses a worker's commit, or the wiring check fails | The worker hands back. The nurse runs the wiring gate, and asks the user for the installer command. See [A stuck worker](#a-stuck-worker) |
+| A hook refuses a worker's commit, or the wiring check fails | The worker hands back. The nurse runs the wiring gate, and runs the installer for a stale install. It asks the user nothing. See [A stuck worker](#a-stuck-worker) |
 | `forgejo-pr.sh merge` fails | The error text can hide the cause. Read the real one (see [`VCS.md`](../../docs/Topics/VCS.md#pull-requests)). A failed required check isn't a reason to force the merge. Use `force_merge` only when the user said so for that one PR. Bead 12 never merges |
 | No task tool in this session | Keep one line for each bed in the report, with its `ListAgents` state. See [the obs chart](SKILL.md#the-obs-chart-keeping-it-in-auto-mode) |
 | A bead needs a decision from the user | Report it as **Waiting** on the user, with the question. Walk on. Don't hold the round on a popup that nobody answers |
