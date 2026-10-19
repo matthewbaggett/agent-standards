@@ -1025,7 +1025,8 @@ Expectations:
     with differently. Pure back-end, API, test, or doc-only changes are exempt.
   - **Screenshots** for static or layout changes. Show before and after for changes to
     existing UI. Show one shot per new page or state for new UI (empty state, filled
-    state, error and flash banners).
+    state, error and flash banners). Mark the changed region in each shot of a pair. See
+    [Before-After-Screenshots.md](Before-After-Screenshots.md).
   - **Video (a short screen recording or a Graphics Interchange Format (GIF) file)** for
     anything interaction-heavy. That includes a multi-step flow, a drag, an animation, or
     any behavior a single frame can't convey. A string of screenshots the reviewer has to

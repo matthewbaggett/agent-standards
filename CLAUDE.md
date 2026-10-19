@@ -168,7 +168,8 @@ only when asked:
   commit it into the repo with a commit-pinned link, or add a Forgejo PR attachment. Don't just
   show it in chat. See [VCS.md § Pull requests](docs/Topics/VCS.md#pull-requests) for the full
   checklist. Don't wait for the PR to show it, though. Share it as soon as you verify the
-  change.
+  change. Outline the changed region in both shots of a pair, so the reader doesn't hunt for
+  the difference. See [Before-After-Screenshots.md](docs/Topics/Before-After-Screenshots.md).
 - **Record a playthrough for anything interaction-heavy:** a multi-step flow, a drag, an
   animation, a state machine a single frame can't convey. A short screen recording or looping
   clip beats a string of screenshots the reader has to sequence themselves. Hold it to the same
