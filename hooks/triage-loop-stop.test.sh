@@ -190,6 +190,51 @@ $BACKLOG
 Beads walked: 0-13")")
 run "a report of three lines with the Backlog second" pass "$T"
 
+DECIDE_HEAD='Main CI: 88a4e60 green https://x/runs/4
+Backlog: 3 open, 0 no milestone, 0 blocked, 1 claimed, full read 2026-10-06T10:00Z
+
+## Waiting on a human'
+
+T=$(tx d1 "$(cmd_turn)" "$(say "$DECIDE_HEAD
+- Issue 12 is waiting on a decision. See https://x/issues/12.
+Beads walked: 0-13")")
+run "waiting on a decision with only a link" block "$T"
+
+T=$(tx d2 "$(cmd_turn)" "$(say "$DECIDE_HEAD
+Issue 12 is waiting on a decision. Keep the old API or drop it?
+- Keep: costs a shim, unblocks the release.
+- Drop: costs a major version, unblocks the cleanup.
+Recommend keep, because the release is due. https://x/issues/12
+Beads walked: 0-13")")
+run "waiting on a decision with two options under it" pass "$T"
+
+T=$(tx d3 "$(cmd_turn)" "$(say "$DECIDE_HEAD
+Issue 12 needs a decision.
+- Keep the old API.
+Beads walked: 0-13")")
+run "needs a decision with one option only" block "$T"
+
+T=$(tx d4 "$(cmd_turn)" "$(say "$DECIDE_HEAD
+Issue 12 waits on the owner's choice.
+Option A: keep it. Option B: drop it.
+Beads walked: 0-13")")
+run "options in one prose line do not count" block "$T"
+
+T=$(tx d5 "$(cmd_turn)" "$(say "$DECIDE_HEAD
+No pending decision. Nothing waits on a decision this round.
+Beads walked: 0-13")")
+run "a line that denies any pending decision" pass "$T"
+
+T=$(tx d6 "$(cmd_turn)" "$(say "$DECIDE_HEAD
+Issue 12 is waiting on a decision.
+
+| Option | Cost | Unblocks |
+|---|---|---|
+| Keep | a shim | the release |
+| Drop | a major version | the cleanup |
+Beads walked: 0-13")")
+run "options in a table" pass "$T"
+
 T=$(tx a6 "$(cmd_turn)" "$(say "Quiet ward. Nothing to do.")")
 run "a short report with no table and no line" block "$T"
 

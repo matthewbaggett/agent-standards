@@ -1711,6 +1711,21 @@ Each such item carries these parts:
 | Link | The issue, as a link with its title, for the full detail |
 | Buttons | One button for each option, where the harness has buttons. Otherwise the option lines stand alone |
 
+List a decision in the round report as in this example. Put the block under the item, with
+the options as list lines:
+
+```
+- [#12](https://git.grey.ooo/Grey.ooo/agent-standards/issues/12) Drop the old API. Waiting on a decision: keep it or drop it?
+  - Keep: costs a shim, unblocks the release.
+  - Drop: costs a major version, unblocks the cleanup.
+  - Recommend keep, because the release is due. Detail in the issue.
+```
+
+The Stop hook (`hooks/triage-loop-stop.sh`) reads each line that says an item waits on a
+decision or a choice. It looks at the next 8 lines, up to the next heading. It holds the
+report once when it finds fewer than two option lines there. A list item, a table row, or an
+`Option A` line counts as an option line. Two options in one prose line don't count. See issue 304.
+
 A decision that shows only a link, or only the words "see the issue," breaks this rule. An item that waits
 on an event, with no choice to make (a CI run, a runner fix), needs no decision block.
 
