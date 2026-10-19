@@ -63,6 +63,7 @@ It works with `interactive` too, but see the last row.
 | Merge, ready, publish | Never merge a PR. Never mark a PR ready. Never run an image publish. List each such action in the report as waiting on a human. |
 | Workers | Auto workers only. Admit up to `n` beds. With no `n`, the default cap is 2. The measured bed count still applies, and it can only lower the cap. |
 | The report | Unchanged. It opens with the `Main CI:` line and ends with the beads walked. |
+| The failure sweep | Unchanged. Bead 6b runs `/failure-triage once`. It asks no question, starts no timer, and never calls `ScheduleWakeup`. |
 | With `interactive` | A work chip needs a person to select it, and a scheduled task has none. Admit nobody to a chip. Report the patients as **Waiting** on a human. |
 
 **Schedule it as a local scheduled task that runs `/triage-loop once`.** A local task has the
@@ -981,6 +982,10 @@ round, also when no bed is free and nobody is admissible. Each box is one bead o
 - [ ] If the same job, or the same runner, fails unrelated PRs, stop the re-runs on them. File
       one issue, or update the open one. Hold the re-runs only when every re-run fails the same
       way (bead 6).
+- [ ] If the project ships `/failure-triage`, run `/failure-triage once` once per round. It
+      sweeps the deployed Failure tables, files one deduplicated issue for each new platform-fault
+      kind, and acknowledges the rows it handled. Bead 1b triages the issues it filed. An
+      environment it can't reach is **Waiting** on access, never a skipped bead (bead 6b).
 - [ ] Compare the title of every child session with its branch and PR. Fix each stale title
       (bead 2).
 - [ ] Hand each conflicted or diff-red PR with no live claim to a standing PR-queue bed. If
@@ -1675,9 +1680,10 @@ rule in this section. Then the bed count from Phase 2 (the arithmetic, not the a
    a bot-owned tracking issue here or in the waiting room (`/issue-triage`, *Ignore bot-owned
    tracking issues*).
 6. **Next round.** What has to change before another round would admit anybody new.
-7. **The beads.** One line for bead 1b: each issue it triaged, as a link, and the new mark. One line for bead 1c: the read it ran, or the reason it didn't. Then one line for each of [`ROUND.md`](ROUND.md) beads 5 to 11: acted, waiting (on
+7. **The beads.** One line for bead 1b: each issue it triaged, as a link, and the new mark. One line for bead 1c: the read it ran, or the reason it didn't. Then one line for each of [`ROUND.md`](ROUND.md) beads 5 to 11, with bead 6b after bead 6: acted, waiting (on
    what), or nothing. Name each runner fault, each held re-run, each PR handed on or admitted,
-   each status request, each claim released, and each card placed or moved. This section is
+   each failure kind filed or commented on (bead 6b), each status request, each claim released,
+   and each card placed or moved. This section is
    mandatory, also on a quiet round.
 8. **Waiting on a human.** Each green, mergeable PR, as a link, with its issue number and title after it,
    once per round (bead 12). Then
