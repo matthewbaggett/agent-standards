@@ -16,10 +16,11 @@ digraph round_beads {
   b4  [label=<<b>4  Bed free, and a patient admissible?</b><br/><font point-size="11" color="#a5b4fc">wiring gate first, then admit one at a time. If not, walk on to bead 5</font>>];
 
   node [fillcolor="#26210f", color="#fbbf24", fontcolor="#fde68a"];
-  b5  [label=<<b>5  CI fails on main?</b><br/><font point-size="11" color="#fcd34d">read one log, name the cause and the runner</font>>];
+  b5  [label=<<b>5  CI fails on main?</b><br/><font point-size="11" color="#fcd34d">read one log, name the cause and the runner. Main green again: lift each main-red hold</font>>];
   b6  [label=<<b>6  Same fault on unrelated PRs?</b><br/><font point-size="11" color="#fcd34d">file or update one issue, hold re-runs only if every one fails</font>>];
   b6b [label=<<b>6b  Deployed failures? (/failure-triage once)</b><br/><font point-size="11" color="#fcd34d">sweep staging and production, one issue per new platform-fault kind</font>>];
   b7  [label=<<b>7  Sick PR (conflict or red diff), no live claim?</b><br/><font point-size="11" color="#fcd34d">hand to a PR-queue bed, or admit it</font>>];
+  b7b [label=<<b>7b  Open PR that blocks 3 or more, has no CI, or idles over 24 hours?</b><br/><font point-size="11" color="#fcd34d">admit a worker or hand it to the patrol, in this round. Ask no one</font>>];
   b8  [label=<<b>8  Red from infra, or stuck 10 min in checkout?</b><br/><font point-size="11" color="#fcd34d">cancel it, re-run one job at a time</font>>];
   b9  [label=<<b>9  Bed idle 60 min, with a red PR or a question?</b><br/><font point-size="11" color="#fcd34d">send a status request. Read the worker, not its PR</font>>];
   b10 [label=<<b>10  Claim left by a closed session?</b><br/><font point-size="11" color="#fcd34d">run the liveness check, then release</font>>];
@@ -32,7 +33,7 @@ digraph round_beads {
   b13 [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
        label=<<b>13  Pick the interval, and check the timer runs</b><br/><font point-size="11" color="#86efac">print the report. The timer check is the last action of every turn.</font>>];
 
-  b0 -> b1 -> b1b -> b1f -> b2 -> b3 -> b4 -> b5 -> b6 -> b6b -> b7 -> b8 -> b9 -> b10 -> b11 -> b12 -> acted;
+  b0 -> b1 -> b1b -> b1f -> b2 -> b3 -> b4 -> b5 -> b6 -> b6b -> b7 -> b7b -> b8 -> b9 -> b10 -> b11 -> b12 -> acted;
   // The two loops are drawn as reversed forward edges, so dot routes them down the side.
   b1 -> acted  [dir=back, tailport=w, headport=w, label="  yes: walk again from bead 1  "];
   acted -> b13 [label="  no"];

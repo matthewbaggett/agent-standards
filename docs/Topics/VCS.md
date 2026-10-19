@@ -1382,7 +1382,18 @@ ps -p <pid> -o command=             # empty, or a command that isn't claude, = g
   ```
 
   1. The `label` event that applied `⏳in-progress` is **more than 24 hours old**, and
-  2. **nothing on the index is newer than it**: no commit, push, or comment.
+  2. **the claimant did nothing since**: no commit, no push, and no comment by the claimant.
+
+  **Your own writes never reset the clock.** A comment, a label change, or an evidence note by
+  the triage nurse, or by any session of the triage loop, isn't activity by the claimant. Check
+  who wrote each event. Count only a commit, a push, or a comment by the claimant. A nurse
+  that counts its own evidence comment keeps a dead claim alive for ever. Observed 2026-10-19:
+  a claim 43 hours old from a dead session on another host held issue 2337, which blocked six
+  PRs. The nurse's evidence comment counted as newer activity.
+
+  **When both hold, release the claim. Don't ask.** Delete the claim comment, remove the label,
+  write one line on the issue that says so, and admit a worker. The nurse of a triage loop
+  never asks the user, because an automatic session has nobody to answer.
 
   Say you took it and which of the two you checked. Don't take it without saying so. One rule,
   one wording. A skill that repeats it in its own words is the bug this section exists

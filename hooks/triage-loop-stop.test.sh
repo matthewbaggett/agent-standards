@@ -256,6 +256,21 @@ run "a garbage transcript" pass "$TMP/garbage"
 T=$(tx b9 "not json" "$(cmd_turn)" "{broken" "$(say "$REPORT_BODY")")
 run "bad lines around good ones are skipped" block "$T"
 
+# --- A bead that asks the user for a stale claim, a held PR, or an idle PR ---------
+ASK_BODY() {  # $1 = the bead line
+    printf 'Main CI: 88a4e60 green https://x/runs/3\n%s\n\n## The beads\n- Bead 5: nothing\n%s\n- Bead 12: Waiting on a human, PR 9\n\n## Waiting on a human\nPR 9.\nBeads walked: 0-13' "$BACKLOG" "$1"
+}
+T=$(tx d1 "$(cmd_turn)" "$(say "$(ASK_BODY '- Bead 10: Waiting on the user, the claim on issue 2337 is stale')")")
+run "bead 10 waits on the user" block "$T"
+T=$(tx d2 "$(cmd_turn)" "$(say "$(ASK_BODY '- Bead 7b: waiting on a human, PR 2338 is idle')")")
+run "bead 7b waits on a human" block "$T"
+T=$(tx d3 "$(cmd_turn)" "$(say "$(ASK_BODY '- Bead 7: Acted, asked the user about PR 2335')")")
+run "bead 7 asked the user" block "$T"
+T=$(tx d4 "$(cmd_turn)" "$(say "$(ASK_BODY '- Bead 10: Acted, released the stale claim on issue 2337, admitted a worker')")")
+run "bead 10 names its action" pass "$T"
+T=$(tx d5 "$(cmd_turn)" "$(say "$(ASK_BODY '- Bead 7b: Waiting on the CI run of PR 2335')")")
+run "bead 7b names the event it waits on" pass "$T"
+
 # --- Fail-open rows that bypass run() ------------------------------------------
 expect_pass() {  # $1 = name, rest = command
     local name=$1 out rc

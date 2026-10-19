@@ -114,6 +114,24 @@ ft_run "a body with an empty head sha" "$S" 7
 ft_eq "exit 1" "$FT_RC" 1
 setup_basic
 
+# --- --pushed ------------------------------------------------------------------------------------------
+KC="repos_o_r_git_commits_${SHA}"
+ft_fixture "$KC" '{"sha":"x","created":"2026-10-17T09:00:00Z","commit":{"committer":{"date":"2026-10-17T10:00:00Z"}}}'
+ft_run "--pushed" "$S" 7 --pushed
+ft_eq "exit 0" "$FT_RC" 0
+ft_eq "eight columns" "$(awk -F'\t' '{print NF}' <<<"$FT_OUT")" 8
+ft_eq "the committer date" "$(cut -f8 <<<"$FT_OUT")" "2026-10-17T10:00:00Z"
+ft_fixture "$KC" '{"sha":"x","created":"2026-10-17T09:00:00Z"}'
+ft_run "--pushed, no committer date" "$S" 7 --pushed
+ft_eq "falls back to created" "$(cut -f8 <<<"$FT_OUT")" "2026-10-17T09:00:00Z"
+ft_fixture "$KC" '{"sha":"x"}'
+ft_run "--pushed, no date at all" "$S" 7 --pushed
+ft_eq "eight columns, last one empty" "$(awk -F'\t' '{print NF}' <<<"$FT_OUT")" 8
+ft_eq "empty date" "$(cut -f8 <<<"$FT_OUT")" ""
+setup_basic
+ft_run "no --pushed" "$S" 7
+ft_eq "still seven columns" "$(awk -F'\t' '{print NF}' <<<"$FT_OUT")" 7
+
 # --- --repo -------------------------------------------------------------------------------------------
 ft_fixture 'repos_x_y_pulls_7' "$(pr open false true false null)"
 ft_fixture "repos_x_y_commits_${SHA}_statuses_limit_50_page_1" "$(st 1 lint success)"

@@ -26,6 +26,8 @@
 #   | /triage-loop turn, first line `Main CI: <sha> ...`,     | Pass               |
 #   |   second line `Backlog: <counts> ...`, and last line    |                    |
 #   |   `Beads walked: <beads>`                               |                    |
+#   | /triage-loop turn, a bead 7, 7b, or 10 line that waits  | Block, once        |
+#   |   on the user or asked the user                         |                    |
 #   | /triage-loop turn, any other last message               | Block, once        |
 #
 # A worker heartbeat reaches the nurse as a new user message. That message starts its own
@@ -120,6 +122,15 @@ HAS_END=no HAS_START=no HAS_BACKLOG=no
 printf '%s\n' "$LAST" | grep -Eq '^[[:space:]>*_]*Beads walked:.*[0-9]' && HAS_END=yes
 printf '%s\n' "$FIRST" | grep -Eq '^[[:space:]>*_]*Main CI:.*[0-9a-fA-F]{7,}' && HAS_START=yes
 printf '%s\n' "$SECOND" | grep -Eq '^[[:space:]>*_]*Backlog:[[:space:]*_]*[^[:space:]*_]' && HAS_BACKLOG=yes
+# A bead 7, 7b, or 10 line that waits on the user. These beads act or name a machine event. A
+# stale claim, a held PR, or an idle PR is never a question for the user. See ROUND.md, *Never
+# ask about a stuck pull request*.
+if printf '%s\n' "$TEXT" | grep -Eiq '^[[:space:]>*_-]*Bead (7|7b|10)[[:space:]]*[:.)-].*(waiting on (the user|a human)|waits on (the user|a human)|waiting for (the user|a human)|asked the user)'; then
+    ASKED='This turn ran /triage-loop, and a bead 7, 7b, or 10 line says the round waits on the user or asked the user. Those beads never ask. A stale claim, a held PR, and an idle PR each have an action in skills/triage-loop/ROUND.md: release the claim, admit a worker, or hand the PR to /pr-patrol. A decision the nurse cannot make goes to a consult chip, and the round walks on. Re-read ROUND.md now, do the action, and print each bead line again, with the action taken or the single named event it waits on. End with "Beads walked: " and the bead numbers.'
+    jq -cn --arg r "$ASKED" '{decision: "block", reason: $r}' 2>/dev/null || exit 0
+    exit 0
+fi
+
 [ "$HAS_END $HAS_START $HAS_BACKLOG" = "yes yes yes" ] && exit 0
 
 REASON='This turn ran /triage-loop, and the round report lacks a required line. The first line must be "Main CI: <head sha of main> <CI state> <run link>", the result of bead 5. The second line must be "Backlog: <open> open, <n> no milestone, <n> blocked, <n> claimed, full read <time>", the result of bead 1c. The last line must be "Beads walked: " and the bead numbers you walked, such as "Beads walked: 0-13". Re-read skills/triage-loop/ROUND.md now, bead 0 first. Walk every bead in order, also when the ward looks quiet, and a request for a short recap never removes a bead line. Fix any bead you skipped. Then print both lines.'
