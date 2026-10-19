@@ -111,6 +111,29 @@ the turn ends with the recap alone.
 This rule matches the app's own end-of-turn rule. The app sets the field limits. This file
 doesn't restate them, so the two can't drift apart.
 
+### Save the paste buffer first: When the user names it
+
+The user can say that something is in the paste buffer. The user often copies something else
+over it soon after. So the read is the first step, before any other step.
+
+1. Read the buffer at once. On macOS, run `pbpaste`. On another host, use the host's own tool.
+2. Send the output straight to a file in the session scratchpad. Never print it.
+3. Check the file for a key, a token, or a password. Print only a count or a yes or no.
+4. When the check finds none, read the file into the chat and work from the file.
+5. When the check finds a secret, don't read the file into the chat. Tell the user that the
+   buffer holds a secret. Name the kind, not the value. Work from the file with tools that
+   print no value.
+
+Example of the first two steps, with the file in the scratchpad:
+
+```bash
+pbpaste > "$SCRATCHPAD/paste-buffer.txt"
+```
+
+This rule respects [Secret-Capture.md](docs/Topics/Secret-Capture.md). Never ask the user to
+paste a secret into chat. Never print a secret value, even in part. Delete the file when the
+task ends if it held a secret.
+
 ## Showing progress: A task list, not a prose plan
 
 **Multi-step work gets a visible task list.** Open one with the harness's task tool before the
