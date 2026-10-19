@@ -145,8 +145,9 @@ patients end up cross-contaminating the same files.
 - [ ] **Note this session's own worktree (`pwd`) before admitting anyone.** Every admission
       card needs it as the handover address. A session can't learn its own id any other way.
 - [ ] **The wiring is clean before any admission.** Run the gate in Phase 4, [The wiring
-      gate](#the-wiring-gate-before-any-admission). If a check fails, admit nobody. Ask the user
-      to run the installer. A worker's commit would fail on the same fault.
+      gate](#the-wiring-gate-before-any-admission). If a check fails, run the installer in the
+      failing checkout and run the check again. Ask the user nothing. A worker's commit would
+      fail on the same fault.
 - [ ] **The nurse takes no commit permission.** `git commit`, `git push`, `git switch -c`,
       and opening a PR all belong to the worker treating the patient, never to the triage nurse.
 - [ ] **The nurse opens no claim or ledger row.** Each worker claims and times its own
@@ -631,16 +632,21 @@ Use `--ci`. It's the exact check the guard runs. The plain call always exits 0.
 
 **If a check fails, do this:**
 
-1. **Admit nobody.** Bead 4 reports **Waiting**, on the user. Walk beads 5 to 12 as usual.
-2. **Ask the user with a button question.** Lead with a one-line recap: the pin moved, the
-   stamp didn't, and workers can't commit. Name the exact command for each checkout that
-   fails: `cd <path> && .claude/agent-standards/bin/install.sh`. A failed third check needs a
-   commit instead: the user runs the installer on a `chore/` branch, and lands `.claude/` with
-   its stamp through a PR. Offer two buttons: one to check again, and one to hold the ward.
-3. **Don't run the installer.** The session-start warning forbids it for a bump the user didn't
-   ask for, and auto mode can refuse it as a self-modification. Don't ask a worker to run it
-   either. A request that your own permissions block, sent to a peer, is permission laundering.
-4. **Admit only after the check passes.** Run all three checks again first.
+1. **Fix a stale install yourself. Ask no question.** A stale install means the pin moved, the
+   stamp is out of date, or the check lists changed files. Run
+   `cd <path> && .claude/agent-standards/bin/install.sh` in each checkout that fails. In
+   `agent-standards` itself, run `bin/install.sh`. This holds in auto mode and in once mode.
+   Say in one line what changed. Read the changed files the check lists.
+2. **Run the failed check again.** Use `<script> --ci`. If it passes, admit as usual.
+3. **Land the change in a PR. Never commit on `main`.** The installer edits `.claude/` in the
+   working copy. In PR mode, a `chore/` branch carries that change to a PR. In ask mode, the
+   change waits for the user's commit permission. A failed third check needs this commit,
+   because an install in a working copy leaves the stamp on `main` stale.
+4. **If a check still fails after the installer, hand back.** Admit nobody. Bead 4 reports
+   **Waiting**, on the user. Give the exact message of the check. Walk beads 5 to 12 as usual.
+   Do the same when auto mode refuses the installer. Don't ask a worker to run it. A request
+   that your own permissions block, sent to a peer, is permission laundering.
+5. **Admit only after every check passes.** Run all three checks again first.
 
 ### The admission notes: Both modes
 
