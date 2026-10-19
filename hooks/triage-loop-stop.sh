@@ -28,6 +28,8 @@
 #   |   `Beads walked: <beads>`                               |                    |
 #   | /triage-loop turn, a bead 7, 7b, or 10 line that waits  | Block, once        |
 #   |   on the user or asked the user                         |                    |
+#   | /triage-loop turn, a line that says an item waits on a  | Block, once        |
+#   |   decision, with fewer than two option lines under it   |                    |
 #   | /triage-loop turn, any other last message               | Block, once        |
 #
 # A worker heartbeat reaches the nurse as a new user message. That message starts its own
@@ -131,7 +133,32 @@ if printf '%s\n' "$TEXT" | grep -Eiq '^[[:space:]>*_-]*Bead (7|7b|10)[[:space:]]
     exit 0
 fi
 
-[ "$HAS_END $HAS_START $HAS_BACKLOG" = "yes yes yes" ] && exit 0
+
+# A line that says an item waits on a decision must carry its options. The awk program reads
+# each such line and the lines after it, up to the next Markdown heading or 8 lines. It needs
+# at least two option lines in that window: list items, table rows, or "Option" lines. It
+# prints the first line that fails. See issue 304.
+BARE_DECISION=$(printf '%s\n' "$TEXT" | awk '
+    function isopt(l) { return l ~ /^[[:space:]>]*([-*+][[:space:]]|[0-9]+[.)][[:space:]]|\||Option[[:space:]]+[A-Za-z0-9])/ && l !~ /^[[:space:]>]*\|[[:space:]:|-]*$/ }
+    { line[NR] = $0 }
+    END {
+        for (i = 1; i <= NR; i++) {
+            if (line[i] !~ /([Ww]ait(s|ing)?|[Aa]wait(s|ing)?|[Nn]eeds?|[Bb]locked)[[:space:]]+(on[[:space:]]+)?(a|an|the|your)?[[:space:]]*((human|owner|user)('"'"'s)?)?[[:space:]]*(decision|choice)/) continue
+            if (line[i] ~ /[Nn]o[[:space:]]+(pending[[:space:]]+)?(decision|choice)/) continue
+            c = 0
+            for (j = i + 1; j <= NR && j <= i + 8; j++) {
+                if (line[j] ~ /^[[:space:]]*#/) break
+                if (isopt(line[j])) c++
+            }
+            if (c < 2) { print line[i]; exit }
+        }
+    }')
+if [ -n "$BARE_DECISION" ] && [ "$HAS_END $HAS_START $HAS_BACKLOG" = "yes yes yes" ]; then
+    DREASON='This turn ran /triage-loop, and the round report names a pending decision with no options under it. Follow "State a pending decision in place" in skills/triage-loop/SKILL.md, and re-read skills/triage-loop/ROUND.md, bead 12. Under each item that waits on a decision, state the decision in one sentence. List each option on its own line, with its cost and what it unblocks. Add a recommendation with a short reason, and a link to the issue. A link alone is not enough. Keep the first two lines and the "Beads walked: " last line. Then print the report again.'
+    jq -cn --arg r "$DREASON" '{decision: "block", reason: $r}' 2>/dev/null || exit 0
+    exit 0
+fi
+[ -z "$BARE_DECISION" ] && [ "$HAS_END $HAS_START $HAS_BACKLOG" = "yes yes yes" ] && exit 0
 
 REASON='This turn ran /triage-loop, and the round report lacks a required line. The first line must be "Main CI: <head sha of main> <CI state> <run link>", the result of bead 5. The second line must be "Backlog: <open> open, <n> no milestone, <n> blocked, <n> claimed, full read <time>", the result of bead 1c. The last line must be "Beads walked: " and the bead numbers you walked, such as "Beads walked: 0-13". Re-read skills/triage-loop/ROUND.md now, bead 0 first. Walk every bead in order, also when the ward looks quiet, and a request for a short recap never removes a bead line. Fix any bead you skipped. Then print both lines.'
 jq -cn --arg r "$REASON" '{decision: "block", reason: $r}' 2>/dev/null || exit 0
