@@ -390,10 +390,10 @@ exits 1.
 **Call:**
 
 ```bash
-forgejo-pr-status.sh <n> [--repo owner/name]
+forgejo-pr-status.sh <n> [--pushed] [--repo owner/name]
 ```
 
-**Output:** One row, seven columns, tab-separated.
+**Output:** One row, seven columns, tab-separated. With `--pushed`, the row has an eighth column.
 
 | Column | Value |
 |---|---|
@@ -404,6 +404,7 @@ forgejo-pr-status.sh <n> [--repo owner/name]
 | 5 `ci` | `failure`, `pending`, `warning`, `success`, or `none` |
 | 6 `head-sha` | The full sha of the head commit |
 | 7 `url` | The web address of the pull request |
+| 8 `pushed` | With `--pushed` only. The commit time of the head commit, in Coordinated Universal Time (UTC). A comment or a label change never moves it, so it measures idle time. It costs one more request |
 
 `conflicted_files` is `null` for a real conflict too, on this Forgejo. An empty column 4 doesn't
 prove the merge is clean. Test it with `git merge-tree`, as [VCS.md](VCS.md) says.

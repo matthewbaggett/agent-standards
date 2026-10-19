@@ -5,7 +5,9 @@ background workers finished their code and couldn't commit it. About an hour pas
 three beds idle. The user asked for two things: write down this stopping and blocking
 behaviour, and make a solution.
 
-This page records ten stalls. For each one it says what the sources prove, what only the run
+This page records sixteen stalls. Stalls 1 to 10 come from that run. Stalls 11 to 16 come from
+a run on 2026-10-19, and have [their own section](#stuck-work-the-round-skipped-stalls-11-to-16).
+For each stall it says what the sources prove, what only the run
 showed, and what the [`triage-loop` skill](../../skills/triage-loop/SKILL.md) now does about it.
 
 **Two kinds of evidence appear here.** *Source* means a file in this repo shows it. *Observed*
@@ -216,6 +218,26 @@ that one PR.** One yes covers one PR. It doesn't cover the next one. `VCS.md` an
 The story-board bead keeps its rule: with no logged-in browser, it reports **Waiting** on a
 login.
 
+## Stuck work the round skipped (stalls 11 to 16)
+
+On 2026-10-19, the round in `Grey.ooo/Someones.Computer` skipped stuck work for hours. Draft PR
+2338 fixed issue 2337. That issue blocked six red PRs. The PR sat idle for 42 hours. The round
+named it "waiting on 2337" in every report for about four hours, and never judged it. Then the
+round asked the user a question. The user said that sessions must run by themselves.
+The run showed the first five stalls below. A sixth came up while a session fixed them. No source file here proves them.
+
+| # | Stall | What happened | What the skill says now |
+|---|---|---|---|
+| 11 | A stale claim counted the nurse's own comment as activity | Issue 2337 carried the `⏳in-progress` label from a dead session on another host. The claim was 43 hours old. The transcript was missing, and the pid had gone. The nurse wrote an evidence comment. The 24-hour rule then saw newer activity, and kept the claim | Only a commit, a push, or a comment by the claimant resets the clock. The nurse's own comment, label change, or note never does. See [the version control reference](VCS.md#whether-the-claiming-session-is-still-alive) |
+| 12 | The round asked the user about a stale claim | The round ended a bead with a question in an automatic session. Nobody answered. Six red PRs waited | In auto mode and in `once` mode, no bead asks for a stale claim, a held PR, or an idle bed. The round releases a foreign-host claim over 24 hours old with a silent claimant, and admits a worker, in the same round. The Stop hook blocks a bead 7, 7b, or 10 line that waits on the user |
+| 13 | An open PR had no CI status, and no bead read it | PR 2335 was ready, not a draft. Its head had no CI status for 43 hours. Every bead reads red or green only | Bead 7b reads every open PR. No CI status 60 minutes after the push goes to a worker or the patrol. The nurse never pushes an empty commit |
+| 14 | A draft with no label sat idle and unowned | PR 2336 was a Work In Progress draft with no `parked` or `blocked` label and no claim. It sat idle for 42 hours. No bead reads idle time | Bead 7b reads the hours since the last push. A PR idle over 24 hours with no label and no live claim gets a worker or the patrol in the same round. The bed table has an `Idle >24h` column |
+| 15 | A hold outlived its cause, and a blocker wasn't a patient | Three Renovate PRs sat red on heads 12 to 27 commits behind `main`, for 9 to 42 hours. The round held them behind a red `main`. When `main` turned green, it dispatched no merge worker. Also, the rule that a PR which blocks 3 or more issues is a patient counted only PRs with the `parked` label. Draft PR 2338 had no label and blocked six PRs | When `main` turns green, the same round dispatches the patrol for every held PR (bead 5). The patient rule counts every open PR, whatever its draft state or labels (bead 7b) |
+| 16 | A linked worktree of the submodule can't commit | A session worked in a linked worktree of the `agent-standards` submodule. The worktrees share the module config, and that config holds `core.worktree`. The command `git rev-parse --show-toplevel` then named the module directory. The commit guard checked the wiring of that directory, found no installer to run, and refused every commit. Observed 2026-10-19 | Commit from a fresh clone, not from a linked worktree of the submodule. Don't edit the shared config. A fix that clears `core.worktree` for linked worktrees is open |
+
+Two of these share one cause. A bead ended in the waiting state, and no one acted on it. Each
+fix gives the bead an action, or one named event that it waits on.
+
 ## The bead-walk stop hook
 
 The nurse skipped bead 0 of [`ROUND.md`](../../skills/triage-loop/ROUND.md) in most rounds.
@@ -236,6 +258,10 @@ the `<command-name>triage-loop</command-name>` tag. Every other turn passes unto
 | A `/triage-loop` turn that ends in a bed table with no round report section | Pass (heartbeat) |
 | A `/triage-loop` turn whose first line starts `Main CI:` and holds a head sha, whose second line starts `Backlog:` and holds some text, and whose last line starts `Beads walked:` and holds a bead number | Pass |
 | Any other `/triage-loop` turn | Block once |
+
+The hook has a second check. It blocks a round report that has a bead 7, 7b, or 10 line that
+says the round waits on the user, or asked the user. See stall 12. Such a line must name an
+action taken, or the one event it waits on. The test rows cover each case.
 
 The block reason tells the nurse to re-read `ROUND.md`, walk the beads, and print the line.
 The hook fails open on a missing `jq`, an unreadable transcript, or any error.

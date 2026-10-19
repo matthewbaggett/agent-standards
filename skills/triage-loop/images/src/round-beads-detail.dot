@@ -244,12 +244,41 @@ digraph round_beads_detail {
     i4 [style="rounded,filled,dashed", label=<<b>It started on a healthy runner,</b><br/><b>and more jobs wait?</b>>];
     { rank=same; i2; i2n; }
   }
-  k1 -> i1 [label="  no"];
-  k2y -> i1;
-  k3y -> i1;
-  k4n -> i1;
-  k5c -> i1;
-  k5r -> i1;
+  // ---- Bead 7b: idle work -------------------------------------------------------------
+  subgraph cluster_idlework {
+    label=<<b>Bead 7b: idle work, for every open PR</b>>; style="rounded,dashed"; color="#fbbf24"; fontcolor="#fde68a";
+    fontname="Helvetica"; fontsize=13; margin=14;
+    w1 [style="rounded,filled,dashed", label=<<b>7b  Does the PR block 3 or more PRs or issues?</b><br/><font point-size="11" color="#cbd5e1">draft or not, label or not. Named in a body, a comment, or a shared red job</font>>];
+    w1y [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>It is a patient. It goes first</b><br/><font point-size="11" color="#86efac">admit a worker, or /pr-patrol once prs=idx</font>>];
+    w2 [style="rounded,filled,dashed", label=<<b>Not a draft, and no CI status</b><br/><b>on the live head after 60 minutes?</b>>];
+    w2y [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>Hand it to a worker or the patrol</b><br/><font point-size="11" color="#86efac">to re-trigger the CI. No empty commit by the nurse</font>>];
+    w3 [style="rounded,filled,dashed", label=<<b>Idle over 24 hours, no parked or blocked label,</b><br/><b>and no live claim?</b>>];
+    w3y [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>Admit a worker, or hand it to the patrol</b><br/><font point-size="11" color="#86efac">in this round</font>>];
+    w3n [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
+         label=<<b>Nothing, or Waiting</b><br/><font point-size="11" color="#fde68a">on the event that the label names</font>>];
+    { rank=same; w1; w1y; }
+    { rank=same; w2; w2y; }
+    { rank=same; w3; w3y; }
+  }
+  k1 -> w1 [label="  no"];
+  k2y -> w1;
+  k3y -> w1;
+  k4n -> w1;
+  k5c -> w1;
+  k5r -> w1;
+  w1 -> w1y [label="  yes"];
+  w1 -> w2  [label="  no"];
+  w2 -> w2y [label="  yes"];
+  w2 -> w3  [label="  no"];
+  w3 -> w3y [label="  yes"];
+  w3 -> w3n [label="  no"];
+  w1y -> i1;
+  w2y -> i1;
+  w3y -> i1;
+  w3n -> i1;
   i1 -> i2  [label="  yes"];
   i2 -> i2n [label="  yes"];
   i2 -> i0  [label="  no"];
@@ -282,11 +311,15 @@ digraph round_beads_detail {
     fontname="Helvetica"; fontsize=13; margin=14;
     o1 [style="rounded,filled,dashed", label=<<b>10  A claim whose session closed,</b><br/><b>or a bed with no live session?</b>>];
     o2 [label=<<b>Run the liveness check</b><br/><font point-size="11" color="#cbd5e1">VCS.md: the transcript, then the pid</font>>];
-    o3 [style="rounded,filled,dashed", label=<<b>The session is alive?</b>>];
+    o3 [style="rounded,filled,dashed", label=<<b>Proof of life on this host?</b>>];
     o3y [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a", label=<<b>Leave the claim</b>>];
+    o4 [style="rounded,filled,dashed", label=<<b>Same host with a dead session, or a foreign host</b><br/><b>with the label over 24 hours old and the claimant silent?</b><br/><font point-size="11" color="#cbd5e1">the nurse's own comments never reset the clock</font>>];
     o3n [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
-         label=<<b>Release it</b><br/><font point-size="11" color="#86efac">drop the label, delete the claim line,</font><br/><font point-size="11" color="#86efac">say so on the issue</font>>];
-    { rank=same; o3y; o3n; }
+         label=<<b>Release it, and admit a worker</b><br/><font point-size="11" color="#86efac">drop the label, delete the claim line,</font><br/><font point-size="11" color="#86efac">say so on the issue. Ask no one</font>>];
+    o4n [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
+         label=<<b>Waiting</b><br/><font point-size="11" color="#fde68a">on the 24-hour clock</font>>];
+    { rank=same; o3y; o4; }
+    { rank=same; o3n; o4n; }
   }
   d1 -> o1  [label="  no"];
   d2c -> o1;
@@ -294,7 +327,9 @@ digraph round_beads_detail {
   o1 -> o2  [label="  yes"];
   o2 -> o3;
   o3 -> o3y [label="  yes"];
-  o3 -> o3n [label="  no"];
+  o3 -> o4  [label="  no"];
+  o4 -> o3n [label="  yes"];
+  o4 -> o4n [label="  no"];
 
   // ---- Bead 11: the story boards ------------------------------------------------------
   subgraph cluster_story {

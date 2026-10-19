@@ -1084,6 +1084,7 @@ Until then, the user has seen nothing.
 | Status | The last worker status: its latest heartbeat `summary` |
 | Updated | The age of that bed's last heartbeat or handover, such as `4m` |
 | CI | Added after the six columns, when the nurse knows the PR's CI state. See below |
+| Idle >24h | Added after the CI column. It shows the hours, such as `42h`, for a PR that nobody pushed to for more than 24 hours. It reads the head commit, so a comment never resets it. Any other row shows `-`. A row with hours is a stuck row, and bead 7b acts on it. `bin/ward-table.sh` fills it |
 
 **In every table the nurse prints, the PR number leads the issue.** The PR column comes before
 the Issue column. A bed with no PR yet shows `none yet` in the PR column.
@@ -1430,12 +1431,16 @@ user.
 
 ### A parked pull request that blocks a story
 
-**A parked PR that blocks three or more issues is a patient, not a waiting-room entry.** On
-2026-10-06 a parked draft PR blocked seven issues of one story. Every report listed it as
-parked, and no round judged it. See issue 271.
+**A PR that blocks three or more issues or PRs is a patient, not a waiting-room entry.** The
+label and the draft state don't matter. On 2026-10-06 a parked draft PR blocked seven issues of
+one story. Every report listed it as parked, and no round judged it. See issue 271. On
+2026-10-19 a draft PR with no label blocked six red PRs through one issue, and sat idle for 42
+hours. The rule had counted only PRs that carry the `parked` label.
 
-Bead 1c finds these. For each open PR, count the open issues that wait on it. An issue waits
-on a PR when its body, its chart, or its blocking line names that PR. Then sort the PR:
+Bead 1c and bead 7b find these. For each open PR, count the open issues, and the open PRs, that wait on it.
+An item waits on a PR when its body, its chart, a comment, or its blocking line names that PR.
+Two PRs that share one red job wait on the PR that fixes that job. Count every open PR, with or
+without a label. Then sort the PR:
 
 | Issues it blocks | The PR is | Do this |
 |---|---|---|
@@ -1680,11 +1685,13 @@ rule in this section. Then the bed count from Phase 2 (the arithmetic, not the a
    a bot-owned tracking issue here or in the waiting room (`/issue-triage`, *Ignore bot-owned
    tracking issues*).
 6. **Next round.** What has to change before another round would admit anybody new.
-7. **The beads.** One line for bead 1b: each issue it triaged, as a link, and the new mark. One line for bead 1c: the read it ran, or the reason it didn't. Then one line for each of [`ROUND.md`](ROUND.md) beads 5 to 11, with bead 6b after bead 6: acted, waiting (on
+7. **The beads.** One line for bead 1b: each issue it triaged, as a link, and the new mark. One line for bead 1c: the read it ran, or the reason it didn't. Then one line for each of [`ROUND.md`](ROUND.md) beads 5 to 11, with bead 6b after bead 6 and bead 7b after bead 7: acted, waiting (on
    what), or nothing. Name each runner fault, each held re-run, and each PR handed on or admitted.
    Name each failure kind filed or commented on (bead 6b), each status request, each claim
    released, and each card placed or moved. This section is
-   mandatory, also on a quiet round.
+   mandatory, also on a quiet round. Add bead 7b after bead 7. Each line of beads 7, 7b, and 10
+   names an action taken, or the one event the bead waits on. It never says that the bead waits on the user.
+   See [Never ask about a stuck pull request](ROUND.md#never-ask-about-a-stuck-pull-request).
 8. **Waiting on a human.** Each green, mergeable PR, as a link, with its issue number and title after it,
    once per round (bead 12). Then
    the next interval, and why.
