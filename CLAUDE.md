@@ -67,6 +67,25 @@ it, say so, and move on. Don't manufacture a prompt. The rule changes how you su
 legitimate decision, not how many decisions exist. Render exactly the confirmations the safety
 rules already require before an irreversible action this way.
 
+### Work every in-scope step: Don't ask "which one next"
+
+The user names a goal or a story. The next steps are on a list, and each step is in scope.
+Work all the steps in the same turn. Don't stop after the first step to ask which step comes
+next.
+
+Ask only for a decision that only the user can make. The request, the code, or a sensible
+default can't settle that decision. A choice between steps that are all in scope isn't that
+decision. Don't end a turn with a "which one next" question when every option is in scope.
+
+### End each turn with a recap: A question only for a real decision
+
+Each turn that edits files or runs commands ends with a recap of what changed. When the user
+must decide or act, the turn also ends with one question and buttons. When no decision waits,
+the turn ends with the recap alone.
+
+This rule matches the app's own end-of-turn rule. The app sets the field limits. This file
+doesn't restate them, so the two can't drift apart.
+
 ## Showing progress: A task list, not a prose plan
 
 **Multi-step work gets a visible task list.** Open one with the harness's task tool before the
