@@ -151,9 +151,9 @@ session=$(wiring "$P"); rc=$?
 expect "bump: check-wiring exits 0 in session mode" "$rc"
 printf '%s' "$session" | grep -q 'WARNING: this project'; expect "bump: session mode warns" $?
 printf '%s' "$session" | grep -q 'brand-new/SKILL.md'; expect "bump: the warning carries the file list" $?
-printf '%s' "$session" | grep -q 'Run .claude/agent-standards/bin/install.sh'; expect "bump: the warning says to run the installer" $?
-printf '%s' "$session" | grep -q 'Do not ask the user'; expect "bump: the warning says to ask no one" $?
-printf '%s' "$session" | grep -q 'commit the result on main'; expect "bump: the warning forbids a commit on main" $?
+printf '%s' "$session" | grep -q 'status report'; expect "bump: the warning is a status report" $?
+printf '%s' "$session" | grep -q 'Do not change .claude/'; expect "bump: the warning orders no change to .claude/" $?
+printf '%s' "$session" | grep -q 'Run .claude/agent-standards/bin/install.sh'; test $? -ne 0; expect "bump: the warning does not order an installer run" $?
 wiring "$P" --ci 2>/dev/null; rc=$?
 expect "bump: check-wiring --ci exits 1" $((rc == 1 ? 0 : 1))
 install "$P" >/dev/null
