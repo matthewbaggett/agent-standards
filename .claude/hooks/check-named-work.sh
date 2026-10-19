@@ -1,0 +1,1 @@
+../../hooks/check-named-work.sh
