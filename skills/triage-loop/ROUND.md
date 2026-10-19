@@ -243,7 +243,7 @@ you spawned, or a status request you sent, doesn't count twice.
    Don't admit a PR as a separate patient. A sick PR is first in line for the workers, before
    any new issue.
 
-7b. **Idle work.** Beads 5 to 7 read red and green only. A PR can be neither. It can have no CI
+   **7b. Idle work.** Beads 5 to 7 read red and green only. A PR can be neither. It can have no CI
    status at all, or sit idle with a green or empty head, and no other bead looks at it. Read
    **every open PR** in each round, in the same turn, and write one row of facts for it:
 
