@@ -287,11 +287,12 @@ you spawned, or a status request you sent, doesn't count twice.
     Run the liveness check in `VCS.md`, *Whether the claiming session is still alive*. If the
     session is dead, release the label and delete the claim line. Say so on the issue.
 
-    **A claim from another host is not a question.** Apply the clock rule of `VCS.md` yourself.
+    **A claim from another host isn't a question.** Apply the clock rule of `VCS.md` yourself.
     The nurse's own evidence comment, label change, or status note never resets the clock. Only a
-    commit, a push, or a comment by the claimant does. When the label is more than 24 hours old
-    and the claimant did nothing in that time, release the claim in this round: delete the claim
-    comment, remove the label, write one line on the issue that says so, and admit a worker.
+    commit, a push, or a comment by the claimant does. Take the case where the label is more than
+    24 hours old and the claimant did nothing in that time. Release the claim in this round.
+    Delete the claim comment, remove the label, write one line on the issue that says so, and
+    admit a worker.
     Ask the user nothing. A same-host proof of life (the transcript time and the pid) still wins
     over the clock. The bead reports **Acted**.
 11. **The story boards.** Run
