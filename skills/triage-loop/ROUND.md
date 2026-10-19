@@ -262,7 +262,8 @@ you spawned, or a status request you sent, doesn't count twice.
     [Story-Boards.md](../../docs/Topics/Story-Boards.md).
 12. **Green and mergeable, waiting on a human.** List each PR with green CI, no conflict, and no
     open question in the round's report. Show the PR first, then its issue by number and title. List it once
-    per round. This bead never reports
+    per round. An item with an open decision carries its options, as in
+    [State a pending decision in place](SKILL.md#state-a-pending-decision-in-place). This bead never reports
     **Acted**. It reports **Waiting**, on the human. A bed that waits on a timed run reports
     **Waiting** on that run, after you start a safe manual run (bead 5). Where the harness has a
     widget, render the list as a widget with `Merge` and `Open PR` buttons. See

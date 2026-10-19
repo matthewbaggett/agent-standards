@@ -67,6 +67,31 @@ it, say so, and move on. Don't manufacture a prompt. The rule changes how you su
 legitimate decision, not how many decisions exist. Render exactly the confirmations the safety
 rules already require before an irreversible action this way.
 
+### Say what the choice is: State the options in place
+
+A report, a hand-back, or a status line that names a pending decision states the decision
+where it names it. A link to the issue alone makes the owner open the tracker and rebuild the
+choice. Give these parts:
+
+- One sentence for the decision.
+- One line for each option, with its cost and what it unblocks.
+- A recommendation, with the reason in a few words.
+- A link to the issue, for the full detail. The link never replaces the options.
+- One button for each option, where the harness has buttons, so one selection answers.
+
+This holds in four places:
+
+- The round report of the triage loop.
+- A worker hand-back that stops on a decision.
+- A consult chip with blocking questions.
+- Any line that says "waiting on the owner."
+
+An item
+that waits on an event, such as a CI run, has no choice and needs no options. The triage loop
+lists each decision as in [State a pending decision in
+place](skills/triage-loop/SKILL.md#state-a-pending-decision-in-place). Its Stop hook holds a
+round report that names a decision with no options under it.
+
 ### Work every in-scope step: Don't ask "which one next"
 
 The user names a goal or a story. The next steps are on a list, and each step is in scope.
