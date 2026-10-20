@@ -67,6 +67,12 @@ it, say so, and move on. Don't manufacture a prompt. The rule changes how you su
 legitimate decision, not how many decisions exist. Render exactly the confirmations the safety
 rules already require before an irreversible action this way.
 
+**A decision goes through `AskUserQuestion`. Never put it in the next-step box.** The next-step
+box is the app's recap with buttons at the end of a turn. The user wants the question buttons
+for a choice. A turn may still end with a recap, as
+[#311](https://git.grey.ooo/Grey.ooo/agent-standards/issues/311) (sessions stop offering
+next-step prompts) decided. That recap carries no decision.
+
 ### Say what the choice is: State the options in place
 
 A report, a hand-back, or a status line that names a pending decision states the decision
