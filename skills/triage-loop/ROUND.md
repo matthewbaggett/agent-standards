@@ -5,8 +5,8 @@ rosary of [`/triage-loop`](SKILL.md). Each bead is one check, and the action tha
 leads to. Walk the beads in order. Don't skip a bead because an earlier bead found nothing.
 
 **A round ends only when every bead reports that it has nothing to do.** "No bed free" and
-"nobody admissible" end the admission bead. They never end the round. Most of the work on a quiet ward
-sits in beads 5 to 12, and none of those beads needs a free bed.
+"nobody admissible" end the admission bead. They never end the round. Beads 5 to 12 run in every round, and none of
+them needs a free bed.
 
 ## What a bead reports
 

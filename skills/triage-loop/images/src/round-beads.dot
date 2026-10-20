@@ -2,7 +2,7 @@
 digraph round_beads {
   graph [bgcolor="#0f172a", rankdir=TB, pad=0.4, nodesep=0.5, ranksep=0.28,
          fontname="Helvetica", fontcolor="#f1f5f9", labelloc=t,
-         label=<<b><font point-size="20">The ward round, bead by bead</font></b><br/><font point-size="12" color="#94a3b8">/triage-loop ROUND.md. The round ends only when a full walk has no bead that acted.</font><br/><font point-size="12" color="#a5b4fc">Blue: the ward.   </font><font point-size="12" color="#fcd34d">Amber: work on a quiet ward.   </font><font point-size="12" color="#86efac">Green: the timer.</font><br/> >];
+         label=<<b><font point-size="20">The ward round, bead by bead</font></b><br/><font point-size="12" color="#94a3b8">/triage-loop ROUND.md. The round ends only when a full walk has no bead that acted.</font><br/><font point-size="12" color="#a5b4fc">Blue: the ward.   </font><font point-size="12" color="#fcd34d">Amber: beads that need no free bed. They run every round.   </font><font point-size="12" color="#86efac">Green: the timer.</font><br/> >];
   node  [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=13, width=5.2,
          fillcolor="#1e1b3a", color="#818cf8", fontcolor="#c7d2fe", penwidth=1.6, margin="0.28,0.10"];
   edge  [color="#94a3b8", fontname="Helvetica", fontsize=11, fontcolor="#cbd5e1", penwidth=1.4, arrowsize=0.8];
@@ -13,7 +13,7 @@ digraph round_beads {
   b1f [label=<<b>1c  Full issue list due? Every 4 rounds, or 60 minutes</b><br/><font point-size="11" color="#a5b4fc">read every open issue, count, read each unready one, name the stories</font>>];
   b2  [label=<<b>2  Board and recount (/ward-status)</b><br/><font point-size="11" color="#a5b4fc">re-title each bed whose PR opened</font>>];
   b3  [label=<<b>3  Discharge</b><br/><font point-size="11" color="#a5b4fc">reap safe stacks, offer to archive</font>>];
-  b4  [label=<<b>4  Bed free, and a patient admissible?</b><br/><font point-size="11" color="#a5b4fc">wiring gate first, then admit one at a time. If not, walk on to bead 5</font>>];
+  b4  [label=<<b>4  Bed free, and a patient admissible?</b><br/><font point-size="11" color="#a5b4fc">wiring gate first, then admit one at a time. Either way, bead 5 runs next</font>>];
 
   node [fillcolor="#26210f", color="#fbbf24", fontcolor="#fde68a"];
   b5  [label=<<b>5  CI fails on main?</b><br/><font point-size="11" color="#fcd34d">read one log, name the cause and the runner. Main green again: lift each main-red hold</font>>];
