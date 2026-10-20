@@ -1403,7 +1403,7 @@ its beads 1 to 7. The round ends only when a full walk finds nothing to do:
    isolate, no bed free, or no open patient fit for admission. Those are three different problems
    with three different fixes, and "no cards this time" tells the user none of them. **This ends
    the admission bead, not the round.** Walk [`ROUND.md`](ROUND.md) beads 5 to 12 next. They
-   hold the work of a quiet ward: a failing `main`, a shared runner fault, a sick PR, an idle
+   run in every round, and need no free bed. They cover a failing `main`, a shared runner fault, a sick PR, an idle
    bed, an orphan claim, and a stale story board.
 
 ### A run that waits on its timer: Start a safe one now
