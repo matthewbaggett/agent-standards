@@ -82,7 +82,7 @@ STUB
 # Link the plain tools that the scripts need. Everything else stays off PATH.
 ft_plain_tools() {
   local t p
-  for t in env bash jq perl sed tr grep git cat dirname readlink head tail wc sort mktemp rm printf date sleep; do
+  for t in env bash jq perl awk sed tr grep git cat dirname readlink head tail wc sort mktemp rm printf date sleep; do
     p="$(command -v "$t" 2>/dev/null || true)"
     case "$p" in /*) [ -e "$FT_WORK/bin/$t" ] || ln -s "$p" "$FT_WORK/bin/$t" ;; esac
   done
@@ -120,6 +120,8 @@ ft_make_tea() {
 echo "tea $*" >>"$FT_WORK/calls.log"
 if [ "$1 $2" = "login list" ]; then
   [ "${STUB_TEA_LOGIN:-}" = none ] && exit 0
+  [ "${STUB_TEA_ROBOT:-}" = 1 ] && printf 'forgejo-mcp https://git.grey.ooo git.grey.ooo robot false\n'
+  [ "${STUB_TEA_ROBOT:-}" = user ] && printf 'bot https://git.grey.ooo git.grey.ooo robot false\n'
   printf 'grey.ooo https://git.grey.ooo git.grey.ooo geusebio true\n'
   exit 0
 fi
@@ -129,6 +131,7 @@ if [ "$1" = api ]; then
   while [ $# -gt 0 ]; do
     case "$1" in
       -X) method="$2"; shift 2 ;;
+      --login) shift 2 ;;
       -d) data="${2#@}"; shift 2 ;;
       *) path="$1"; shift ;;
     esac
