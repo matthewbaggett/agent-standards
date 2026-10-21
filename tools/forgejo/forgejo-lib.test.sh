@@ -192,4 +192,13 @@ ft_eq "no statuses give an empty list" "$(stubbed rows)" '[]'
 FT_CASE="forgejo_tool_line"
 ft_eq "names the tool on stderr" "$(forgejo_tool_line tea 2>&1 >/dev/null)" "forgejo: tool=tea"
 
+# --- forgejo_tea_login ------------------------------------------------------------------
+FT_CASE="forgejo_tea_login"
+FORGEJO_HOST=git.grey.ooo
+ft_eq "no robot login: nothing" "$(stubbed forgejo_tea_login)" ""
+ft_eq "a login named forgejo-mcp wins" "$(STUB_TEA_ROBOT=1 stubbed forgejo_tea_login)" "forgejo-mcp"
+ft_eq "a login whose user is robot is next" "$(STUB_TEA_ROBOT=user stubbed forgejo_tea_login)" "bot"
+ft_eq "FORGEJO_TEA_LOGIN overrides" "$(FORGEJO_TEA_LOGIN=other STUB_TEA_ROBOT=1 stubbed forgejo_tea_login)" "other"
+ft_eq "FORGEJO_TEA_LOGIN=default turns it off" "$(FORGEJO_TEA_LOGIN=default STUB_TEA_ROBOT=1 stubbed forgejo_tea_login)" ""
+
 ft_summary
