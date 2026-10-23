@@ -20,7 +20,7 @@ jobs:
     # config is for cli2, so npx still gets cli2.
     container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: npx --yes markdownlint-cli2
 
   shell-lint:
@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: shellcheck --version
       - name: Lint each tracked shell script
         run: git ls-files -z 'bin/*.sh' 'hooks/*.sh' 'scripts/*.sh' 'tools/*.sh' 'languages/*.sh' | xargs -0 shellcheck
@@ -37,7 +37,7 @@ jobs:
     name: VCS guard test table
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The table's prose rows need Vale. Same release as lint-prose.yml's default.
       - name: Install Vale
         run: |
@@ -49,7 +49,7 @@ jobs:
     name: Installer
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: jq --version
       - run: bin/install.test.sh
       - name: Wiring check auto-update
@@ -77,7 +77,7 @@ jobs:
     name: agent-tools (Go)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-go@v5
         with:
           go-version-file: tools/go.mod
@@ -107,7 +107,7 @@ jobs:
     # The image has actionlint and shellcheck. actionlint uses shellcheck to lint `run:` blocks.
     container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: actionlint -version
       - run: actionlint -color
       - name: Lint the workflow templates for consuming projects
@@ -117,14 +117,14 @@ jobs:
     name: Skill/command frontmatter
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ./scripts/check-frontmatter.sh
 
   svg:
     name: SVG files are valid images
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Test the SVG lint
         run: ./tools/svg/lint-svg.test.sh
       - name: Lint the tracked SVG files
@@ -136,14 +136,14 @@ jobs:
     # The same image as the Vale job in lint-prose.yml. It has PHP, Vale and git.
     container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ./tools/vale/lint-prose-quality.baseline.test.sh
 
   watch-pr:
     name: Pull request watcher
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The watcher needs `git merge-tree --write-tree`, from git 2.38.
       - run: git --version && jq --version
       - run: ./tools/forgejo/watch-pr.test.sh
@@ -152,7 +152,7 @@ jobs:
     name: Forgejo script pack
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The scripts need jq and perl. The tests stub fj, tea, and curl.
       - run: bash --version | head -n1 && jq --version && perl -v | head -n2
       - run: ./tools/forgejo/forgejo-lib.test.sh
@@ -184,7 +184,7 @@ jobs:
     name: Failure issue reporter
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: bash --version | head -n1 && jq --version
       - run: ./tools/forgejo/notify-on-failure.test.sh
 
@@ -192,7 +192,7 @@ jobs:
     name: Tracker prose scripts
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: bash --version | head -n1 && jq --version
       - run: ./scripts/tracker-prose.test.sh
 
@@ -200,21 +200,21 @@ jobs:
     name: Doc link targets resolve
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ./scripts/check-doc-paths.sh
 
   tree-sync:
     name: Tree in sync
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ./tools/git/lint-tree-sync.sh
 
   commit-attribution:
     name: No AI-attribution trailers
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Fetch main
@@ -225,7 +225,7 @@ jobs:
     name: Submodule pins move forward
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           submodules: recursive
@@ -241,7 +241,7 @@ jobs:
     env:
       GITLEAKS_VERSION: 8.30.1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Install gitleaks

@@ -82,7 +82,7 @@ jobs:
     # docs/Topics/Tooling.md says how to move that pin.
     container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Show the Vale version
         run: vale --version
