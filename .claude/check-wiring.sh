@@ -188,10 +188,29 @@ if [ -f .gitmodules ] && [ -n "$(empty_subs)" ]; then
     export GIT_TERMINAL_PROMPT=0
     limit=()
     command -v timeout >/dev/null 2>&1 && limit=(timeout 10)
+    # In a linked worktree, borrow the objects of the main checkout's populated copy of each
+    # submodule, as for agent-standards above. The clone is then local. Without it, each
+    # submodule is a full network clone, and a fresh worktree can pass the hook's time budget.
+    # `--reference` applies to one level only, so the walk goes down one level at a time.
+    main=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
+    [ "$main" = "$root" ] && main=""
     # One call for each path, so one broken submodule can't stop the others.
-    while IFS= read -r sub; do
-        ${limit[@]+"${limit[@]}"} git submodule update --init --recursive -- "$sub" >/dev/null 2>&1 || true
-    done < <(empty_subs)
+    init_empty_subs() {
+        local repo=$1 mainrepo=$2 sub
+        while IFS= read -r sub; do
+            if [ -n "$mainrepo" ] && [ -e "$mainrepo/$sub/.git" ] &&
+                ${limit[@]+"${limit[@]}"} git -C "$repo" submodule update --init \
+                    --reference "$mainrepo/$sub" -- "$sub" >/dev/null 2>&1; then
+                :
+            else
+                ${limit[@]+"${limit[@]}"} git -C "$repo" submodule update --init -- "$sub" >/dev/null 2>&1 || true
+            fi
+            # An empty directory would make `git -C` report the parent's submodules.
+            [ -e "$repo/$sub/.git" ] || continue
+            init_empty_subs "$repo/$sub" "${mainrepo:+$mainrepo/$sub}"
+        done < <(git -C "$repo" submodule status 2>/dev/null | sed -n 's/^-[0-9a-f]* \([^ ]*\).*/\1/p')
+    }
+    init_empty_subs "$root" "$main"
     emptysubs=$(empty_subs | tr '\n' ' ')
     emptysubs=${emptysubs% }
 fi
