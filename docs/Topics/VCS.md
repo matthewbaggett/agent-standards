@@ -452,6 +452,11 @@ two are advisory.
 - `pre-pr` lints a PR title and body. Git has no PR event, so a person or a session runs it by
   hand before `forgejo-pr.sh create`.
 
+**hk and mise are the recommended way to run these checks.** `hk.pkl` lints the staged files on
+commit and runs the tests that cover the changed files on push. See
+[Git-Hooks-hk.md](Git-Hooks-hk.md). The `git-hooks/` scripts stay for a project with no mise.
+Use one or the other, never both.
+
 Installing them is opt-in, for the user. Run `git-hooks/install.sh` once. It sets
 `core.hooksPath`, after it checks that no other hook manager owns it. A session never installs
 one on its own. A git hook changes what runs on every future commit and push in the repo, for
@@ -478,7 +483,8 @@ finding.
 - **`pre-pr` stays advisory.** A person or a session runs it by hand.
 - **The wiring check reports a missing install.** In `agent-standards` itself,
   `hooks/check-wiring.sh` warns at session start when `core.hooksPath` doesn't point at
-  `git-hooks/`. It never fails `--ci`, because the install is the user's choice.
+  `git-hooks/` and the user has installed no hk hook. It never fails `--ci`, because the install is the
+  user's choice. In a project that imports agent-standards, it notes a missing `hk.pkl`.
 
 ## Commit messages
 

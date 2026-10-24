@@ -1,0 +1,44 @@
+// Copy this file to the project root as hk.pkl. See
+// .claude/agent-standards/docs/Topics/Git-Hooks-hk.md for the full steps.
+//
+//   pre-commit  lints the staged files. It never changes a file.
+//   pre-push    runs the unit tests that cover the files the push changes. Set the command
+//               below. The project owns it, because only the project knows which test covers
+//               which path.
+//
+// Install once, with `mise run hooks`.
+amends "package://github.com/jdx/hk/releases/download/v2.1.0/hk@2.1.0#/Config.pkl"
+
+local lint = new Mapping<String, Step> {
+    ["shellcheck"] {
+        glob = "*.sh"
+        check = "shellcheck {{files}}"
+    }
+    ["markdownlint"] {
+        glob = "*.md"
+        // --no-globs keeps the config's globs from widening the run past the staged files.
+        check = "markdownlint-cli2 --no-globs {{files}}"
+    }
+    // Needs the bin/lint-prose-quality.php symlink and Vale. Delete this step if the project
+    // has not adopted the prose lint.
+    ["prose"] {
+        glob = "*.md"
+        check = "php bin/lint-prose-quality.php --base HEAD --staged"
+    }
+}
+
+hooks {
+    ["pre-commit"] {
+        steps = lint
+    }
+    // Uncomment and set the test command. hk fills {{files}} with each file the push changes.
+    // Run only the tests that cover those files. A script that maps a changed path to its tests
+    // keeps this line short. This repo's scripts/changed-tests.sh is a worked example.
+    // ["pre-push"] {
+    //     steps {
+    //         ["tests"] {
+    //             check = "scripts/tests-for-changed.sh {{files}}"
+    //         }
+    //     }
+    // }
+}

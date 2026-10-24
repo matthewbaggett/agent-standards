@@ -427,6 +427,15 @@ forgejo-comment.sh delete <id>
 
 Anyone with write access to the repo can delete it. The session that sees it deletes it.
 
+### Git hooks with hk and mise (recommended)
+
+hk runs a lint on each commit and the unit tests that cover the changed files on each push.
+mise installs hk and the tools it calls. Copy `templates/hk.pkl` to the project root, merge
+`templates/mise.toml` into the project's `mise.toml`, and write the pre-push test command. The
+user installs the hooks once, with `mise run hooks`. A session never installs them. See
+[Git-Hooks-hk.md](docs/Topics/Git-Hooks-hk.md) for the steps. [CHANGELOG.md](CHANGELOG.md)
+holds the entry. A project with no `hk.pkl` gets a note at session start.
+
 ### Vector image lint (recommended)
 
 A broken SVG file shows as a broken image in a browser and on the forge. No other check finds
