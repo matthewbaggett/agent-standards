@@ -52,6 +52,9 @@ name: Lint tracker prose
 # the readability check every time (issue #138). The match is the exact prefix, so a comment
 # that only mentions a claim is still linted.
 #
+# A PR from a `renovate/` branch is exempt. Renovate writes the body and the comments, and
+# this repo can't edit them (issue 340). The "Skip Renovate PRs" step sets the skip.
+#
 # Forgejo sends no event when someone deletes a comment. So the "Prune flags on deleted
 # comments" step runs on each event, and deletes each flag on the issue whose target comment
 # no longer exists. A flag for a deleted comment stays until the next comment or edit on that issue.
@@ -80,7 +83,7 @@ jobs:
     runs-on: ubuntu-latest
     # The image holds Vale, jq, and curl, so the job installs nothing. It pins Vale.
     # docs/Topics/Tooling.md says how to move that pin.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:f371388149b532332b1cb6073d7e3d8064e6fdc8ea7e1cb1346dfbc4345dce14
     steps:
       - uses: actions/checkout@v4
 
@@ -115,10 +118,37 @@ jobs:
             echo "target=$target"
           } >> "$GITHUB_OUTPUT"
 
+      # Renovate writes its PR body and its comments. This repo can't edit that text, so a
+      # blocking finding on it could never clear (issue 340). A PR from a `renovate/` branch is
+      # exempt, whether the event is the PR itself or a comment on it. A comment event has no
+      # branch in its payload, so the step reads the PR from the API.
+      - name: Skip Renovate PRs
+        id: renovate
+        if: steps.extract.outputs.has_body == 'true'
+        env:
+          EVENT_PATH: ${{ github.event_path }}
+          FORGEJO_TOKEN: ${{ github.token }}
+          API_URL: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}
+          ISSUE_NUMBER: ${{ steps.extract.outputs.issue_number }}
+        run: |
+          head_ref=$(jq -r '.pull_request.head.ref // empty' "$EVENT_PATH")
+          if [ -z "$head_ref" ]; then
+            head_ref=$(curl -sS -H "Authorization: token ${FORGEJO_TOKEN}" "$API_URL/pulls/$ISSUE_NUMBER" | jq -r '.head.ref // ""' 2>/dev/null) || head_ref=""
+          fi
+          case "$head_ref" in
+            renovate/*)
+              echo "lint-tracker-prose: this is a Renovate PR ($head_ref). Skipping it."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo "skip=false" >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+
       # Skips a flag comment, and a claim line. scripts/tracker-prose-skip.sh says why for each.
       - name: Skip flag comments and claim lines
         id: identity
-        if: steps.extract.outputs.has_body == 'true' && github.event_name == 'issue_comment'
+        if: steps.extract.outputs.has_body == 'true' && steps.renovate.outputs.skip != 'true' && github.event_name == 'issue_comment'
         env:
           EVENT_PATH: ${{ github.event_path }}
         run: |
@@ -149,7 +179,7 @@ jobs:
       # payload. See the header comment for why it reads the body again after the lint.
       - name: Lint it
         id: lint
-        if: steps.extract.outputs.has_body == 'true' && steps.identity.outputs.skip != 'flag' && steps.identity.outputs.skip != 'claim'
+        if: steps.extract.outputs.has_body == 'true' && steps.renovate.outputs.skip != 'true' && steps.identity.outputs.skip != 'flag' && steps.identity.outputs.skip != 'claim'
         env:
           BODY_URL: ${{ steps.extract.outputs.body_url }}
           FORGEJO_TOKEN: ${{ github.token }}
