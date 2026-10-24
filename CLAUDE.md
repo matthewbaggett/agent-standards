@@ -19,6 +19,9 @@
 > before every commit and push. PR mode automates them for the task's own PR. Check the
 > consuming repo's `CLAUDE.md` for which mode applies.
 >
+> **Run the safe setup steps yourself.** Hand the user only a step that needs the user's
+> credentials or approval. See [VCS.md](docs/Topics/VCS.md#setup-steps-run-the-safe-ones-yourself).
+>
 > **This paragraph is about the `agent-standards` repository itself.** It doesn't apply to a
 > project that imports this file. Inside the `agent-standards` repository's own checkout, this
 > repo runs in PR mode for its own commits, pushes, and PR. This doesn't apply when you read
