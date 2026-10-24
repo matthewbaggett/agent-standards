@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     # The image has Node. It has markdownlint-cli, not markdownlint-cli2, and this repo's
     # config is for cli2, so npx still gets cli2.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:f371388149b532332b1cb6073d7e3d8064e6fdc8ea7e1cb1346dfbc4345dce14
     steps:
       - uses: actions/checkout@v7
       - run: npx --yes markdownlint-cli2
@@ -26,7 +26,7 @@ jobs:
   shell-lint:
     name: ShellCheck
     runs-on: ubuntu-latest
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:f371388149b532332b1cb6073d7e3d8064e6fdc8ea7e1cb1346dfbc4345dce14
     steps:
       - uses: actions/checkout@v7
       - run: shellcheck --version
@@ -39,10 +39,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       # The table's prose rows need Vale. Same release as lint-prose.yml's default.
-      - name: Install Vale
+      - name: Cache Vale
+        id: vale-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ci-tools/vale
+          key: vale-3.21.0-${{ runner.os }}-${{ runner.arch }}
+      - name: Download Vale on a cache miss
+        if: steps.vale-cache.outputs.cache-hit != 'true'
         run: |
-          curl -sSfL "https://github.com/errata-ai/vale/releases/download/v3.21.0/vale_3.21.0_Linux_64-bit.tar.gz" \
-            | sudo tar -xz -C /usr/local/bin vale
+          mkdir -p ~/.cache/ci-tools/vale
+          curl -sSfL --retry 5 --retry-all-errors --retry-delay 5 \
+            "https://github.com/errata-ai/vale/releases/download/v3.21.0/vale_3.21.0_Linux_64-bit.tar.gz" \
+            | tar -xz -C ~/.cache/ci-tools/vale vale
+      - name: Put Vale on the path
+        run: echo "$HOME/.cache/ci-tools/vale" >> "$GITHUB_PATH"
       - run: hooks/vcs-guard.test.sh
 
   installer:
@@ -82,10 +93,21 @@ jobs:
         with:
           go-version-file: tools/go.mod
       # The oracle test compares the Go linter with real Vale. Same release as lint-prose.yml.
-      - name: Install Vale
+      - name: Cache Vale
+        id: vale-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ci-tools/vale
+          key: vale-3.21.0-${{ runner.os }}-${{ runner.arch }}
+      - name: Download Vale on a cache miss
+        if: steps.vale-cache.outputs.cache-hit != 'true'
         run: |
-          curl -sSfL "https://github.com/errata-ai/vale/releases/download/v3.21.0/vale_3.21.0_Linux_64-bit.tar.gz" \
-            | sudo tar -xz -C /usr/local/bin vale
+          mkdir -p ~/.cache/ci-tools/vale
+          curl -sSfL --retry 5 --retry-all-errors --retry-delay 5 \
+            "https://github.com/errata-ai/vale/releases/download/v3.21.0/vale_3.21.0_Linux_64-bit.tar.gz" \
+            | tar -xz -C ~/.cache/ci-tools/vale vale
+      - name: Put Vale on the path
+        run: echo "$HOME/.cache/ci-tools/vale" >> "$GITHUB_PATH"
       - name: Format
         working-directory: tools
         run: test -z "$(gofmt -l agent-tools vale/styles)"
@@ -105,7 +127,7 @@ jobs:
     name: actionlint
     runs-on: ubuntu-latest
     # The image has actionlint and shellcheck. actionlint uses shellcheck to lint `run:` blocks.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:f371388149b532332b1cb6073d7e3d8064e6fdc8ea7e1cb1346dfbc4345dce14
     steps:
       - uses: actions/checkout@v7
       - run: actionlint -version
@@ -134,7 +156,7 @@ jobs:
     name: Prose lint baseline
     runs-on: ubuntu-latest
     # The same image as the Vale job in lint-prose.yml. It has PHP, Vale and git.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:f371388149b532332b1cb6073d7e3d8064e6fdc8ea7e1cb1346dfbc4345dce14
     steps:
       - uses: actions/checkout@v7
       - run: ./tools/vale/lint-prose-quality.baseline.test.sh
@@ -244,7 +266,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Install gitleaks
+      - name: Cache gitleaks
+        id: gitleaks-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ci-tools/gitleaks
+          key: gitleaks-${{ env.GITLEAKS_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Download gitleaks on a cache miss
+        if: steps.gitleaks-cache.outputs.cache-hit != 'true'
         run: |
           case "$(uname -m)" in
             x86_64) arch=x64 ;;
@@ -253,10 +282,12 @@ jobs:
           esac
           tarball="gitleaks_${GITLEAKS_VERSION}_linux_${arch}.tar.gz"
           base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          mkdir -p ~/.cache/ci-tools/gitleaks
           cd "$RUNNER_TEMP"
-          curl -fsSLO "${base}/${tarball}"
-          curl -fsSLO "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 5 "${base}/${tarball}"
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 5 "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
           grep " ${tarball}\$" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum -c -
-          tar -xzf "$tarball" gitleaks
-          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          tar -xzf "$tarball" -C ~/.cache/ci-tools/gitleaks gitleaks
+      - name: Put gitleaks on the path
+        run: echo "$HOME/.cache/ci-tools/gitleaks" >> "$GITHUB_PATH"
       - run: ./scripts/check-secrets.sh
