@@ -70,6 +70,8 @@ jobs:
         run: hooks/check-green-claims.test.sh
       - name: Named-work stop hook
         run: hooks/check-named-work.test.sh
+      - name: Parallel-skills start hook
+        run: hooks/parallel-skills.test.sh
       - name: This repo matches its own install
         run: bin/install.sh --check
 
