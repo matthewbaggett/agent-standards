@@ -257,6 +257,12 @@ gate, screenshot and video evidence, and claiming work in flight. It also includ
 pull request") stands as permission for those five steps. It grants no permission for
 anything else.
 
+**Pull request mode works the pull request's own follow-up steps without asking.** The steps
+are to watch CI, fix a red check, resolve a conflict, and mark the pull request ready. Each
+step is in scope. Do all the steps in the same turn. Don't end a turn with a "which one next"
+question when every option is in scope. Ask only for a decision that only the user can make.
+See [Work every in-scope step](../../CLAUDE.md#work-every-in-scope-step-dont-ask-which-one-next).
+
 **A fault outside the task goes up to triage, in both modes.** A worker can meet a fault that
 its own task doesn't own. An example is a CI job that fails from a runner network fault, not
 from the diff. The worker sends the fault to the triage session with `SendMessage` to `"main"`.
@@ -1025,7 +1031,8 @@ Expectations:
     with differently. Pure back-end, API, test, or doc-only changes are exempt.
   - **Screenshots** for static or layout changes. Show before and after for changes to
     existing UI. Show one shot per new page or state for new UI (empty state, filled
-    state, error and flash banners).
+    state, error and flash banners). Mark the changed region in each shot of a pair. See
+    [Before-After-Screenshots.md](Before-After-Screenshots.md).
   - **Video (a short screen recording or a Graphics Interchange Format (GIF) file)** for
     anything interaction-heavy. That includes a multi-step flow, a drag, an animation, or
     any behavior a single frame can't convey. A string of screenshots the reviewer has to
@@ -1376,7 +1383,18 @@ ps -p <pid> -o command=             # empty, or a command that isn't claude, = g
   ```
 
   1. The `label` event that applied `⏳in-progress` is **more than 24 hours old**, and
-  2. **nothing on the index is newer than it**: no commit, push, or comment.
+  2. **the claimant did nothing since**: no commit, no push, and no comment by the claimant.
+
+  **Your own writes never reset the clock.** A comment, a label change, or an evidence note by
+  the triage nurse, or by any session of the triage loop, isn't activity by the claimant. Check
+  who wrote each event. Count only a commit, a push, or a comment by the claimant. A nurse
+  that counts its own evidence comment keeps a dead claim alive for ever. Observed 2026-10-19:
+  a claim 43 hours old from a dead session on another host held issue 2337, which blocked six
+  PRs. The nurse's evidence comment counted as newer activity.
+
+  **When both hold, release the claim. Don't ask.** Delete the claim comment, remove the label,
+  write one line on the issue that says so, and admit a worker. The nurse of a triage loop
+  never asks the user, because an automatic session has nobody to answer.
 
   Say you took it and which of the two you checked. Don't take it without saying so. One rule,
   one wording. A skill that repeats it in its own words is the bug this section exists

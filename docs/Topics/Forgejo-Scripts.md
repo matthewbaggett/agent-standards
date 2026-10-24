@@ -16,6 +16,7 @@ the work.
 | Coverage decides | If `fj` can't print a column, the script skips `fj` for that call. `fj` reads no commit statuses, so `forgejo-statuses.sh` starts with `tea` |
 | Raw API calls | `tea api` and `curl` share one helper, `forgejo_api`. It tries `tea api`, then `curl --netrc` |
 | Login check | `fj auth list` and `tea login list` must name the host. `curl` needs only the binary. A public repo needs no login, and `--netrc` sends one when `~/.netrc` has it |
+| Robot login | `tea api` calls use a robot account when the machine has one. The script picks the `tea` login named `forgejo-mcp`, else a login for the host whose user is `robot`. With none, `tea` picks its own login. `FORGEJO_TEA_LOGIN=<name>` forces a login. `FORGEJO_TEA_LOGIN=default` turns the search off. `fj` and `curl` keep their own logins |
 | The tool line | The script prints `forgejo: tool=fj`, `forgejo: tool=tea`, or `forgejo: tool=curl` on stderr when it ends |
 | Force a tool | `FORGEJO_TOOL=fj`, `tea`, or `curl`. A forced tool that can't do the job exits 69. A forced tool that fails doesn't fall back |
 | Find the repo | From `git remote get-url origin`. `--repo owner/name` overrides the repo. The host always comes from the remote |
@@ -390,10 +391,10 @@ exits 1.
 **Call:**
 
 ```bash
-forgejo-pr-status.sh <n> [--repo owner/name]
+forgejo-pr-status.sh <n> [--pushed] [--repo owner/name]
 ```
 
-**Output:** One row, seven columns, tab-separated.
+**Output:** One row, seven columns, tab-separated. With `--pushed`, the row has an eighth column.
 
 | Column | Value |
 |---|---|
@@ -404,6 +405,7 @@ forgejo-pr-status.sh <n> [--repo owner/name]
 | 5 `ci` | `failure`, `pending`, `warning`, `success`, or `none` |
 | 6 `head-sha` | The full sha of the head commit |
 | 7 `url` | The web address of the pull request |
+| 8 `pushed` | With `--pushed` only. The commit time of the head commit, in Coordinated Universal Time (UTC). A comment or a label change never moves it, so it measures idle time. It costs one more request |
 
 `conflicted_files` is `null` for a real conflict too, on this Forgejo. An empty column 4 doesn't
 prove the merge is clean. Test it with `git merge-tree`, as [VCS.md](VCS.md) says.

@@ -260,6 +260,26 @@ forgejo_check_denied() {
   forgejo_die "$FORGEJO_EX_DENIED" "the server refused the read of ${1%%\?*}: $msg. This read needs a token with the right scope. Nothing was changed"
 }
 
+# forgejo_tea_login: print the name of the tea login to use, or nothing. An agent posts as a
+# robot account, not as the person. Order of choice:
+#   1. $FORGEJO_TEA_LOGIN, when set. The value `default` turns the search off.
+#   2. A login for FORGEJO_HOST named `forgejo-mcp`.
+#   3. A login for FORGEJO_HOST whose user is `robot`.
+# Nothing printed means tea picks its own login, as before. A tea call inside a checkout
+# takes the first login that matches the remote, so this call pins the choice.
+forgejo_tea_login() {
+  case "${FORGEJO_TEA_LOGIN:-}" in
+    default) return 0 ;;
+    ?*) printf '%s\n' "$FORGEJO_TEA_LOGIN"; return 0 ;;
+  esac
+  tea login list -o simple 2>/dev/null | forgejo_clean | awk -v host="$FORGEJO_HOST" '
+    index($0, host) {
+      if ($1 == "forgejo-mcp") { print $1; found = 1; exit }
+      if (!pick && $4 == "robot") pick = $1
+    }
+    END { if (!found && pick) print pick }'
+}
+
 # forgejo_api_call <tool> <path> [method] [json-file]: one call on /api/v1/<path>. The method
 # defaults to GET. A json-file is the request body. Prints the body. Fails when the call fails,
 # when the server answers with an error status, or when the body is an error object.
@@ -272,10 +292,13 @@ forgejo_api_call() {
   [ -z "${FORGEJO_ERR_FILE:-}" ] || fail=--fail-with-body
   case "$tool" in
     tea)
+      local login=() name
+      name="$(forgejo_tea_login)"
+      [ -z "$name" ] || login=(--login "$name")
       if [ -n "$data" ]; then
-        out="$(tea api -X "$method" "$path" -d "@$data")" || return 1
+        out="$(tea api ${login[@]+"${login[@]}"} -X "$method" "$path" -d "@$data")" || return 1
       else
-        out="$(tea api -X "$method" "$path")" || return 1
+        out="$(tea api ${login[@]+"${login[@]}"} -X "$method" "$path")" || return 1
       fi
       ;;
     curl)

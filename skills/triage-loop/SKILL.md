@@ -63,6 +63,7 @@ It works with `interactive` too, but see the last row.
 | Merge, ready, publish | Never merge a PR. Never mark a PR ready. Never run an image publish. List each such action in the report as waiting on a human. |
 | Workers | Auto workers only. Admit up to `n` beds. With no `n`, the default cap is 2. The measured bed count still applies, and it can only lower the cap. |
 | The report | Unchanged. It opens with the `Main CI:` line and ends with the beads walked. |
+| The failure sweep | Unchanged. Bead 6b runs `/failure-triage once`. It asks no question, starts no timer, and never calls `ScheduleWakeup`. |
 | With `interactive` | A work chip needs a person to select it, and a scheduled task has none. Admit nobody to a chip. Report the patients as **Waiting** on a human. |
 
 **Schedule it as a local scheduled task that runs `/triage-loop once`.** A local task has the
@@ -145,8 +146,9 @@ patients end up cross-contaminating the same files.
 - [ ] **Note this session's own worktree (`pwd`) before admitting anyone.** Every admission
       card needs it as the handover address. A session can't learn its own id any other way.
 - [ ] **The wiring is clean before any admission.** Run the gate in Phase 4, [The wiring
-      gate](#the-wiring-gate-before-any-admission). If a check fails, admit nobody. Ask the user
-      to run the installer. A worker's commit would fail on the same fault.
+      gate](#the-wiring-gate-before-any-admission). If a check fails, run the installer in the
+      failing checkout and run the check again. Ask the user nothing. A worker's commit would
+      fail on the same fault.
 - [ ] **The nurse takes no commit permission.** `git commit`, `git push`, `git switch -c`,
       and opening a PR all belong to the worker treating the patient, never to the triage nurse.
 - [ ] **The nurse opens no claim or ledger row.** Each worker claims and times its own
@@ -631,16 +633,21 @@ Use `--ci`. It's the exact check the guard runs. The plain call always exits 0.
 
 **If a check fails, do this:**
 
-1. **Admit nobody.** Bead 4 reports **Waiting**, on the user. Walk beads 5 to 12 as usual.
-2. **Ask the user with a button question.** Lead with a one-line recap: the pin moved, the
-   stamp didn't, and workers can't commit. Name the exact command for each checkout that
-   fails: `cd <path> && .claude/agent-standards/bin/install.sh`. A failed third check needs a
-   commit instead: the user runs the installer on a `chore/` branch, and lands `.claude/` with
-   its stamp through a PR. Offer two buttons: one to check again, and one to hold the ward.
-3. **Don't run the installer.** The session-start warning forbids it for a bump the user didn't
-   ask for, and auto mode can refuse it as a self-modification. Don't ask a worker to run it
-   either. A request that your own permissions block, sent to a peer, is permission laundering.
-4. **Admit only after the check passes.** Run all three checks again first.
+1. **Fix a stale install yourself. Ask no question.** A stale install means the pin moved, the
+   stamp is out of date, or the check lists changed files. Run
+   `cd <path> && .claude/agent-standards/bin/install.sh` in each checkout that fails. In
+   `agent-standards` itself, run `bin/install.sh`. This holds in auto mode and in once mode.
+   Say in one line what changed. Read the changed files the check lists.
+2. **Run the failed check again.** Use `<script> --ci`. If it passes, admit as usual.
+3. **Land the change in a PR. Never commit on `main`.** The installer edits `.claude/` in the
+   working copy. In PR mode, a `chore/` branch carries that change to a PR. In ask mode, the
+   change waits for the user's commit permission. A failed third check needs this commit,
+   because an install in a working copy leaves the stamp on `main` stale.
+4. **If a check still fails after the installer, hand back.** Admit nobody. Bead 4 reports
+   **Waiting**, on the user. Give the exact message of the check. Walk beads 5 to 12 as usual.
+   Do the same when auto mode refuses the installer. Don't ask a worker to run it. A request
+   that your own permissions block, sent to a peer, is permission laundering.
+5. **Admit only after every check passes.** Run all three checks again first.
 
 ### The admission notes: Both modes
 
@@ -975,6 +982,10 @@ round, also when no bed is free and nobody is admissible. Each box is one bead o
 - [ ] If the same job, or the same runner, fails unrelated PRs, stop the re-runs on them. File
       one issue, or update the open one. Hold the re-runs only when every re-run fails the same
       way (bead 6).
+- [ ] If the project ships `/failure-triage`, run `/failure-triage once` once per round. It
+      sweeps the deployed Failure tables, files one deduplicated issue for each new platform-fault
+      kind, and acknowledges the rows it handled. Bead 1b triages the issues it filed. An
+      environment it can't reach is **Waiting** on access, never a skipped bead (bead 6b).
 - [ ] Compare the title of every child session with its branch and PR. Fix each stale title
       (bead 2).
 - [ ] Hand each conflicted or diff-red PR with no live claim to a standing PR-queue bed. If
@@ -1073,6 +1084,7 @@ Until then, the user has seen nothing.
 | Status | The last worker status: its latest heartbeat `summary` |
 | Updated | The age of that bed's last heartbeat or handover, such as `4m` |
 | CI | Added after the six columns, when the nurse knows the PR's CI state. See below |
+| Idle >24h | Added after the CI column. It shows the hours, such as `42h`, for a PR that nobody pushed to for more than 24 hours. It reads the head commit, so a comment never resets it. Any other row shows `-`. A row with hours is a stuck row, and bead 7b acts on it. `bin/ward-table.sh` fills it |
 
 **In every table the nurse prints, the PR number leads the issue.** The PR column comes before
 the Issue column. A bed with no PR yet shows `none yet` in the PR column.
@@ -1391,7 +1403,7 @@ its beads 1 to 7. The round ends only when a full walk finds nothing to do:
    isolate, no bed free, or no open patient fit for admission. Those are three different problems
    with three different fixes, and "no cards this time" tells the user none of them. **This ends
    the admission bead, not the round.** Walk [`ROUND.md`](ROUND.md) beads 5 to 12 next. They
-   hold the work of a quiet ward: a failing `main`, a shared runner fault, a sick PR, an idle
+   run in every round, and need no free bed. They cover a failing `main`, a shared runner fault, a sick PR, an idle
    bed, an orphan claim, and a stale story board.
 
 ### A run that waits on its timer: Start a safe one now
@@ -1419,12 +1431,16 @@ user.
 
 ### A parked pull request that blocks a story
 
-**A parked PR that blocks three or more issues is a patient, not a waiting-room entry.** On
-2026-10-06 a parked draft PR blocked seven issues of one story. Every report listed it as
-parked, and no round judged it. See issue 271.
+**A PR that blocks three or more issues or PRs is a patient, not a waiting-room entry.** The
+label and the draft state don't matter. On 2026-10-06 a parked draft PR blocked seven issues of
+one story. Every report listed it as parked, and no round judged it. See issue 271. On
+2026-10-19 a draft PR with no label blocked six red PRs through one issue, and sat idle for 42
+hours. The rule had counted only PRs that carry the `parked` label.
 
-Bead 1c finds these. For each open PR, count the open issues that wait on it. An issue waits
-on a PR when its body, its chart, or its blocking line names that PR. Then sort the PR:
+Bead 1c and bead 7b find these. For each open PR, count the open issues, and the open PRs, that wait on it.
+An item waits on a PR when its body, its chart, a comment, or its blocking line names that PR.
+Two PRs that share one red job wait on the PR that fixes that job. Count every open PR, with or
+without a label. Then sort the PR:
 
 | Issues it blocks | The PR is | Do this |
 |---|---|---|
@@ -1669,10 +1685,13 @@ rule in this section. Then the bed count from Phase 2 (the arithmetic, not the a
    a bot-owned tracking issue here or in the waiting room (`/issue-triage`, *Ignore bot-owned
    tracking issues*).
 6. **Next round.** What has to change before another round would admit anybody new.
-7. **The beads.** One line for bead 1b: each issue it triaged, as a link, and the new mark. One line for bead 1c: the read it ran, or the reason it didn't. Then one line for each of [`ROUND.md`](ROUND.md) beads 5 to 11: acted, waiting (on
-   what), or nothing. Name each runner fault, each held re-run, each PR handed on or admitted,
-   each status request, each claim released, and each card placed or moved. This section is
-   mandatory, also on a quiet round.
+7. **The beads.** One line for bead 1b: each issue it triaged, as a link, and the new mark. One line for bead 1c: the read it ran, or the reason it didn't. Then one line for each of [`ROUND.md`](ROUND.md) beads 5 to 11, with bead 6b after bead 6 and bead 7b after bead 7: acted, waiting (on
+   what), or nothing. Name each runner fault, each held re-run, and each PR handed on or admitted.
+   Name each failure kind filed or commented on (bead 6b), each status request, each claim
+   released, and each card placed or moved. This section is
+   mandatory, also on a quiet round. Add bead 7b after bead 7. Each line of beads 7, 7b, and 10
+   names an action taken, or the one event the bead waits on. It never says that the bead waits on the user.
+   See [Never ask about a stuck pull request](ROUND.md#never-ask-about-a-stuck-pull-request).
 8. **Waiting on a human.** Each green, mergeable PR, as a link, with its issue number and title after it,
    once per round (bead 12). Then
    the next interval, and why.
@@ -1698,6 +1717,21 @@ Each such item carries these parts:
 | Recommendation | The option you pick, and a short reason |
 | Link | The issue, as a link with its title, for the full detail |
 | Buttons | One button for each option, where the harness has buttons. Otherwise the option lines stand alone |
+
+List a decision in the round report as in this example. Put the block under the item, with
+the options as list lines:
+
+```markdown
+- [#12](https://git.grey.ooo/Grey.ooo/agent-standards/issues/12) Drop the old API. Waiting on a decision: keep it or drop it?
+  - Keep: costs a shim, unblocks the release.
+  - Drop: costs a major version, unblocks the cleanup.
+  - Recommend keep, because the release is due. Detail in the issue.
+```
+
+The Stop hook (`hooks/triage-loop-stop.sh`) reads each line that says an item waits on a
+decision or a choice. It looks at the next 8 lines, up to the next heading. It holds the
+report once when it finds fewer than two option lines there. A list item, a table row, or an
+`Option A` line counts as an option line. Two options in one prose line don't count. See issue 304.
 
 A decision that shows only a link, or only the words "see the issue," breaks this rule. An item that waits
 on an event, with no choice to make (a CI run, a runner fix), needs no decision block.

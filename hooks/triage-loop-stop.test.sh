@@ -190,6 +190,51 @@ $BACKLOG
 Beads walked: 0-13")")
 run "a report of three lines with the Backlog second" pass "$T"
 
+DECIDE_HEAD='Main CI: 88a4e60 green https://x/runs/4
+Backlog: 3 open, 0 no milestone, 0 blocked, 1 claimed, full read 2026-10-06T10:00Z
+
+## Waiting on a human'
+
+T=$(tx d1 "$(cmd_turn)" "$(say "$DECIDE_HEAD
+- Issue 12 is waiting on a decision. See https://x/issues/12.
+Beads walked: 0-13")")
+run "waiting on a decision with only a link" block "$T"
+
+T=$(tx d2 "$(cmd_turn)" "$(say "$DECIDE_HEAD
+Issue 12 is waiting on a decision. Keep the old API or drop it?
+- Keep: costs a shim, unblocks the release.
+- Drop: costs a major version, unblocks the cleanup.
+Recommend keep, because the release is due. https://x/issues/12
+Beads walked: 0-13")")
+run "waiting on a decision with two options under it" pass "$T"
+
+T=$(tx d3 "$(cmd_turn)" "$(say "$DECIDE_HEAD
+Issue 12 needs a decision.
+- Keep the old API.
+Beads walked: 0-13")")
+run "needs a decision with one option only" block "$T"
+
+T=$(tx d4 "$(cmd_turn)" "$(say "$DECIDE_HEAD
+Issue 12 waits on the owner's choice.
+Option A: keep it. Option B: drop it.
+Beads walked: 0-13")")
+run "options in one prose line do not count" block "$T"
+
+T=$(tx d5 "$(cmd_turn)" "$(say "$DECIDE_HEAD
+No pending decision. Nothing waits on a decision this round.
+Beads walked: 0-13")")
+run "a line that denies any pending decision" pass "$T"
+
+T=$(tx d6 "$(cmd_turn)" "$(say "$DECIDE_HEAD
+Issue 12 is waiting on a decision.
+
+| Option | Cost | Unblocks |
+|---|---|---|
+| Keep | a shim | the release |
+| Drop | a major version | the cleanup |
+Beads walked: 0-13")")
+run "options in a table" pass "$T"
+
 T=$(tx a6 "$(cmd_turn)" "$(say "Quiet ward. Nothing to do.")")
 run "a short report with no table and no line" block "$T"
 
@@ -255,6 +300,21 @@ printf 'not json\n{"half":\n' >"$TMP/garbage"
 run "a garbage transcript" pass "$TMP/garbage"
 T=$(tx b9 "not json" "$(cmd_turn)" "{broken" "$(say "$REPORT_BODY")")
 run "bad lines around good ones are skipped" block "$T"
+
+# --- A bead that asks the user for a stale claim, a held PR, or an idle PR ---------
+ASK_BODY() {  # $1 = the bead line
+    printf 'Main CI: 88a4e60 green https://x/runs/3\n%s\n\n## The beads\n- Bead 5: nothing\n%s\n- Bead 12: Waiting on a human, PR 9\n\n## Waiting on a human\nPR 9.\nBeads walked: 0-13' "$BACKLOG" "$1"
+}
+T=$(tx d1 "$(cmd_turn)" "$(say "$(ASK_BODY '- Bead 10: Waiting on the user, the claim on issue 2337 is stale')")")
+run "bead 10 waits on the user" block "$T"
+T=$(tx d2 "$(cmd_turn)" "$(say "$(ASK_BODY '- Bead 7b: waiting on a human, PR 2338 is idle')")")
+run "bead 7b waits on a human" block "$T"
+T=$(tx d3 "$(cmd_turn)" "$(say "$(ASK_BODY '- Bead 7: Acted, asked the user about PR 2335')")")
+run "bead 7 asked the user" block "$T"
+T=$(tx d4 "$(cmd_turn)" "$(say "$(ASK_BODY '- Bead 10: Acted, released the stale claim on issue 2337, admitted a worker')")")
+run "bead 10 names its action" pass "$T"
+T=$(tx d5 "$(cmd_turn)" "$(say "$(ASK_BODY '- Bead 7b: Waiting on the CI run of PR 2335')")")
+run "bead 7b names the event it waits on" pass "$T"
 
 # --- Fail-open rows that bypass run() ------------------------------------------
 expect_pass() {  # $1 = name, rest = command

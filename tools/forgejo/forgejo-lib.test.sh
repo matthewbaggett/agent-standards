@@ -220,4 +220,13 @@ claim='⏳ claim host=h session=s pid=1 since=2026-10-24T20:00Z'
 out="$(stamp 'weekly:1' "$claim")"
 ft_eq "an exact claim line is not stamped" "$out" "$claim"
 
+# --- forgejo_tea_login ------------------------------------------------------------------
+FT_CASE="forgejo_tea_login"
+FORGEJO_HOST=git.grey.ooo
+ft_eq "no robot login: nothing" "$(stubbed forgejo_tea_login)" ""
+ft_eq "a login named forgejo-mcp wins" "$(STUB_TEA_ROBOT=1 stubbed forgejo_tea_login)" "forgejo-mcp"
+ft_eq "a login whose user is robot is next" "$(STUB_TEA_ROBOT=user stubbed forgejo_tea_login)" "bot"
+ft_eq "FORGEJO_TEA_LOGIN overrides" "$(FORGEJO_TEA_LOGIN=other STUB_TEA_ROBOT=1 stubbed forgejo_tea_login)" "other"
+ft_eq "FORGEJO_TEA_LOGIN=default turns it off" "$(FORGEJO_TEA_LOGIN=default STUB_TEA_ROBOT=1 stubbed forgejo_tea_login)" ""
+
 ft_summary

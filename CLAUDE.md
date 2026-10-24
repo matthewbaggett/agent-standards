@@ -67,6 +67,79 @@ it, say so, and move on. Don't manufacture a prompt. The rule changes how you su
 legitimate decision, not how many decisions exist. Render exactly the confirmations the safety
 rules already require before an irreversible action this way.
 
+**A decision goes through `AskUserQuestion`. Never put it in the next-step box.** The next-step
+box is the app's recap with buttons at the end of a turn. The user wants the question buttons
+for a choice. A turn may still end with a recap, as
+[#311](https://git.grey.ooo/Grey.ooo/agent-standards/issues/311) (sessions stop offering
+next-step prompts) decided. That recap carries no decision.
+
+### Say what the choice is: State the options in place
+
+A report, a hand-back, or a status line that names a pending decision states the decision
+where it names it. A link to the issue alone makes the owner open the tracker and rebuild the
+choice. Give these parts:
+
+- One sentence for the decision.
+- One line for each option, with its cost and what it unblocks.
+- A recommendation, with the reason in a few words.
+- A link to the issue, for the full detail. The link never replaces the options.
+- One button for each option, where the harness has buttons, so one selection answers.
+
+This holds in four places:
+
+- The round report of the triage loop.
+- A worker hand-back that stops on a decision.
+- A consult chip with blocking questions.
+- Any line that says "waiting on the owner."
+
+An item
+that waits on an event, such as a CI run, has no choice and needs no options. The triage loop
+lists each decision as in [State a pending decision in
+place](skills/triage-loop/SKILL.md#state-a-pending-decision-in-place). Its Stop hook holds a
+round report that names a decision with no options under it.
+
+### Work every in-scope step: Don't ask "which one next"
+
+The user names a goal or a story. The next steps are on a list, and each step is in scope.
+Work all the steps in the same turn. Don't stop after the first step to ask which step comes
+next.
+
+Ask only for a decision that only the user can make. The request, the code, or a sensible
+default can't settle that decision. A choice between steps that are all in scope isn't that
+decision. Don't end a turn with a "which one next" question when every option is in scope.
+
+### End each turn with a recap: A question only for a real decision
+
+Each turn that edits files or runs commands ends with a recap of what changed. When the user
+must decide or act, the turn also ends with one question and buttons. When no decision waits,
+the turn ends with the recap alone.
+
+This rule matches the app's own end-of-turn rule. The app sets the field limits. This file
+doesn't restate them, so the two can't drift apart.
+
+### Save the paste buffer first: When the user names it
+
+The user can say that something is in the paste buffer. The user often copies something else
+over it soon after. So the read is the first step, before any other step.
+
+1. Read the buffer at once. On macOS, run `pbpaste`. On another host, use the host's own tool.
+2. Send the output straight to a file in the session scratchpad. Never print it.
+3. Check the file for a key, a token, or a password. Print only a count or a yes or no.
+4. When the check finds none, read the file into the chat and work from the file.
+5. When the check finds a secret, don't read the file into the chat. Tell the user that the
+   buffer holds a secret. Name the kind, not the value. Work from the file with tools that
+   print no value.
+
+Example of the first two steps, with the file in the scratchpad:
+
+```bash
+pbpaste > "$SCRATCHPAD/paste-buffer.txt"
+```
+
+This rule respects [Secret-Capture.md](docs/Topics/Secret-Capture.md). Never ask the user to
+paste a secret into chat. Never print a secret value, even in part. Delete the file when the
+task ends if it held a secret.
+
 ## Showing progress: A task list, not a prose plan
 
 **Multi-step work gets a visible task list.** Open one with the harness's task tool before the
@@ -168,7 +241,8 @@ only when asked:
   commit it into the repo with a commit-pinned link, or add a Forgejo PR attachment. Don't just
   show it in chat. See [VCS.md § Pull requests](docs/Topics/VCS.md#pull-requests) for the full
   checklist. Don't wait for the PR to show it, though. Share it as soon as you verify the
-  change.
+  change. Outline the changed region in both shots of a pair, so the reader doesn't hunt for
+  the difference. See [Before-After-Screenshots.md](docs/Topics/Before-After-Screenshots.md).
 - **Record a playthrough for anything interaction-heavy:** a multi-step flow, a drag, an
   animation, a state machine a single frame can't convey. A short screen recording or looping
   clip beats a string of screenshots the reader has to sequence themselves. Hold it to the same

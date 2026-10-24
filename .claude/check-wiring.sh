@@ -286,9 +286,10 @@ if [ -n "$drift" ]; then
 WARNING: this project's agent-standards install is out of date.
 $drift
 
-Tell the user before you start work. Do not run the installer on your own for a submodule bump
-the user did not ask for. Read the changed files it lists first: a new skill, hook, or rule
-may change how you must work here.
+This line is a status report. It asks nothing of this session. Do not change .claude/ because of
+it, and do not ask the user about it. The triage-loop wiring gate runs the installer, and so does
+a person. Read the changed files the list names: a new skill, hook, or rule may change how you
+must work here.
 EOF
 fi
 

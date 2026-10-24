@@ -57,6 +57,8 @@ case "$path" in
     repos/o/r/pulls/10) pull 10 grn false ;;
     repos/o/r/pulls/11) pull 11 grn false ;;
     repos/o/r/pulls/12) pull 12 grn true ;;
+    repos/o/r/git/commits/abc) echo '{"commit":{"committer":{"date":"2026-10-19T10:00:00.000+00:00"}}}' ;;
+    repos/o/r/git/commits/grn) echo '{"commit":{"committer":{"date":"2026-10-17T18:00:00Z"}}}' ;;
     repos/o/r/commits/abc/statuses\?limit=50\&page=1)
         echo '[{"id":1,"context":"a","status":"pending"},{"id":2,"context":"a","status":"success"},
                {"id":3,"context":"b","status":"success"},{"id":4,"context":"c","status":"failure"},
@@ -79,13 +81,18 @@ printf '1\t178,180\t7\tWaiting on CI\t4m\n2\t190\t-\tCutting the branch\t1m\n3\t
 export TEA_LOG="$TMP/tea.log"
 : >"$TEA_LOG"
 printf '12\tNeeds a rework\tRework onto the scripts\n' >"$TMP/holds.tsv"
+export WARD_TABLE_NOW=1792411200 # 2026-10-19T12:00:00Z
 out=$(cd "$TMP/work" && PATH="$TMP/fakebin:$PATH" "$REPO/bin/ward-table.sh" "$TMP/beds.tsv" "$TMP/holds.tsv" 2>&1)
 
 pass=0 fail=0
 check() { # name, fixed string that must appear
     if grep -qF -- "$2" <<<"$out"; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL $1: missing '$2'"; fi
 }
-check "header" "| Bed | PR | Issue | Description | Status | CI | Updated |"
+check "header" "| Bed | PR | Issue | Description | Status | CI | Updated | Idle >24h |"
+check "bed PR pushed 2 hours ago is not idle" "| Waiting on CI | 🟩🟩🟨🟥 2/4 | 4m | - |"
+check "bed with no PR has no idle time" "| Cutting the branch | - | 1m | - |"
+check "ready PR idle for 42 hours" "| ready to merge | 🟩 1/1 | - | 42h |"
+check "held PR idle for 42 hours" "| on hold: Needs a rework / Rework onto the scripts | 🟩 1/1 | - | 42h |"
 check "bed with a PR: PR first, then issue numbers and titles" "| 1 | [7](https://git.example.test/o/r/pulls/7) | [178](https://git.example.test/o/r/issues/178) Teach the nurse \\| the pipes; [180](https://git.example.test/o/r/issues/180) Second bed issue | Fix the thing |"
 check "latest status per context" "🟩🟩🟨🟥 2/4"
 check "bed without a PR" "| 2 | none yet | [190](https://git.example.test/o/r/issues/190) Cut the branch |"
