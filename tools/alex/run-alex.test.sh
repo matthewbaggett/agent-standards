@@ -82,7 +82,8 @@ if command -v yq >/dev/null 2>&1; then
       | .key + "\t" + (.value.container // "") + "\t" + (.value.env.ALEX_ROOT // "")' "$wf")"
     while IFS=$'\t' read -r job container alex_root; do
       [ -n "$job" ] || continue
-      if [ "$container" = "ghcr.io/matthewbaggett/act-runner:php8.5-tools" ] && [ "$alex_root" = "/opt/alex" ]; then
+      # The image may carry a digest pin (`@sha256:...`).
+      if [[ "$container" == ghcr.io/matthewbaggett/act-runner:php8.5-tools@* || "$container" == ghcr.io/matthewbaggett/act-runner:php8.5-tools ]] && [ "$alex_root" = "/opt/alex" ]; then
         pass=$((pass + 1))
       else
         fail=$((fail + 1))
