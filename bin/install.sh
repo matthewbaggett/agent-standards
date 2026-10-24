@@ -22,6 +22,7 @@
 #   | .claude/hooks/worktree-remove.sh        | A person runs them, and no hook   |
 #   | .claude/hooks/worktree-fleet.sh         | runs them. reap-stacks.sh finds   |
 #   | .claude/hooks/worktree-common.sh        | worktree-fleet.sh here            |
+#   | .claude/hooks/project-state.sh          | Symlinks the state file helper    |
 #   | bin/ward-table.sh                       | Symlinks it into the project's    |
 #   | bin/find-triage-loop.sh                 | bin/, as for bin/lint-prose.sh    |
 #   | tools/forgejo/forgejo-*.sh              | Symlinks each pack script into    |
@@ -80,6 +81,7 @@ HOOKS=(
     hooks/check-named-work.sh
     bin/heal-main.sh bin/refresh-main.sh bin/reap-stacks.sh bin/headroom.sh bin/stop-stack.sh
     bin/worktree-create.sh bin/worktree-remove.sh bin/worktree-fleet.sh bin/worktree-common.sh
+    bin/project-state.sh
 )
 # Scripts that a skill runs as bin/<name>. The link goes in the project's bin/.
 BINS=(bin/ward-table.sh bin/find-triage-loop.sh tools/forgejo/forgejo-statuses.sh tools/forgejo/forgejo-issue.sh tools/forgejo/forgejo-pr.sh tools/forgejo/forgejo-comment.sh tools/forgejo/forgejo-label.sh tools/forgejo/forgejo-secret.sh tools/forgejo/forgejo-milestone.sh tools/forgejo/forgejo-time.sh tools/forgejo/forgejo-pr-status.sh tools/forgejo/forgejo-pr-list.sh tools/forgejo/forgejo-issue-list.sh tools/forgejo/forgejo-issue-view.sh tools/forgejo/forgejo-issue-timeline.sh tools/forgejo/forgejo-ci-runs.sh tools/forgejo/forgejo-ci-jobs.sh tools/forgejo/forgejo-ci-log.sh tools/forgejo/forgejo-ci-failed.sh tools/forgejo/forgejo-stopwatch.sh tools/forgejo/forgejo-protection.sh tools/forgejo/forgejo-runners.sh tools/forgejo/forgejo-issue-new.sh tools/forgejo/forgejo-workflow.sh tools/forgejo/forgejo-board.sh tools/forgejo/forgejo-session.sh)
