@@ -200,7 +200,7 @@ out=$(cd "$P" && CLAUDE_PROJECT_DIR="$P" "$P/.claude/hooks/worktree-create.sh" w
 expect "worktree: the linked create script exits 0" "$rc"
 [ -L "$out/.agent-standards-state.yml" ] && [ -f "$P/.agent-standards-state.yml" ]; expect "worktree: the new worktree gets the state file" $?
 ! grep -q '^ *! .*state' "$TMP/wt-state.err"; expect "worktree: no state file warning" $?
-bash "$P/.claude/hooks/project-state.sh" validate >/dev/null 2>&1; expect "worktree: the linked helper validates the file" $?
+(cd "$P" && CLAUDE_PROJECT_DIR="$P" bash .claude/hooks/project-state.sh validate >/dev/null 2>&1); expect "worktree: the linked helper validates the file" $?
 
 # The main checkout holds no submodule either. The heal falls back to the submodule URL.
 "${GIT[@]}" -C "$P" submodule deinit -q -f .claude/agent-standards
