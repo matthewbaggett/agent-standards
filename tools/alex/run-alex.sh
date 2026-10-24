@@ -79,5 +79,12 @@ for file in "$@"; do
     esac
 done
 
+# A Docker daemon on another host, as with a CI job that talks to a shared socket, can't see
+# these paths. alex would then report each file as missing. Check first, and skip when it fails.
+if ! docker run --rm "${mounts[@]}" "$image" test -e "$1" >/dev/null 2>&1; then
+    echo "run-alex: the Docker daemon can't see the files to check" >&2
+    exit 3
+fi
+
 exec docker run --rm -e NO_UPDATE_NOTIFIER -e NODE_NO_WARNINGS "${mounts[@]}" "$image" \
     "$image_root/node_modules/.bin/alex" "--reporter=$image_root/node_modules/vfile-reporter-json/index.js" "$@"
