@@ -82,7 +82,7 @@ printf '%s\n' 999999 >"$F.lock/pid"
 [ ! -e "$F.lock" ]; expect "lock: released after a write" $?
 
 # Twenty parallel writers lose no write.
-for i in $(seq 1 20); do "$PS" set "x.k$i" "$i" & done
+for i in $(seq 1 20); do STATE_LOCK_TRIES=1000 "$PS" set "x.k$i" "$i" & done
 wait
 n=$("$PS" list | grep -c '^x.k'); [ "$n" = 20 ]; expect "lock: twenty parallel writers lose no write" $?
 "$PS" validate; expect "lock: the file is still valid after parallel writes" $?

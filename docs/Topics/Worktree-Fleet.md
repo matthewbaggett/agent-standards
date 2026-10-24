@@ -123,7 +123,7 @@ bin/project-state.sh schema                    # the known keys
 | **Format** | One flat key on each line: `dotted.key: "value"`. A dotted key is a plain YAML key, so any YAML reader loads the file |
 | **Values** | A one-line double-quoted string. `schema_version` is a bare integer |
 | **Keys** | `set` accepts a key from the schema and checks its value. Keys under `x.` are free for a project's own use |
-| **Lock** | A write takes a lock directory next to the file. It retries for 10 seconds, then exits 5. It takes over a lock whose process died |
+| **Lock** | A write takes a lock directory next to the file. It retries for 30 seconds, then exits 5. It takes over a lock whose process died |
 | **Atomic write** | The script writes a temporary file, then renames it. A reader never sees half a file |
 | **Run from** | Any path in the project, or any worktree. The script finds the workroot itself |
 

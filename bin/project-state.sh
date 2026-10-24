@@ -25,7 +25,7 @@
 #
 # env:    AGENT_STANDARDS_STATE_NAME  file name in the workroot. Default: .agent-standards-state.yml
 #         AGENT_STANDARDS_STATE_FILE  full path. Overrides the workroot lookup. Used by tests.
-#         STATE_LOCK_TRIES            lock attempts, 0.1 second apart. Default: 100.
+#         STATE_LOCK_TRIES            lock attempts, 0.1 second apart. Default: 300.
 # Exit:   0 ok. 1 unset key, or a malformed file (validate). 2 usage error, bad key, or bad value.
 #         3 missing file (validate). 4 stale schema (validate). 5 lock timeout.
 set -euo pipefail
@@ -43,7 +43,7 @@ HERE=$(cd -P -- "$(dirname -- "$SRC")" && pwd)
 
 SCHEMA_VERSION=1
 STATE_NAME=${AGENT_STANDARDS_STATE_NAME:-.agent-standards-state.yml}
-STATE_LOCK_TRIES=${STATE_LOCK_TRIES:-100}
+STATE_LOCK_TRIES=${STATE_LOCK_TRIES:-300}
 
 # The schema. Columns: key, type, writer, meaning. The types are int, time (UTC, ISO 8601),
 # and string, or an enum written as a|b.
