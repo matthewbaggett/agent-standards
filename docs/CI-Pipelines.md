@@ -379,7 +379,7 @@ None. The workflow reads the event file.
 | `GREYOOO_WRITE_PAT` | Steps 4, 6, and 7 | Posts, edits, and deletes flag comments. It's an org secret |
 | `github.token` | Steps 2 and 5 | Reads the PR and the current body |
 
-Without `GREYOOO_WRITE_PAT`, the lint still runs and the flag steps skip. The run shows the
+With no `GREYOOO_WRITE_PAT`, the lint still runs. The flag steps skip. The run shows the
 result in its log, but posts no comment.
 
 ### Lint tracker prose: Outputs
@@ -401,7 +401,7 @@ result in its log, but posts no comment.
 | Symptom | Cause | Fix |
 |---|---|---|
 | A flag comment keeps growing | Each failing run once posted a new flag | The upsert step edits one flag now. Delete an old marker-less flag by hand |
-| A flag stays after a comment is deleted | Forgejo sends no delete event | The next event on that issue prunes it |
+| A flag stays after someone deletes its comment | Forgejo sends no delete event | The next event on that issue prunes it |
 | A flag comment flags itself | The marker skip is missing | Keep the skip step, and the marker in each flag |
 | A flag call fails with 401 or 403 | `GREYOOO_WRITE_PAT` lacks comment permission | Use a repo-level `FORGEJO_TOKEN` instead |
 | A stale status | A late run for old text finished last | Step 5 reads the body again, so it shouldn't happen. Edit the body to start a new run |
