@@ -59,7 +59,7 @@ FORGEJO_TOOL=tea ft_run "create, tea" "$S" create "New title" --body-file "$BODY
 ft_eq "exit" "$FT_RC" 0
 ft_eq "index and url" "$FT_OUT" "$(printf '42\thttps://git.grey.ooo/o/r/issues/42')"
 ft_has "tool line" "$FT_ERR" "forgejo: tool=tea"
-ft_eq "request body keeps the text" "$(log | grep '^REQ POST repos/o/r/issues ' | cut -d' ' -f4- | jq -r .body)" "$(cat "$BODY")"
+ft_eq "request body keeps the text" "$(log | grep '^REQ POST repos/o/r/issues ' | cut -d' ' -f4- | jq -r .body | ft_untrace)" "$(cat "$BODY")"
 ft_eq "request body title" "$(log | grep '^REQ POST repos/o/r/issues ' | cut -d' ' -f4- | jq -r .title)" "New title"
 
 FORGEJO_TOOL=curl ft_run "create, curl" "$S" create "New title" --body-file "$BODY"
@@ -119,15 +119,16 @@ ft_eq "exit" "$FT_RC" 0
 ft_eq "ok" "$FT_OUT" ok
 ft_has "fj can't read a file for a body, so tea" "$FT_ERR" "forgejo: tool=tea"
 ft_eq "fj not called" "$(ft_calls fj)" 0
-ft_has "the body is the whole file" "$(log)" 'REQ PATCH repos/o/r/issues/7 {"body":"Line one with \"quotes\".\nLine two.\n"}'
+ft_has "the body is the whole file, under a trace line" "$(log)" 'REQ PATCH repos/o/r/issues/7 {"body":"<!-- trace skill=? step=? session='
+ft_has "the text follows the trace line" "$(log)" ' -->\nLine one with \"quotes\".\nLine two.\n"}'
 ft_lacks "no title in a body-only edit" "$(log)" '"title"'
 FORGEJO_TOOL=curl ft_run "edit body, curl" "$S" edit 7 --body-file "$BODY"
 ft_has "tool line" "$FT_ERR" "forgejo: tool=curl"
-ft_has "curl body" "$(log)" '"body":"Line one'
+ft_has "curl body" "$(log)" '-->\nLine one'
 FORGEJO_TOOL=fj ft_run "edit body forced to fj" "$S" edit 7 --body-file "$BODY"
 ft_eq "exit 69" "$FT_RC" 69
 ft_run "edit title and body together" "$S" edit 7 --title "T3" --body-file "$BODY"
-ft_has "both fields" "$(log)" '{"title":"T3","body":"Line one'
+ft_has "both fields" "$(log)" '{"title":"T3","body":"<!-- trace '
 ft_run "edit body, tea fails" "$S" edit 7 --body-file "$BODY" --repo x/y
 ft_eq "exit 1 with no fixture for x/y" "$FT_RC" 1
 ft_eq "a failed write makes one attempt" "$(reqs 'REQ PATCH')" 1
@@ -172,7 +173,11 @@ ft_run "comment, default" "$S" comment 7 --body-file "$BODY"
 ft_eq "exit" "$FT_RC" 0
 ft_eq "id and url" "$FT_OUT" "$(printf '555\thttps://git.grey.ooo/o/r/issues/7#issuecomment-555')"
 ft_has "fj prints no comment id, so tea" "$FT_ERR" "forgejo: tool=tea"
-ft_eq "body is kept" "$(log | grep '^REQ POST repos/o/r/issues/7/comments ' | cut -d' ' -f4- | jq -r .body)" "$(cat "$BODY")"
+ft_eq "body is kept" "$(log | grep '^REQ POST repos/o/r/issues/7/comments ' | cut -d' ' -f4- | jq -r .body | ft_untrace)" "$(cat "$BODY")"
+ft_run "comment, --trace names the skill and step" "$S" comment 7 --body-file "$BODY" --trace failure-triage:2
+ft_has "the marker carries the skill and the step" "$(log | grep '^REQ POST repos/o/r/issues/7/comments ' | tail -n1 | cut -d' ' -f4- | jq -r .body | sed -n 1p)" "<!-- trace skill=failure-triage step=2 session="
+FORGEJO_TRACE=weekly:5 ft_run "comment, \$FORGEJO_TRACE is the fallback" "$S" comment 7 --body-file "$BODY"
+ft_has "the fallback names the skill" "$(log | grep '^REQ POST repos/o/r/issues/7/comments ' | tail -n1 | cut -d' ' -f4- | jq -r .body | sed -n 1p)" "skill=weekly step=5 "
 FORGEJO_TOOL=curl ft_run "comment, curl" "$S" comment 7 --body-file "$BODY"
 ft_has "tool line" "$FT_ERR" "forgejo: tool=curl"
 FORGEJO_TOOL=fj ft_run "comment forced to fj" "$S" comment 7 --body-file "$BODY"
@@ -279,7 +284,7 @@ rm -f "$FT_WORK/bin/lint-prose.sh"
 STUB_LINT_MUTATE="$LB" ft_run "the file changes during the lint" "$S" comment 7 --body-file "$LB"
 ft_eq "exit" "$FT_RC" 0
 ft_eq "the original file did change" "$(tail -n1 "$LB")" "TAMPERED"
-ft_eq "the sent body is the linted text" "$(req_body 'REQ POST repos/o/r/issues/7/comments ' | jq -r .body)" "Original text."
+ft_eq "the sent body is the linted text" "$(req_body 'REQ POST repos/o/r/issues/7/comments ' | jq -r .body | ft_untrace)" "Original text."
 ft_eq "the linted text is the sent text" "$(sed -n '2p' "$FT_WORK/linted.log")" "Original text."
 printf 'Original text.\n' >"$LB"
 
@@ -287,7 +292,7 @@ printf 'Original text.\n' >"$LB"
 STUB_LINT_MUTATE="$LB" ft_run "edit body: the file changes during the lint" "$S" edit 7 --body-file "$LB"
 ft_eq "exit" "$FT_RC" 0
 ft_eq "the original file did change" "$(tail -n1 "$LB")" "TAMPERED"
-ft_eq "the sent body is the linted text" "$(req_body 'REQ PATCH repos/o/r/issues/7 ' | jq -r .body)" "Original text."
+ft_eq "the sent body is the linted text" "$(req_body 'REQ PATCH repos/o/r/issues/7 ' | jq -r .body | ft_untrace)" "Original text."
 ft_eq "the linted text is the sent text" "$(sed -n '2p' "$FT_WORK/linted.log")" "Original text."
 printf 'Original text.\n' >"$LB"
 STUB_LINT=finding ft_run "edit body: a finding" "$S" edit 7 --body-file "$LB"

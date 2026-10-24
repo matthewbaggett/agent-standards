@@ -69,7 +69,7 @@ ft_eq "exit" "$FT_RC" 0
 ft_eq "index and url" "$FT_OUT" "$(printf '42\thttps://git.grey.ooo/o/r/pulls/42')"
 ft_has "tool line" "$FT_ERR" "forgejo: tool=tea"
 ft_eq "title" "$(req_body 'REQ POST repos/o/r/pulls ' | jq -r .title)" "New title"
-ft_eq "body keeps the text" "$(req_body 'REQ POST repos/o/r/pulls ' | jq -r .body)" "$(cat "$BODY")"
+ft_eq "body keeps the text" "$(req_body 'REQ POST repos/o/r/pulls ' | jq -r .body | ft_untrace)" "$(cat "$BODY")"
 ft_eq "head" "$(req_body 'REQ POST repos/o/r/pulls ' | jq -r .head)" "feat/x"
 ft_eq "base from the default branch" "$(req_body 'REQ POST repos/o/r/pulls ' | jq -r .base)" "main"
 
@@ -118,7 +118,7 @@ ft_has "request" "$(log)" 'REQ PATCH repos/o/r/pulls/7 {"title":"A new title"}'
 ft_run "edit body" "$S" edit 7 --body-file "$BODY"
 ft_eq "exit" "$FT_RC" 0
 ft_has "fj can't read a body file, so tea" "$FT_ERR" "forgejo: tool=tea"
-ft_eq "body keeps the text" "$(req_body 'REQ PATCH repos/o/r/pulls/7 ' | jq -r .body)" "$(cat "$BODY")"
+ft_eq "body keeps the text" "$(req_body 'REQ PATCH repos/o/r/pulls/7 ' | jq -r .body | ft_untrace)" "$(cat "$BODY")"
 ft_eq "no title field" "$(req_body 'REQ PATCH repos/o/r/pulls/7 ' | jq 'has("title")')" false
 ft_run "edit title and body" "$S" edit 7 --title T2 --body-file "$BODY"
 ft_eq "both fields" "$(req_body 'REQ PATCH repos/o/r/pulls/7 ' | jq -c '[.title, (.body | length > 0)]')" '["T2",true]'
@@ -217,7 +217,7 @@ ft_run "comment, default" "$S" comment 7 --body-file "$BODY"
 ft_eq "exit" "$FT_RC" 0
 ft_eq "id and url" "$FT_OUT" "$(printf '555\thttps://git.grey.ooo/o/r/pulls/7#issuecomment-555')"
 ft_has "fj prints no comment id, so tea" "$FT_ERR" "forgejo: tool=tea"
-ft_eq "body is kept" "$(req_body 'REQ POST repos/o/r/issues/7/comments ' | jq -r .body)" "$(cat "$BODY")"
+ft_eq "body is kept" "$(req_body 'REQ POST repos/o/r/issues/7/comments ' | jq -r .body | ft_untrace)" "$(cat "$BODY")"
 FORGEJO_TOOL=curl ft_run "comment, curl" "$S" comment 7 --body-file "$BODY"
 ft_has "tool line" "$FT_ERR" "forgejo: tool=curl"
 FORGEJO_TOOL=fj ft_run "comment forced to fj" "$S" comment 7 --body-file "$BODY"
@@ -328,7 +328,7 @@ rm -f "$FT_WORK/bin/lint-prose.sh"
 STUB_LINT_MUTATE="$LB" ft_run "the file changes during the lint" "$S" comment 7 --body-file "$LB"
 ft_eq "exit" "$FT_RC" 0
 ft_eq "the original file did change" "$(tail -n1 "$LB")" "TAMPERED"
-ft_eq "the sent body is the linted text" "$(req_body 'REQ POST repos/o/r/issues/7/comments ' | jq -r .body)" "Original text."
+ft_eq "the sent body is the linted text" "$(req_body 'REQ POST repos/o/r/issues/7/comments ' | jq -r .body | ft_untrace)" "Original text."
 ft_eq "the linted text is the sent text" "$(sed -n '2p' "$FT_WORK/linted.log")" "Original text."
 printf 'Original text.\n' >"$LB"
 
