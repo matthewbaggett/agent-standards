@@ -7,6 +7,22 @@ allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash
 
 Find the open PRs that can't merge, fix them, and then look again. Forever.
 
+## Gate: Start the loop before you do anything else
+
+**Do this before the first pass. Don't read further until it holds.** This skill loops only
+inside `/loop`. A turn that runs a pass outside `/loop` has no `ScheduleWakeup`, so the patrol
+stops when the turn ends. That's the fault this gate prevents.
+
+| The args hold `once` | The turn runs inside `/loop` | Do |
+|---|---|---|
+| Yes | Any | Run one pass. See [One-pass mode](#one-pass-mode-once) |
+| No | Yes | Run a pass. Schedule the next one before the turn ends |
+| No | No | **Run no pass.** Invoke the `loop` skill with the args `/pr-patrol <the args>`. Then stop. The loop starts the first pass |
+
+A turn is inside `/loop` when its prompt is the loop's own prompt, `/pr-patrol <args>`. When
+unsure, treat it as outside. Starting a second loop costs one wasted pass. Skipping the loop
+ends the patrol.
+
 A PR is **sick** when one of these holds:
 
 | Symptom | What proves it |
