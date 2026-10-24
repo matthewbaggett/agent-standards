@@ -150,7 +150,7 @@ None. The jobs use only the default job token that `actions/checkout` reads.
 | Label | Image | Pin |
 |---|---|---|
 | `ubuntu-latest` | The Forgejo runner default | The runner host sets it |
-| `ubuntu-latest` | `ghcr.io/matthewbaggett/act-runner:php8.5-tools` | The image tag in the job. It holds Vale, alex, `shellcheck`, `actionlint`, PHP, and Node. See [Tooling.md](Topics/Tooling.md) |
+| `ubuntu-latest` | `ghcr.io/matthewbaggett/act-runner:php8.5-tools` | The tag and the `sha256` digest in the job. Renovate moves the digest. The image holds Vale, alex, `shellcheck`, `actionlint`, PHP, and Node. See [Tooling.md](Topics/Tooling.md) |
 
 ### Main gate: Failure modes
 
@@ -268,7 +268,7 @@ None.
 
 | Label | Image | Pin |
 |---|---|---|
-| `ubuntu-latest` | `ghcr.io/matthewbaggett/act-runner:php8.5-tools` | The image pins Vale. [Tooling.md](Topics/Tooling.md) says how to move it |
+| `ubuntu-latest` | `ghcr.io/matthewbaggett/act-runner:php8.5-tools` | The tag and the `sha256` digest in the job. The image pins Vale. [Tooling.md](Topics/Tooling.md) says how to move it |
 
 ### Lint prose: Failure modes
 
@@ -394,7 +394,7 @@ result in its log, but posts no comment.
 
 | Label | Image | Pin |
 |---|---|---|
-| `ubuntu-latest` | `ghcr.io/matthewbaggett/act-runner:php8.5-tools` | The image holds Vale, `jq`, and `curl`. It pins Vale. See [Tooling.md](Topics/Tooling.md) |
+| `ubuntu-latest` | `ghcr.io/matthewbaggett/act-runner:php8.5-tools` | The tag and the `sha256` digest in the job. The image holds Vale, `jq`, and `curl`. See [Tooling.md](Topics/Tooling.md) |
 
 ### Lint tracker prose: Failure modes
 
