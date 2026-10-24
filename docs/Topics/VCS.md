@@ -275,6 +275,22 @@ session finds the cause, writes it up, and fixes it. See
 request" means new commits on top of what's already pushed. The one exception is a rebase
 onto `main`, under the guards below. Pull request mode automates *that* it pushes, not *how*.
 
+### Setup steps: Run the safe ones yourself
+
+**Run each idempotent or local setup step yourself, in both modes.** Hand the user only a
+step that needs the user's credentials or approval. Examples of a step you run:
+`git worktree add`, `git submodule update --init`, and `tofu init`. A command you hand over
+is a command the user must run, and it can fail for a cause you could have found.
+
+**Check the checkout before you hand over any command.** Do these checks first:
+
+- You are in the right directory.
+- The checkout is current: `git fetch`, then count the commits behind `origin/main`.
+- Each submodule matches its pin: `git submodule status` shows no `+` or `-` prefix.
+
+**Check for `PG_CONN_STR` before you run `tofu init`.** When it has a value, run the init.
+When it has no value, hand the step to the user and say why. Never print the value.
+
 ### Updating a branch from `main`: Merge first, rebase allowed
 
 **Merge `origin/main` into the branch by default.** A merge rewrites nothing, needs no

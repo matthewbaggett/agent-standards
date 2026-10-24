@@ -83,7 +83,7 @@ jobs:
     runs-on: ubuntu-latest
     # The image holds Vale, jq, and curl, so the job installs nothing. It pins Vale.
     # docs/Topics/Tooling.md says how to move that pin.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:f371388149b532332b1cb6073d7e3d8064e6fdc8ea7e1cb1346dfbc4345dce14
     steps:
       - uses: actions/checkout@v4
 
