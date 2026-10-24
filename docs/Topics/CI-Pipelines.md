@@ -122,7 +122,7 @@ understand it.
 
 - Write in [ASD-STE100](ASD-STE100.md). Read [Prose-Primer.md](Prose-Primer.md) first.
 - Put one fact in each table cell. Use a table for anything you can list.
-- Name the file and the line of any trick a reader would miss.
+- Name the file and the line of any trick a reader could overlook.
 - Write the reason for a rule that looks odd. A guard step, a retry, and a skip each need one.
 - Give the exact local command. Don't write a vague step such as `run the tests`.
 - Link a check's own doc instead of copying it.

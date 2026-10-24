@@ -108,10 +108,10 @@ that container.
 
 ### Main gate: Steps
 
-Four jobs have steps that a reader would miss.
+Four jobs have steps that a reader could overlook.
 
 **`vcs-guard`, `agent-tools`: the Vale cache.** Both jobs need Vale 3.21.0. Each job restores
-`~/.cache/ci-tools/vale` from the `actions/cache` key `vale-3.21.0-<os>-<arch>`. On a miss, the
+`~/.cache/ci-tools/vale` from the `actions/cache` key `vale-3.21.0-<os>-<arch>`. With no cache hit, the
 job downloads the release with `curl` and five retries. It then adds the folder to the path.
 The cache keeps a slow download off each run. Move the pin in both jobs and in `lint-prose.yml`
 together.
@@ -121,7 +121,7 @@ together.
 keyed by file and line, in `tools/agent-tools/pkg/prose/oracle_test.go`. A new doc can add a
 difference and fail the job.
 
-**`secrets-scan`: the gitleaks cache.** The job pins gitleaks 8.30.1. On a cache miss, it
+**`secrets-scan`: the gitleaks cache.** The job pins gitleaks 8.30.1. With no cache hit, it
 downloads the tarball for the runner CPU, checks its checksum with the release list, and unpacks it. It runs the binary in the job. A nested `docker run -v` mounted a path from the
 host daemon, so gitleaks saw no repository.
 
