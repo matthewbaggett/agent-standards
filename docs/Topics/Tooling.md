@@ -63,6 +63,19 @@ jobs:
 | `actions/setup-go` | The image has Go 1.27.1 |
 | A ShellCheck or actionlint download | The image has both |
 
+A job that runs `lint-prose-quality.php` or `lint-prose.sh` sets `ALEX_ROOT=/opt/alex`.
+`tools/alex/run-alex.test.sh` fails when such a job lacks the image or the variable. The
+`vcs-guard` job is the one exception. Its test needs perl, which the image lacks, so it runs on
+the host and its prose rows skip alex.
+
+## Local alex: Run it from the image
+
+`tools/alex/run-alex.sh` runs alex for both `lint-prose-quality.php` and `lint-prose.sh`. It
+takes alex from `ALEX_ROOT`, then from `tools/alex/node_modules`, then from the
+`php8.5-tools` image with `docker run`. A local run needs no `npm` install on the host. The
+first run pulls the image. Set `ALEX_IMAGE` to use another image. With none of the three, the
+lint skips alex and prints a note.
+
 A new Vale release can find more with the same styles. Before you move a pin, run the old and
 the new version over a few consumers' docs and a few recent issue bodies. Read the new matches.
 Fix the real ones. Change a rule only when its new matches are false positives, and write the

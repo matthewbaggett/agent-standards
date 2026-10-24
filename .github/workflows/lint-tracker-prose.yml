@@ -81,9 +81,12 @@ jobs:
   lint-tracker-prose:
     name: Lint PR/comment prose (ASD-STE100 + attribution)
     runs-on: ubuntu-latest
-    # The image holds Vale, jq, and curl, so the job installs nothing. It pins Vale.
-    # docs/Topics/Tooling.md says how to move that pin.
+    # The image holds Vale, alex, jq, and curl, so the job installs nothing. It pins Vale.
+    # docs/Topics/Tooling.md says how to move that pin. ALEX_ROOT points
+    # tools/alex/run-alex.sh at the image's alex.
     container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    env:
+      ALEX_ROOT: /opt/alex
     steps:
       - uses: actions/checkout@v4
 

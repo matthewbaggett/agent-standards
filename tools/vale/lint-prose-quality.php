@@ -642,7 +642,27 @@ function runVale(string $root, array $files): array
  */
 function alexDroppedSources(): array
 {
-    return ['retext-profanities'];
+    return alexFilter()['droppedSources'];
+}
+
+/**
+ * The two drop lists, from tools/alex/filter.json. tools/vale/lint-prose.sh reads the same
+ * file, so a tracker body and a tracked file drop the same findings.
+ *
+ * @return array{droppedSources: list<string>, droppedRuleIds: list<string>}
+ */
+function alexFilter(): array
+{
+    static $filter = null;
+    if (null === $filter) {
+        $decoded = json_decode((string) file_get_contents(\dirname(__DIR__) . '/alex/filter.json'), true);
+        $filter = [
+            'droppedSources' => array_values($decoded['droppedSources'] ?? []),
+            'droppedRuleIds' => array_values($decoded['droppedRuleIds'] ?? []),
+        ];
+    }
+
+    return $filter;
 }
 
 /**
@@ -659,7 +679,7 @@ function alexDroppedSources(): array
  */
 function alexAllowedRuleIds(): array
 {
-    return ['just', 'host-hostess', 'hostesses-hosts', 'obvious', 'simple', 'clearly', 'easy'];
+    return alexFilter()['droppedRuleIds'];
 }
 
 /**
@@ -722,14 +742,14 @@ function drainPipes(array $pipes): array
  * alexDroppedSources()/alexAllowedRuleIds() earlier for the noise this drops before it ever
  * reaches that point.
  *
- * alex is optional, not a hard requirement like Vale. A project that hasn't yet run
- * `npm --prefix <path>/tools/alex ci` gets a note on STDERR, and every other check still runs,
- * rather than the whole script exiting 2 the way a missing Vale install does.
+ * tools/alex/run-alex.sh decides where alex comes from: ALEX_ROOT, then tools/alex/node_modules,
+ * then the php8.5-tools runner image through `docker run`. So a local run needs no npm install
+ * on the host. A job in that image sets ALEX_ROOT=/opt/alex. The shell script also gives this
+ * script's reporter path and the Node flags. See its header.
  *
- * The ALEX_ROOT env var names a different directory that holds alex's node_modules/. The
- * php8.5-tools runner image holds alex at /opt/alex, because an image can't install into a
- * job's checkout. A job in that image sets ALEX_ROOT=/opt/alex. When ALEX_ROOT is unset or
- * empty, alex comes from tools/alex/.
+ * alex is optional, not a hard requirement like Vale. When run-alex.sh finds no alex, it exits 3.
+ * The script prints a note on STDERR, and every other check still runs, rather than the whole
+ * script exiting 2 the way a missing Vale install does.
  *
  * @param list<string> $files
  *
@@ -743,49 +763,20 @@ function runAlex(string $root, array $files): array
 
     // __DIR__ is the resolved, real path (tools/vale/), not the consuming project's bin/.
     // See the $root comment below for why that distinction matters here, in reverse: this
-    // needs the submodule's own real location, not the caller's. ALEX_ROOT overrides it.
-    $alexRoot = getenv('ALEX_ROOT') ?: \dirname(__DIR__) . '/alex';
-    $alexBin = $alexRoot . '/node_modules/.bin/alex';
-    // alex's own reporter loader resolves a bare `--reporter=vfile-reporter-json` specifier
-    // relative to the *current working directory* (proc_open below runs with $root as cwd, the
-    // consuming project's root), not relative to alex's own file, the way Node's ordinary
-    // require/import resolution works. $root is never tools/alex/ itself, so the bare form
-    // fails to resolve there every time, with no warning, reporting `find reporter` trouble
-    // instead, no matter how
-    // correctly `npm --prefix tools/alex ci` installed it. An absolute path to the reporter's
-    // own entry file sidesteps that resolution step entirely.
-    $reporter = $alexRoot . '/node_modules/vfile-reporter-json/index.js';
-    if (!is_file($alexBin) || !is_file($reporter)) {
-        fwrite(
-            STDERR,
-            "lint-prose-quality: alex not installed (npm --prefix {$alexRoot} ci, or set "
-                . "ALEX_ROOT to a directory that has it). Skipping the "
-                . "inclusive-language check\n",
-        );
+    // needs the submodule's own real location, not the caller's.
+    $runAlex = \dirname(__DIR__) . '/alex/run-alex.sh';
 
-        return [];
-    }
-
-    $env = getenv();
-    // Any value skips alex's own "check npm for a newer release" background call. That isn't
-    // the fix for the deadlock this function guards below, but worth not paying for the
-    // network call on every run regardless.
-    $env['NO_UPDATE_NOTIFIER'] = '1';
-    // Node's own deprecation warning about the `Stats` constructor (unrelated to alex, from one of
-    // its dependencies) writes straight to STDERR ahead of the JSON report the moment the
-    // process starts, with no reporter/vfile hook to route it elsewhere. Left in, it makes
-    // the captured STDERR text `<warning>` then the JSON array, which json_decode() below rejects
-    // outright as invalid JSON. This is a real Node runtime flag, not alex-specific, and
-    // suppresses every deprecation warning, not just this one. That's acceptable here, since this
-    // process's only job is to parse the reporter's JSON, not to read Node's own diagnostics.
-    $env['NODE_NO_WARNINGS'] = '1';
-
+    // run-alex.sh sets NO_UPDATE_NOTIFIER and NODE_NO_WARNINGS itself. The second one matters
+    // here. Node's deprecation warning about the `Stats` constructor (from one of alex's
+    // dependencies) writes to STDERR ahead of the JSON report. Left in, it makes the captured
+    // STDERR text `<warning>` then the JSON array, which json_decode() below rejects as invalid
+    // JSON. The report is this process's only input, so Node's own diagnostics can go.
+    // proc_open runs with $root as the cwd, so a relative file path stays right in the container.
     $process = proc_open(
-        array_merge([$alexBin, "--reporter={$reporter}"], $files),
+        array_merge([$runAlex], $files),
         [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
         $pipes,
         $root,
-        $env,
     );
     if (false === $process) {
         fwrite(STDERR, "lint-prose-quality: could not run alex. Skipping the inclusive-language check\n");
@@ -805,7 +796,14 @@ function runAlex(string $root, array $files): array
     [$stdout, $stderr] = drainPipes($pipes);
     fclose($pipes[1]);
     fclose($pipes[2]);
-    proc_close($process);
+    $status = proc_close($process);
+
+    // Exit 3 = run-alex.sh found no alex. Its own note says why and how to fix it.
+    if (3 === $status) {
+        fwrite(STDERR, "lint-prose-quality: " . trim($stderr) . ". Skipping the inclusive-language check\n");
+
+        return [];
+    }
 
     $decoded = json_decode($stdout, true);
     if (!\is_array($decoded)) {
