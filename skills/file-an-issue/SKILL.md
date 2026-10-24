@@ -1,7 +1,7 @@
 ---
 name: file-an-issue
-description: Take a freetext issue report. Refine it, confirm it with the user, lint every string it will persist for ASD-STE100 compliance, file it in Forgejo, then wake a triage-loop worker already running in this project, or start one in a fresh work chip.
-argument-hint: "<freetext>  the issue, in your own words. Refine and confirm it before you file it."
+description: Take a freetext issue report. Refine it with the tracker, the code, and the session's own findings, lint every string it will persist for ASD-STE100 compliance, file it in Forgejo without a go-ahead, show the filed title and body, then wake a triage-loop worker already running in this project, or start one in a fresh work chip.
+argument-hint: "<freetext>  the issue, in your own words. The skill adds context, then files it."
 allowed-tools: AskUserQuestion, Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(./bin/lint-prose.sh *), Bash(bin/find-triage-loop.sh *), Bash(printf *), Bash(date *), Read, Write, Grep, Glob, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
 
@@ -37,10 +37,12 @@ skill. Phase 4 just has nothing to invoke, and says so rather than skipping.
 The five things this skill must not skip, in order. Everything below is how to do each one.
 
 - [ ] Checked the tracker for a near-duplicate before drafting anything new
-- [ ] Asked only what the code and the tracker couldn't answer, capped to one small
-      `AskUserQuestion` batch. Asked nothing when the report was already clear enough to file
-- [ ] Showed the refined title + body + story board back and got an explicit go-ahead before
-      filing
+- [ ] Added all the context the tracker, the code, and the session already hold
+- [ ] Asked only what that context couldn't answer, capped to one small `AskUserQuestion`
+      batch. Asked nothing when the context filled every gap
+- [ ] Filed without a go-ahead, then showed the full title and body of the filed issue as the
+      confirmation. The skill still asks in two cases: a near-duplicate, and a question only
+      the user can answer
 - [ ] Ran **every** string this will persist (title, body, and any comment) through the
       project's untracked-prose lint, if it has one, and fixed every finding it reported
 - [ ] Found the running triage-loop worker whose checkout's `origin` is the repo the issue went
@@ -69,7 +71,18 @@ follows the same rule `/ask-me-questions` Phase 2 uses. If the code already answ
 the report raises, answer it yourself and cite the `file:line`. Don't spend the user's
 attention on something you should have read yourself.
 
-## Phase 2: Ask only what would otherwise become a blocker
+## Phase 2: Add the context, then ask only what stays undefined
+
+**Add all the knowledge and context you hold to every report, before you ask anything.** Draw
+on three sources: the tracker (related issues and PRs), the code (`file:line` facts), and this
+session's own findings. Session findings are the commands that failed, the files read, the
+steps tried, and the decisions made. Never retell the whole chat. Keep what a second person
+needs to act on the issue. A report that arrives with no session behind it gets the tracker
+and the code only.
+
+**Ask only about a gap that stays undefined after that.** The three tests below decide which
+gaps survive. An unclear plan is a gap. Ask button questions to derive the plan. A session
+that already gives enough plan produces no question.
 
 **The bar is `/ask-me-questions`'s bar, applied to one issue instead of a tracker sweep.** A
 question survives only if it meets three tests: only the user can answer it, the answer
@@ -98,7 +111,7 @@ Write each answer down as you get it. Phase 3 folds them into the body with prov
 (`decided <date>, during filing`). This is the same shape `/ask-me-questions` uses, so a later
 reader knows the answer came from the person who gave it, not from a guess.
 
-## Phase 3: Draft it, then validate it with the user before filing anything
+## Phase 3: Draft it, then file it without a go-ahead
 
 Draft the refined **title** and **body**. Use the house shape whenever you infer any part of
 the report, rather than take it straight from what the user said. The split is the point:
@@ -108,6 +121,7 @@ whoever reads it next knows which half to trust:
 ## Known facts
 - <what the user actually said, tightened> — reported by the user, <date>
 - <a fact you verified while reading the code> (`src/Foo/Bar.php:42`)
+- <a session finding: a step tried, a failure, a decision made> — found in this session, <date>
 - <an answer from Phase 2, if any> — decided <date>, during filing
 
 ## What stays open
@@ -121,8 +135,8 @@ whoever reads it next knows which half to trust:
 **Pick the story board in the draft.** Read the repo's `docs/story-boards.md`, the story table
 that [Story-Boards.md](../../docs/Topics/Story-Boards.md) asks each consuming repo to keep.
 Pick the board whose story the issue moves forward. Extend a story. Never start a near copy
-of one. When no story fits, say so in the recap, and offer "Start a new story" as a choice in
-the go-ahead question. Don't start the board yourself. The triage session asks the human, and
+of one. When no story fits, say so in the output, and offer "Start a new story" as a button
+question after filing. Don't start the board yourself. The triage session asks the human, and
 starts it. A one-off operational task can go on the repo's exempt list instead. Say that too.
 A repo with no `docs/story-boards.md` has no boards yet. Skip the pick, and say so.
 
@@ -134,24 +148,20 @@ completion criterion. "A queued message reaches the test mailbox and an E2E test
 **Lint the draft before you show it.** Write the draft body to a scratch file. Run
 `./bin/lint-prose.sh <draft path>` on it, and run it again on the title text. Fix every
 finding and run it again. Show the draft only when the lint exits 0. Phase 4 lints the text
-a second time. This step stops the user from approving text that Phase 4 then rejects.
+a second time. This step catches a finding early, so Phase 4 doesn't reject the text.
 
-**Then show the draft back and get an explicit go-ahead. This is the validation step, and it
-isn't the same as Phase 2's questions.** Phase 2 fills gaps only the user can fill. This step
-confirms the *filled-in* result is what they meant, before it becomes a tracker entry nobody
-un-files casually. Write one line recapping what's about to happen, then show a button
-(`AskUserQuestion`, per `CLAUDE.md`'s *Asking a decision*):
+**Then file. Don't ask for a go-ahead.** The owner decided on 2026-10-24 that the skill files
+straight through, because the user already asked for the issue. The filed title and body,
+shown in the output, are the confirmation. The user can edit or close the issue afterward.
 
-> About to file **"`<refined title>`"** on the **`<story>`** board: `<one-sentence recap of
-> the body>`.
+**The skill still asks in two cases only:**
 
-| Option | Meaning |
+| Case | Where it asks |
 |---|---|
-| File it (Recommended) | The draft is right. Move to Phase 4. |
-| Adjust it | Take the correction, redraft, and ask again. Don't guess at the fix. |
+| A near-duplicate or a PR for the same symptom | Phase 1 |
+| A question only the user can answer, and the context can't fill | Phase 2 |
 
-Never skip this to save a round trip: a filed issue is a persisted string in someone else's
-tracker, not a draft in this conversation.
+Any other pause is a manufactured prompt. Go on to Phase 4.
 
 ## Phase 4: Lint every string this will persist
 
@@ -206,7 +216,7 @@ belongs to.
 either.** This covers a note on why you filed a near-duplicate anyway, or a provenance line for
 an answered question that didn't fit the body. The script lints the text a second time, and
 sends nothing on a finding. This pass still lints first, so a finding shows before the
-go-ahead and not after it.
+script rejects it.
 
 ## Phase 5: File it
 
@@ -322,9 +332,10 @@ triage-loop session on the machine. Never list sessions and pick one on your own
 Lead with what actually happened, not the phases run to get there:
 
 1. **Filed:** the issue as a link, its title, whether it carries a label, and its story board
-   as a link. Or say why it's on no board yet.
-2. **Asked:** the questions from Phase 2 and how the user answered them, or "none: the report
-   was already ready to file" when Phase 2 asked nothing.
+   as a link. Or say why it's on no board yet. Then show the **full title and the full body**
+   as filed. This is the confirmation, in place of a go-ahead before filing.
+2. **Asked:** the questions from Phase 1 and Phase 2 and how the user answered them, or
+   "none: the context filled every gap" when the skill asked nothing.
 3. **Linted:** clean, or what got fixed, or "nothing to run" if this project has no
    untracked-prose check.
 4. **Notified:** the one session id the script printed (link it) and confirmation that you
