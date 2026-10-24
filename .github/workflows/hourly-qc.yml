@@ -1,0 +1,37 @@
+name: Hourly QC
+
+# The hourly checklist for a quiet repo. A SessionStart hook can't run it, because a repo can sit
+# idle for days. This cron trigger runs the shared part (bin/hourly-qc.sh) on the hour. The script
+# reads state only and runs no test suite. A finding fails the run, and notify-on-failure opens
+# one issue for the outage. See docs/Topics/Checklists.md.
+#
+# A manual run works too: start it from the Actions tab.
+on:
+  schedule:
+    - cron: "7 * * * *"
+  workflow_dispatch:
+
+jobs:
+  hourly-qc:
+    name: Hourly QC
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run the shared hourly checks
+        env:
+          FORGEJO_TOOL: curl
+          FORGEJO_HOST: git.grey.ooo
+        run: |
+          set +e
+          bin/hourly-qc.sh --repo "${{ github.repository }}" | tee hourly-findings.txt
+          rc=${PIPESTATUS[0]}
+          exit "$rc"
+      - name: Report the result to the tracker
+        if: ${{ always() }}
+        uses: ./actions/notify-on-failure
+        with:
+          result: ${{ job.status }}
+          summary-file: hourly-findings.txt

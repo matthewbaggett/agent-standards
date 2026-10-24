@@ -106,5 +106,39 @@ out=$(AGENT_STANDARDS_STATE_NAME=.other.yml "$PS" init 2>/dev/null)
 "$PS" schema | awk -F'\t' 'NF != 4 { exit 1 }'; expect "schema: every row has four columns" $?
 "$PS" bogus 2>/dev/null; [ $? -eq 2 ]; expect "usage: an unknown command exits 2" $?
 
+# --- checklist keys, claim, and checklist-finish -----------------------------------------------
+for c in hourly daily weekly monthly; do
+    "$PS" set "checklist.$c.last_run" 2026-10-24T09:00:00Z 2>/dev/null; expect "checklist: $c.last_run is a known key" $?
+done
+"$PS" set checklist.hourly.last_result maybe 2>/dev/null; [ $? -eq 2 ]; expect "checklist: last_result refuses a value outside the enum" $?
+"$PS" claim checklist.daily.lock_until 60; expect "claim: takes a free lock" $?
+"$PS" get checklist.daily.lock_until | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:]{8}Z$'; expect "claim: writes a UTC time" $?
+"$PS" claim checklist.daily.lock_until 60; [ $? -eq 1 ]; expect "claim: a held lock exits 1" $?
+"$PS" set checklist.daily.lock_until 2020-01-01T00:00:00Z
+"$PS" claim checklist.daily.lock_until 60; expect "claim: takes over an expired lock" $?
+"$PS" claim x.note 60 2>/dev/null; [ $? -eq 2 ]; expect "claim: refuses a key that is not a time key" $?
+"$PS" claim checklist.daily.lock_until soon 2>/dev/null; [ $? -eq 2 ]; expect "claim: refuses a bad number of seconds" $?
+before=$("$PS" get checklist.daily.last_run)
+"$PS" checklist-finish daily failed; expect "finish: failed exits 0" $?
+[ "$("$PS" get checklist.daily.last_run)" = "$before" ]; expect "finish: a failed run keeps the old last_run" $?
+[ "$("$PS" get checklist.daily.last_result)" = failed ]; expect "finish: a failed run writes the result" $?
+"$PS" get checklist.daily.last_finished >/dev/null; expect "finish: a failed run writes last_finished" $?
+"$PS" get checklist.daily.lock_until >/dev/null 2>&1; [ $? -eq 1 ]; expect "finish: removes the lock" $?
+"$PS" set checklist.daily.last_run 2020-01-01T00:00:00Z
+"$PS" checklist-finish daily findings
+[ "$("$PS" get checklist.daily.last_run)" = "$("$PS" get checklist.daily.last_finished)" ] \
+    && [ "$("$PS" get checklist.daily.last_run)" != 2020-01-01T00:00:00Z ]; expect "finish: findings resets the clock" $?
+"$PS" checklist-finish yearly ok 2>/dev/null; [ $? -eq 2 ]; expect "finish: refuses an unknown cadence" $?
+"$PS" checklist-finish daily maybe 2>/dev/null; [ $? -eq 2 ]; expect "finish: refuses an unknown result" $?
+"$PS" unset x.bad
+"$PS" validate; expect "validate: passes after the checklist writes" $?
+# Two claims at once: exactly one wins.
+"$PS" unset checklist.monthly.lock_until
+for i in 1 2 3 4 5 6; do
+    { "$PS" claim checklist.monthly.lock_until 60 >/dev/null 2>&1 && echo won >>"$TMP/wins"; } &
+done
+wait
+[ "$(wc -l <"$TMP/wins" | tr -d ' ')" = 1 ]; expect "claim: six tries leave one winner" $?
+
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]
