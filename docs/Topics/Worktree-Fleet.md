@@ -116,6 +116,8 @@ bin/project-state.sh unset x.note
 bin/project-state.sh list                      # key, TAB, value
 bin/project-state.sh validate                  # exit code says what is wrong
 bin/project-state.sh schema                    # the known keys
+bin/project-state.sh claim checklist.daily.lock_until 7200   # take a lock. Exit 1 when held
+bin/project-state.sh checklist-finish daily ok # end a checklist run. See Checklists.md
 ```
 
 | Rule | Detail |
@@ -150,16 +152,18 @@ Schema version 1. `get` exits 1 for a key that nobody set. A time has the form
 | `agent_standards.version_read` | string | startup check | The `agent-standards` version that a session last read |
 | `self_check.last_run` | time | `self-check` | When the last `self-check` ran |
 | `self_check.result` | `ok` or `faults` | `self-check` | The outcome of the last `self-check` |
-| `checklist.daily.last_run` | time | startup check | When the daily checklist last finished |
-| `checklist.weekly.last_run` | time | startup check | When the weekly checklist last finished |
-| `checklist.monthly.last_run` | time | startup check | When the monthly checklist last finished |
+| `checklist.<cadence>.last_run` | time | checklist run | When the checklist last finished with `ok` or `findings`. The cadence is `hourly`, `daily`, `weekly`, or `monthly` |
+| `checklist.<cadence>.last_finished` | time | checklist run | When a run last ended, even a failed run |
+| `checklist.<cadence>.last_result` | `ok`, `findings`, or `failed` | checklist run | The outcome of the last run. A failed run leaves `last_run` alone |
+| `checklist.<cadence>.lock_until` | time | startup check | A run holds the lock until this time. `project-state.sh claim` writes it, and `checklist-finish` removes it |
 
 A new key needs a row in this table and a row in `schema_rows` of `bin/project-state.sh`. A
 change that breaks old files raises `SCHEMA_VERSION`. `validate` then reports the old file as
 stale.
 
-The startup checklist, the changelog marks, and the `self-check` report are separate work. This
-page names their keys so that their writers agree on the names.
+The startup checklist is in [Checklists.md](Checklists.md). The changelog marks and the
+`self-check` report are separate work. This page names their keys so that their writers agree on
+the names.
 
 ### What belongs in the file
 

@@ -368,6 +368,8 @@ expect "install: the linked fleet script runs and exits 0" "$rc"
 
 # The project state helper has its own test. Run it here so the one CI step covers both.
 "$REPO/bin/project-state.test.sh"; expect "project-state: its own test passes" $?
+"$REPO/hooks/run-late-checklists.test.sh"; expect "run-late-checklists: its own test passes" $?
+"$REPO/bin/hourly-qc.test.sh"; expect "hourly-qc: its own test passes" $?
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

@@ -17,3 +17,6 @@ tokens:
 # not the adverb-hyphen construction this rule exists to catch.
 exceptions:
   - weekly-qc
+  - hourly-qc
+  - daily-qc
+  - monthly-qc

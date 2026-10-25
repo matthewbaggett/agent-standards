@@ -53,7 +53,7 @@ printf '%s' "$out" | grep -q 'vcs-guard.sh is missing'; expect "fresh: the repor
 
 install "$P" >/dev/null; rc=$?
 expect "install exits 0" "$rc"
-for h in vcs-guard.sh check-local-credentials.sh check-workroot-branch.sh triage-loop-stop.sh check-green-claims.sh; do
+for h in vcs-guard.sh check-local-credentials.sh check-workroot-branch.sh triage-loop-stop.sh check-green-claims.sh run-late-checklists.sh; do
     [ -e "$P/.claude/hooks/$h" ] && [ -L "$P/.claude/hooks/$h" ]; expect "install links $h" $?
 done
 [ -L "$P/.claude/hooks/project-state.sh" ] && [ -L "$P/.claude/hooks/worktree-create.sh" ] \

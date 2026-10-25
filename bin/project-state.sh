@@ -13,12 +13,22 @@
 #         bin/project-state.sh list                 print every key as <key>TAB<value>
 #         bin/project-state.sh validate             check the file. See the exit codes below
 #         bin/project-state.sh schema               print the known keys with type and writer
+#         bin/project-state.sh claim <key> <secs>   take a lock key for <secs> seconds. Exit 1 when held
+#         bin/project-state.sh checklist-finish <cadence> <ok|findings|failed>
+#                                                   record the end of a checklist run. See below
 # Run it from any path inside the project, or from any worktree.
 #
 # Format: one flat key per line, `dotted.key: "value"`. Every value is a double-quoted string on
 # one line, except schema_version, which is a bare integer. A dotted key is a plain YAML key, so
 # any YAML reader loads the file. Keys under `x.` are free for a project's own use. Any other key
 # must appear in the schema, and `set` checks its value.
+#
+# `claim` is a test-and-set. Under the write lock it reads a time key. When the key is unset or
+# its time has passed, it writes now + <secs> and exits 0. Otherwise it exits 1 and writes
+# nothing. A checklist run uses it as its lock, so two sessions never start the same cadence.
+# `checklist-finish` ends a run. It writes checklist.<cadence>.last_finished and .last_result,
+# and removes the lock key. It writes .last_run for ok and findings only. A failed run leaves
+# .last_run alone, so a failed run does not reset the clock.
 #
 # Writes take a lock (a directory next to the file) and replace the file by rename. A reader
 # never sees half a file. A lock held by a dead process is taken over.
@@ -56,9 +66,22 @@ working_agreement.mode	ask-permission|pr	install, self-check	The working agreeme
 agent_standards.version_read	string	startup check	The agent-standards version a session last read
 self_check.last_run	time	self-check	When the last self-check ran
 self_check.result	ok|faults	self-check	The outcome of the last self-check
-checklist.daily.last_run	time	startup check	When the daily checklist last finished
-checklist.weekly.last_run	time	startup check	When the weekly checklist last finished
-checklist.monthly.last_run	time	startup check	When the monthly checklist last finished
+checklist.hourly.last_run	time	checklist run	When the hourly checklist last finished with ok or findings
+checklist.daily.last_run	time	checklist run	When the daily checklist last finished with ok or findings
+checklist.weekly.last_run	time	checklist run	When the weekly checklist last finished with ok or findings
+checklist.monthly.last_run	time	checklist run	When the monthly checklist last finished with ok or findings
+checklist.hourly.last_finished	time	checklist run	When an hourly run last ended, even a failed run
+checklist.daily.last_finished	time	checklist run	When a daily run last ended, even a failed run
+checklist.weekly.last_finished	time	checklist run	When a weekly run last ended, even a failed run
+checklist.monthly.last_finished	time	checklist run	When a monthly run last ended, even a failed run
+checklist.hourly.last_result	ok|findings|failed	checklist run	The outcome of the last hourly run
+checklist.daily.last_result	ok|findings|failed	checklist run	The outcome of the last daily run
+checklist.weekly.last_result	ok|findings|failed	checklist run	The outcome of the last weekly run
+checklist.monthly.last_result	ok|findings|failed	checklist run	The outcome of the last monthly run
+checklist.hourly.lock_until	time	startup check	A run holds the hourly lock until this time
+checklist.daily.lock_until	time	startup check	A run holds the daily lock until this time
+checklist.weekly.lock_until	time	startup check	A run holds the weekly lock until this time
+checklist.monthly.lock_until	time	startup check	A run holds the monthly lock until this time
 EOF
 }
 
@@ -96,6 +119,16 @@ check_value() {
 }
 
 now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
+
+# Seconds since the epoch for a UTC time such as 2026-10-24T09:00:00Z. GNU date, then BSD date.
+to_epoch() {
+    date -u -d "$1" +%s 2>/dev/null || date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$1" +%s 2>/dev/null
+}
+
+# The UTC time for a number of seconds since the epoch.
+from_epoch() {
+    date -u -d "@$1" +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date -u -r "$1" +%Y-%m-%dT%H:%M:%SZ
+}
 
 # --- The lock ------------------------------------------------------------------
 
@@ -232,6 +265,44 @@ cmd_set() {
     release_lock
 }
 
+cmd_claim() {
+    local key=$1 secs=$2 file held until
+    valid_key "$key" || { log "project-state: bad key '$key'"; exit 2; }
+    printf '%s' "$secs" | grep -Eq '^[0-9]+$' || { log "project-state: claim takes a number of seconds"; exit 2; }
+    [ "$(schema_rows | awk -F'\t' -v k="$key" '$1 == k { print $2 }')" = time ] \
+        || { log "project-state: claim takes a key of type time"; exit 2; }
+    file=$(state_file)
+    [ -f "$file" ] || cmd_init >/dev/null
+    take_lock "$file"
+    held=$(parse "$file" | awk -F'\t' -v k="$key" '$1 == k { print $2; exit }')
+    if [ -n "$held" ]; then
+        until=$(to_epoch "$held" || true)
+        if [ -n "$until" ] && [ "$until" -gt "$(date -u +%s)" ]; then
+            release_lock
+            exit 1
+        fi
+    fi
+    rewrite "$file" "$key" "$(from_epoch $(( $(date -u +%s) + secs )))"
+    rewrite "$file" updated "$(now)"
+    release_lock
+}
+
+cmd_checklist_finish() {
+    local c=$1 result=$2 file t
+    case $c in hourly | daily | weekly | monthly) ;; *) log "project-state: cadence is hourly, daily, weekly, or monthly"; exit 2 ;; esac
+    case $result in ok | findings | failed) ;; *) log "project-state: result is ok, findings, or failed"; exit 2 ;; esac
+    file=$(state_file)
+    [ -f "$file" ] || cmd_init >/dev/null
+    t=$(now)
+    take_lock "$file"
+    rewrite "$file" "checklist.$c.last_finished" "$t"
+    rewrite "$file" "checklist.$c.last_result" "$result"
+    [ "$result" = failed ] || rewrite "$file" "checklist.$c.last_run" "$t"
+    rewrite "$file" "checklist.$c.lock_until" "" drop
+    rewrite "$file" updated "$t"
+    release_lock
+}
+
 cmd_unset() {
     local file key=$1
     valid_key "$key" || { log "project-state: bad key '$key'"; exit 2; }
@@ -286,5 +357,7 @@ case $cmd in
     list)     [ $# -eq 0 ] || usage; f=$(state_file); [ ! -f "$f" ] || parse "$f" | awk -F'\t' '$1 != "!"' ;;
     validate) [ $# -eq 0 ] || usage; cmd_validate ;;
     schema)   [ $# -eq 0 ] || usage; schema_rows ;;
+    claim)    [ $# -eq 2 ] || usage; cmd_claim "$1" "$2" ;;
+    checklist-finish) [ $# -eq 2 ] || usage; cmd_checklist_finish "$1" "$2" ;;
     *)        usage ;;
 esac

@@ -233,6 +233,17 @@ If an issue already tracks the same regression from an earlier pass, add a comme
 date instead of filing a duplicate. Write the line `Still present as of <date>, in the
 weekly-qc pass.` to a file. Then run `forgejo-issue.sh comment <index> --body-file <file>`.
 
+## Record the result
+
+End the pass with one call, so the startup hook knows the weekly run finished. See
+[Checklists.md](../../docs/Topics/Checklists.md#start-of-a-session).
+
+```bash
+.claude/hooks/project-state.sh checklist-finish weekly ok         # nothing found
+.claude/hooks/project-state.sh checklist-finish weekly findings   # filed or commented on an issue
+.claude/hooks/project-state.sh checklist-finish weekly failed     # a phase could not run
+```
+
 ## Output
 
 One line per phase, and one line per project task, stating what it checked and what it found, or that it found nothing. For
