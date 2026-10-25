@@ -67,6 +67,9 @@ jq -e '[.hooks.SessionStart[].hooks[].command] | any(test("check-wiring"))' "$P/
 jq -e '[.hooks.Stop[].hooks[].command] | any(test("triage-loop-stop"))' "$P/.claude/settings.json" >/dev/null; expect "settings: triage-loop-stop registered as a Stop hook" $?
 jq -e '[.hooks.Stop[].hooks[].command] | any(test("check-green-claims"))' "$P/.claude/settings.json" >/dev/null; expect "settings: check-green-claims registered as a Stop hook" $?
 [ "$(tr -d '[:space:]' <"$P/.claude/agent-standards.stamp")" = "$(git -C "$P/.claude/agent-standards" rev-parse HEAD)" ]; expect "the stamp holds the submodule commit" $?
+[ "$(readlink "$P/.claude/skills/ask-me-questions")" = "../agent-standards/skills/ask-me-questions" ] && [ -f "$P/.claude/skills/ask-me-questions/SKILL.md" ]; expect "install links the ask-me-questions skill" $?
+[ "$(readlink "$P/.claude/commands/ask-me-questions.md")" = "../agent-standards/commands/ask-me-questions.md" ]; expect "install links the ask-me-questions command" $?
+[ ! -e "$P/.claude/skills/port-to-sw-agents" ]; expect "install leaves port-to-sw-agents out" $?
 
 [ "$(readlink "$P/bin/ward-table.sh")" = "../.claude/agent-standards/bin/ward-table.sh" ]; expect "install links bin/ward-table.sh into the submodule" $?
 [ -x "$P/bin/ward-table.sh" ]; expect "the ward table link can run" $?

@@ -28,6 +28,8 @@
 #   | .claude/hooks/project-state.sh          | Symlinks the state file helper    |
 #   | .claude/hooks/run-late-checklists.sh    | Symlinks it. It starts overdue    |
 #   |                                         | checklists on SessionStart        |
+#   | .claude/skills/*, commands/*         | Symlinks each one, except         |
+#   |                                         | port-to-sw-agents                 |
 #   | bin/ward-table.sh                       | Symlinks it into the project's    |
 #   | bin/find-triage-loop.sh                 | bin/, as for bin/lint-prose.sh    |
 #   | tools/forgejo/forgejo-*.sh              | Symlinks each pack script into    |
@@ -38,7 +40,8 @@
 #   | .claude/agent-standards.stamp           | Records the submodule commit that |
 #   |                                         | the last install matched          |
 #
-# Optional pieces stay manual: skills, slash commands, the Vale lint, the task-list hook
+# It also links every skill directory and every slash command, except port-to-sw-agents.
+# Optional pieces stay manual: the Vale lint, the task-list hook
 # (bin/install-tasklist-hook.sh), and the language and framework layers.
 #
 # The stamp is what makes an update visible. A submodule bump moves the commit, the stamp stays
@@ -138,6 +141,32 @@ if [ "$SELF" -eq 0 ]; then
                 mkdir -p "$ROOT/bin" && ln -s "$want" "$link" && did "linked bin/$b"
             fi
         fi
+    done
+fi
+
+# --- 1c. Skill and command symlinks -----------------------------------------
+# Every skill directory and every command file links in, except port-to-sw-agents. That skill
+# stays in this repo. This repo links its own skills and commands by hand, so it skips this step.
+if [ "$SELF" -eq 0 ]; then
+    for kind in skills commands; do
+        for src in "$SUB/$kind"/*; do
+            [ -e "$src" ] || continue
+            n=${src##*/}
+            [ "$n" = port-to-sw-agents ] && continue
+            link="$ROOT/.claude/$kind/$n"
+            want="../agent-standards/$kind/$n"
+            if [ -L "$link" ] && [ "$(readlink "$link")" = "$want" ]; then
+                continue
+            elif [ -e "$link" ] || [ -L "$link" ]; then
+                drift ".claude/$kind/$n is not a symlink to $want. Replace it by hand. The installer leaves it alone."
+                BLOCKED=1
+            else
+                drift ".claude/$kind/$n is missing"
+                if [ "$MODE" = install ]; then
+                    mkdir -p "$ROOT/.claude/$kind" && ln -s "$want" "$link" && did "linked .claude/$kind/$n"
+                fi
+            fi
+        done
     done
 fi
 

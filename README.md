@@ -656,10 +656,11 @@ A secret gets into that file when someone approves a command with a literal secr
 the "for all later sessions" option. [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints) has the rule that
 stops it. Symlink and register the hook as the earlier section shows.
 
-**Skills (optional, pick per project):** symlink the *directory*, not just `SKILL.md`. Claude
-Code discovers a skill by its containing folder. Only symlink the ones whose earlier "Needs"
-column actually matches this project. Symlinking one that doesn't fit costs nothing to try but
-won't do anything useful:
+**Skills and commands:** `bin/install.sh` links every skill directory and every slash command
+into `.claude/skills/` and `.claude/commands/`, except `port-to-sw-agents`. To link one by
+hand, symlink the *directory*, not just `SKILL.md`. Claude Code discovers a skill by its
+containing folder. A skill whose earlier "Needs" column doesn't match this project does
+nothing useful:
 
 ```bash
 cd .claude/skills
@@ -747,7 +748,7 @@ watch the job fail. A job that passes on a bad input proves nothing.
 `bin/install.sh` is the one place that says what "installed" means. It manages the recommended
 baseline: the three hook symlinks, the `bin/ward-table.sh` and `bin/find-triage-loop.sh` symlinks that `triage-loop` runs, the copy of `check-wiring.sh`, the entries in
 `.claude/settings.json` from `templates/vcs-guard.settings.json` and
-`templates/wiring.settings.json`, and the stamp. The skills, the slash commands, the Vale lint,
+`templates/wiring.settings.json`, the skill and command symlinks, and the stamp. The Vale lint,
 the task-list hook, and the language and framework layers stay manual. Each has its own section
 earlier in this file.
 
