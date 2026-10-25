@@ -27,11 +27,21 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/.." && pwd)
 HOOK="$HERE/vcs-guard.sh"
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
 
-# Each prose row runs alex through tools/alex/run-alex.sh. This file lets the first call probe
-# Docker and every later call reuse the answer.
+# Each prose row runs alex through tools/alex/run-alex.sh. This scope lets the first call probe
+# Docker and start one container. Every later call reuses both. The trap stops the container on
+# every exit path, and it comes before the first alex call. The owner file names this shell, so
+# a later run can sweep the container if every other cleanup fails.
 export ALEX_PROBE_CACHE="$TMP/alex-probe"
+echo $$ >"$ALEX_PROBE_CACHE--owner"
+cleanup() {
+    "$HERE/../tools/alex/run-alex.sh" --stop >/dev/null 2>&1 || true
+    rm -rf "$TMP"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 # Scratch repos: one on main, one on a tool-generated name, one conforming.
 for b in main claude/some-slug feature/ok-branch; do
