@@ -61,35 +61,6 @@ if ! command -v docker >/dev/null 2>&1; then
     exit 3
 fi
 
-# The Docker probe asks two questions. Does the image exist, or can Docker pull it? Can the
-# daemon see the current directory? A caller that runs this script many times sets
-# ALEX_PROBE_CACHE to a file path. The first call writes the answer to that file. Each later call
-# reads it, and so skips the two probe calls. With no ALEX_PROBE_CACHE, every call probes.
-probe_docker() {
-    if ! docker image inspect "$image" >/dev/null 2>&1 && ! docker pull -q "$image" >/dev/null 2>&1; then
-        echo "run-alex: Docker could not find or pull $image"
-        return 3
-    fi
-    # A Docker daemon on another host, as with a CI job that talks to a shared socket, can't see
-    # these paths. alex would then report each file as missing. Check first, and skip when it fails.
-    if ! docker run --rm -v "$PWD:$PWD" -w "$PWD" "$image" test -e "$PWD" >/dev/null 2>&1; then
-        echo "run-alex: the Docker daemon can't see the files to check"
-        return 3
-    fi
-    echo ok
-}
-
-if [ -n "${ALEX_PROBE_CACHE:-}" ] && [ -s "$ALEX_PROBE_CACHE" ]; then
-    probe="$(cat "$ALEX_PROBE_CACHE")"
-else
-    probe="$(probe_docker)" || true
-    [ -z "${ALEX_PROBE_CACHE:-}" ] || printf '%s\n' "$probe" >"$ALEX_PROBE_CACHE"
-fi
-if [ "$probe" != ok ]; then
-    echo "$probe" >&2
-    exit 3
-fi
-
 # The container sees the current directory at the same path, so a relative path and the
 # report's own paths read the same inside and outside. A file outside it, such as a scratch
 # file in the temp directory, gets its own read-only mount at its own path.
@@ -103,6 +74,61 @@ for file in "$@"; do
             ;;
     esac
 done
+
+# The Docker probe asks two questions. Does the image exist, or can Docker pull it? Can the
+# daemon see the first file? A caller that runs this script many times sets ALEX_PROBE_CACHE to
+# a file path. The image answer goes to that file. The visibility answer goes to a file with the
+# top directory of the first file as a suffix, because a scratch file in /tmp can differ from the
+# current directory. The first call writes each answer. Each later call reads it. With no
+# ALEX_PROBE_CACHE, every call probes.
+probe_image() {
+    if ! docker image inspect "$image" >/dev/null 2>&1 && ! docker pull -q "$image" >/dev/null 2>&1; then
+        echo "run-alex: Docker could not find or pull $image"
+        return 3
+    fi
+    echo ok
+}
+
+# A Docker daemon on another host, as with a CI job that talks to a shared socket, can't see
+# these paths. alex would then report each file as missing. Check first, and skip when it fails.
+probe_files() {
+    if ! docker run --rm "${mounts[@]}" "$image" test -e "$1" >/dev/null 2>&1; then
+        echo "run-alex: the Docker daemon can't see the files to check"
+        return 3
+    fi
+    echo ok
+}
+
+cached() { # cache file or empty, probe function, argument
+    local cache="$1" fn="$2" answer
+    if [ -n "$cache" ] && [ -s "$cache" ]; then
+        cat "$cache"
+        return
+    fi
+    answer="$("$fn" "$3")" || true
+    [ -z "$cache" ] || printf '%s\n' "$answer" >"$cache"
+    echo "$answer"
+}
+
+image_cache="" files_cache=""
+if [ -n "${ALEX_PROBE_CACHE:-}" ]; then
+    case "$1" in
+        /*) area="$1" ;;
+        *) area="$PWD/$1" ;;
+    esac
+    area="$(printf '%s' "$area" | cut -d/ -f2 | tr -c 'A-Za-z0-9' _)"
+    image_cache="$ALEX_PROBE_CACHE"
+    files_cache="$ALEX_PROBE_CACHE.$area"
+fi
+probe="$(cached "$image_cache" probe_image "")"
+if [ "$probe" = ok ]; then
+    probe="$(cached "$files_cache" probe_files "$1")"
+fi
+if [ "$probe" != ok ]; then
+    echo "$probe" >&2
+    exit 3
+fi
+
 
 exec docker run --rm -e NO_UPDATE_NOTIFIER -e NODE_NO_WARNINGS "${mounts[@]}" "$image" \
     "$image_root/node_modules/.bin/alex" "--reporter=$image_root/node_modules/vfile-reporter-json/index.js" "$@"
