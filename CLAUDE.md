@@ -221,6 +221,11 @@ These habits catch a change reported as done before it actually is:
   `/ci-local` first.** The pipeline defined in `.github/workflows/*.yml` runs on Forgejo Actions
   through `act`, so a local `act` run catches most failures before you ever push. That beats
   relying on a push-and-watch loop.
+- **Chase each red at once, after every push.** This holds for a new PR and for each later
+  push to it, a fix push included. Start `watch-pr.sh <index>` as soon as the push returns.
+  Don't end the turn while it runs. When a check goes red, read the log, fix it, push, and
+  start the watcher again. Don't wait for a person to point at the red. Stop only on exit 0,
+  or when the PR closes. See [VCS.md](docs/Topics/VCS.md#watch-it-with-the-script).
 - **Green CI isn't the same as mergeable.** Whenever you watch a PR for a check to resolve,
   watch its merge state at the same time (`forgejo-pr-status.sh <index>`, or the
   PR page for conflicts, required review, or protection status). `main` can move underneath the
