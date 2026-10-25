@@ -34,14 +34,29 @@ first=$(CLAUDE_PROJECT_DIR="$proj" XDG_STATE_HOME="$TMP/state" bash "$HOOK" <<<"
 case "$first" in *"/triage-loop interactive"*"/pr-patrol"*) check "the note names both skills" ok ok ;; *) check "the note names both skills" ok bad ;; esac
 case "$first" in *"# the nurse"*) check "a comment is stripped" ok bad ;; *) check "a comment is stripped" ok ok ;; esac
 
-check "a second start the same day is silent" silent "$(run "$proj" "$START")"
-check "a resume is silent" silent "$(run "$proj" '{"source":"resume"}')"
-check "FORCE ignores the stamp" note "$(PARALLEL_SKILLS_FORCE=1 run "$proj" "$START")"
-check "a worktree shares the stamp" silent "$(run "$proj/.claude/worktrees/x" "$START")"
+# Printing the note stamps nothing. A start that Claude never made is retried.
+check "an unmarked start is retried" note "$(run "$proj" "$START")"
 
-# A new day clears the stamp.
-find "$TMP/state" -name '*.day' -exec sh -c 'echo 2000-01-01 >"$1"' _ {} \;
-check "a new day starts again" note "$(run "$proj" "$START")"
+mark() { CLAUDE_PROJECT_DIR="$proj" XDG_STATE_HOME="$TMP/state" bash "$HOOK" --mark "$1"; }
+mark "pr-patrol"
+again=$(CLAUDE_PROJECT_DIR="$proj" XDG_STATE_HOME="$TMP/state" bash "$HOOK" <<<"$START")
+case "$again" in *"/triage-loop interactive"*) check "the note names the unmarked skill" ok ok ;; *) check "the note names the unmarked skill" ok bad ;; esac
+case "$again" in *"  - /pr-patrol"*) check "the note drops the marked skill" ok bad ;; *) check "the note drops the marked skill" ok ok ;; esac
+
+mark "triage-loop interactive"
+check "every skill marked is silent" silent "$(run "$proj" "$START")"
+check "a resume is silent" silent "$(run "$proj" '{"source":"resume"}')"
+check "FORCE ignores the stamps" note "$(PARALLEL_SKILLS_FORCE=1 run "$proj" "$START")"
+check "a worktree shares the stamps" silent "$(run "$proj/.claude/worktrees/x" "$START")"
+check "a zero cooldown names every skill" note "$(PARALLEL_SKILLS_COOLDOWN=0 run "$proj" "$START")"
+
+# A stamp older than the cooldown names the skill again: a dead patrol starts again the same day.
+find "$TMP/state" -name '*.started' -exec sh -c 'echo 1000 >"$1"' _ {} \;
+check "an old stamp starts again" note "$(run "$proj" "$START")"
+
+# A bad stamp counts as no stamp.
+find "$TMP/state" -name '*.started' -exec sh -c 'echo junk >"$1"' _ {} \;
+check "a bad stamp starts again" note "$(run "$proj" "$START")"
 
 echo "parallel-skills.test: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
