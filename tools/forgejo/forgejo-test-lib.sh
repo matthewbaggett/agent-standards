@@ -79,10 +79,17 @@ STUB
   return 0
 }
 
+# ft_untrace: drop the hidden trace line that a script puts on top of a body it sends
+# (forgejo_trace_stamp). Reads stdin, writes stdout. A test that compares the text of a body
+# pipes the sent body through this.
+ft_untrace() {
+  sed '1{/^<!-- trace .* -->$/d;}'
+}
+
 # Link the plain tools that the scripts need. Everything else stays off PATH.
 ft_plain_tools() {
   local t p
-  for t in env bash jq perl awk sed tr grep git cat dirname readlink head tail wc sort mktemp rm printf date sleep; do
+  for t in env bash jq perl awk sed tr grep git cat dirname readlink head tail wc sort mktemp rm printf date hostname sleep; do
     p="$(command -v "$t" 2>/dev/null || true)"
     case "$p" in /*) [ -e "$FT_WORK/bin/$t" ] || ln -s "$p" "$FT_WORK/bin/$t" ;; esac
   done
@@ -254,6 +261,11 @@ ft_eq() {
 # ft_has <what> <text> <fixed-string>
 ft_has() {
   if grep -qF -- "$3" <<<"$2"; then ft_ok; else ft_bad "$1: [$2] lacks [$3]"; fi
+}
+
+# ft_match <what> <text> <extended-regex>
+ft_match() {
+  if grep -qE -- "$3" <<<"$2"; then ft_ok; else ft_bad "$1: [$2] does not match [$3]"; fi
 }
 
 # ft_lacks <what> <text> <fixed-string>

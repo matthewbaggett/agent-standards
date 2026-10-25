@@ -944,6 +944,32 @@ edit` send it without the lint. The check sits in one place, `forgejo_lint_comme
 
 When the guard lints a script call, it must skip the same exact shape. Other tools that lint a claim line must also skip it.
 
+### The trace line
+
+**Every body that a script sends starts with one hidden line.** The line says where the write
+came from. Forgejo doesn't render an HTML comment, so a reader sees nothing. `forgejo_trace_stamp`
+in `forgejo-lib.sh` writes it after the lint, so the marker never reaches the prose linter.
+
+```text
+<!-- trace skill=<skill> step=<step> session=<id> host=<host> at=<utc> -->
+```
+
+| Rule | Detail |
+|---|---|
+| Which scripts | `forgejo-issue.sh` (`create`, `edit`, `comment`), `forgejo-pr.sh` (`create`, `edit`, `comment`), and `forgejo-comment.sh edit` |
+| Skill and step | `--trace <skill>[:<step>]`. `$FORGEJO_TRACE` is the fallback. A skill passes its own name and the step of its own text, for example `--trace failure-triage:2` |
+| Session | `$CLAUDE_CODE_SESSION_ID` |
+| Host | `hostname -s` |
+| A missing value | The field holds `?`. The marker never omits a field |
+| A safe value | A character outside letters, digits, and `. _ : / ? -` becomes `_`. A run of hyphens becomes one. The value can't end the comment early |
+| One line only | A body that already starts with a trace line (an edit of a body read back from the tracker) loses the old line first. A body never holds two |
+| A claim line | An exact claim line gets no trace line. Every reader finds a claim by its first line |
+| No off switch | No flag and no variable turns the marker off |
+
+Find every write of one skill with a search of the trace text, for example
+`forgejo-issue-list.sh --state all --query "trace skill=failure-triage"`. The search reads bodies.
+A label or milestone description has no trace line. The API has no body for it.
+
 ## Add a script
 
 1. Find the task in [Which script to call](#which-script-to-call). If a script does it, call

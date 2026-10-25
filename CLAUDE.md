@@ -119,7 +119,16 @@ decision. Don't end a turn with a "which one next" question when every option is
 
 Each turn that edits files or runs commands ends with a recap of what changed. When the user
 must decide or act, the turn also ends with one question and buttons. When no decision waits,
-the turn ends with the recap alone.
+the turn ends with the recap alone, unless a next step exists. See below.
+
+**Fill the suggested prompt at each sensible opportunity.** When a real next step exists, end
+the turn with a suggested prompt: a button that fills the input with that step. A next step is
+real when the user would likely ask for it. Examples: a check you didn't run, a PR to open, or
+the next item of the user's goal. The prompt carries no decision, so it's not a question. Fill
+it even when no decision waits. Leave it out when no next step exists. Don't
+invent a step to fill the space. This narrows
+[#311](https://git.grey.ooo/Grey.ooo/agent-standards/issues/311) (sessions stop offering
+next-step prompts). That issue stopped decisions in the box. It didn't stop a suggested prompt.
 
 This rule matches the app's own end-of-turn rule. The app sets the field limits. This file
 doesn't restate them, so the two can't drift apart.
@@ -221,6 +230,11 @@ These habits catch a change reported as done before it actually is:
   `/ci-local` first.** The pipeline defined in `.github/workflows/*.yml` runs on Forgejo Actions
   through `act`, so a local `act` run catches most failures before you ever push. That beats
   relying on a push-and-watch loop.
+- **Chase each red at once, after every push.** This holds for a new PR and for each later
+  push to it, a fix push included. Start `watch-pr.sh <index>` as soon as the push returns.
+  Don't end the turn while it runs. When a check goes red, read the log, fix it, push, and
+  start the watcher again. Don't wait for a person to point at the red. Stop only on exit 0,
+  or when the PR closes. See [VCS.md](docs/Topics/VCS.md#watch-it-with-the-script).
 - **Green CI isn't the same as mergeable.** Whenever you watch a PR for a check to resolve,
   watch its merge state at the same time (`forgejo-pr-status.sh <index>`, or the
   PR page for conflicts, required review, or protection status). `main` can move underneath the

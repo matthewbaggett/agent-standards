@@ -70,11 +70,11 @@ jobs:
     name: ASD-STE100 (Vale)
     runs-on: ubuntu-latest
     # The image pins Vale. docs/Topics/Tooling.md says how to move that pin.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:f371388149b532332b1cb6073d7e3d8064e6fdc8ea7e1cb1346dfbc4345dce14
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:0e0a0e0bf770254b116bb46dc4238286ac6db67f8a456302cd928a06b57baed9
     env:
       ALEX_ROOT: /opt/alex
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       # Scoped to exactly the one path a caller names, never `submodules: true`/`recursive` on

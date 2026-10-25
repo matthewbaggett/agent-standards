@@ -114,6 +114,46 @@ forgejo_lint_comment() {
   forgejo_is_claim_line "$1" || forgejo_lint_file "$1"
 }
 
+# forgejo_trace_value <text>: one safe token for a trace field. A character outside
+# letters, digits, and . _ : / ? - becomes _. A run of hyphens becomes one, so the value can
+# never hold the two hyphens that would end the HTML comment early. Empty text gives ?.
+forgejo_trace_value() {
+  local v
+  v="$(printf '%s' "${1:-}" | tr -c 'A-Za-z0-9._:/?-' '_' | sed 's/--*/-/g')"
+  printf '%s' "${v:-?}"
+}
+
+# forgejo_trace_stamp <file> [skill[:step]]: put one hidden line at the top of a body that a
+# script is about to send. The line is an HTML comment, so Forgejo does not render it:
+#   <!-- trace skill=<s> step=<n> session=<id> host=<h> at=<utc> -->
+# It says where the write came from (issue 2372 follow-up). The skill and the step come from the
+# argument, which a script fills from `--trace <skill>[:<step>]` or `$FORGEJO_TRACE`. The session
+# comes from `$CLAUDE_CODE_SESSION_ID` and the host from `hostname -s`. A field with no value is
+# `?`. A body that already starts with a trace line (an edit of a body that was read back from
+# the tracker) loses that line first, so a body never holds two. An exact claim line is not
+# stamped, because every reader finds a claim by its first line. Call this after the lint, so
+# the marker never reaches the prose linter. Nothing turns it off.
+forgejo_trace_stamp() {
+  local file="$1" trace="${2:-}" skill step="" out
+  forgejo_is_claim_line "$file" && return 0
+  skill="${trace%%:*}"
+  case "$trace" in *:*) step="${trace#*:}" ;; esac
+  out="$file.trace"
+  {
+    printf '<!-- trace skill=%s step=%s session=%s host=%s at=%s -->\n' \
+      "$(forgejo_trace_value "$skill")" "$(forgejo_trace_value "$step")" \
+      "$(forgejo_trace_value "${CLAUDE_CODE_SESSION_ID:-}")" \
+      "$(forgejo_trace_value "$(hostname -s 2>/dev/null || true)")" \
+      "$(date -u +%FT%TZ)"
+    case "$(head -n 1 "$file")" in
+      '<!-- trace '*' -->') tail -n +2 "$file" ;;
+      *) cat -- "$file" ;;
+    esac
+  } >"$out"
+  cat -- "$out" >"$file"
+  rm -f -- "$out"
+}
+
 # forgejo_lint_title <tmpdir> <title>: lint a one-line title.
 forgejo_lint_title() {
   printf '%s\n' "$2" >"$1/title.txt"

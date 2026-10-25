@@ -30,13 +30,19 @@ n=0
 
 # --- Transcript builders. Each prints one JSONL line. ----------------------------
 tpos=0
-cmd_turn() {  # $1 = command name tag text, default /triage-loop
-    local name=${1:-/triage-loop}
+timer_use() {  # $1 = tool name, default CronList
+    jq -cn --arg n "${1:-CronList}" '{type:"assistant",isSidechain:false,message:{role:"assistant",content:[{type:"tool_use",id:"t9",name:$n,input:{}}]}}'
+}
+# $1 = command name tag text, default /triage-loop. $2 = the args, default "2 auto". Each turn
+# also prints a CronList call, so the timer check passes. Set NOTIMER=1 to leave it out.
+cmd_turn() {
+    local name=${1:-/triage-loop} args=${2:-2 auto}
     tpos=$((tpos + 1))
     jq -cn --arg c "<command-message>triage-loop</command-message>
 <command-name>$name</command-name>
-<command-args>2 auto</command-args>" --argjson t "$tpos" \
+<command-args>$args</command-args>" --argjson t "$tpos" \
         '{type:"user",isSidechain:false,message:{role:"user",content:$c},turnPosition:{promptIndex:$t,turnIndex:$t}}'
+    [ -n "${NOTIMER:-}" ] || timer_use
 }
 chat_turn() {  # $1 = text
     tpos=$((tpos + 1))
@@ -315,6 +321,55 @@ T=$(tx d4 "$(cmd_turn)" "$(say "$(ASK_BODY '- Bead 10: Acted, released the stale
 run "bead 10 names its action" pass "$T"
 T=$(tx d5 "$(cmd_turn)" "$(say "$(ASK_BODY '- Bead 7b: Waiting on the CI run of PR 2335')")")
 run "bead 7b names the event it waits on" pass "$T"
+
+# --- A loop turn with no timer: arm the loop before a side task (issue 349) --------
+FULL="$REPORT_BODY
+Beads walked: 0-13"
+T=$(tx t1 "$(NOTIMER=1 cmd_turn)" "$(say "$FULL")")
+run "a complete round report and no timer call" block "$T"
+T=$(tx t2 "$(NOTIMER=1 cmd_turn)" "$(timer_use ScheduleWakeup)" "$(say "$FULL")")
+run "ScheduleWakeup arms the timer" pass "$T"
+T=$(tx t3 "$(NOTIMER=1 cmd_turn)" "$(timer_use CronCreate)" "$(say "$FULL")")
+run "CronCreate arms the timer" pass "$T"
+T=$(tx t4 "$(NOTIMER=1 cmd_turn /triage-loop "2 once")" "$(say "$FULL")")
+run "once mode needs no timer" pass "$T"
+T=$(tx t5 "$(NOTIMER=1 cmd_turn)" "$(say "$TABLE")")
+run "a heartbeat turn needs no timer" pass "$T"
+T=$(tx t6 "$(cmd_turn)" "$(say "$FULL")" "$(chat_turn "Side task: fix the typo.")" "$(say "Fixed.")")
+run "a side-task chat turn is not the hook's business" pass "$T"
+T=$(tx t7 "$(NOTIMER=1 cmd_turn)" "$(say "$FULL")" "$(timer_use)" )
+run "a timer call after the report still counts" pass "$T"
+
+# runp <name> <expect> <transcript>: a /pr-patrol turn. The reason names pr-patrol, not beads.
+patrol_turn() {  # $1 = args
+    tpos=$((tpos + 1))
+    jq -cn --arg c "<command-message>pr-patrol</command-message>
+<command-name>/pr-patrol</command-name>
+<command-args>${1:-}</command-args>" --argjson t "$tpos" \
+        '{type:"user",isSidechain:false,message:{role:"user",content:$c},turnPosition:{promptIndex:$t,turnIndex:$t}}'
+}
+runp() {
+    local name=$1 expect=$2 tr=$3 input out got
+    n=$((n + 1))
+    input=$(jq -cn --arg p "$tr" '{session_id:"s",transcript_path:$p,stop_hook_active:false,hook_event_name:"Stop"}')
+    out=$(printf '%s' "$input" | "$BASH_BIN" "$HOOK" 2>/dev/null)
+    got=pass
+    if [ -n "$out" ]; then
+        printf '%s' "$out" | jq -e '.decision == "block" and (.reason | test("pr-patrol"))' >/dev/null 2>&1 && got=block || got="bad-output:$out"
+    fi
+    if [ "$got" = "$expect" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); printf 'FAIL %2d  %s: expected %s, got %s\n' "$n" "$name" "$expect" "$got"; fi
+}
+T=$(tx p1 "$(patrol_turn)" "$(say "Pass 1: nothing sick.")")
+runp "a patrol turn with no timer call" block "$T"
+T=$(tx p2 "$(patrol_turn)" "$(timer_use ScheduleWakeup)" "$(say "Pass 1: nothing sick.")")
+runp "a patrol turn that calls ScheduleWakeup" pass "$T"
+T=$(tx p3 "$(patrol_turn once)" "$(say "Pass 1: nothing sick.")")
+runp "a patrol turn in once mode" pass "$T"
+T=$(tx p4 "$(patrol_turn)" "$(skill_body)" "$(say "x")")
+runp "a patrol turn with no timer, after the skill body" block "$T"
+T=$(tx p5 "$(patrol_turn)" "$(say "x")")
+n=$((n + 1))
+if [ -z "$(jq -cn --arg p "$T" '{session_id:"s",transcript_path:$p,stop_hook_active:true}' | "$BASH_BIN" "$HOOK" 2>/dev/null)" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); printf 'FAIL %2d  a repeat stop on a patrol turn\n' "$n"; fi
 
 # --- Fail-open rows that bypass run() ------------------------------------------
 expect_pass() {  # $1 = name, rest = command

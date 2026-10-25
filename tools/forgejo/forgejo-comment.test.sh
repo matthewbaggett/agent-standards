@@ -77,7 +77,7 @@ ft_run "edit, default" "$S" edit 555 --body-file "$BODY"
 ft_eq "exit" "$FT_RC" 0
 ft_eq "ok" "$FT_OUT" ok
 ft_has "tool line" "$FT_ERR" "forgejo: tool=tea"
-ft_eq "body is kept" "$(log | grep '^REQ PATCH repos/o/r/issues/comments/555 ' | cut -d' ' -f4- | jq -r .body)" "$(cat "$BODY")"
+ft_eq "body is kept" "$(log | grep '^REQ PATCH repos/o/r/issues/comments/555 ' | cut -d' ' -f4- | jq -r .body | ft_untrace)" "$(cat "$BODY")"
 FORGEJO_TOOL=curl ft_run "edit, curl" "$S" edit 555 --body-file "$BODY"
 ft_has "tool line" "$FT_ERR" "forgejo: tool=curl"
 ft_has "method" "$(log)" "-X PATCH"
@@ -180,7 +180,7 @@ ft_eq "the sent body is the claim line" "$(log | grep '^REQ PATCH repos/o/r/issu
 STUB_LINT_MUTATE="$LB" ft_run "the file changes during the lint" "$S" edit 555 --body-file "$LB"
 ft_eq "exit" "$FT_RC" 0
 ft_eq "the original file did change" "$(tail -n1 "$LB")" "TAMPERED"
-ft_eq "the sent body is the linted text" "$(log | grep '^REQ PATCH repos/o/r/issues/comments/555 ' | cut -d' ' -f4- | jq -r .body)" "Original text."
+ft_eq "the sent body is the linted text" "$(log | grep '^REQ PATCH repos/o/r/issues/comments/555 ' | cut -d' ' -f4- | jq -r .body | ft_untrace)" "Original text."
 printf 'Original text.\n' >"$LB"
 
 ft_summary

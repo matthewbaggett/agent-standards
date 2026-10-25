@@ -776,8 +776,10 @@ A conflict found this way isn't a finding to report. It's work to do, immediatel
 
 ### Watch it with the script
 
-**Start `bin/watch-pr.sh` the moment `forgejo-pr.sh create` returns. Don't wait for someone to
-ask.** The desktop app's automatic CI fixer can't do this job. Its pull request monitor reads a pull
+**Start `bin/watch-pr.sh` the moment `forgejo-pr.sh create` returns. Start it again after each
+push to the pull request, a fix push included. Don't wait for someone to ask.** A red check
+is yours to fix at once. Don't end the turn while the watcher runs. Stop only on exit 0, or
+on exit 3. On exit 4, name the pending checks. Then start the watcher again. The desktop app's automatic CI fixer can't do this job. Its pull request monitor reads a pull
 request through `gh`, and it rejects a `git.grey.ooo` address. So nothing wakes the session
 when a check goes red or when `main` moves. The script is the replacement.
 
