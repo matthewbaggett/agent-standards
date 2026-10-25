@@ -1,0 +1,4 @@
+{
+  "droppedSources": ["retext-profanities"],
+  "droppedRuleIds": ["just", "host-hostess", "hostesses-hosts", "obvious", "simple", "clearly", "easy"]
+}
