@@ -18,6 +18,12 @@ Each bead reports one of three results. Write the result in the round's report.
 | **Waiting** | Work exists, but it waits on a named event that this round can't speed up (a CI run, a runner fix, a human) | Go to the next bead. Name the event in the report |
 | **Nothing** | The check found no work | Go to the next bead |
 
+**Name each bead with its title.** Each mention of a bead by number gives the title beside it,
+Example: bead 7b, a sick PR with no live claim. The titles are the bold words that open each bead
+under [The beads](#the-beads). A bare number forces the reader to look it up. This holds in the
+round report, task rows, tracker comments, and chat replies. It needs no title when the same
+sentence already names it.
+
 The round ends when a full walk gives no **Acted** result. Then pick the next interval (bead 13). An
 item that a bead acted on earlier in this round reports **Waiting** on the next walk. A card
 you spawned, or a status request you sent, doesn't count twice.
