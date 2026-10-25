@@ -1550,6 +1550,11 @@ doesn't apply to a `once` round.
 
 ### The timer never stops itself. It backs off instead
 
+**Arm the timer before a side task.** A side task comes from any user message except the
+loop's prompt. If no timer runs, arm it first. See [Arm the loop before a side
+task](ROUND.md#arm-the-loop-before-a-side-task). The rule covers `/pr-patrol` and every other
+loop skill.
+
 **A quiet ward is normal. It's not a reason to cancel the loop.** Several no-op rounds in a row
 usually mean the ward is waiting on a human to merge a green PR. It doesn't mean the loop has run
 out of purpose. Observed directly: a session cancelled its own `/loop 30m /triage-loop` cron after

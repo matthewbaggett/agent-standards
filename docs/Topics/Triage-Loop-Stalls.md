@@ -263,6 +263,15 @@ The hook has a second check. It blocks a round report that has a bead 7, 7b, or 
 says the round waits on the user, or asked the user. See stall 12. Such a line must name an
 action taken, or the one event it waits on. The test rows cover each case.
 
+The hook has a third check, the timer check. A `/triage-loop` turn or a `/pr-patrol` turn
+outside `once` mode must hold one timer call: `ScheduleWakeup`, `CronCreate`,
+`CronList`, `CronDelete`, or the `loop` skill. A turn with none blocks once. The block reason
+says to arm the loop first, before any side task. Issue 349 holds the case. A round ended
+with no timer, and three side requests followed. Nothing woke the loop. A `/pr-patrol` turn
+gets this check only. The hook can't see a side task itself, so the rule is in
+[`ROUND.md`](../../skills/triage-loop/ROUND.md#arm-the-loop-before-a-side-task) and in the
+[patrol gate](../../skills/pr-patrol/SKILL.md#gate-start-the-loop-before-you-do-anything-else).
+
 The block reason tells the nurse to re-read `ROUND.md`, walk the beads, and print the line.
 The hook fails open on a missing `jq`, an unreadable transcript, or any error.
 `bin/install.sh` links the hook and registers it as a `Stop` hook from

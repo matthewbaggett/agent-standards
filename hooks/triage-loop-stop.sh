@@ -8,9 +8,10 @@
 # into .claude/hooks/ and registers it as a Stop hook. bin/install.sh does both, from
 # templates/triage-loop.settings.json. Docs: docs/Topics/Triage-Loop-Stalls.md.
 #
-# The hook acts on one kind of turn only: a turn that the /triage-loop command started. It
-# reads transcript_path and finds the user message that began the current turn. That message
-# must start with a <command-message> tag and hold <command-name>triage-loop</command-name>.
+# The hook acts on two kinds of turn only: a turn that the /triage-loop command started, and
+# a turn that /pr-patrol started. The /pr-patrol turn gets the timer check only. The rest of
+# this header describes the /triage-loop turn. The hook reads transcript_path and finds the
+# user message that began the current turn. That message must start with a <command-message> tag and hold <command-name>triage-loop</command-name>.
 # The command name may carry a leading slash or a plugin prefix. Any other first message
 # means the hook does nothing:
 #
@@ -26,6 +27,9 @@
 #   | /triage-loop turn, first line `Main CI: <sha> ...`,     | Pass               |
 #   |   second line `Backlog: <counts> ...`, and last line    |                    |
 #   |   `Beads walked: <beads>`                               |                    |
+#   | /triage-loop or /pr-patrol turn, not in once mode, with | Block, once        |
+#   |   no timer call (ScheduleWakeup, CronCreate, CronList,  |                    |
+#   |   CronDelete, or the loop skill). See issue 349         |                    |
 #   | /triage-loop turn, a bead 7, 7b, or 10 line that waits  | Block, once        |
 #   |   on the user or asked the user                         |                    |
 #   | /triage-loop turn, a line that says an item waits on a  | Block, once        |
@@ -97,14 +101,40 @@ PROGRAM='
         and ($x.message.content | toolonly | not)
         and (($x.isMeta != true) or ($x.turnPosition != null))
       )) | last) as $s
-  | if $s == null then {cmd: false, text: ""} else
+  | def timers: [ .message.content | if type == "array" then .[] else empty end
+        | select(.type == "tool_use" and (
+            (.name | IN("ScheduleWakeup", "CronCreate", "CronList", "CronDelete"))
+            or (.name == "Skill" and ((.input.skill // "") | tostring | test("(^|:)loop$"))))) ] | length;
+    def started($n): test("^\\s*<command-message>[^<]*</command-message>[\\s\\S]*<command-name>/?([A-Za-z0-9_-]+:)?" + $n + "</command-name>");
+  if $s == null then {cmd: false, patrol: false, once: false, timer: 0, text: ""} else
       ($e[$s].message.content | txt) as $first
-      | {cmd: ($first | test("^\\s*<command-message>[^<]*</command-message>[\\s\\S]*<command-name>/?([A-Za-z0-9_-]+:)?triage-loop</command-name>")),
+      | {cmd: ($first | started("triage-loop")),
+         patrol: ($first | started("pr-patrol")),
+         once: ($first | test("<command-args>[^<]*\\bonce\\b")),
+         timer: ([$e[($s + 1):][] | select(.type == "assistant") | timers] | add // 0),
          text: ([$e[($s + 1):][] | select(.type == "assistant") | .message.content | txt | select(length > 0)] | last // "")}
     end
 '
 RESULT=$(jq -nR '[inputs | fromjson?] | '"$PROGRAM" "$TRANSCRIPT" 2>/dev/null) || exit 0
-[ "$(printf '%s' "$RESULT" | jq -r '.cmd' 2>/dev/null)" = "true" ] || exit 0
+IS_NURSE=$(printf '%s' "$RESULT" | jq -r '.cmd' 2>/dev/null)
+IS_PATROL=$(printf '%s' "$RESULT" | jq -r '.patrol' 2>/dev/null)
+[ "$IS_NURSE" = "true" ] || [ "$IS_PATROL" = "true" ] || exit 0
+
+# A loop turn that is not in once mode must arm or check its timer. A turn that makes no timer
+# call lets the loop die with no wake-up. See issue 349. The check is a tool call in this
+# turn: ScheduleWakeup, CronCreate, CronList, CronDelete, or the loop skill.
+NO_TIMER=no
+if [ "$(printf '%s' "$RESULT" | jq -r '.once' 2>/dev/null)" = "false" ] &&
+    [ "$(printf '%s' "$RESULT" | jq -r '.timer' 2>/dev/null)" = "0" ]; then
+    NO_TIMER=yes
+fi
+if [ "$IS_PATROL" = "true" ]; then
+    if [ "$NO_TIMER" = "yes" ]; then
+        PREASON='This turn ran /pr-patrol and made no timer call. A patrol with no timer ends when the turn ends. Before any other work, including a side task, arm the loop. Inside /loop, call ScheduleWakeup with the next back-off step and the prompt "/pr-patrol" and the same args. Outside /loop, invoke the loop skill with "/pr-patrol" and the args. See the Gate in skills/pr-patrol/SKILL.md. Then end the turn.'
+        jq -cn --arg r "$PREASON" '{decision: "block", reason: $r}' 2>/dev/null || exit 0
+    fi
+    exit 0
+fi
 
 TEXT=$(printf '%s' "$INPUT" | jq -r '.last_assistant_message // empty' 2>/dev/null)
 [ -n "$TEXT" ] || TEXT=$(printf '%s' "$RESULT" | jq -r '.text' 2>/dev/null) || exit 0
@@ -113,6 +143,12 @@ TEXT=$(printf '%s' "$INPUT" | jq -r '.last_assistant_message // empty' 2>/dev/nu
 # A heartbeat turn: a bed table and no round report section.
 if printf '%s\n' "$TEXT" | grep -Eiq '^[[:space:]]*\|[[:space:]]*Bed[[:space:]]*\|' &&
     ! printf '%s\n' "$TEXT" | grep -Eiq '^[[:space:]#*_]*(Waiting room|The beads|Next round|Waiting on a human)'; then
+    exit 0
+fi
+
+if [ "$NO_TIMER" = "yes" ]; then
+    NREASON='This turn ran /triage-loop and made no timer call. A round with no timer ends the loop, and nothing wakes the session for the next round or for a side task. Arm the loop now, before any side task. Run CronList. If this skill has no job, or a dynamic /loop has no ScheduleWakeup this turn, start the timer at the interval that bead 13 picked, or at the base interval with /loop 30m /triage-loop. See "Arm the loop before a side task" in skills/triage-loop/ROUND.md. Then keep the report as it is, with "Beads walked: " as the last line.'
+    jq -cn --arg r "$NREASON" '{decision: "block", reason: $r}' 2>/dev/null || exit 0
     exit 0
 fi
 
