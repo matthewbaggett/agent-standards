@@ -119,7 +119,16 @@ decision. Don't end a turn with a "which one next" question when every option is
 
 Each turn that edits files or runs commands ends with a recap of what changed. When the user
 must decide or act, the turn also ends with one question and buttons. When no decision waits,
-the turn ends with the recap alone.
+the turn ends with the recap alone, unless a next step exists. See below.
+
+**Fill the suggested prompt at each sensible opportunity.** When a real next step exists, end
+the turn with a suggested prompt: a button that fills the input with that step. A next step is
+real when the user would likely ask for it. Examples: a check you didn't run, a PR to open, or
+the next item of the user's goal. The prompt carries no decision, so it's not a question. Fill
+it even when no decision waits. Leave it out when no next step exists. Don't
+invent a step to fill the space. This narrows
+[#311](https://git.grey.ooo/Grey.ooo/agent-standards/issues/311) (sessions stop offering
+next-step prompts). That issue stopped decisions in the box. It didn't stop a suggested prompt.
 
 This rule matches the app's own end-of-turn rule. The app sets the field limits. This file
 doesn't restate them, so the two can't drift apart.
