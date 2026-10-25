@@ -175,14 +175,19 @@ fi
 
 alex_cmd=("$image_root/node_modules/.bin/alex" "--reporter=$image_root/node_modules/vfile-reporter-json/index.js")
 
-# Removes each alex container whose owner pid is dead. `ps -p` works across users, where
-# `kill -0` fails on a live process of another user.
+# `kill -0` fails on a live process of another user, so `ps -p` backs it up. The runner image
+# has no `ps`, and `kill -0` covers it there.
+pid_alive() {
+    kill -0 "$1" 2>/dev/null || ps -p "$1" >/dev/null 2>&1
+}
+
+# Removes each alex container whose owner pid is dead.
 sweep_stale() {
     local name pid
     docker ps -a --filter "label=$label_base" --format "{{.Names}} {{.Label \"$label_owner\"}}" 2>/dev/null |
         while read -r name pid; do
             [ -n "$name" ] || continue
-            if [ -z "$pid" ] || ! ps -p "$pid" >/dev/null 2>&1; then
+            if [ -z "$pid" ] || ! pid_alive "$pid"; then
                 docker rm -f "$name" >/dev/null 2>&1 || true
             fi
         done
