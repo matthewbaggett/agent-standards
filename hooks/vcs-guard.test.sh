@@ -29,6 +29,10 @@ HOOK="$HERE/vcs-guard.sh"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
+# Each prose row runs alex through tools/alex/run-alex.sh. This file lets the first call probe
+# Docker and every later call reuse the answer.
+export ALEX_PROBE_CACHE="$TMP/alex-probe"
+
 # Scratch repos: one on main, one on a tool-generated name, one conforming.
 for b in main claude/some-slug feature/ok-branch; do
     d="$TMP/$(printf '%s' "$b" | tr / _)"

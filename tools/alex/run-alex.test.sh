@@ -59,6 +59,30 @@ fake_alex "$work/hit" "retext-equality:man-woman"
 check "ALEX_ROOT runs that alex" 0 "args: --reporter=$work/hit/node_modules/vfile-reporter-json/index.js $work/clean.md" \
   env FAKE_ALEX_ARGS=1 ALEX_ROOT="$work/hit" "$run" "$work/clean.md"
 
+# The Docker route probes once for many calls. A fake docker logs each call. With
+# ALEX_PROBE_CACHE set, five runs make one image probe, one visibility probe, and five real runs.
+if [ ! -x "$here/node_modules/.bin/alex" ]; then
+  mkdir "$work/bin"
+  # shellcheck disable=SC2016
+  printf '#!/usr/bin/env bash\necho "$*" >>"$FAKE_DOCKER_LOG"\n' >"$work/bin/docker"
+  chmod +x "$work/bin/docker"
+  : >"$work/docker.log"
+  for _ in 1 2 3 4 5; do
+    env PATH="$work/bin:$PATH" FAKE_DOCKER_LOG="$work/docker.log" ALEX_PROBE_CACHE="$work/probe" \
+      "$run" "$work/clean.md" 2>/dev/null || true
+  done
+  probes="$(grep -c '^image inspect' "$work/docker.log" || true)"
+  calls="$(wc -l <"$work/docker.log" | tr -d ' ')"
+  if [ "$probes" = 1 ] && [ "$calls" = 7 ]; then
+    pass=$((pass + 1))
+  else
+    fail=$((fail + 1))
+    printf 'FAIL docker probe once: %s probes (want 1), %s docker calls (want 7)\n' "$probes" "$calls"
+  fi
+else
+  echo "SKIP the docker probe case: tools/alex/node_modules holds a real alex" >&2
+fi
+
 if command -v vale >/dev/null 2>&1 && command -v jq >/dev/null 2>&1; then
   cd "$repo"
   check "lint-prose.sh blocks on an alex finding" 1 "fake man-woman" env ALEX_ROOT="$work/hit" "$lint" "$work/clean.md"

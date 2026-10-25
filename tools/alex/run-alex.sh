@@ -60,8 +60,33 @@ if ! command -v docker >/dev/null 2>&1; then
     echo "run-alex: no alex found. Run npm --prefix $here ci, set ALEX_ROOT, or install Docker" >&2
     exit 3
 fi
-if ! docker image inspect "$image" >/dev/null 2>&1 && ! docker pull -q "$image" >/dev/null 2>&1; then
-    echo "run-alex: Docker could not find or pull $image" >&2
+
+# The Docker probe asks two questions. Does the image exist, or can Docker pull it? Can the
+# daemon see the current directory? A caller that runs this script many times sets
+# ALEX_PROBE_CACHE to a file path. The first call writes the answer to that file. Each later call
+# reads it, and so skips the two probe calls. With no ALEX_PROBE_CACHE, every call probes.
+probe_docker() {
+    if ! docker image inspect "$image" >/dev/null 2>&1 && ! docker pull -q "$image" >/dev/null 2>&1; then
+        echo "run-alex: Docker could not find or pull $image"
+        return 3
+    fi
+    # A Docker daemon on another host, as with a CI job that talks to a shared socket, can't see
+    # these paths. alex would then report each file as missing. Check first, and skip when it fails.
+    if ! docker run --rm -v "$PWD:$PWD" -w "$PWD" "$image" test -e "$PWD" >/dev/null 2>&1; then
+        echo "run-alex: the Docker daemon can't see the files to check"
+        return 3
+    fi
+    echo ok
+}
+
+if [ -n "${ALEX_PROBE_CACHE:-}" ] && [ -s "$ALEX_PROBE_CACHE" ]; then
+    probe="$(cat "$ALEX_PROBE_CACHE")"
+else
+    probe="$(probe_docker)" || true
+    [ -z "${ALEX_PROBE_CACHE:-}" ] || printf '%s\n' "$probe" >"$ALEX_PROBE_CACHE"
+fi
+if [ "$probe" != ok ]; then
+    echo "$probe" >&2
     exit 3
 fi
 
@@ -78,13 +103,6 @@ for file in "$@"; do
             ;;
     esac
 done
-
-# A Docker daemon on another host, as with a CI job that talks to a shared socket, can't see
-# these paths. alex would then report each file as missing. Check first, and skip when it fails.
-if ! docker run --rm "${mounts[@]}" "$image" test -e "$1" >/dev/null 2>&1; then
-    echo "run-alex: the Docker daemon can't see the files to check" >&2
-    exit 3
-fi
 
 exec docker run --rm -e NO_UPDATE_NOTIFIER -e NODE_NO_WARNINGS "${mounts[@]}" "$image" \
     "$image_root/node_modules/.bin/alex" "--reporter=$image_root/node_modules/vfile-reporter-json/index.js" "$@"
