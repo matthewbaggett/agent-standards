@@ -18,6 +18,10 @@
 # edit or delete a comment by id. FORGEJO_TOOL=tea|curl forces one tool. The script prints
 # `forgejo: tool=<x>` on stderr. A write makes one attempt. It never falls back to another tool.
 #
+# A body that `edit` sends gets a hidden trace line on top (forgejo_trace_stamp in
+# forgejo-lib.sh). `--trace <skill>[:<step>]` fills the skill and the step. `$FORGEJO_TRACE` is
+# the fallback. An exact claim line gets no trace line.
+#
 # Usage: forgejo-comment.sh list <n> [--repo owner/name]
 #        forgejo-comment.sh edit <comment-id> --body-file <file> [--repo owner/name]
 #        forgejo-comment.sh delete <comment-id> [--repo owner/name]
@@ -48,9 +52,11 @@ esac
 id=""
 body_file=""
 repo=""
+trace="${FORGEJO_TRACE:-}"
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) [ $# -ge 2 ] || usage; repo="$2"; shift 2 ;;
+    --trace) [ "$verb" = edit ] && [ $# -ge 2 ] || usage; trace="$2"; shift 2 ;;
     --body-file) [ "$verb" = edit ] && [ $# -ge 2 ] || usage; body_file="$2"; shift 2 ;;
     -*) usage ;;
     *)
@@ -73,6 +79,7 @@ if [ -n "$body_file" ]; then
   forgejo_stage_body "$body_file" "$tmp/body.txt"
   body_file="$tmp/body.txt"
   forgejo_lint_comment "$body_file"
+  forgejo_trace_stamp "$body_file" "$trace"
 fi
 
 forgejo_resolve_repo "$repo"

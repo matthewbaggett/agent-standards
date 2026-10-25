@@ -34,6 +34,10 @@
 # A failed merge prints the message of the server on stderr. When the head commit is already on
 # the base branch, it says so, because the server refuses a merge with nothing to merge.
 #
+# Every body that `create`, `edit`, and `comment` send gets a hidden trace line on top
+# (forgejo_trace_stamp in forgejo-lib.sh). `--trace <skill>[:<step>]` fills the skill and the
+# step. `$FORGEJO_TRACE` is the fallback. An exact claim line gets no trace line.
+#
 # Usage: forgejo-pr.sh create <title> --body-file <file> [--base <branch>] [--head <branch>] [--draft] [--repo owner/name]
 #        forgejo-pr.sh edit <n> [--title <title>] [--body-file <file>] [--repo owner/name]
 #        forgejo-pr.sh ready <n> [--repo owner/name]
@@ -70,6 +74,7 @@ title=""
 have_title=0
 body_file=""
 repo=""
+trace="${FORGEJO_TRACE:-}"
 base_branch=""
 head_branch=""
 draft=0
@@ -78,6 +83,7 @@ delete_branch=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) repo="${2:?}"; shift 2 ;;
+    --trace) trace="${2:?}"; shift 2 ;;
     --body-file) [ "$verb" = create ] || [ "$verb" = edit ] || [ "$verb" = comment ] || usage; body_file="${2:?}"; shift 2 ;;
     --title) [ "$verb" = edit ] || usage; title="${2:?}"; have_title=1; shift 2 ;;
     --base) [ "$verb" = create ] || usage; base_branch="${2:?}"; shift 2 ;;
@@ -136,6 +142,7 @@ if [ -n "$body_file" ]; then
   else
     forgejo_lint_file "$body_file"
   fi
+  forgejo_trace_stamp "$body_file" "$trace"
 fi
 [ "$have_title" -eq 0 ] || forgejo_lint_title "$tmp" "$title"
 

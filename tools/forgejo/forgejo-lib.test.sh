@@ -192,6 +192,34 @@ ft_eq "no statuses give an empty list" "$(stubbed rows)" '[]'
 FT_CASE="forgejo_tool_line"
 ft_eq "names the tool on stderr" "$(forgejo_tool_line tea 2>&1 >/dev/null)" "forgejo: tool=tea"
 
+# --- forgejo_trace_stamp ----------------------------------------------------------------------
+FT_CASE="forgejo_trace_stamp"
+stamp() { # stamp <trace> <text>: the stamped file, as the tracker would receive it
+  local f="$FT_WORK/stamp.txt"
+  printf '%s' "$2" >"$f"
+  CLAUDE_CODE_SESSION_ID="${SID-sess-1}" forgejo_trace_stamp "$f" "$1"
+  cat -- "$f"
+}
+host="$(hostname -s)"
+out="$(stamp 'failure-triage:step-2' $'Body one.\nBody two.\n')"
+ft_eq "the first line is the hidden marker" "$(printf '%s\n' "$out" | sed -n 1p | sed 's/ at=[^ ]* -->$/ at=T -->/')" \
+  "<!-- trace skill=failure-triage step=step-2 session=sess-1 host=$host at=T -->"
+ft_match "the time is UTC and ISO 8601" "$(printf '%s\n' "$out" | sed -n 1p)" ' at=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z -->$'
+ft_eq "the text follows, unchanged" "$(printf '%s\n' "$out" | sed 1d)" $'Body one.\nBody two.'
+out="$(stamp 'weekly' 'Text')"
+ft_has "no step gives ?" "$(printf '%s\n' "$out" | sed -n 1p)" "skill=weekly step=? "
+out="$(SID='' stamp '' 'Text')"
+ft_has "no trace and no session give ?" "$(printf '%s\n' "$out" | sed -n 1p)" "skill=? step=? session=? "
+out="$(stamp 'a b>c--d:e -->f' 'Text')"
+ft_lacks "a hostile value cannot end the comment early" "$(printf '%s\n' "$out" | sed -n 1p | sed 's/ -->$//')" "-->"
+ft_has "a hostile value is made safe" "$(printf '%s\n' "$out" | sed -n 1p)" "skill=a_b_c-d step=e_-_f "
+out="$(stamp 'old:1' $'<!-- trace skill=x step=y session=z host=h at=t -->\nKept text.\n')"
+ft_eq "an old trace line is replaced, never doubled" "$(printf '%s\n' "$out" | grep -c '^<!-- trace ')" 1
+ft_eq "the old trace line's text stays" "$(printf '%s\n' "$out" | sed 1d)" "Kept text."
+claim='⏳ claim host=h session=s pid=1 since=2026-10-24T20:00Z'
+out="$(stamp 'weekly:1' "$claim")"
+ft_eq "an exact claim line is not stamped" "$out" "$claim"
+
 # --- forgejo_tea_login ------------------------------------------------------------------
 FT_CASE="forgejo_tea_login"
 FORGEJO_HOST=git.grey.ooo
