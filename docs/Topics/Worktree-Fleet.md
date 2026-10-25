@@ -92,3 +92,95 @@ list, then merge `settings.snippet.json` into your project's `.claude/settings.j
 Add `make stacks` (→ `scripts/worktree/fleet.sh list`) and `make reap` (→
 `scripts/worktree/fleet.sh reap`) to your own `Makefile` once you adapt the scripts, so the
 fleet stays inspectable outside a Claude Code session too.
+
+## The project state file
+
+The workroot holds one hidden file with the state of the project, as `agent-standards` defines
+it. The workroot is the main checkout. The file is YAML. Git never tracks it.
+
+| | |
+|---|---|
+| **Name** | `.agent-standards-state.yml`. Set `AGENT_STANDARDS_STATE_NAME` to use another name |
+| **Place** | The workroot. Never inside a worktree |
+| **Git** | `bin/project-state.sh init` adds `/.agent-standards-state.yml` to `.git/info/exclude`. All worktrees share that file. No tracked `.gitignore` changes |
+| **Worktrees** | `bin/worktree-create.sh` runs `init`, then links the file into the new worktree. Every worktree reads and writes the one file |
+| **Access** | Always through `bin/project-state.sh`. Skills, hooks, and startup scripts never edit the file by hand |
+
+### How the script works
+
+```bash
+bin/project-state.sh init                      # create the file, exclude it from git
+bin/project-state.sh get working_agreement.mode
+bin/project-state.sh set self_check.result ok
+bin/project-state.sh unset x.note
+bin/project-state.sh list                      # key, TAB, value
+bin/project-state.sh validate                  # exit code says what is wrong
+bin/project-state.sh schema                    # the known keys
+```
+
+| Rule | Detail |
+|---|---|
+| **Format** | One flat key on each line: `dotted.key: "value"`. A dotted key is a plain YAML key, so any YAML reader loads the file |
+| **Values** | A one-line double-quoted string. `schema_version` is a bare integer |
+| **Keys** | `set` accepts a key from the schema and checks its value. Keys under `x.` are free for a project's own use |
+| **Lock** | A write takes a lock directory next to the file. It retries for 30 seconds, then exits 5. It takes over a lock whose process died |
+| **Atomic write** | The script writes a temporary file, then renames it. A reader never sees half a file |
+| **Run from** | Any path in the project, or any worktree. The script finds the workroot itself |
+
+`validate` exit codes:
+
+| Code | Meaning |
+|---|---|
+| 0 | The file is valid |
+| 1 | The file has a malformed line, or lacks `schema_version` |
+| 3 | The file is missing |
+| 4 | The schema is stale. The file is older than the script |
+
+### Schema
+
+Schema version 1. `get` exits 1 for a key that nobody set. A time has the form
+`2026-10-24T09:00:00Z`. It always ends in `Z`, so every host reads it the same way.
+
+| Key | Type | Writer | Meaning |
+|---|---|---|---|
+| `schema_version` | integer | `project-state.sh` | Version of this schema. `init` writes it |
+| `created` | time | `project-state.sh` | When `init` made the file |
+| `updated` | time | `project-state.sh` | Last write. Every `set` and `unset` stamps it |
+| `working_agreement.mode` | `ask-permission` or `pr` | install, `self-check` | The working agreement mode of the project |
+| `agent_standards.version_read` | string | startup check | The `agent-standards` version that a session last read |
+| `self_check.last_run` | time | `self-check` | When the last `self-check` ran |
+| `self_check.result` | `ok` or `faults` | `self-check` | The outcome of the last `self-check` |
+| `checklist.daily.last_run` | time | startup check | When the daily checklist last finished |
+| `checklist.weekly.last_run` | time | startup check | When the weekly checklist last finished |
+| `checklist.monthly.last_run` | time | startup check | When the monthly checklist last finished |
+
+A new key needs a row in this table and a row in `schema_rows` of `bin/project-state.sh`. A
+change that breaks old files raises `SCHEMA_VERSION`. `validate` then reports the old file as
+stale.
+
+The startup checklist, the changelog marks, and the `self-check` report are separate work. This
+page names their keys so that their writers agree on the names.
+
+### What belongs in the file
+
+Put state in the file when three things hold. The state is local to this machine and workroot.
+A new session reads it at startup. Losing it costs one re-run. Keep state elsewhere when another
+host or a person must see it. The tracker holds that state.
+
+| Candidate | Decision | Reason |
+|---|---|---|
+| Version last read, changelog marks | In now (`agent_standards.version_read`) | Local, read at startup. The changelog marks get a key when that work lands |
+| Checklist last-run times | In now (`checklist.*.last_run`) | Local, read at startup |
+| Last `self-check` result | In now (`self_check.*`) | Local, read at startup |
+| Working agreement mode | In now (`working_agreement.mode`) | Local, read at startup |
+| Quality gate table | Out | The tracked `CLAUDE.md` holds it. A copy goes stale |
+| Pipeline document hashes | Later | Wait for the pipeline document work to name its keys |
+| Decisions that wait on the user | Out | The tracker holds them. Other hosts and the user must see them |
+| Triage-loop ward and heartbeats | Later | Many writers and fast churn. First prove the lock under load |
+| Time ledger and claims | Out | A claim must show to other hosts. The tracker holds it |
+| Flaky test list, dead-code baseline date | Later | Low value now. Add keys when a skill needs them |
+| Known CI faults | Out | The tracker and the memory notes hold them |
+
+A copy of `worktree-create.sh` that a project links into `.claude/hooks/` needs
+`project-state.sh` linked beside it. Without it, the create script logs a warning and skips the
+state file.

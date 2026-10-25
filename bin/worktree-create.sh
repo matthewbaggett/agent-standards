@@ -10,11 +10,13 @@
 #      It resumes a branch that already exists locally or on origin.
 #   3. Initialises submodules, when the project has any.
 #   4. Links the files named in $WORKTREE_LINK_FILES from the main checkout.
-#   5. Runs the project's setup script, when it has one.
-#   6. Assigns a dev port and a compose project name, when the project has a compose file.
+#   5. Creates the project state file in the main checkout when it is missing, excludes it from
+#      git, and links it into the worktree. See bin/project-state.sh.
+#   6. Runs the project's setup script, when it has one.
+#   7. Assigns a dev port and a compose project name, when the project has a compose file.
 #      It writes both into the worktree's .claude/settings.local.json.
 #
-# A project with no compose file gets steps 1 to 5 only. Nothing here names a project, a compose
+# A project with no compose file gets steps 1 to 6 only. Nothing here names a project, a compose
 # file, or a port.
 #
 # Usage:  bin/worktree-create.sh <name>
@@ -133,6 +135,19 @@ if [ -n "${WORKTREE_LINK_FILES:-}" ]; then
         mkdir -p "$(dirname "$WT/$f")"
         ln -sf "$ROOT/$f" "$WT/$f"
     done
+fi
+
+# The project state file lives in the main checkout. Create it when it is missing, keep it out
+# of git, and link it into the worktree. The helper sits beside this script.
+if [ -x "$HERE/project-state.sh" ]; then
+    step "linking the project state file"
+    if STATE=$("$HERE/project-state.sh" init 2>/dev/null) && [ -f "$STATE" ]; then
+        ln -sf "$STATE" "$WT/$(basename "$STATE")"
+    else
+        log "    ! could not prepare the project state file. Run bin/project-state.sh init by hand."
+    fi
+else
+    log "    ! bin/project-state.sh is not beside this script. Skipped the project state file."
 fi
 
 SETUP=${WORKTREE_SETUP_SCRIPT:-}
