@@ -13,6 +13,9 @@
 #   | .claude/hooks/triage-loop-stop.sh       | Symlinks it, and registers it as  |
 #   |                                         | a Stop hook. It acts on a turn    |
 #   |                                         | that /triage-loop started, no more|
+#   | .claude/hooks/parallel-skills.sh        | Symlinks it, and registers it as  |
+#   |                                         | a SessionStart hook. It acts only |
+#   |                                         | with a parallel-skills.conf       |
 #   | .claude/hooks/heal-main.sh              | Symlinks the five session scripts |
 #   | .claude/hooks/refresh-main.sh           |                                   |
 #   | .claude/hooks/reap-stacks.sh            | from bin/. They run on            |
@@ -80,7 +83,7 @@ STAMP="$ROOT/.claude/agent-standards.stamp"
 HOOKS=(
     hooks/vcs-guard.sh hooks/check-local-credentials.sh hooks/check-workroot-branch.sh
     hooks/triage-loop-stop.sh hooks/check-green-claims.sh
-    hooks/check-named-work.sh
+    hooks/check-named-work.sh hooks/parallel-skills.sh
     bin/heal-main.sh bin/refresh-main.sh bin/reap-stacks.sh bin/headroom.sh bin/stop-stack.sh
     bin/worktree-create.sh bin/worktree-remove.sh bin/worktree-fleet.sh bin/worktree-common.sh
     bin/project-state.sh hooks/run-late-checklists.sh
@@ -90,6 +93,7 @@ BINS=(bin/ward-table.sh bin/find-triage-loop.sh tools/forgejo/forgejo-statuses.s
 FRAGMENTS=(
     "$SUB/templates/vcs-guard.settings.json" "$SUB/templates/wiring.settings.json"
     "$SUB/templates/session.settings.json" "$SUB/templates/triage-loop.settings.json"
+    "$SUB/templates/parallel-skills.settings.json"
 )
 
 DRIFT=()    # each entry is one difference

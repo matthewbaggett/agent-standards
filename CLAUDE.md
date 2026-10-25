@@ -57,6 +57,10 @@ it up. This holds in chat replies, task rows, and tracker comments. It needs no 
 same sentence already names it. Example: [#281](https://git.grey.ooo/Grey.ooo/agent-standards/issues/281),
 Name each issue and PR with its title in every reply.
 
+**Name each bead with its title.** A bead is one check of the triage-loop round. Each mention
+of a bead by number gives the title beside it. Example: bead 5, CI fails on `main`. The titles
+are on [the round page](skills/triage-loop/ROUND.md#the-beads). The same exemption applies.
+
 ## Asking a decision: Offer buttons, with a recap
 
 A choice is sometimes genuinely the user's to make: which of two approaches, confirming a

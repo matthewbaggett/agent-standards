@@ -60,6 +60,11 @@ on:
         type: string
         default: ""
 
+# A reusable workflow doesn't inherit the env of its caller. See ci.yml for why these two are set.
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
+
 jobs:
   lint-prose:
     name: ASD-STE100 (Vale)

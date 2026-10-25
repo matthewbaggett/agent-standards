@@ -1,0 +1,19 @@
+# Merge these entries into the project's mise.toml. See
+# .claude/agent-standards/docs/Topics/Git-Hooks-hk.md.
+[tools]
+hk = "2.1.0"
+pkl = "0.32.1"
+shellcheck = "latest"
+markdownlint-cli2 = "latest"
+# Add vale and php if the project adopted the prose lint.
+
+[tasks.hooks]
+description = "Install the git hooks that hk.pkl defines. Run once. The hooks cover every worktree."
+run = '''
+hp=$(git config --get core.hooksPath || true)
+if [ -n "$hp" ]; then
+  echo "core.hooksPath is '$hp', so hk's hooks would never run. Unset it first." >&2
+  exit 1
+fi
+hk install
+'''
