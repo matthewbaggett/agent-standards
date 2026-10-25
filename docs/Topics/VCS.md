@@ -468,6 +468,11 @@ two are advisory.
 - `pre-pr` lints a PR title and body. Git has no PR event, so a person or a session runs it by
   hand before `forgejo-pr.sh create`.
 
+**hk and mise are the recommended way to run these checks.** `hk.pkl` lints the staged files on
+commit and runs the tests that cover the changed files on push. See
+[Git-Hooks-hk.md](Git-Hooks-hk.md). The `git-hooks/` scripts stay for a project with no mise.
+Use one or the other, never both.
+
 Installing them is opt-in, for the user. Run `git-hooks/install.sh` once. It sets
 `core.hooksPath`, after it checks that no other hook manager owns it. A session never installs
 one on its own. A git hook changes what runs on every future commit and push in the repo, for
@@ -494,7 +499,8 @@ finding.
 - **`pre-pr` stays advisory.** A person or a session runs it by hand.
 - **The wiring check reports a missing install.** In `agent-standards` itself,
   `hooks/check-wiring.sh` warns at session start when `core.hooksPath` doesn't point at
-  `git-hooks/`. It never fails `--ci`, because the install is the user's choice.
+  `git-hooks/` and the user has installed no hk hook. It never fails `--ci`, because the install is the
+  user's choice. In a project that imports agent-standards, it notes a missing `hk.pkl`.
 
 ## Commit messages
 
@@ -770,8 +776,10 @@ A conflict found this way isn't a finding to report. It's work to do, immediatel
 
 ### Watch it with the script
 
-**Start `bin/watch-pr.sh` the moment `forgejo-pr.sh create` returns. Don't wait for someone to
-ask.** The desktop app's automatic CI fixer can't do this job. Its pull request monitor reads a pull
+**Start `bin/watch-pr.sh` the moment `forgejo-pr.sh create` returns. Start it again after each
+push to the pull request, a fix push included. Don't wait for someone to ask.** A red check
+is yours to fix at once. Don't end the turn while the watcher runs. Stop only on exit 0, or
+on exit 3. On exit 4, name the pending checks. Then start the watcher again. The desktop app's automatic CI fixer can't do this job. Its pull request monitor reads a pull
 request through `gh`, and it rejects a `git.grey.ooo` address. So nothing wakes the session
 when a check goes red or when `main` moves. The script is the replacement.
 

@@ -19,6 +19,13 @@ stops when the turn ends. That's the fault this gate prevents.
 | No | Yes | Run a pass. Schedule the next one before the turn ends |
 | No | No | **Run no pass.** Invoke the `loop` skill with the args `/pr-patrol <the args>`. Then stop. The loop starts the first pass |
 
+**Arm the loop before any side task.** A side task is any user message except the loop's
+own prompt. If the patrol has no `ScheduleWakeup` pending, call it before the first step of the
+side task. Use the next back-off step. Nothing wakes a patrol that has no timer. The same rule
+holds for the triage loop. See [Arm the loop before a side
+task](../triage-loop/ROUND.md#arm-the-loop-before-a-side-task). The Stop hook
+`hooks/triage-loop-stop.sh` holds a patrol turn that ends with no timer call.
+
 A turn is inside `/loop` when its prompt is the loop's own prompt, `/pr-patrol <args>`. When
 unsure, treat it as outside. Starting a second loop costs one wasted pass. Skipping the loop
 ends the patrol.

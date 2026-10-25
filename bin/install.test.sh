@@ -36,6 +36,7 @@ new_project() {
     "${GIT[@]}" -C "$p/.claude/agent-standards" commit -q -m "Copy the standards"
     printf '[submodule ".claude/agent-standards"]\n\tpath = .claude/agent-standards\n' >"$p/.gitmodules"
     printf '@.claude/agent-standards/CLAUDE.md\n\n## Quality gate\n\n| Check | Command |\n|---|---|\n| test | make test |\n' >"$p/CLAUDE.md"
+    : >"$p/hk.pkl"   # a project with no hk.pkl gets a session note. These cases test silence.
     printf '%s' "$p"
 }
 install() { bash "$1/.claude/agent-standards/bin/install.sh" "${@:2}" "$1"; }
@@ -55,6 +56,9 @@ expect "install exits 0" "$rc"
 for h in vcs-guard.sh check-local-credentials.sh check-workroot-branch.sh triage-loop-stop.sh check-green-claims.sh; do
     [ -e "$P/.claude/hooks/$h" ] && [ -L "$P/.claude/hooks/$h" ]; expect "install links $h" $?
 done
+[ -L "$P/.claude/hooks/project-state.sh" ] && [ -L "$P/.claude/hooks/worktree-create.sh" ] \
+    && [ "$(readlink "$P/.claude/hooks/project-state.sh")" = "../agent-standards/bin/project-state.sh" ] \
+    && [ -x "$P/.claude/hooks/project-state.sh" ]; expect "install links project-state.sh beside worktree-create.sh" $?
 cmp -s "$P/.claude/check-wiring.sh" "$REPO/hooks/check-wiring.sh"; expect "install copies check-wiring.sh" $?
 [ -x "$P/.claude/check-wiring.sh" ]; expect "the copy is executable" $?
 jq -e '.permissions.deny | index("Bash(gh *)")' "$P/.claude/settings.json" >/dev/null; expect "settings: deny list merged" $?
@@ -175,6 +179,7 @@ new_worktree_project() {  # name -> a committed project that holds a real submod
     "${GIT[@]}" -C "$p" init -q -b main
     "${GIT[@]}" -C "$p" submodule add -q "$TMP/upstream" .claude/agent-standards
     printf '@.claude/agent-standards/CLAUDE.md\n\n## Quality gate\n\n| Check | Command |\n|---|---|\n| test | make test |\n' >"$p/CLAUDE.md"
+    : >"$p/hk.pkl"   # a project with no hk.pkl gets a session note. These cases test silence.
     bash "$p/.claude/agent-standards/bin/install.sh" "$p" >/dev/null
     "${GIT[@]}" -C "$p" add -A
     "${GIT[@]}" -C "$p" commit -q -m "Adopt the standards"
@@ -191,6 +196,13 @@ expect "worktree: check-wiring exits 0" "$rc"
 [ -e "$TMP/wt-a/.claude/hooks/vcs-guard.sh" ]; expect "worktree: the hook symlink resolves" $?
 find "$P/.git/worktrees/wt-a/modules" -name alternates | grep -q .; expect "worktree: the clone borrows the main checkout objects" $?
 CLAUDE_PROJECT_DIR="$TMP/wt-a" bash "$TMP/wt-a/.claude/check-wiring.sh" --ci 2>/dev/null; expect "worktree: --ci passes after the heal" $?
+
+# A new worktree made by the linked create script gets the state file, with no warning.
+out=$(cd "$P" && CLAUDE_PROJECT_DIR="$P" "$P/.claude/hooks/worktree-create.sh" wt-state 2>"$TMP/wt-state.err"); rc=$?
+expect "worktree: the linked create script exits 0" "$rc"
+[ -L "$out/.agent-standards-state.yml" ] && [ -f "$P/.agent-standards-state.yml" ]; expect "worktree: the new worktree gets the state file" $?
+! grep -q '^ *! .*state' "$TMP/wt-state.err"; expect "worktree: no state file warning" $?
+(cd "$P" && CLAUDE_PROJECT_DIR="$P" bash .claude/hooks/project-state.sh validate >/dev/null 2>&1); expect "worktree: the linked helper validates the file" $?
 
 # The main checkout holds no submodule either. The heal falls back to the submodule URL.
 "${GIT[@]}" -C "$P" submodule deinit -q -f .claude/agent-standards

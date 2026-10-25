@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
 
+# A git fetch that moves under 1 KB/s for 30 s aborts. actions/checkout then retries it. Without
+# this a stalled connection hangs the job for the whole job timeout (run 1677, 2026-10-24).
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
+
 jobs:
   vale-ste100:
     name: ASD-STE100 (Vale)
@@ -54,6 +60,8 @@ jobs:
             | tar -xz -C ~/.cache/ci-tools/vale vale
       - name: Put Vale on the path
         run: echo "$HOME/.cache/ci-tools/vale" >> "$GITHUB_PATH"
+      # This job runs on the host, not in the image, because the test needs perl and the image
+      # has none. The prose rows skip alex with a note. The test checks the guard, not alex.
       - run: hooks/vcs-guard.test.sh
 
   installer:
@@ -67,6 +75,8 @@ jobs:
         run: hooks/check-wiring.test.sh
       - name: Pre-push hook
         run: git-hooks/pre-push.test.sh
+      - name: Changed-path test map
+        run: scripts/changed-tests.test.sh
       - name: Session scripts
         run: bin/session-scripts.test.sh
       - name: Worktree scripts
@@ -81,6 +91,8 @@ jobs:
         run: hooks/check-green-claims.test.sh
       - name: Named-work stop hook
         run: hooks/check-named-work.test.sh
+      - name: Parallel-skills start hook
+        run: hooks/parallel-skills.test.sh
       - name: This repo matches its own install
         run: bin/install.sh --check
 
@@ -89,7 +101,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: tools/go.mod
       # The oracle test compares the Go linter with real Vale. Same release as lint-prose.yml.
@@ -157,9 +169,13 @@ jobs:
     runs-on: ubuntu-latest
     # The same image as the Vale job in lint-prose.yml. It has PHP, Vale and git.
     container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:f371388149b532332b1cb6073d7e3d8064e6fdc8ea7e1cb1346dfbc4345dce14
+    env:
+      ALEX_ROOT: /opt/alex
     steps:
       - uses: actions/checkout@v7
       - run: ./tools/vale/lint-prose-quality.baseline.test.sh
+      - name: alex wrapper, lint-prose.sh, and the ALEX_ROOT rule for each job
+        run: ./tools/alex/run-alex.test.sh
 
   watch-pr:
     name: Pull request watcher

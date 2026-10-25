@@ -18,6 +18,12 @@ Each bead reports one of three results. Write the result in the round's report.
 | **Waiting** | Work exists, but it waits on a named event that this round can't speed up (a CI run, a runner fix, a human) | Go to the next bead. Name the event in the report |
 | **Nothing** | The check found no work | Go to the next bead |
 
+**Name each bead with its title.** Each mention of a bead by number gives the title beside it,
+Example: bead 7b, a sick PR with no live claim. The titles are the bold words that open each bead
+under [The beads](#the-beads). A bare number forces the reader to look it up. This holds in the
+round report, task rows, tracker comments, and chat replies. It needs no title when the same
+sentence already names it.
+
 The round ends when a full walk gives no **Acted** result. Then pick the next interval (bead 13). An
 item that a bead acted on earlier in this round reports **Waiting** on the next walk. A card
 you spawned, or a status request you sent, doesn't count twice.
@@ -598,6 +604,29 @@ the report lists each merge, ready-mark, and image publish as waiting on a human
 
 **A turn that ends with no timer ends the loop.** Nobody sees it until the PRs go red again.
 The timer check is the last action of every turn.
+
+### Arm the loop before a side task
+
+**Arm the loop first. Then do the side task.** A side task is any user message except the
+loop's own prompt, and any tool call outside the round. The side task can take the whole
+session. Nothing wakes a loop that has no timer, so the loop stops. Observed 2026-10-24: a
+round ended with no timer, then three side requests ran in a row. The loop stood still until the
+user asked why. An armed loop wakes the session after the side task and brings it back to the
+round.
+
+Do these steps when a side task arrives:
+
+1. Run `CronList`. In a dynamic `/loop`, check that you called `ScheduleWakeup` in the last turn.
+2. If this skill has no timer, arm it now, before the first step of the side task. Use the last
+   interval that bead 13 picked, or `/loop 30m /triage-loop`.
+3. Do the side task.
+4. When it ends, walk the beads again, starting at bead 0. See [Stay on the plan](#stay-on-the-plan-and-stay-running)
+   for a side task that ran long.
+
+The rule covers every loop skill. `/pr-patrol` has the same gate in its skill file. A new loop
+skill must carry it. The Stop hook `hooks/triage-loop-stop.sh` holds a `/triage-loop` turn or a
+`/pr-patrol` turn that ends with no timer call. It can't see a side task, so the rule in this
+section and the hook cover each other.
 
 ## A fault a worker hands up
 

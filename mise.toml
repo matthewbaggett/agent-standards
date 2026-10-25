@@ -1,0 +1,27 @@
+[tools]
+hk = "2.1.0"
+pkl = "0.32.1"
+shellcheck = "latest"
+markdownlint-cli2 = "latest"
+vale = "latest"
+jq = "latest"
+go = "latest"
+
+[tasks.hooks]
+description = "Install the git hooks that hk.pkl defines. Run once. The hooks cover every worktree."
+run = '''
+hp=$(git config --get core.hooksPath || true)
+if [ -n "$hp" ]; then
+  echo "core.hooksPath is '$hp', so hk's hooks would never run. Unset it first (git-hooks/install.sh --uninstall)." >&2
+  exit 1
+fi
+hk install
+'''
+
+[tasks.lint]
+description = "Run the pre-commit lint over every file."
+run = "hk run pre-commit --all"
+
+[tasks.test]
+description = "Run the unit tests that cover the files changed since main."
+run = "scripts/changed-tests.sh $(git diff --name-only main...HEAD)"

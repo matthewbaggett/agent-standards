@@ -77,13 +77,21 @@ on:
   issue_comment:
     types: [created, edited]
 
+# See ci.yml for why these two are set.
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
+
 jobs:
   lint-tracker-prose:
     name: Lint PR/comment prose (ASD-STE100 + attribution)
     runs-on: ubuntu-latest
-    # The image holds Vale, jq, and curl, so the job installs nothing. It pins Vale.
-    # docs/Topics/Tooling.md says how to move that pin.
+    # The image holds Vale, alex, jq, and curl, so the job installs nothing. It pins Vale.
+    # docs/Topics/Tooling.md says how to move that pin. ALEX_ROOT points
+    # tools/alex/run-alex.sh at the image's alex.
     container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:f371388149b532332b1cb6073d7e3d8064e6fdc8ea7e1cb1346dfbc4345dce14
+    env:
+      ALEX_ROOT: /opt/alex
     steps:
       - uses: actions/checkout@v7
 
