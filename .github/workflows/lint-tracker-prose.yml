@@ -93,7 +93,7 @@ jobs:
     env:
       ALEX_ROOT: /opt/alex
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Show the Vale version
         run: vale --version
