@@ -67,6 +67,8 @@ jobs:
         run: hooks/check-wiring.test.sh
       - name: Pre-push hook
         run: git-hooks/pre-push.test.sh
+      - name: Changed-path test map
+        run: scripts/changed-tests.test.sh
       - name: Session scripts
         run: bin/session-scripts.test.sh
       - name: Worktree scripts

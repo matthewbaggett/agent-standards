@@ -36,6 +36,7 @@ new_project() {
     "${GIT[@]}" -C "$p/.claude/agent-standards" commit -q -m "Copy the standards"
     printf '[submodule ".claude/agent-standards"]\n\tpath = .claude/agent-standards\n' >"$p/.gitmodules"
     printf '@.claude/agent-standards/CLAUDE.md\n\n## Quality gate\n\n| Check | Command |\n|---|---|\n| test | make test |\n' >"$p/CLAUDE.md"
+    : >"$p/hk.pkl"   # a project with no hk.pkl gets a session note. These cases test silence.
     printf '%s' "$p"
 }
 install() { bash "$1/.claude/agent-standards/bin/install.sh" "${@:2}" "$1"; }
@@ -175,6 +176,7 @@ new_worktree_project() {  # name -> a committed project that holds a real submod
     "${GIT[@]}" -C "$p" init -q -b main
     "${GIT[@]}" -C "$p" submodule add -q "$TMP/upstream" .claude/agent-standards
     printf '@.claude/agent-standards/CLAUDE.md\n\n## Quality gate\n\n| Check | Command |\n|---|---|\n| test | make test |\n' >"$p/CLAUDE.md"
+    : >"$p/hk.pkl"   # a project with no hk.pkl gets a session note. These cases test silence.
     bash "$p/.claude/agent-standards/bin/install.sh" "$p" >/dev/null
     "${GIT[@]}" -C "$p" add -A
     "${GIT[@]}" -C "$p" commit -q -m "Adopt the standards"

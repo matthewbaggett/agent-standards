@@ -1,0 +1,24 @@
+# Changelog
+
+Each entry names a change that asks a consuming project to act. Entries run newest first. A
+change that needs no action in a project doesn't appear here.
+
+After you bump the submodule, read each entry newer than your last bump. Then run
+`.claude/agent-standards/bin/install.sh`.
+
+## 2026-10-24 - hk and mise run the git hooks
+
+**Action: recommended.** Lint each commit and test each push with hk and mise.
+
+| Step | Command |
+|---|---|
+| Copy the hook config | `cp .claude/agent-standards/templates/hk.pkl hk.pkl` |
+| Merge the tool pins | Add the entries of `templates/mise.toml` to `mise.toml` |
+| Choose the pre-push test command | Edit `hk.pkl`. Run only the tests that cover the changed files |
+| Install | `mise install`, then `mise run hooks` |
+
+`pre-commit` runs ShellCheck, markdownlint, and the prose lint on the staged files.
+`pre-push` runs the unit tests that cover the changed paths.
+
+Until the project adds `hk.pkl`, each session prints a note at start. The note never fails
+`--ci`. See [Git-Hooks-hk.md](docs/Topics/Git-Hooks-hk.md) for the full steps.
