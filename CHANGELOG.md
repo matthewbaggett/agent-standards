@@ -6,6 +6,13 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-10-26 - workteam runs many repos
+
+**Action: optional.** Run `.claude/agent-standards/bin/install.sh` to link `/workteam`.
+
+The skill runs a mass-development effort across many repos from one meta session. The installer
+links it with the other skills. See [Meta-Project-Workteam.md](docs/Topics/Meta-Project-Workteam.md).
+
 ## 2026-10-24 - hk and mise run the git hooks
 
 **Action: recommended.** Lint each commit and test each push with hk and mise.
