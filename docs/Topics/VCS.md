@@ -291,6 +291,16 @@ is a command the user must run, and it can fail for a cause you could have found
 **Check for `PG_CONN_STR` before you run `tofu init`.** When it has a value, run the init.
 When it has no value, hand the step to the user and say why. Never print the value.
 
+**In a cloud session, clone the submodules over HTTPS.** A cloud session has no `ssh`, so a
+submodule with an `ssh://git@git.grey.ooo:222/` address fails to clone. Add this rewrite
+first, then run `git submodule update --init --recursive`:
+
+```bash
+git config --global url.https://git.grey.ooo/.insteadOf ssh://git@git.grey.ooo:222/
+```
+
+The session's proxy adds the token to each HTTPS call, so the rewrite needs no secret.
+
 ### Updating a branch from `main`: Merge first, rebase allowed
 
 **Merge `origin/main` into the branch by default.** A merge rewrites nothing, needs no
