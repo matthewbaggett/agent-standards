@@ -155,7 +155,7 @@ forgejo-pr.sh rebase <n> [--repo owner/name]
 | `create` | `index`, then `url` |
 | `comment` | `comment-id`, then `url` |
 | `edit`, `ready`, `draft`, `close`, `merge` | `ok` |
-| `rebase` | `ok`, or `already` when the box was ticked |
+| `rebase` | `ok`, or `already` when the box has a tick |
 
 **Tools:** The script picks the first tool that covers the whole call.
 
