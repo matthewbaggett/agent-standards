@@ -70,7 +70,7 @@ jobs:
     name: ASD-STE100 (Vale)
     runs-on: ubuntu-latest
     # The image pins Vale. docs/Topics/Tooling.md says how to move that pin.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:0e0a0e0bf770254b116bb46dc4238286ac6db67f8a456302cd928a06b57baed9
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:78a4821d88b5ed7a0e6f758fcb2fe1b2a1b634e4f1424f04ffdbd6abc75beab6
     env:
       ALEX_ROOT: /opt/alex
     steps:
