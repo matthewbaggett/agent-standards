@@ -646,8 +646,11 @@ So the script always sends `page`, and reads 50 runs a page until it holds enoug
 **Call:**
 
 ```bash
-forgejo-ci-jobs.sh <run-id> [--repo owner/name]
+forgejo-ci-jobs.sh <run-id|run-address> [--repo owner/name]
 ```
+
+The web address of a run holds its number, not its run-id. Give the whole address, and the
+script finds the run-id in the newest 250 runs. A bare number is always a run-id.
 
 **Output:** One row for each job, oldest first. Five columns, tab-separated.
 

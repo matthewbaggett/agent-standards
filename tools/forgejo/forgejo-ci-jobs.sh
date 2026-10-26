@@ -5,6 +5,10 @@
 # docs/Topics/Forgejo-Scripts.md. Take a job-id from the first column to read its log with
 # forgejo-ci-log.sh. Get the run-id from forgejo-ci-runs.sh.
 #
+# The web address of a run, such as https://git.grey.ooo/o/r/actions/runs/1835, holds the run's
+# number, not its run-id. Give the whole address, and the script finds the run-id. It reads the
+# newest 250 runs. A bare number is always a run-id.
+#
 # Output, tab-separated, no header: job-id, name, status, attempt, note.
 #   job-id   the id that forgejo-ci-log.sh takes. It is not the task id.
 #   status   success, failure, running, waiting, cancelled, skipped, and so on, as Forgejo gives
@@ -18,7 +22,7 @@
 # the job list is a bare array. So the order is `tea api`, then `curl --netrc`.
 # FORGEJO_TOOL=tea|curl forces one. The script prints `forgejo: tool=<x>` on stderr.
 #
-# Usage: forgejo-ci-jobs.sh <run-id> [--repo owner/name]
+# Usage: forgejo-ci-jobs.sh <run-id|run-address> [--repo owner/name]
 # Exit 0  = printed the rows (a run with no jobs is not an error).
 # Exit 1  = the call failed, or the run is not found.
 # Exit 64 = usage error.
@@ -44,9 +48,27 @@ while [ $# -gt 0 ]; do
     *) [ -z "$run" ] || usage; run="$1"; shift ;;
   esac
 done
-[[ "$run" =~ ^[0-9]+$ ]] || usage
+index=""
+if [[ "$run" =~ ^https?://[^/]+/([^/]+/[^/]+)/actions/runs/([0-9]+)(/.*)?$ ]]; then
+  [ -n "$repo" ] || repo="${BASH_REMATCH[1]}"
+  index="${BASH_REMATCH[2]}"
+  run=""
+elif ! [[ "$run" =~ ^[0-9]+$ ]]; then
+  usage
+fi
 
 forgejo_resolve_repo "$repo"
+
+# The address gives the number of the run. Find the run-id in the list of runs, newest first.
+if [ -n "$index" ]; then
+  for page in 1 2 3 4 5; do
+    forgejo_api "repos/$FORGEJO_REPO/actions/runs?limit=50&page=$page"
+    run="$(jq -r --arg n "$index" '[.workflow_runs[]? | select((.html_url // "") | test("/actions/runs/" + $n + "$")) | .id][0] // empty' <<<"$FORGEJO_BODY")"
+    [ -z "$run" ] || break
+    [ "$(jq '.workflow_runs | length' <<<"$FORGEJO_BODY")" -eq 50 ] || break
+  done
+  [ -n "$run" ] || forgejo_die "$FORGEJO_EX_FAIL" "run number $index is not in the newest 250 runs"
+fi
 
 forgejo_api "repos/$FORGEJO_REPO/actions/runs/$run/jobs"
 # This Forgejo sends a bare array. A newer one may wrap it as {"workflow_jobs": [...]}. Read both.
