@@ -146,8 +146,13 @@ take_lock() {
         fi
         holder=$(cat "$dir/pid" 2>/dev/null || true)
         if [ -n "$holder" ] && ! kill -0 "$holder" 2>/dev/null; then
-            rm -rf "$dir"   # the holder died. Take over
-            continue
+            # The holder died. Take over under a second lock, and read the holder again
+            # under it. Without this, a slow writer removes the live lock of a new holder.
+            if mkdir "$dir.reap" 2>/dev/null; then
+                [ "$(cat "$dir/pid" 2>/dev/null || true)" != "$holder" ] || rm -rf "$dir"
+                rmdir "$dir.reap"
+                continue
+            fi
         fi
         sleep 0.1
     done
