@@ -145,6 +145,7 @@ forgejo-pr.sh draft <n> [--repo owner/name]
 forgejo-pr.sh close <n> [--repo owner/name]
 forgejo-pr.sh merge <n> [--method merge|rebase|rebase-merge|squash] [--delete-branch] [--repo owner/name]
 forgejo-pr.sh comment <n> --body-file <file> [--repo owner/name]
+forgejo-pr.sh rebase <n> [--repo owner/name]
 ```
 
 **Output:** Tab-separated, no header.
@@ -154,6 +155,7 @@ forgejo-pr.sh comment <n> --body-file <file> [--repo owner/name]
 | `create` | `index`, then `url` |
 | `comment` | `comment-id`, then `url` |
 | `edit`, `ready`, `draft`, `close`, `merge` | `ok` |
+| `rebase` | `ok`, or `already` when the box was ticked |
 
 **Tools:** The script picks the first tool that covers the whole call.
 
@@ -163,6 +165,7 @@ forgejo-pr.sh comment <n> --body-file <file> [--repo owner/name]
 | `edit` with `--body-file` | `tea`, `curl`. `fj pr edit body` takes the text on the command line |
 | `ready`, `draft` | `tea`, `curl`. The call reads the title first, then writes it |
 | `comment` | `tea`, `curl`. `fj pr comment` prints no comment id |
+| `rebase` | `tea`, `curl`. The call reads the body first, then writes it |
 
 A draft is a title that starts with `WIP:` and a space. `fj` has no draft flag. `tea` has `--draft`, but
 the script writes the prefix itself for every tool. `ready` removes a `WIP:` or `[WIP]` prefix
@@ -172,6 +175,11 @@ and `draft` adds `WIP:`. Either one on a pull request already in that state chan
 and prints `ok` only when `merged` is true. A failed `merge` prints the message of the server on
 stderr, for every tool. It also says when the head commit is already on the base branch. For a write, `tea` and `curl` mean the raw API. A write
 makes one attempt and never falls back to another tool.
+
+`rebase` ticks the rebase box of a Renovate pull request. Renovate then rebases the branch and
+pushes, so CI runs again with no browser. The body is the bot's text, so the call lints nothing.
+It changes only the box on the line that holds `<!-- rebase-check -->`. A pull request with no
+such line exits 1.
 
 **Use it when:** You open, edit, promote, close, merge, or comment on a pull request.
 

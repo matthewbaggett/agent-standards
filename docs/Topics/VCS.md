@@ -933,6 +933,10 @@ flake. A `net/http: TLS handshake timeout` fetching an anonymous Docker Hub toke
 anything else that's plainly the runner's network rather than the diff, is exactly what
 re-running one job is for.
 
+**A Renovate pull request needs no browser.** Run `forgejo-pr.sh rebase <n>`. It ticks the
+rebase box, and Renovate pushes again, so the whole run starts again. A cloud session has no
+logged-in browser, so it uses this way, or it merges `main` into a pull request of its own.
+
 **Reading a job's log needs no browser.** Three scripts do it. The raw job log route
 (`/actions/jobs/{id}/logs`) answers in plain text, to a token and to `curl` with no login. An
 earlier revision of this file said those routes answer 404, and called log access

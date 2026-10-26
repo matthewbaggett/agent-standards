@@ -152,6 +152,30 @@ ft_eq "exit 69" "$FT_RC" 69
 ft_run "ready, pull request not found" "$S" ready 99
 ft_eq "exit 1" "$FT_RC" 1
 
+# === rebase ===================================================================
+# Renovate's body. The box is the only thing that may change, and nothing is linted.
+RENO_BODY=$'Update dep.\n\n---\n\n - [ ] <!-- rebase-check -->If you want to rebase/retry this PR, check this box\n\n---\nA long, hard-to-read line that the readability lint would refuse, notwithstanding its intentions.'
+ft_fixture 'repos_o_r_pulls_30' "$(jq -nc --arg b "$RENO_BODY" '{number:30,title:"Update dep",body:$b}')"
+ft_fixture 'PATCH_repos_o_r_pulls_30' '{"number":30}'
+ft_fixture 'repos_o_r_pulls_31' "$(jq -nc --arg b "${RENO_BODY/\[ \]/[x]}" '{number:31,title:"Update dep",body:$b}')"
+ft_fixture 'repos_o_r_pulls_32' '{"number":32,"title":"Human PR","body":"- [ ] a task"}'
+ft_run "rebase ticks the box" "$S" rebase 30
+ft_eq "exit 0" "$FT_RC" 0
+ft_eq "ok" "$FT_OUT" ok
+ft_eq "only the box changed" "$(req_body 'REQ PATCH repos/o/r/pulls/30 ' | jq -j .body)" "${RENO_BODY/\[ \]/[x]}"
+ft_eq "nothing linted" "$(wc -l <"$FT_WORK/linted.log" | tr -d ' ')" 0
+FORGEJO_TOOL=curl ft_run "rebase, curl" "$S" rebase 30
+ft_eq "exit 0" "$FT_RC" 0
+ft_run "rebase on a ticked box" "$S" rebase 31
+ft_eq "already" "$FT_OUT" already
+ft_eq "no PATCH" "$(reqs 'REQ PATCH')" 0
+ft_run "rebase with no box" "$S" rebase 32
+ft_eq "exit 1" "$FT_RC" 1
+ft_has "says why" "$FT_ERR" "has no rebase box"
+ft_eq "no PATCH" "$(reqs 'REQ PATCH')" 0
+FORGEJO_TOOL=fj ft_run "rebase forced to fj" "$S" rebase 30
+ft_eq "exit 69" "$FT_RC" 69
+
 # === close ====================================================================
 ft_run "close, fj" "$S" close 7
 ft_eq "ok" "$FT_OUT" ok
@@ -248,6 +272,9 @@ usage_case ready x
 usage_case ready 7 --title T
 usage_case draft 7 extra
 usage_case close
+usage_case rebase
+usage_case rebase x
+usage_case rebase 30 --body-file "$BODY"
 usage_case close 7 --title T
 usage_case merge
 usage_case merge 7 --method bogus
