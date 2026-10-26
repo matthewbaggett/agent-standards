@@ -301,6 +301,16 @@ git config --global url.https://git.grey.ooo/.insteadOf ssh://git@git.grey.ooo:2
 
 The session's proxy adds the token to each HTTPS call, so the rewrite needs no secret.
 
+**Or run the bootstrap script, which does this and more.** A cloud session loads no skill of a
+repo it clones later. [`bin/cloud-bootstrap.sh`](../../bin/cloud-bootstrap.sh) sets the
+rewrite, clones each repo you name, installs `vale` and `shellcheck`, and starts Docker. It also
+links the skills and the Forgejo scripts of each clone, so the session can use them:
+
+```bash
+curl -fsSL https://git.grey.ooo/api/v1/repos/Grey.ooo/agent-standards/raw/bin/cloud-bootstrap.sh \
+  | bash -s -- Grey.ooo/agent-standards
+```
+
 ### Updating a branch from `main`: Merge first, rebase allowed
 
 **Merge `origin/main` into the branch by default.** A merge rewrites nothing, needs no
