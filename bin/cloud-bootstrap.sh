@@ -28,7 +28,7 @@ set -uo pipefail
 host="${FORGEJO_HOST:-git.grey.ooo}"
 workdir="${CLOUD_WORKDIR:-/home/user}"
 bindir="$HOME/.local/bin"
-vale_version="3.9.1"
+vale_version="3.21.0" # the CI pin, in .github/workflows/ci.yml
 shellcheck_version="0.10.0"
 failed=0
 
@@ -129,7 +129,7 @@ linked=0
 for dir in "${clones[@]}"; do
   for f in "$dir"/tools/forgejo/forgejo-*.sh "$dir"/tools/forgejo/watch-pr.sh \
     "$dir"/bin/forgejo-*.sh "$dir"/bin/watch-pr.sh "$dir"/bin/ward-table.sh \
-    "$dir"/bin/find-triage-loop.sh "$dir"/bin/lint-prose.sh; do
+    "$dir"/bin/find-triage-loop.sh "$dir"/bin/lint-prose.sh "$dir"/bin/cloud-round-lock.sh; do
     [ -f "$f" ] || continue
     case "$f" in *.test.sh | */forgejo-lib.sh | */forgejo-test-lib.sh) continue ;; esac
     dest="$bindir/$(basename "$f")"

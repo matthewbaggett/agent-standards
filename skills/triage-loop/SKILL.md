@@ -66,11 +66,40 @@ It works with `interactive` too, but see the last row.
 | The failure sweep | Unchanged. Bead 6b runs `/failure-triage once`. It asks no question, starts no timer, and never calls `ScheduleWakeup`. |
 | With `interactive` | A work chip needs a person to select it, and a scheduled task has none. Admit nobody to a chip. Report the patients as **Waiting** on a human. |
 
-**Schedule it as a local scheduled task that runs `/triage-loop once`.** A local task has the
-`git.grey.ooo` credentials, the Forgejo scripts, and the worktree stacks that a round needs.
-Nobody has shown that a cloud routine has them. **Don't run it beside the `/loop` timer.** The
-timer's rounds and the task's rounds would claim the same beds and read the same mark file.
-Stop the timer first, or leave `once` unscheduled.
+**Schedule it as a scheduled task that runs `/triage-loop once`. It can run locally or in the cloud.** A local
+task has the `git.grey.ooo` credentials, the Forgejo scripts, and the worktree stacks that a round
+needs. A cloud task gets them from [`bin/cloud-bootstrap.sh`](../../bin/cloud-bootstrap.sh). See
+[Once in the cloud](#once-in-the-cloud). **Don't run it beside the `/loop` timer.** The timer's
+rounds and the task's rounds would claim the same beds and read the same mark file. Stop the
+timer first, or leave `once` unscheduled.
+
+#### Once in the cloud
+
+A cloud round ran on 2026-10-26 in a fresh session, and it admitted two workers. A cloud session
+starts with no repo, so the round does these steps first:
+
+1. Run the bootstrap script. It clones the repo, installs the tools, starts Docker, and links
+   this skill and the Forgejo scripts. See the [setup steps](../../docs/Topics/VCS.md#setup-steps-run-the-safe-ones-yourself).
+2. Use a state folder that outlives the session, such as
+   `/mnt/project-files/triage-loop/state/<repo>`, in place of `<scratchpad>`. It holds
+   `seen-index`, `full-read-at`, `holds.tsv`, and `beds.tsv`. With no such folder, each round
+   triages the last 24 hours again.
+3. Take the lock: `bin/cloud-round-lock.sh take <state folder>`. Exit 1 means that another round
+   still runs. Report that, and end the turn. Drop the lock with `drop` after the report.
+
+Some beads can't act in a cloud session. Report each one as **Waiting**, and walk on:
+
+| Bead | In a cloud session |
+|---|---|
+| 2 | There's no `list_sessions` or `set_session_title`. The workers are background agents, which have no titles. Skip the title fix |
+| 8 | No API runs a job again. For a Renovate PR, run `forgejo-pr.sh rebase <n>`. For any other PR, hand it to `/pr-patrol once`, which merges `main` into the branch |
+| 11 | There's no logged-in browser. List each card move the round would make, and leave the moves to a local round or to the user |
+| 6, runners | Robot reads the runners only as an owner of the repo. Without that, report **Waiting** on access |
+
+The hooks of the repo, such as `vcs-guard.sh`, don't load in a cloud session, because the clone
+comes after the session starts. So the admission notes must state each rule that the guard
+enforces: no `gh`, no force-push, no `--no-verify`, no commit on `main`, and no AI-attribution
+line.
 
 **The nurse takes no commit permission, and needs none.** `Write` is for scratchpad files staged
 for a `forgejo-*.sh` script, not for repo source. A decision that implies a code change becomes an issue, not a
