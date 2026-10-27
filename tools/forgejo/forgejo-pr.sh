@@ -11,7 +11,7 @@
 #   draft     ok
 #   close     ok
 #   merge     ok
-#   rebase    ok, or `already` when the box was ticked
+#   rebase    ok, or `already` when the box has a tick
 #
 # Text always comes from a file, never from the command line. The script lints the title and the
 # body before any tool runs. A finding, or a linter that can't run, sends nothing (exit 65 or 69).

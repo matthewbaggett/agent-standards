@@ -83,6 +83,8 @@ jobs:
         run: bin/worktree-scripts.test.sh
       - name: Ward table script
         run: bin/ward-table.test.sh
+      - name: Cloud round lock
+        run: bin/cloud-round-lock.test.sh
       - name: Find triage loop script
         run: bin/find-triage-loop.test.sh
       - name: Triage-loop stop hook
