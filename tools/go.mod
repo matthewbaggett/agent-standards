@@ -8,7 +8,7 @@ require (
 	github.com/jdkato/prose/v3 v3.2.1
 	github.com/yuin/goldmark v1.8.6
 	github.com/yuin/goldmark/v2 v2.1.9
-	golang.org/x/net v0.61.0
+	golang.org/x/net v0.62.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 
