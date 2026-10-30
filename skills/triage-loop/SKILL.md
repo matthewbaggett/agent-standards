@@ -518,9 +518,9 @@ Work through the ordered groups with this greedy method, in wave order:
    Widen them to the directory where a change is obviously going to spread (a service's whole
    directory, not the one file the issue names).
 3. For each next patient in order: if its file set intersects `taken`, **leave it in the waiting
-   room** and move on. Only a PR with a treating worker adds to `taken`. A patient that overlaps
-   a discharged PR starts stacked on it, as the next heading says. It isn't discharged untreated. It's next in line once the current
-   admissions land.
+   room** and move on. Only a PR whose worker is editing adds to `taken`. A patient that overlaps
+   a PR in `CI-wait`, or a discharged PR, starts stacked on it, as the next heading says. It
+   doesn't wait for that PR to merge.
 4. Stop at the Phase 2 bed count.
 
 Seed `taken` with these before you start, because they're already spoken for:
@@ -531,20 +531,22 @@ Seed `taken` with these before you start, because they're already spoken for:
 | Every group held by another session's `⏳in-progress` | Someone is in there now |
 | Files the whole repo touches: a lockfile, the main compose or config file, `.github/workflows/**` | Two branches editing a shared file always conflict. **At most one patient may own these**, and it should be the one whose treatment genuinely needs them. |
 
-### A discharged patient's files stay open
+### A waiting patient's files stay open
 
 **Split the open PRs in two.** Each kind treats the files differently:
 
 | The open PR | Its files |
 |---|---|
-| A PR with a treating worker (a bed in `Treating` or `CI-wait`) | Closed. Put them in `taken`. |
-| A **discharged** PR: green, mergeable, and waiting on a human to merge | Open. Don't put them in `taken`. |
+| A PR with a treating worker, whose worker is editing (a bed in `Treating`) | Closed. Put them in `taken`. |
+| A PR that only waits: a bed in `CI-wait`, or a **discharged** PR (green, mergeable, waiting on a human to merge) | Open. Don't put them in `taken`. |
 
-A green PR that waits on the user holds no bed and needs no worker. Observed 2026-10-04: the
-nurse treated such PRs as open PRs. It left two patients idle for two rounds, with both beds
-free. A discharged PR doesn't close its files.
+A PR that waits on a CI run or on a merge needs no edit from a worker. It must not block a
+follow-up PR. A follow-up that waits for the merge adds the whole CI and review time to the
+lead time of each change. Observed 2026-10-04: the nurse treated a green PR that waited on the
+user as an open PR. It left two patients idle for two rounds, with both beds free. A waiting
+PR doesn't close its files.
 
-**The stacking rule.** A patient whose files overlap a discharged PR starts stacked on that PR:
+**The stacking rule.** A patient whose files overlap a waiting PR (CI-wait or discharged) starts stacked on that PR:
 
 1. Cut the patient's branch from the head branch of the discharged PR, not from `main`. Fetch
    first, then run `git switch -c <branch> origin/<head-branch>`.
@@ -552,9 +554,12 @@ free. A discharged PR doesn't close its files.
    first PR's commits until that PR merges. It never edits the first PR's branch.
 3. After the first PR lands, the worker merges `origin/main` into its branch. It never
    rebases. The diff then shrinks to the worker's own change.
+4. When the first PR gets a new commit (a CI fix, a review change), the worker fetches and merges
+   `origin/<head-branch>` into its branch. It never rebases. A first PR that goes red returns to
+   `Treating`, and its worker owns the fix. The stacked worker only follows it.
 
-Put the stacking in the admission notes: the base branch, the first PR's index, and the three
-steps of the stacking rule. A patient that overlaps a PR with a treating worker still waits. See [A merge
+Put the stacking in the admission notes: the base branch, the first PR's index, and the four
+steps of the stacking rule. A patient that overlaps a PR whose worker is editing still waits. See [A merge
 frees a patient](#a-merge-frees-a-patient-recount-in-the-same-turn).
 
 Three rules the greedy walk doesn't encode:
@@ -1495,11 +1500,11 @@ first when the wait ends. Then run `forgejo-pr.sh ready <index>`.
 
 ### A merge frees a patient: Recount in the same turn
 
-**A patient waits when its files overlap a PR with a treating worker. A discharged PR doesn't
-block it, because the patient starts stacked on that PR.** A merge of a discharged PR frees
-nothing, and it narrows the diff of each PR stacked on it. The nurse tells each stacked worker
-to merge `origin/main` into its branch (never to rebase). A merge of a PR that had a treating
-worker can still make a waiting patient admissible. Observed 2026-10-04: the
+**A patient waits when its files overlap a PR whose worker is editing. A PR in `CI-wait`, or a
+discharged PR, doesn't block it, because the patient starts stacked on that PR.** A merge of
+such a PR frees nothing, and it narrows the diff of each PR stacked on it. The nurse tells each
+stacked worker to merge `origin/main` into its branch (never to rebase). A merge of a PR that
+had an editing worker can still make a waiting patient admissible. Observed 2026-10-04: the
 nurse merged three PRs on the user's word. It then said that the next 30-minute round could
 admit the two patients they had blocked. Beds were free. The nurse admitted nobody. The user had to
 point it out.
