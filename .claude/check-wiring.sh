@@ -64,6 +64,11 @@
 # printed line. The normal drift warning then follows as usual.
 set -uo pipefail
 
+# A git hook runs with GIT_DIR and its siblings set. They make every `git -C <dir>` read the
+# repository that runs the hook, not <dir>. A pre-push hook then read the parent's HEAD as the
+# submodule's commit and reported a false "moved" on every push from a linked worktree.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+
 ci=0
 [ "${1:-}" = "--ci" ] && ci=1
 # The absolute path of this script, taken before the cd below. The auto-update runs it again.
