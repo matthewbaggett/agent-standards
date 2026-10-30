@@ -213,5 +213,14 @@ P=$(new_project hk-present "")
 out=$(wiring "$P")
 ! printf '%s' "$out" | grep -q 'hk.pkl'; expect "hk present: no note" $?
 
+# --- A git hook sets GIT_DIR: the check must still read the submodule, not the parent ----
+P=$(new_project hook-env "")
+OTHER="$TMP/other-repo"   # a repository whose HEAD is not the submodule's commit
+"${GIT[@]}" init -q -b main "$OTHER"
+"${GIT[@]}" -C "$OTHER" commit -q --allow-empty -m "Another history"
+out=$(GIT_DIR="$OTHER/.git" wiring "$P" --ci); rc=$?
+[ "$rc" -eq 0 ]; expect "GIT_DIR set by a hook: --ci passes" $?
+! printf '%s' "$out" | grep -q 'moved from'; expect "GIT_DIR set by a hook: no false 'moved' report" $?
+
 echo "check-wiring.test: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
