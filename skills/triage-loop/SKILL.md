@@ -548,7 +548,7 @@ PR doesn't close its files.
 
 **The stacking rule.** A patient whose files overlap a waiting PR (CI-wait or discharged) starts stacked on that PR:
 
-1. Cut the patient's branch from the head branch of the discharged PR, not from `main`. Fetch
+1. Cut the patient's branch from the head branch of the waiting PR, not from `main`. Fetch
    first, then run `git switch -c <branch> origin/<head-branch>`.
 2. The worker opens its own PR for `main`. It says in the PR body that the diff includes the
    first PR's commits until that PR merges. It never edits the first PR's branch.
