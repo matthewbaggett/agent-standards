@@ -47,7 +47,7 @@ jobs:
       # The table's prose rows need Vale. Same release as lint-prose.yml's default.
       - name: Cache Vale
         id: vale-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ci-tools/vale
           key: vale-3.21.0-${{ runner.os }}-${{ runner.arch }}
@@ -111,7 +111,7 @@ jobs:
       # The oracle test compares the Go linter with real Vale. Same release as lint-prose.yml.
       - name: Cache Vale
         id: vale-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ci-tools/vale
           key: vale-3.21.0-${{ runner.os }}-${{ runner.arch }}
@@ -288,7 +288,7 @@ jobs:
           fetch-depth: 0
       - name: Cache gitleaks
         id: gitleaks-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ci-tools/gitleaks
           key: gitleaks-${{ env.GITLEAKS_VERSION }}-${{ runner.os }}-${{ runner.arch }}
