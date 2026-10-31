@@ -3,7 +3,7 @@ package prose
 import (
 	"time"
 
-	"github.com/dlclark/regexp2"
+	"github.com/dlclark/regexp2/v2"
 )
 
 // regex wraps regexp2 in the same mode that Vale uses: RE2 compatible, with lookaround. Go's own
@@ -41,13 +41,13 @@ func (r *regex) all(s string) []found {
 	var out []found
 	m, err := r.re.FindStringMatch(s)
 	for err == nil && m != nil {
-		f := found{lo: m.Index, hi: m.Index + m.Length, text: m.String()}
+		f := found{lo: m.RuneIndex, hi: m.RuneIndex + m.RuneLength, text: m.String()}
 		for _, g := range m.Groups() {
 			if len(g.Captures) == 0 {
 				f.groups = append(f.groups, group{})
 				continue
 			}
-			f.groups = append(f.groups, group{lo: g.Index, hi: g.Index + g.Length, text: g.String(), ok: true})
+			f.groups = append(f.groups, group{lo: g.RuneIndex, hi: g.RuneIndex + g.RuneLength, text: g.String(), ok: true})
 		}
 		out = append(out, f)
 		m, err = r.re.FindNextMatch(m)
