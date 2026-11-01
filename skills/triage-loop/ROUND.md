@@ -74,8 +74,8 @@ you spawned, or a status request you sent, doesn't count twice.
    3. Put it on its story board (the nurse only). See bead 11.
    4. Decide if it's admissible now: run the cross-contamination test, and check the bed count.
       Otherwise it goes to the waiting room, with its blocking PR named. An issue that overlaps a
-      PR with a treating worker waits. An issue that overlaps a discharged PR starts stacked on
-      it. See [Phase 3](SKILL.md#a-discharged-patients-files-stay-open).
+      PR whose worker is editing waits. An issue that overlaps a PR in CI-wait, or a discharged
+      PR, starts stacked on it. See [Phase 3](SKILL.md#a-waiting-patients-files-stay-open).
 
    Raise the mark only after the triage. Write the highest index you saw, issue or PR:
 
