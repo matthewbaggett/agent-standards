@@ -6,6 +6,14 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-11-01 - test performance guidance
+
+**Action: optional.** Read [Test-Performance.md](docs/Topics/Test-Performance.md) before a speed
+pass on a project's tests.
+
+It covers PHPUnit and ParaTest, Playwright, and Panther. The biggest gain in two projects was to
+stop rebuilding the database for each test and to put SQLite files on a `tmpfs`.
+
 ## 2026-10-26 - workteam runs many repos
 
 **Action: optional.** Run `.claude/agent-standards/bin/install.sh` to link `/workteam`.
