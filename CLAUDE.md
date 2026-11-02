@@ -172,6 +172,9 @@ that. It goes stale the moment the plan moves, and it never says which step is r
 | **The list is the plan of record** | Keep it current as the work moves. A finished step still showing pending is worse than no list |
 | **It runs while the work runs** | A summary written at the end isn't a substitute. The point is visibility *during*, not a report after |
 | **Replanning is an edit to the rows** | When the approach changes, change the list. Don't leave the old plan standing and explain the divergence in prose |
+| **A new, dropped, or changed step edits the rows at once** | Don't wait for the next pause to update the list |
+| **A step done in one tool call moves to complete in the next** | Don't let a finished step stay in progress while later steps run |
+| **A reminder means the list is stale** | A hook reminds you after 12 tool calls with no change to the list. Update the list before the next call |
 
 This isn't licence to narrate. The list carries the steps, so the prose around it stays as
 short as [Answering style](#answering-style-clear-concise-short) asks. Draw the list as a
