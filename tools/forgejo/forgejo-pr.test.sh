@@ -316,7 +316,26 @@ lint_blocked edit 7 --title "T"
 lint_blocked edit 7 --body-file "$LB"
 lint_blocked comment 7 --body-file "$LB"
 ft_has "findings reach stderr" "$FT_ERR" "stub finding"
+lint_blocked edit 7 --title "T"
+ft_has "a title finding names the title" "$FT_ERR" "In the title:"
+lint_blocked edit 7 --body-file "$LB"
+ft_has "a body finding names the body" "$FT_ERR" "In the body:"
+lint_blocked comment 7 --body-file "$LB"
+ft_has "a comment finding names the comment" "$FT_ERR" "In the comment:"
 unset STUB_LINT
+
+# A leading draft marker is not linted (issue 406). The same letters in the middle of a title are.
+: >"$FT_WORK/linted.log"
+FORGEJO_TOOL=tea ft_run "lint: leading marker is dropped" "$S" create "WIP: Add the hook" --body-file "$LB" --head h --base main
+ft_eq "exit" "$FT_RC" 0
+ft_eq "linter read the title without the marker" "$(grep -c 'WIP' "$FT_WORK/linted.log" || true)" 0
+ft_has "linter read the rest of the title" "$(cat "$FT_WORK/linted.log")" "Add the hook"
+: >"$FT_WORK/linted.log"
+ft_run "lint: bracket marker is dropped" "$S" edit 7 --title "[WIP] Add the hook"
+ft_eq "linter read the title without the bracket marker" "$(grep -c 'WIP' "$FT_WORK/linted.log" || true)" 0
+: >"$FT_WORK/linted.log"
+ft_run "lint: a marker in the middle stays" "$S" edit 7 --title "Add the WIP hook"
+ft_has "linter read the middle marker" "$(cat "$FT_WORK/linted.log")" "Add the WIP hook"
 
 # A linter that can't run stops the write too. This is the fail-closed rule.
 lint_unavailable() {

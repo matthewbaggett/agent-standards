@@ -70,7 +70,7 @@ forgejo_stage_body() {
 # agent-standards repo and in a consuming project's submodule alike.
 # Every script that sends text calls this on every title, body, and comment, before any tool call.
 forgejo_lint_file() {
-  local file="$1" linter="$FORGEJO_LIB_DIR/../vale/lint-prose.sh" out rc=0
+  local file="$1" kind="${2:-text}" linter="$FORGEJO_LIB_DIR/../vale/lint-prose.sh" out rc=0
   if [ ! -f "$linter" ] || [ ! -x "$linter" ]; then
     forgejo_die "$FORGEJO_EX_NOTOOL" "the prose linter is missing or not executable: $linter. Nothing was sent"
   fi
@@ -78,8 +78,8 @@ forgejo_lint_file() {
   case "$rc" in
     0) return 0 ;;
     1)
-      printf '%s\n' "$out" >&2
-      forgejo_die "$FORGEJO_EX_LINT" "the prose lint found problems. Nothing was sent"
+      printf 'In the %s:\n%s\n' "$kind" "$out" >&2
+      forgejo_die "$FORGEJO_EX_LINT" "the prose lint found problems in the $kind. Nothing was sent"
       ;;
     *)
       printf '%s\n' "$out" >&2
@@ -111,7 +111,7 @@ forgejo_is_claim_line() {
 # and a missing or broken linter exits 69. No flag or variable changes this. Only the comment
 # verbs call it. A title, an issue body, and a pull request body always get the full lint.
 forgejo_lint_comment() {
-  forgejo_is_claim_line "$1" || forgejo_lint_file "$1"
+  forgejo_is_claim_line "$1" || forgejo_lint_file "$1" comment
 }
 
 # forgejo_trace_value <text>: one safe token for a trace field. A character outside
@@ -154,10 +154,20 @@ forgejo_trace_stamp() {
   rm -f -- "$out"
 }
 
-# forgejo_lint_title <tmpdir> <title>: lint a one-line title.
+# forgejo_lint_title <tmpdir> <title> [kind]: lint a one-line title. The kind names the text in a
+# finding, and is `title` by default. A pull request title may start with the draft marker
+# `WIP:` or `[WIP]`. The lint reads the title without that marker, because the version control
+# rules need it and the lint calls it an abbreviation with no definition (issue 406). Only a
+# leading marker is dropped. The same letters in the middle of a title get the normal check.
+# Only a pull request title takes the marker, so only forgejo-pr.sh passes `pr-title`.
 forgejo_lint_title() {
-  printf '%s\n' "$2" >"$1/title.txt"
-  forgejo_lint_file "$1/title.txt"
+  local text="$2" kind="${3:-title}"
+  if [ "$kind" = pr-title ]; then
+    text="$(perl -pe 's/^\s*(?:WIP:|\[WIP\])\s*//i' <<<"$text")"
+    kind=title
+  fi
+  printf '%s\n' "$text" >"$1/title.txt"
+  forgejo_lint_file "$1/title.txt" "$kind"
 }
 
 # forgejo_resolve_repo [owner/name [remote]]

@@ -170,6 +170,9 @@ forgejo-pr.sh rebase <n> [--repo owner/name]
 A draft is a title that starts with `WIP:` and a space. `fj` has no draft flag. `tea` has `--draft`, but
 the script writes the prefix itself for every tool. `ready` removes a `WIP:` or `[WIP]` prefix
 and `draft` adds `WIP:`. Either one on a pull request already in that state changes nothing.
+The prose lint reads a pull request title without a leading `WIP:` or `[WIP]`. The same letters
+in the middle of a title, or in a body, still get the normal check. A finding names the text that
+holds it, such as `In the title:` or `In the body:`.
 `create` defaults `--head` to the current branch and `--base` to the default branch of the repo.
 `merge` defaults `--method` to `merge`. For `tea` and `curl`, `merge` reads the pull request back
 and prints `ok` only when `merged` is true. A failed `merge` prints the message of the server on
