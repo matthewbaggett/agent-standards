@@ -157,6 +157,26 @@ you spawned, or a status request you sent, doesn't count twice.
    fits (Phases 3 and 4), one worker at a time. If no bed is free, or nobody is admissible,
    this bead reports **Waiting** or **Nothing**, and the walk goes on to bead 5.
 
+   **Run the overlap test in this bead.** The test is [Phase 3](SKILL.md#phase-3-admit-only-patients-who-cant-cross-contaminate).
+   Do these steps in order:
+
+   1. **Write the file set of each patient first.** Do this for every patient, before you admit
+      anyone. Take the files from the chart. When the issue names no files, read the chart, then
+      grep the code for the skill, doc, or workflow that the issue names. Widen each set to the
+      directory where the change will spread.
+   2. **Seed `taken`.** Use the seed list in Phase 3. Add the file set of each open PR whose
+      worker is editing.
+   3. **Admit one patient.** Add its file set to `taken`.
+   4. **Compare every waiting patient with `taken` again.** Do this after each admission, not
+      once per round. An entry that now overlaps stays in the waiting room. An entry with no overlap
+      may be admissible.
+   5. **Write the result on each waiting-room entry.** The entry names the blocking PR as
+      `#<idx>`, or it names the shared files, or it says it waits for a bed.
+
+   The note `no overlap test run yet` is never a result. Run the test, and write the result. The
+   [Stop hook](../../hooks/triage-loop-stop.sh) holds a round report once when a waiting-room
+   entry names none of the three, or holds that note. See issue 352.
+
    **An empty ward needs a named backlog.** When this bead admits nobody while a bed is free,
    the report names the backlog it read. It gives the open issue count and the time of the last
    full read (bead 1c). When it didn't read the backlog this round, the report says so, and
