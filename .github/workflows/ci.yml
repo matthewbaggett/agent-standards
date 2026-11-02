@@ -89,6 +89,8 @@ jobs:
         run: bin/find-triage-loop.test.sh
       - name: Triage-loop stop hook
         run: hooks/triage-loop-stop.test.sh
+      - name: Task-list reminder hook
+        run: hooks/remind-tasklist.test.sh
       - name: Green-claims stop hook
         run: hooks/check-green-claims.test.sh
       - name: Named-work stop hook

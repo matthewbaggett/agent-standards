@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Symlinks hooks/validate-tasklist.sh into .claude/hooks/, and merges
+# Symlinks hooks/validate-tasklist.sh and hooks/remind-tasklist.sh into .claude/hooks/, and merges
 # hooks/tasklist-hooks.settings.json into a consuming project's own
 # .claude/settings.json. See docs/Topics/TaskList.md.
 #
@@ -16,16 +16,18 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 FRAGMENT="$SCRIPT_DIR/../hooks/tasklist-hooks.settings.json"
 TARGET_ROOT="${1:-.}"
 TARGET="$TARGET_ROOT/.claude/settings.json"
-HOOK_LINK="$TARGET_ROOT/.claude/hooks/validate-tasklist.sh"
+HOOK_DIR="$TARGET_ROOT/.claude/hooks"
 
 if [[ ! -f "$FRAGMENT" ]]; then
   echo "install-tasklist-hook: fragment not found at $FRAGMENT" >&2
   exit 1
 fi
 
-mkdir -p "$(dirname "$TARGET")" "$(dirname "$HOOK_LINK")"
+mkdir -p "$(dirname "$TARGET")" "$HOOK_DIR"
 [[ -f "$TARGET" ]] || echo '{}' > "$TARGET"
-[[ -e "$HOOK_LINK" ]] || ln -s ../agent-standards/hooks/validate-tasklist.sh "$HOOK_LINK"
+for hook in validate-tasklist.sh remind-tasklist.sh; do
+  [[ -e "$HOOK_DIR/$hook" || -L "$HOOK_DIR/$hook" ]] || ln -s "../agent-standards/hooks/$hook" "$HOOK_DIR/$hook"
+done
 
 python3 -c "$(cat <<'PY'
 import json

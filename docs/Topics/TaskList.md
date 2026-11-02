@@ -65,6 +65,24 @@ when:
 - an item's `status` isn't `pending`, `in_progress`, or `completed`,
 - more than one item is `in_progress`.
 
+## Remind: A `PostToolUse` hook
+
+A list can go stale during a turn. The agent makes many tool calls and forgets to update it.
+[`hooks/remind-tasklist.sh`](../../hooks/remind-tasklist.sh) runs after every tool call. It counts
+the calls since the last `TodoWrite`, `TaskCreate`, or `TaskUpdate`. At the limit, it adds one
+reminder to the agent's context and counts again from zero.
+
+| | |
+|---|---|
+| **Limit** | 12 tool calls. Set `TASKLIST_REMIND_AFTER` in the settings `env` block to change it |
+| **What counts as a change** | `TodoWrite`, `TaskCreate`, and `TaskUpdate`. A read of the list (`TaskList`, `TaskGet`) counts as a plain call |
+| **What the reminder says** | Update the list now. Move a finished step to complete. Add or drop a step. Keep one step in progress. Open a list if the work has none |
+| **It never blocks** | The hook always exits 0. A fault in the hook, or a missing `jq`, stays silent |
+| **Where the count lives** | One small file for each session, in `TASKLIST_REMIND_DIR` (default: the temporary directory) |
+| **A list with no step in progress** | The hook covers it. It counts calls and doesn't read the list, so the reminder fires in that case too |
+
+The test table is [`hooks/remind-tasklist.test.sh`](../../hooks/remind-tasklist.test.sh).
+
 ## Adopt this in a project
 
 Needs the `agent-standards` submodule at `.claude/agent-standards` (see the root
@@ -75,6 +93,7 @@ pattern as `hooks/stop-recap.sh`:
 mkdir -p .claude/hooks
 cd .claude/hooks
 ln -s ../agent-standards/hooks/validate-tasklist.sh validate-tasklist.sh
+ln -s ../agent-standards/hooks/remind-tasklist.sh remind-tasklist.sh
 ```
 
 `.claude/settings.json` has no include mechanism, so the `env` and `hooks` keys can't come in
