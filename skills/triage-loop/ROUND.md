@@ -35,7 +35,7 @@ you spawned, or a status request you sent, doesn't count twice.
    start of each round, after each handover or merge, and after about ten tool calls inside
    one turn. End each re-read with one line that says which beads you walked. Walk the beads in
    order every round, also when the ward looks quiet. A short state check isn't the walk.
-   Write one report line for each of beads 1b, 1c, 5 to 6, 6b, 7, 7b, and 8 to 11.
+   Write one report line for each of beads 1b, 1c, 1d, 5 to 6, 6b, 7, 7b, and 8 to 11.
 1. **Signals.** Read every handover, final result, and "background task has ended" notice since
    the last round. A finish signal frees a bed. A merge to `main`, or a closed PR, can free a
    waiting patient, so treat it as a signal too. That includes a merge that the nurse made in
@@ -124,6 +124,48 @@ you spawned, or a status request you sent, doesn't count twice.
    line. The bead reports **Acted** when it changed a label, a milestone, or a patient list. It
    reports **Nothing** otherwise. A failed list call reports **Waiting** on the tracker, and the
    backlog line says `not read`.
+1d. **Answers on Forgejo.** An agent posts each question on its issue as a comment that starts
+   with `❓ Question:`. The user can answer on Forgejo, with no popup. This bead reads the
+   comments of every open issue and every open PR, once in each round. It adds no timer. The
+   rule is in [the working agreement](../../docs/Topics/VCS.md#working-agreement-mode). Take the indexes from
+   `forgejo-issue-list.sh --state open` and `forgejo-pr-list.sh`. Then read each one:
+
+   ```bash
+   forgejo-comment.sh list <index>
+   ```
+
+   Column 1 is the comment id. Column 2 is the login. Column 3 is the creation time. Column 4
+   is the body. Keep each comment whose body starts with `❓ Question:`. A comment that starts
+   with `✅ Answered:` has its answer already, so skip it. For each kept question, look for an
+   answer in two forms:
+
+   | Form | It counts when |
+   |---|---|
+   | A reply | A later comment from a login other than the login of the question. The agents and the nurse share one login, so their comments never count |
+   | A marker line | The question comment holds a line that starts with `Answer:` and has text after it |
+
+   The time of a reply is its creation time. The time of a marker line is the `updated_at` of
+   the question comment. `forgejo-comment.sh list` doesn't print it, so read that one comment:
+
+   ```bash
+   tea api "repos/Grey.ooo/agent-standards/issues/comments/<id>" | jq -r .updated_at
+   ```
+
+   When a reply and a marker line disagree, the newer one wins. Name both answers in the
+   report, and say which one won. Then, for each answered question:
+
+   1. Edit the question comment with `forgejo-comment.sh edit <id> --body-file <file>`. Change
+      the first line to `✅ Answered:`, and add one `Answer: <text>` line with the date. Keep the
+      other lines.
+   2. Tell the one who waits. A claimed issue has a worker, so send it the answer with
+      `SendMessage`. An unclaimed issue is no longer blocked by the question. Run the write-back
+      of [`/ask-me-questions`](../ask-me-questions/SKILL.md) Phase 5 in a worker, or admit the
+      issue at bead 4 if the answer makes it ready.
+
+   The bead reports **Acted** when it closed one or more questions. It reports **Waiting** on
+   the user when open questions remain with no answer. Name each one with its issue link and
+   title. It reports **Nothing** when no open question exists. A failed read reports
+   **Waiting** on the tracker.
 2. **Board and recount.** Run `/ward-status`. Note what landed, what's open, and each card or
    obs-chart row. Then check the title of every child session. Run `list_sessions`. Match each
    child to its bed by `cwd` or by branch. Its title must read `#<idx> <branch>` before a PR
@@ -373,8 +415,10 @@ flowchart TD
     B1 --> B1b{1b New issue above the mark?}
     B1b -->|yes| A1b[Triage it now, then raise the mark] --> B1c
     B1b -->|no| B1c{1c Full read due? 4 rounds, or 60 minutes}
-    B1c -->|yes| A1c[Read every open issue, count, read the unready ones] --> B2[2 Board and recount]
-    B1c -->|no| B2
+    B1c -->|yes| A1c[Read every open issue, count, read the unready ones] --> B1d
+    B1c -->|no| B1d{1d Open question with an answer on Forgejo?}
+    B1d -->|yes| A1d[Close the question comment, tell the worker] --> B2[2 Board and recount]
+    B1d -->|no| B2
     B2 --> B3[3 Discharge]
     B3 --> W4{4 Wiring clean?}
     W4 -->|no| AW[Run the installer, check again. Still failing: admit nobody] --> B5

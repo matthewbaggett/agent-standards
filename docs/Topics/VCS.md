@@ -272,6 +272,34 @@ worker keeps its own task and doesn't fix the fault. Triage starts a new session
 session finds the cause, writes it up, and fixes it. See
 [the triage-loop round](../../skills/triage-loop/ROUND.md#a-fault-a-worker-hands-up).
 
+**An agent posts each question on the issue first, in both modes.** A question that stays in a
+popup never reaches a user who is away. Post the question as a comment on the issue or the pull
+request it belongs to. Then ask it in the popup. The user can answer in either place.
+
+| Step | Rule |
+|---|---|
+| Post | One comment for each question. Its first line starts with `❓ Question:` and a one-line recap of the decision. The next lines give each option, with its cost, and the recommendation |
+| Ask | Put the same question in the popup, where the harness has one. Don't wait for the popup alone |
+| Read | Read the answer from the comment or from the popup. Take the newer one |
+| Close | Write the answer into the question comment, so the comment holds it. Change the first line to `✅ Answered:` and keep the recap. Add one `Answer: <text>` line. Edit it with `forgejo-comment.sh edit` |
+
+**The user can answer on Forgejo in two forms.** Both count.
+
+| Form | What the user does |
+|---|---|
+| A reply | The user adds a new comment below the question comment |
+| A marker line | The user edits a line into the question comment. The line starts with `Answer:` and holds the answer. A line with no text after `Answer:` is no answer |
+
+**When a reply and a marker line disagree, the newer one wins.** The time of a reply is its
+creation time. The time of a marker line is the edit time of the question comment. A popup
+answer counts as a reply made at the time of the popup. The report names both answers and says
+which one won.
+
+**The triage loop reads the answers.** Bead 1d of the
+[round](../../skills/triage-loop/ROUND.md) reads the comments of every open issue and pull
+request, once in each round. It adds no timer. See
+[`/ask-me-questions`](../../skills/ask-me-questions/SKILL.md) for the skill that asks.
+
 **A bare `git push --force` is off the table in both modes, always.** "Update the pull
 request" means new commits on top of what's already pushed. The one exception is a rebase
 onto `main`, under the guards below. Pull request mode automates *that* it pushes, not *how*.
