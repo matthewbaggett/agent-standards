@@ -107,6 +107,20 @@ Run `.claude/hooks/project-state.sh validate; echo $?`. In this repo, run
 Any other exit code is a failure. State the code and the helper's message. See
 [Worktree-Fleet.md](../../docs/Topics/Worktree-Fleet.md) for the file and its keys.
 
+## Step 4d: Check the pipeline docs
+
+Skip this step in a project with no `.github/workflows/` folder. Say so.
+
+Check that `bin/check-pipeline-docs.sh` resolves as a symlink into `scripts/` of
+`agent-standards`, and that the target is executable. State a project with no
+`scripts/check-pipeline-docs.sh` in its `agent-standards` as an old pin.
+
+Run `bin/check-pipeline-docs.sh drift; echo $?`. Each output line names a workflow, its doc,
+and the fault. Exit 0 means every workflow has a true doc. A line that says `no doc` means the
+project never adopted the shared document. The fix is `/ci-pipeline-docs`. It writes the doc
+and the diagrams from the template at `templates/ci-pipeline-doc.md`. See
+[CI-Pipelines.md](../../docs/Topics/CI-Pipelines.md).
+
 ## Step 5: Check the prose-quality lint, if adopted
 
 Check that the project's `bin/lint-prose-quality.php`, `bin/lint-prose.sh` and `.vale.ini` all

@@ -9,14 +9,15 @@ of that guide.
 | [Main gate](#main-gate) | `.github/workflows/ci.yml` | A push to `main`, and a pull request to `main` |
 | [Lint prose](#lint-prose) | `.github/workflows/lint-prose.yml` | A call from another workflow |
 | [Lint tracker prose](#lint-tracker-prose) | `.github/workflows/lint-tracker-prose.yml` | A pull request event, and a pull request comment |
+| [Hourly checks](#hourly-checks) | `.github/workflows/hourly-qc.yml` | An hourly schedule, and a manual run |
 
-Forgejo Actions at `git.grey.ooo` runs all three. GitHub only mirrors the result.
+Forgejo Actions at `git.grey.ooo` runs all four. GitHub only mirrors the result.
 
 ## Main gate
 
 ### Main gate: Purpose
 
-The main gate. It runs 19 independent checks on each pull request and each push to `main`. The
+The main gate. It runs 20 independent checks on each pull request and each push to `main`. The
 checks cover prose, Markdown, shell scripts, the Go tools, workflow files, and repo hygiene.
 
 ### Main gate: Triggers
@@ -30,7 +31,7 @@ checks cover prose, Markdown, shell scripts, the Go tools, workflow files, and r
 
 ```mermaid
 flowchart LR
-  push["Push to main"]:::trigger --> jobs["19 checks, in parallel"]:::job
+  push["Push to main"]:::trigger --> jobs["20 checks, in parallel"]:::job
   pr["Pull request to main"]:::trigger --> jobs
   jobs -- every check green --> ok["Green status, PR can merge"]:::pass
   jobs -- any check red --> bad["Red status, PR blocked"]:::fail
@@ -44,7 +45,7 @@ flowchart LR
 
 ### Main gate: Job graph
 
-No job has a `needs` link. All 19 jobs start at once, so the graph has no edges. The groups
+No job has a `needs` link. All 20 jobs start at once, so the graph has no edges. The groups
 show the theme of each job.
 
 ```mermaid
@@ -54,6 +55,7 @@ flowchart TD
     markdownlint["Markdown structure"]:::job
     prose_baseline["Prose lint baseline"]:::job
     doc_paths["Doc link targets resolve"]:::job
+    pipeline_docs["Pipeline docs match workflows"]:::job
     svg["SVG files are valid images"]:::job
     frontmatter["Skill/command frontmatter"]:::job
   end
@@ -101,6 +103,7 @@ that container.
 | `notify-on-failure` | Failure issue reporter | None | Runs `tools/forgejo/notify-on-failure.test.sh` |
 | `tracker-prose` | Tracker prose scripts | None | Runs `scripts/tracker-prose.test.sh` |
 | `doc-paths` | Doc link targets resolve | None | Runs `scripts/check-doc-paths.sh`. This is the doc link check |
+| `pipeline-docs` | Pipeline docs match workflows | None | Tests `scripts/check-pipeline-docs.sh`, then runs its `diff` mode. A pull request that changes a workflow must change its doc |
 | `tree-sync` | Tree in sync | None | Runs `tools/git/lint-tree-sync.sh` |
 | `commit-attribution` | No AI-attribution trailers | None | Runs `scripts/check-commit-attribution.sh origin/main HEAD` |
 | `submodule-pin-direction` | Submodule pins move forward | None | Runs `scripts/check-submodule-pin-direction.sh origin/main HEAD` |
@@ -159,6 +162,7 @@ None. The jobs use only the default job token that `actions/checkout` reads.
 | `ASD-STE100 (Vale)` fails | A doc or comment breaks a prose rule | Run `php bin/lint-prose-quality.php --all --code`. Fix each finding |
 | `agent-tools (Go)` fails in `TestOracle` | The Go linter and Vale differ on a new line | Make the line match, or add the difference to `oracle_test.go` |
 | `Doc link targets resolve` fails | A link points at a file that doesn't exist | Run `./scripts/check-doc-paths.sh`. Fix the path |
+| `Pipeline docs match workflows` fails | A pull request changes a workflow and changes no doc for it | Change the section and diagrams of that workflow in this file. Run `./scripts/check-pipeline-docs.sh diff origin/main HEAD` |
 | `Markdown structure` fails | A heading or list breaks `markdownlint-cli2` | Run `npx --yes markdownlint-cli2` |
 | `Tree in sync` fails | The working tree and the index disagree on a submodule or a symlink | Run `./tools/git/lint-tree-sync.sh`. It names the fix |
 | No job starts | No runner took the run, or the event didn't match | Check the runner list with `tools/forgejo/forgejo-runners.sh` |
@@ -418,3 +422,106 @@ php bin/lint-prose-quality.php --file <path>
 
 Run the script tests with `./scripts/tracker-prose.test.sh`. `act` can't replay the two event
 types well, so the scripts are the local check.
+
+## Hourly checks
+
+### Hourly checks: Purpose
+
+The hourly checklist for a quiet repo. A session-start hook can't run it, because a repo can sit
+idle for days. The cron trigger runs `bin/hourly-qc.sh` on the hour. The script reads state and
+runs no test suite. A finding fails the run, and the failure notice opens one issue.
+
+### Hourly checks: Triggers
+
+| Event | Filter | Who or what starts it |
+|---|---|---|
+| `schedule` | Cron `7 * * * *` | The Forgejo scheduler, at minute 7 of each hour |
+| `workflow_dispatch` | None | A person, from the Actions tab |
+
+### Hourly checks: Flow diagram
+
+```mermaid
+flowchart LR
+  cron["Hourly schedule"]:::trigger --> checks["Four state checks"]:::job
+  manual["Manual run"]:::trigger --> checks
+  checks -- no finding --> ok["Green run, no issue"]:::pass
+  checks -- finding --> bad["Red run"]:::fail
+  bad --> issue["One failure issue"]:::external
+  classDef trigger fill:#cfe8ff,stroke:#0b3a66,color:#0b3a66
+  classDef job fill:#eeeeee,stroke:#222222,color:#222222
+  classDef external fill:#e6d9f5,stroke:#3d1f66,color:#3d1f66
+  classDef gate fill:#fff0b3,stroke:#5c4500,color:#5c4500
+  classDef pass fill:#c8f0d0,stroke:#124d20,color:#124d20
+  classDef fail fill:#f8caca,stroke:#6b1010,color:#6b1010
+```
+
+### Hourly checks: Job graph
+
+This pipeline has one job, so the graph shows its steps.
+
+```mermaid
+flowchart TD
+  checkout["Check out"]:::job --> run["Run bin/hourly-qc.sh"]:::job
+  run --> notify["Report the result<br/>actions/notify-on-failure"]:::external
+  classDef job fill:#eeeeee,stroke:#222222,color:#222222
+  classDef external fill:#e6d9f5,stroke:#3d1f66,color:#3d1f66
+  classDef gate fill:#fff0b3,stroke:#5c4500,color:#5c4500
+```
+
+The report step has `if: always()`. It runs after a red run too.
+
+### Hourly checks: Jobs
+
+| Job id | Name | Image | What it does |
+|---|---|---|---|
+| `hourly-qc` | Hourly QC | None | Runs the four state checks, then reports the result to the tracker |
+
+### Hourly checks: Steps
+
+1. Check out the repo.
+2. Run `bin/hourly-qc.sh` with `FORGEJO_TOOL=curl`. The script checks the newest run on `main`,
+   each open pull request, the CI runners, and stale checklist locks. The step keeps the exit
+   code and writes the findings to `hourly-findings.txt`.
+3. Run `actions/notify-on-failure` with the job status. It opens an issue on a failure, adds a
+   comment while the failure lasts, and closes the issue when a run passes.
+
+### Hourly checks: Inputs
+
+None. A manual run takes no input.
+
+### Hourly checks: Secrets
+
+| Secret | Used by | What it lets the job do |
+|---|---|---|
+| The job token | `hourly-qc` | Read the repo and write issues, as `permissions` sets |
+
+### Hourly checks: Outputs
+
+| Output | Made by | Where it goes |
+|---|---|---|
+| `hourly-findings.txt` | `hourly-qc` | The failure issue body |
+| One failure issue | `actions/notify-on-failure` | The issue tracker |
+| A pass or fail status | `hourly-qc` | The run list |
+
+### Hourly checks: Runners
+
+| Label | Image | Pin |
+|---|---|---|
+| `ubuntu-latest` | The Forgejo runner default | The runner host sets it |
+
+### Hourly checks: Failure modes
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| A red run with a `main` finding | The newest run on `main` failed | Fix `main`. See [Checklists.md](Topics/Checklists.md) |
+| A red run with a runner finding | No runner is active or idle | Check `tools/forgejo/forgejo-runners.sh` |
+| A red run with a lock finding | A checklist crashed and left its lock | Clear the lock in the state file |
+| No run at the hour | The scheduler skipped it, or no runner took it | Start a manual run from the Actions tab |
+
+### Hourly checks: Local run
+
+```bash
+bin/hourly-qc.sh --repo Grey.ooo/agent-standards
+```
+
+The script reads state only, so a local run is safe.
