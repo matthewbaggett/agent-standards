@@ -90,7 +90,7 @@ trap 'rm -rf "$tmp"' EXIT
 # not prose.
 if [ "$verb" = create ]; then
   forgejo_lint_title "$tmp" "${pos[0]}"
-  [ -z "$desc" ] || forgejo_lint_title "$tmp" "$desc"
+  [ -z "$desc" ] || forgejo_lint_title "$tmp" "$desc" description
 fi
 
 forgejo_resolve_repo "$repo"

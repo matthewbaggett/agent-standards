@@ -382,11 +382,11 @@ tracker_calls() {
                 elsif ($x =~ /^-/) { next }
                 else {
                     # The first positional word of a create is the title, except a label name.
-                    rec("text", "title", $x) if $pos++ == 0 && $v eq "create" && $sc =~ /^(?:issue|pr|milestone)$/;
+                    rec("text", $sc eq "pr" ? "ptitle" : "title", $x) if $pos++ == 0 && $v eq "create" && $sc =~ /^(?:issue|pr|milestone)$/;
                     next;
                 }
                 next unless defined $val;
-                rec("text", "title", $val) if $x eq "--title";
+                rec("text", $sc eq "pr" ? "ptitle" : "title", $val) if $x eq "--title";
                 rec("text", "desc", $val) if $x eq "--desc";
                 rec("text", $comment ? "cfile" : "file", $val) if $x eq "--body-file";
             }
@@ -586,7 +586,7 @@ if [ "${#TEXTS[@]}" -gt 0 ]; then
         [ -n "$AS_DIR" ] && [ -f "$AS_DIR/tools/forgejo/forgejo-lib.sh" ] || return 1
         bash -c '. "$1" && forgejo_is_claim_line "$2"' _ "$AS_DIR/tools/forgejo/forgejo-lib.sh" "$1" 2>/dev/null
     }
-    lint_script_text() {  # $1 = file. The attribution check, then the script's own lint.
+    lint_script_text() {  # $1 = file, $2 = what the text is. The attribution check, then the script's own lint.
         if grep -Eiq -- "$TRAILER_RE" "$1"; then
             deny "The Forgejo script text carries an AI-attribution line (Co-Authored-By: Claude, Generated with Claude Code, or similar). The user's rules forbid it, and they override the platform default. Remove it."
         fi
@@ -595,7 +595,8 @@ if [ "${#TEXTS[@]}" -gt 0 ]; then
         local rc=0 out
         out=$(cd "$PROJECT" && "$AS_DIR/tools/vale/lint-prose.sh" "$1" 2>&1) || rc=$?
         if [ "$rc" = 1 ]; then
-            deny "The text of this Forgejo script call breaks the prose lint. The script would exit 65 and send nothing. Rewrite the text, then run the command again:
+            deny "The $2 of this Forgejo script call breaks the prose lint. The script would exit 65 and send nothing. Rewrite the $2, then run the command again:
+In the $2:
 $out"
         fi
     }
@@ -611,11 +612,19 @@ $out"
                 esac
                 [ -f "$tval" ] || continue
                 if [ "$tkind" = cfile ] && is_claim_line "$tval"; then continue; fi
-                lint_script_text "$tval" ;;
+                case $tkind in cfile) tname=comment ;; *) tname=body ;; esac
+                lint_script_text "$tval" "$tname" ;;
             *)
                 MSG=$(mktemp "${TMPDIR:-/tmp}/vcs-guard.XXXXXX") || exit 0
-                printf '%s\n' "$tval" >"$MSG"
-                lint_script_text "$MSG"
+                case $tkind in
+                    ptitle)
+                        # A leading draft marker is not prose (issue 406). The script drops it too.
+                        printf '%s\n' "$tval" | perl -pe 's/^\s*(?:WIP:|\[WIP\])\s*//i' >"$MSG"
+                        tname=title ;;
+                    desc) printf '%s\n' "$tval" >"$MSG"; tname=description ;;
+                    *) printf '%s\n' "$tval" >"$MSG"; tname=title ;;
+                esac
+                lint_script_text "$MSG" "$tname"
                 rm -f "$MSG"
                 MSG="" ;;
         esac

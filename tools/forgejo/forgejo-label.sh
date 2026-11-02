@@ -80,7 +80,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 # Lint the description before any tool runs. No flag or variable turns the lint off. A name is a
 # tag, not prose, so the lint skips it (decided 2026-10-04). A color and an id are not prose.
-[ -z "$desc" ] || forgejo_lint_title "$tmp" "$desc"
+[ -z "$desc" ] || forgejo_lint_title "$tmp" "$desc" description
 
 forgejo_resolve_repo "$repo"
 

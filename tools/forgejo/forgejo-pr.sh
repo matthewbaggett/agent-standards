@@ -149,11 +149,11 @@ if [ -n "$body_file" ]; then
   if [ "$verb" = comment ]; then
     forgejo_lint_comment "$body_file"
   else
-    forgejo_lint_file "$body_file"
+    forgejo_lint_file "$body_file" body
   fi
   forgejo_trace_stamp "$body_file" "$trace"
 fi
-[ "$have_title" -eq 0 ] || forgejo_lint_title "$tmp" "$title"
+[ "$have_title" -eq 0 ] || forgejo_lint_title "$tmp" "$title" pr-title
 
 forgejo_resolve_repo "$repo"
 
