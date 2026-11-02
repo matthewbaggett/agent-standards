@@ -222,5 +222,42 @@ out=$(GIT_DIR="$OTHER/.git" wiring "$P" --ci); rc=$?
 [ "$rc" -eq 0 ]; expect "GIT_DIR set by a hook: --ci passes" $?
 ! printf '%s' "$out" | grep -q 'moved from'; expect "GIT_DIR set by a hook: no false 'moved' report" $?
 
+# --- A wiped .git: one warning, in the fault list ------------------------------
+P=$(new_project wiped-git "")
+rm -rf "$P/.git"
+mkdir -p "$P/.git/objects" "$P/.git/refs"   # empty folders only, as in the fault of issue 408
+out=$(wiring "$P"); rc=$?
+expect "wiped git: exits 0" "$rc"
+printf '%s' "$out" | grep -q 'session start check found'; expect "wiped git: the list header prints" $?
+printf '%s' "$out" | grep -q 'no working git repository.*history may have vanished'; expect "wiped git: the warning says the history may have vanished" $?
+[ "$(printf '%s\n' "$out" | grep -c 'no working git repository')" -eq 1 ]; expect "wiped git: one warning only" $?
+[ "$(printf '%s\n' "$out" | grep -c 'session start check found')" -eq 1 ]; expect "wiped git: one list" $?
+out=$(wiring "$P" --ci); rc=$?
+! printf '%s' "$out" | grep -q 'session start check'; expect "wiped git: --ci prints no session list" $?
+P=$(new_project healthy-git "")
+out=$(wiring "$P")
+! printf '%s' "$out" | grep -q 'git repository'; expect "healthy git: no git warning" $?
+
+# --- No jq: the list names jq and the install command, and the drift check stays out ----
+NOJQ="$TMP/nojq-bin"
+mkdir -p "$NOJQ"
+for d in "$(dirname "$(command -v git)")" /usr/bin /bin; do
+    for f in "$d"/*; do
+        n=$(basename "$f")
+        [ "$n" = jq ] && continue
+        [ -e "$NOJQ/$n" ] || ln -s "$f" "$NOJQ/$n" 2>/dev/null
+    done
+done
+P=$(new_project no-jq "")
+printf '\n# old\n' >>"$P/.claude/check-wiring.sh"   # a stale copy, so the drift check has work
+out=$(PATH="$NOJQ" PREFLIGHT_PKG=brew CLAUDE_PROJECT_DIR="$P" bash "$P/.claude/agent-standards/hooks/check-wiring.sh" 2>&1); rc=$?
+expect "no jq: exits 0" "$rc"
+printf '%s' "$out" | grep -q 'jq is not installed. Run: brew install jq'; expect "no jq: names jq and the install command" $?
+! printf '%s' "$out" | grep -q 'install: jq is not installed'; expect "no jq: the installer message does not leak" $?
+! printf '%s' "$out" | grep -q 'out of date'; expect "no jq: the drift warning is not mixed in" $?
+[ "$(printf '%s\n' "$out" | grep -c 'jq is not installed')" -eq 1 ]; expect "no jq: named once" $?
+out=$(wiring "$P")
+printf '%s' "$out" | grep -q 'out of date'; expect "with jq: the drift warning prints" $?
+
 echo "check-wiring.test: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
