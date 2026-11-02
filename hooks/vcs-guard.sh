@@ -88,12 +88,25 @@ CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null)
 # A linked worktree has a git dir that differs from the common git dir. In a worktree session,
 # CLAUDE_PROJECT_DIR names the main checkout. That is the wrong tree to check. Use the
 # worktree's own top level, and never CLAUDE_PROJECT_DIR.
+# top_of prints the nearest ancestor of $1 that holds a .git entry. It is not `git rev-parse
+# --show-toplevel`. A submodule keeps a relative core.worktree in its shared config. A linked
+# worktree of that submodule resolves the path against its own git dir, and --show-toplevel then
+# names the .git/modules directory, which holds no wiring. Every commit was refused for it.
+top_of() {
+    local d
+    d=$(cd "$1" 2>/dev/null && pwd -P) || return 1
+    while [ -n "$d" ] && [ "$d" != / ]; do
+        [ -e "$d/.git" ] && { printf '%s\n' "$d"; return 0; }
+        d=${d%/*}
+    done
+    return 1
+}
 worktree_top() {  # $1 = dir. Prints the top level when $1 is in a linked worktree.
     local gd cd
     gd=$(cd "$1" 2>/dev/null && cd "$(git rev-parse --git-dir 2>/dev/null)" 2>/dev/null && pwd -P) || return 1
     cd=$(cd "$1" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd -P) || return 1
     [ -n "$gd" ] && [ "$gd" != "$cd" ] || return 1
-    git -C "$1" rev-parse --show-toplevel 2>/dev/null
+    top_of "$1"
 }
 PROJECT=$(worktree_top "$CWD") || PROJECT=${CLAUDE_PROJECT_DIR:-$CWD}
 
@@ -516,7 +529,7 @@ case $DIR in "") DIR=$CWD ;; /*) ;; *) DIR="$CWD/$DIR" ;; esac
 
 if [ "${AGENT_STANDARDS_WIRING_GUARD:-on}" != off ] && has "${GIT}(commit|push)([[:space:]]|$)"; then
     wiring_of() { if [ -f "$1/.claude/agent-standards/hooks/check-wiring.sh" ]; then printf "%s" "$1/.claude/agent-standards/hooks/check-wiring.sh"; elif [ ! -e "$1/.claude/agent-standards" ] && [ -f "$1/bin/install.sh" ] && [ -f "$1/hooks/check-wiring.sh" ]; then printf "%s" "$1/hooks/check-wiring.sh"; fi; }
-    TREE=$(git -C "$DIR" rev-parse --show-toplevel 2>/dev/null || true)
+    TREE=$(top_of "$DIR" || true)
     WHICH="the checkout this command runs in"
     # A linked worktree never falls back to the project directory. That names the main checkout.
     if { [ -z "$TREE" ] || [ -z "$(wiring_of "$TREE")" ]; } && ! worktree_top "${TREE:-$DIR}" >/dev/null; then

@@ -49,6 +49,7 @@ the work.
 | List the jobs of one CI run | `forgejo-ci-jobs.sh` |
 | Read the log of one CI job | `forgejo-ci-log.sh` |
 | List the red jobs of a pull request or a commit, with run id, job id, and first error line | `forgejo-ci-failed.sh` |
+| Find the pull request of a branch. Read its state and its red jobs in one call | `forgejo-pr-bind.sh` |
 | Check for a stopwatch that still runs | `forgejo-stopwatch.sh` |
 | List the branch protection rules: required checks and approvals | `forgejo-protection.sh` |
 | List the CI runners with their labels and uuid. Needs an admin token | `forgejo-runners.sh` |
@@ -743,6 +744,35 @@ status prints nothing and exits 0.
 
 **Use it when:** A pull request has a red check. Run it first, then read the log of the row with
 `forgejo-ci-log.sh <job-id> --tail 80`.
+
+### `forgejo-pr-bind.sh`
+
+**Answers:** The pull request of one branch, and its state. The script is the Forgejo form of
+the desktop app's bind step. The app binds through `gh`, and it rejects a
+`git.grey.ooo` address. This script reads the same facts, and it only reads.
+
+**Call:**
+
+```bash
+forgejo-pr-bind.sh [<index>] [--branch <name>] [--repo owner/name]
+```
+
+**Output:** Tab-separated, no header. Column 1 names the row.
+
+| Row | Columns after the name |
+|---|---|
+| `pr` | `index`, then the seven columns of `forgejo-pr-status.sh`: `state`, `draft`, `mergeable`, `conflicted_files`, `ci`, `head-sha`, `url`. One row |
+| `red` | The four columns of `forgejo-ci-failed.sh`: `run-id`, `job-id`, `job-name`, `first-error`. One row for each red job. No row when every job passes |
+
+With no index, the script takes `--branch`, or else the current branch. It looks for an open
+pull request with that head branch. With two matches, it takes the newest and says so on stderr.
+An index skips the search. A branch with no open pull request exits 1.
+
+The script ends with a line on stderr that names the next step: `watch-pr.sh <index>`. It starts
+no watcher.
+
+**Use it when:** A session starts work on a branch, or comes back to one. Run it first. Then
+read the log of each `red` row with `forgejo-ci-log.sh <job-id> --tail 80`.
 
 ### `forgejo-stopwatch.sh`
 

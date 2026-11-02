@@ -160,6 +160,7 @@ form and the output of each one.
 | Read the events of an issue or pull request | `forgejo-issue-timeline.sh <n>` |
 | List CI runs. List the jobs of a run. Read the log of a job | `forgejo-ci-runs.sh`, `forgejo-ci-jobs.sh`, `forgejo-ci-log.sh` |
 | List the red jobs of a pull request or a commit, with run id, job id, and first error line | `forgejo-ci-failed.sh <n>` |
+| Bind a pull request: find the pull request of the current branch, read its state and its red jobs | `forgejo-pr-bind.sh` |
 | Check for a stopwatch that still runs | `forgejo-stopwatch.sh --check` |
 | Read the branch protection rules: required checks and approvals | `forgejo-protection.sh` |
 | List the CI runners with their labels and uuid. Needs an admin token | `forgejo-runners.sh` |
@@ -764,6 +765,23 @@ line each time the state changes, then one `RESULT:` line.
 
 Options: `--repo owner/name` (default: from the `origin` remote), `--interval` seconds
 (default 30), and `--timeout` seconds. The script needs `jq`, and git 2.38 or later.
+
+#### Bind a Forgejo pull request: Don't call `bind_pr`
+
+The desktop app's `bind_pr` tool and its `get_status` tool read a pull request through `gh`.
+They refuse a `git.grey.ooo` address, even for an open pull request. Don't call them for a
+Forgejo repo. Don't read CI with a hand-made `tea api` line. Use this procedure:
+
+1. Run `forgejo-pr-bind.sh`. It finds the open pull request of the current branch. It prints
+   one `pr` row and one `red` row for each red job. Pass the index to skip the search.
+2. For each `red` row, read the log: `forgejo-ci-log.sh <job-id> --tail 80`. Read column 5 of
+   the row first. It holds the first `::error::` line.
+3. Fix the fault and push. Then run `watch-pr.sh <index>` in the background, or under
+   `Monitor`. The watcher is the replacement for the app's automatic CI fixer.
+4. After each push, run steps 1 to 3 again. The head commit has changed.
+
+A tool that binds a Forgejo pull request in the app needs a Forgejo reader behind it. Until the
+app has one, this procedure is the bind.
 
 ### Fix your own conflicts, proactively, not when someone points at them
 
