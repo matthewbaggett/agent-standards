@@ -135,7 +135,7 @@ you spawned, or a status request you sent, doesn't count twice.
    ```
 
    Column 1 is the comment id. Column 2 is the login. Column 3 is the creation time. Column 4
-   is the body. Keep each comment whose body starts with `❓ Question:`. A comment that starts
+   is the body. Column 5 is the edit time. Keep each comment whose body starts with `❓ Question:`. A comment that starts
    with `✅ Answered:` has its answer already, so skip it. For each kept question, look for an
    answer in two forms:
 
@@ -144,12 +144,8 @@ you spawned, or a status request you sent, doesn't count twice.
    | A reply | A later comment from a login other than the login of the question. The agents and the nurse share one login, so their comments never count |
    | A marker line | The question comment holds a line that starts with `Answer:` and has text after it |
 
-   The time of a reply is its creation time. The time of a marker line is the `updated_at` of
-   the question comment. `forgejo-comment.sh list` doesn't print it, so read that one comment:
-
-   ```bash
-   tea api "repos/Grey.ooo/agent-standards/issues/comments/<id>" | jq -r .updated_at
-   ```
+   The time of a reply is its creation time, in column 3. The time of a marker line is the edit
+   time of the question comment, in column 5.
 
    When a reply and a marker line disagree, the newer one wins. Name both answers in the
    report, and say which one won. Then, for each answered question:

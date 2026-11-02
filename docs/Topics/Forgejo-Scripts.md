@@ -276,7 +276,7 @@ forgejo-comment.sh delete <comment-id> [--repo owner/name]
 
 | Verb | Output |
 |---|---|
-| `list` | One row for each comment, oldest first. Columns: `comment-id`, `user`, `created`, `body`. The body fits on one line. Each newline becomes the two characters `\n`. Each tab becomes a space |
+| `list` | One row for each comment, oldest first. Columns: `comment-id`, `user`, `created`, `body`, `updated`. The body fits on one line. Each newline becomes the two characters `\n`. Each tab becomes a space. `updated` is the edit time. A comment never edited shows its `created` time. It comes last, so the body stays in column 4 |
 | `edit`, `delete` | `ok` |
 
 **Tools:** `tea`, then `curl`, for every verb. Only the raw API covers it. `fj` prints no comment
