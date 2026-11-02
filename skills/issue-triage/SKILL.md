@@ -151,8 +151,8 @@ the body to a file in the scratchpad. Lint it. Send it with `forgejo-issue.sh co
 --body-file <file>`. Note the comment id.
 
 The first line starts with `❓ Question:` and holds the recap. Each option has its cost. The
-recommendation comes first, with its reason. End with the line `Reply here, or edit a line into
-this comment that starts with `Answer:`.`
+recommendation comes first, with its reason. End with the reply line that
+`/ask-me-questions` gives. It lets the user reply, or edit in an `Answer:` line.
 
 After the post, open the popup. Then read the answer from the first place that holds one:
 
