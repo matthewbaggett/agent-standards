@@ -17,6 +17,16 @@ REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 
+# The session check lists a missing fj or tea. A CI machine has neither. Stubs that print one
+# login keep the "silent" cases about the wiring and not about this machine.
+STUBS="$TMP/stubs"
+mkdir -p "$STUBS"
+for t in fj tea; do
+    printf '#!/bin/sh\necho "stub https://git.example.invalid robot"\n' >"$STUBS/$t"
+    chmod +x "$STUBS/$t"
+done
+export PATH="$STUBS:$PATH"
+
 GIT=(git -c user.name=test -c user.email=test@example.invalid)
 pass=0 fail=0
 ok() { pass=$((pass + 1)); }

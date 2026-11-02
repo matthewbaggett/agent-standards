@@ -40,6 +40,15 @@ new_project() {
     "${GIT[@]}" -C "$p" init -q -b main   # the session check warns on a folder with no git repository
     printf '%s' "$p"
 }
+# The session check lists a missing fj or tea. A CI machine has neither. Stubs that print one
+# login keep the "silent" cases about the wiring and not about this machine.
+STUBS="$TMP/stubs"
+mkdir -p "$STUBS"
+for t in fj tea; do
+    printf '#!/bin/sh\necho "stub https://git.example.invalid robot"\n' >"$STUBS/$t"
+    chmod +x "$STUBS/$t"
+done
+export PATH="$STUBS:$PATH"
 install() { bash "$1/.claude/agent-standards/bin/install.sh" "${@:2}" "$1"; }
 check() { bash "$1/.claude/agent-standards/bin/install.sh" --check "$1"; }
 wiring() { CLAUDE_PROJECT_DIR="$1" bash "$1/.claude/agent-standards/hooks/check-wiring.sh" "${@:2}"; }
