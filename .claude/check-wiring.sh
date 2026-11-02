@@ -74,6 +74,20 @@ ci=0
 # The absolute path of this script, taken before the cd below. The auto-update runs it again.
 wiring_self="$(cd "$(dirname "$0")" 2>/dev/null && pwd -P)/$(basename "$0")"
 
+# Print the nearest ancestor of the current directory that holds a .git entry. It is not `git
+# rev-parse --show-toplevel`. A submodule keeps a relative core.worktree in its shared config.
+# A linked worktree of it resolves that path against its own git dir, and --show-toplevel then
+# names the .git/modules directory. The wiring check then ran against a tree with no templates.
+top_of() {
+    local d
+    d=$(pwd -P)
+    while [ -n "$d" ] && [ "$d" != / ]; do
+        [ -e "$d/.git" ] && { printf '%s\n' "$d"; return 0; }
+        d=${d%/*}
+    done
+    return 1
+}
+
 # In a linked worktree, CLAUDE_PROJECT_DIR names the main checkout. Check the worktree instead.
 # A linked worktree has a git dir that differs from the common git dir. A CLAUDE_PROJECT_DIR
 # that belongs to another repository stays in force.
@@ -83,9 +97,9 @@ projcommon=""
 [ -n "${CLAUDE_PROJECT_DIR:-}" ] &&
     projcommon=$(cd "$CLAUDE_PROJECT_DIR" 2>/dev/null && cd "$(git rev-parse --git-common-dir 2>/dev/null)" 2>/dev/null && pwd -P)
 if [ -n "$gitdir" ] && [ "$gitdir" != "$commondir" ] && { [ -z "${CLAUDE_PROJECT_DIR:-}" ] || [ "$projcommon" = "$commondir" ]; }; then
-    root=$(git rev-parse --show-toplevel 2>/dev/null)
+    root=$(top_of)
 else
-    root="${CLAUDE_PROJECT_DIR:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
+    root="${CLAUDE_PROJECT_DIR:-$(top_of || pwd)}"
 fi
 cd "$root" 2>/dev/null || exit 0
 

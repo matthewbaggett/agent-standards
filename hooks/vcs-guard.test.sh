@@ -612,6 +612,18 @@ check deny  "$WT_STALE" 'git push -u origin feature/wt-stale'
 bash "$REPO/bin/install.sh" "$WT_MAIN" >/dev/null           # now main is correct, and the stale worktree is not
 check deny  "$WT_STALE" 'git commit -m "Add the hook"'      # a correct main must not hide a stale worktree
 rm "$WT_MAIN/.claude/agent-standards.stamp"                 # main is stale again, for the script rows
+# A submodule keeps a relative core.worktree in its shared config. There `git rev-parse
+# --show-toplevel` names a wrong directory from inside a linked worktree. The guard must still
+# find the worktree. Every commit in such a worktree was once refused.
+mkdir -p "$TMP/decoy/bin" "$TMP/decoy/hooks"          # a tree that looks wired but has no templates
+cp "$REPO/bin/install.sh" "$TMP/decoy/bin/"
+cp "$REPO/hooks/check-wiring.sh" "$TMP/decoy/hooks/"
+git config --file "$WT_MAIN/.git/config" extensions.worktreeConfig true   # git then honours core.worktree in a linked worktree
+git config --file "$WT_MAIN/.git/config" core.worktree "$TMP/decoy"
+check allow "$WT_OK" 'git commit -m "Add the hook"'
+check deny  "$WT_STALE" 'git commit -m "Add the hook"'
+git config --file "$WT_MAIN/.git/config" --unset core.worktree
+git config --file "$WT_MAIN/.git/config" --unset extensions.worktreeConfig
 if (cd "$WT_OK" && CLAUDE_PROJECT_DIR=$WT_MAIN bash "$REPO/hooks/check-wiring.sh" --ci >/dev/null 2>&1); then
     pass=$((pass + 1))
 else
