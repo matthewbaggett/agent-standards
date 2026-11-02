@@ -24,7 +24,11 @@ digraph round_beads_detail {
     b1g [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
          label=<<b>Read every open issue</b><br/><font point-size="11" color="#86efac">count, read each one with no chart, no milestone, or an old chart</font>>];
     { rank=same; b1f; b1g; }
-    b2  [label=<<b>2  Board and recount</b><br/><font point-size="11" color="#cbd5e1">/ward-status, re-title each bed whose PR opened</font>>];
+    b1d [style="rounded,filled,dashed", label=<<b>1d  An open question with an answer on Forgejo?</b><br/><font point-size="11" color="#cbd5e1">read the comments of each open issue and PR, once a round</font>>];
+    b1e [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
+         label=<<b>Close the question comment</b><br/><font point-size="11" color="#86efac">tell the worker the answer</font>>];
+    { rank=same; b1d; b1e; }
+    b2 [label=<<b>2  Board and recount</b><br/><font point-size="11" color="#cbd5e1">/ward-status, re-title each bed whose PR opened</font>>];
     b3  [style="rounded,filled,dashed", label=<<b>3  An idle stack safe to reap,</b><br/><b>or a session ready to archive?</b>>];
     b3a [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
          label=<<b>Reap it, or offer to archive</b><br/><font point-size="11" color="#86efac">the user confirms each archive</font>>];
@@ -46,8 +50,11 @@ digraph round_beads_detail {
   b1b -> b1f [label="  no"];
   b1c -> b1f;
   b1f -> b1g [label="  yes"];
-  b1f -> b2  [label="  no"];
-  b1g -> b2;
+  b1f -> b1d [label="  no"];
+  b1g -> b1d;
+  b1d -> b1e [label="  yes"];
+  b1d -> b2  [label="  no"];
+  b1e -> b2;
   b2 -> b3;
   b3 -> b3a [label="  yes"];
 
