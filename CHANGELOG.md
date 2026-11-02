@@ -6,6 +6,15 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-11-02 - verify the git hooks work
+
+**Action: run `.claude/agent-standards/bin/install.sh`.** It now runs `bin/check-git-hooks.sh`
+and warns when `pre-commit` or `pre-push` is missing, or can't start.
+
+A lint or test failure on CI means a hook didn't run. Installed hooks are per clone, so a new
+clone or machine has none. `/weekly-qc` Phase 8b and `/self-check` Step 4a run the same check.
+The fix is `mise install && mise run hooks`.
+
 ## 2026-11-01 - test performance guidance
 
 **Action: optional.** Read [Test-Performance.md](docs/Topics/Test-Performance.md) before a speed

@@ -264,5 +264,10 @@ if [ "$BLOCKED" -ne 0 ]; then
     exit 1
 fi
 [ "${#DRIFT[@]}" -eq 0 ] && echo "install: already up to date"
+# A hook that is missing or cannot start lets a lint or test failure reach CI. Warn, never fail:
+# installing a git hook is the user's choice.
+if [ -x "$SUB/bin/check-git-hooks.sh" ] && { [ "$SELF" -eq 1 ] || [ -f "$ROOT/hk.pkl" ] || [ -d "$ROOT/git-hooks" ]; }; then
+    "$SUB/bin/check-git-hooks.sh" --dir "$ROOT" 2>/dev/null | sed 's/^/install: /' || true
+fi
 echo "install: done. Commit .claude/ (the stamp, settings.json, check-wiring.sh) with the submodule bump."
 exit 0
