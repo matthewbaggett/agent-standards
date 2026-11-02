@@ -1,0 +1,143 @@
+#!/usr/bin/env bash
+# Test table for consumers-scan.sh and consumers-sweep.sh. A stub `tea` on PATH answers from
+# fixture files and prints the HTTP status line that `tea api -i` prints. It answers a missing
+# fixture with a 404 and exit 0, as the real `tea` does.
+#
+# Usage: tools/consumers/consumers.test.sh
+# Exit 0 = every case passed. 1 = at least one case failed.
+
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+mkdir -p "$WORK/bin" "$WORK/fix"
+PASS=0
+FAIL=0
+
+cat >"$WORK/bin/tea" <<'STUB'
+#!/usr/bin/env bash
+# api [-i] [-l <login>] <path>
+[ "$1" = api ] || exit 1
+shift
+path=""
+while [ $# -gt 0 ]; do
+  case $1 in
+    -i) shift ;;
+    -l) shift 2 ;;
+    *) path=$1; shift ;;
+  esac
+done
+key=$(printf '%s' "$path" | sed 's/[^A-Za-z0-9][^A-Za-z0-9]*/_/g')
+if [ -f "$STUB_FIX/$key" ]; then
+  printf 'HTTP/2.0 200 OK\nContent-Type: application/json\n\n' >&2
+  cat "$STUB_FIX/$key"
+else
+  printf 'HTTP/2.0 404 Not Found\n\n' >&2
+  echo '{"message":"The target could not be found."}'
+fi
+STUB
+chmod +x "$WORK/bin/tea"
+export STUB_FIX="$WORK/fix"
+export PATH="$WORK/bin:$PATH"
+unset TEA_LOGIN
+
+fix() { printf '%s' "$2" >"$WORK/fix/$(printf '%s' "$1" | sed 's/[^A-Za-z0-9][^A-Za-z0-9]*/_/g')"; }
+eq() {
+  if [ "$2" = "$3" ]; then PASS=$((PASS + 1)); echo "ok   $1"
+  else FAIL=$((FAIL + 1)); echo "FAIL $1: wanted [$3], got [$2]"; fi
+}
+
+SELF=Grey.ooo/agent-standards
+LATEST=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+OLD=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+
+fix /user '{"login":"robot"}'
+fix '/repos/search?limit=50&page=1' '{"data":[
+ {"full_name":"o/app","default_branch":"main","archived":false},
+ {"full_name":"o/plain","default_branch":"main","archived":false},
+ {"full_name":"Grey.ooo/agent-standards","default_branch":"main","archived":false}]}'
+fix '/repos/search?limit=50&page=2' '{"data":[]}'
+fix '/repos/o/app/raw/.gitmodules?ref=main' '[submodule ".claude/agent-standards"]
+	path = .claude/agent-standards
+	url = https://git.grey.ooo/Grey.ooo/agent-standards.git'
+fix '/repos/o/plain/raw/.gitmodules?ref=main' '[submodule "x"]
+	path = vendor/x
+	url = https://example.com/x.git'
+
+# --- scan ----------------------------------------------------------------------------------------
+REG="$WORK/registry.tsv"
+"$HERE/consumers-scan.sh" --registry "$REG" 2>/dev/null
+eq "scan finds the consumer only" "$(tail -n +2 "$REG" | cut -f1 | tr '\n' ' ')" "o/app "
+eq "scan header" "$(head -n 1 "$REG" | tr '\t' ',')" "repo,branch,archived,path,first_seen,status"
+eq "scan reads the submodule path" "$(tail -n +2 "$REG" | cut -f4)" ".claude/agent-standards"
+
+# A second scan keeps first_seen.
+sed -i.bak 's/\t[0-9-]*\tactive$/\t2020-01-01\tactive/' "$REG"
+"$HERE/consumers-scan.sh" --registry "$REG" 2>/dev/null
+eq "scan keeps first_seen" "$(tail -n +2 "$REG" | cut -f5)" "2020-01-01"
+
+# A repo that no longer matches stays, marked gone.
+fix '/repos/o/app/raw/.gitmodules?ref=main' '[submodule "x"]
+	path = vendor/x
+	url = https://example.com/x.git'
+"$HERE/consumers-scan.sh" --registry "$REG" 2>/dev/null
+eq "scan marks a lost repo gone" "$(tail -n +2 "$REG" | cut -f6)" "gone"
+
+# --dry-run writes nothing.
+rm -f "$REG"
+"$HERE/consumers-scan.sh" --registry "$REG" --dry-run >/dev/null 2>&1
+eq "dry run writes no file" "$([ -e "$REG" ] && echo yes || echo no)" "no"
+
+# --- sweep ---------------------------------------------------------------------------------------
+HOOKS="vcs-guard.sh check-local-credentials.sh check-workroot-branch.sh triage-loop-stop.sh parallel-skills.sh heal-main.sh refresh-main.sh reap-stacks.sh headroom.sh stop-stack.sh worktree-create.sh worktree-remove.sh worktree-fleet.sh worktree-common.sh project-state.sh run-late-checklists.sh"
+listing='['
+for h in $HOOKS; do listing="$listing{\"name\":\"$h\",\"type\":\"symlink\"},"; done
+listing="${listing%,}]"
+
+printf 'repo\tbranch\tarchived\tpath\tfirst_seen\tstatus\no/app\tmain\tfalse\t.claude/agent-standards\t2026-01-01\tactive\no/old\tmain\ttrue\t.claude/agent-standards\t2026-01-01\tactive\no/lost\tmain\tfalse\t.claude/agent-standards\t2026-01-01\tgone\n' >"$REG"
+
+fix "/repos/$SELF" '{"default_branch":"main"}'
+fix "/repos/$SELF/branches/main" "{\"commit\":{\"id\":\"$LATEST\"}}"
+fix '/repos/o/app/contents/.claude/agent-standards?ref=main' "{\"type\":\"submodule\",\"sha\":\"$LATEST\"}"
+fix '/repos/o/app/raw/.claude/agent-standards.stamp?ref=main' "$LATEST"
+fix '/repos/o/app/contents/.claude/hooks?ref=main' "$listing"
+fix '/repos/o/app/raw/.claude/check-wiring.sh?ref=main' '#!/bin/sh'
+fix '/repos/o/app/raw/.claude/settings.json?ref=main' '{}'
+
+row() { "$HERE/consumers-sweep.sh" --registry "$REG" 2>/dev/null | tail -n +2 | cut -f"$1"; }
+
+rc=0; out=$("$HERE/consumers-sweep.sh" --registry "$REG" 2>/dev/null) || rc=$?
+eq "sweep: a current full install is ok" "$(cut -f7 <<<"$out" | tail -n 1)" "ok"
+eq "sweep: ok exits 0" "$rc" "0"
+eq "sweep skips archived and gone rows" "$(tail -n +2 <<<"$out" | wc -l | tr -d ' ')" "1"
+
+# Behind: the pin differs and the compare call counts 3 commits. The stamp matches the pin.
+fix '/repos/o/app/contents/.claude/agent-standards?ref=main' "{\"type\":\"submodule\",\"sha\":\"$OLD\"}"
+fix '/repos/o/app/raw/.claude/agent-standards.stamp?ref=main' "$OLD"
+fix "/repos/$SELF/compare/$OLD...$LATEST" '{"total_commits":3}'
+rc=0; out=$("$HERE/consumers-sweep.sh" --registry "$REG" 2>/dev/null) || rc=$?
+eq "sweep: a lagging pin is behind" "$(tail -n 1 <<<"$out" | cut -f7)" "behind"
+eq "sweep: behind counts the commits" "$(tail -n 1 <<<"$out" | cut -f3)" "3"
+eq "sweep: behind exits 1" "$rc" "1"
+
+# Incomplete: a stamp that differs from the pin.
+fix '/repos/o/app/raw/.claude/agent-standards.stamp?ref=main' "$LATEST"
+out=$("$HERE/consumers-sweep.sh" --registry "$REG" 2>/dev/null) || true
+eq "sweep: a stale stamp is incomplete" "$(tail -n 1 <<<"$out" | cut -f4,7 | tr '\t' ' ')" "stale incomplete"
+
+# Incomplete: a missing stamp file, a missing hook, and a missing settings file.
+rm "$WORK/fix/$(printf '%s' '/repos/o/app/raw/.claude/agent-standards.stamp?ref=main' | sed 's/[^A-Za-z0-9][^A-Za-z0-9]*/_/g')"
+fix '/repos/o/app/contents/.claude/hooks?ref=main' '[{"name":"vcs-guard.sh","type":"symlink"},{"name":"headroom.sh","type":"file"}]'
+rm "$WORK/fix/$(printf '%s' '/repos/o/app/raw/.claude/settings.json?ref=main' | sed 's/[^A-Za-z0-9][^A-Za-z0-9]*/_/g')"
+out=$("$HERE/consumers-sweep.sh" --registry "$REG" 2>/dev/null) || true
+eq "sweep: a missing stamp reads missing" "$(tail -n 1 <<<"$out" | cut -f4)" "missing"
+eq "sweep: a real file is not a symlink" "$(tail -n 1 <<<"$out" | cut -f5)" "15"
+eq "sweep: a missing settings file" "$(tail -n 1 <<<"$out" | cut -f6)" "missing"
+
+# A missing registry is a usage error.
+rc=0; "$HERE/consumers-sweep.sh" --registry "$WORK/none.tsv" >/dev/null 2>&1 || rc=$?
+eq "sweep: no registry exits 64" "$rc" "64"
+
+echo "$PASS passed, $FAIL failed"
+[ "$FAIL" -eq 0 ]

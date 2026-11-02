@@ -1,0 +1,142 @@
+#!/usr/bin/env bash
+# Check each registered consumer: is agent-standards on the latest pin, and is it fully installed?
+#
+# Answers: which consumers lag, and which have a half install? See docs/Topics/Consumers.md.
+# It reads the registry that consumers-scan.sh writes. It reads each consumer through the API.
+# It clones nothing and changes nothing.
+#
+# Output, tab-separated, one row for each active and unarchived consumer, with a header row:
+#   repo      owner/name
+#   pin       the first 9 characters of the gitlink commit, or `none`
+#   behind    how many commits the pin lags the agent-standards default branch. `?` when the
+#             compare call fails, for example when the pin commit was force-pushed away.
+#   stamp     ok when .claude/agent-standards.stamp equals the pin. stale when it differs.
+#             missing when the file is absent.
+#   hooks     how many expected .claude/hooks entries are not a symlink. 0 is a full set.
+#   wiring    ok when .claude/check-wiring.sh and .claude/settings.json both exist. Else missing.
+#   verdict   ok, behind, or incomplete. incomplete beats behind.
+# The last stderr line is a count: `consumers: N ok, N behind, N incomplete`.
+#
+# The hook list below mirrors the symlink table in the header of bin/install.sh. The exact test is
+# `bin/install.sh --check` in a checkout, which also reads settings.json keys. This script is the
+# cheap, remote half. A `behind` or `incomplete` row names the repo to run it in.
+#
+# Tool: `tea api` with the login named by TEA_LOGIN, then `curl --netrc`. The script prints
+# `consumers: tool=<x>` on stderr.
+#
+# Usage: consumers-sweep.sh [--registry <file>] [--repo owner/name]
+# Exit 0  = every consumer is ok.
+# Exit 1  = at least one consumer is behind or incomplete, or a call failed.
+# Exit 64 = usage error.
+# Exit 69 = no usable tool.
+
+set -euo pipefail
+
+HOST=${FORGEJO_HOST:-https://git.grey.ooo}
+SELF_REPO=${AGENT_STANDARDS_REPO:-Grey.ooo/agent-standards}
+REGISTRY="$(dirname "${BASH_SOURCE[0]}")/../../docs/consumers/registry.tsv"
+ONLY=""
+
+# The recommended baseline from bin/install.sh. Each one is a symlink in .claude/hooks/.
+EXPECTED_HOOKS="vcs-guard.sh check-local-credentials.sh check-workroot-branch.sh triage-loop-stop.sh
+parallel-skills.sh heal-main.sh refresh-main.sh reap-stacks.sh headroom.sh stop-stack.sh
+worktree-create.sh worktree-remove.sh worktree-fleet.sh worktree-common.sh project-state.sh
+run-late-checklists.sh"
+
+while [ $# -gt 0 ]; do
+  case $1 in
+    --registry) REGISTRY=${2:?--registry needs a file}; shift 2 ;;
+    --repo) ONLY=${2:?--repo needs owner/name}; shift 2 ;;
+    -h | --help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
+    *) echo "consumers-sweep: unknown argument: $1" >&2; exit 64 ;;
+  esac
+done
+
+[ -f "$REGISTRY" ] || { echo "consumers-sweep: no registry at $REGISTRY. Run consumers-scan.sh." >&2; exit 64; }
+command -v jq >/dev/null 2>&1 || { echo "consumers-sweep: jq is not installed" >&2; exit 69; }
+
+TOOL=""
+if command -v tea >/dev/null 2>&1 && tea api ${TEA_LOGIN:+-l "$TEA_LOGIN"} /user >/dev/null 2>&1; then
+  TOOL=tea
+elif command -v curl >/dev/null 2>&1; then
+  TOOL=curl
+else
+  echo "consumers-sweep: neither tea nor curl is usable" >&2
+  exit 69
+fi
+echo "consumers: tool=$TOOL" >&2
+
+# api <path>: print the response body. A non-2xx answer is a failed call. `tea api` exits 0 on a
+# 404, so the status line of `-i` decides.
+api() {
+  if [ "$TOOL" = tea ]; then
+    local out code
+    out=$(tea api -i ${TEA_LOGIN:+-l "$TEA_LOGIN"} "$1" 2>&1) || return 1
+    code=$(head -n 1 <<<"$out" | awk '{print $2}')
+    case $code in 2??) ;; *) return 1 ;; esac
+    awk 'body { print } /^\r?$/ { body = 1 }' <<<"$out"
+  else
+    curl -fsS --netrc "$HOST/api/v1$1" 2>/dev/null
+  fi
+}
+
+self_branch=$(api "/repos/$SELF_REPO" | jq -r .default_branch)
+latest=$(api "/repos/$SELF_REPO/branches/$self_branch" | jq -r .commit.id)
+[ -n "$latest" ] && [ "$latest" != null ] || { echo "consumers-sweep: can't read $SELF_REPO" >&2; exit 1; }
+
+printf 'repo\tpin\tbehind\tstamp\thooks\twiring\tverdict\n'
+
+ok=0 behind_n=0 bad=0
+while IFS=$'\t' read -r repo branch archived path _ status; do
+  [ "$status" = active ] && [ "$archived" = false ] || continue
+  [ -z "$ONLY" ] || [ "$repo" = "$ONLY" ] || continue
+
+  # The pin: the gitlink commit of the submodule path.
+  pin=$(api "/repos/$repo/contents/$path?ref=$branch" | jq -r 'select(.type == "submodule") | .sha' 2>/dev/null || true)
+  [ -n "$pin" ] || pin=none
+
+  behind='?'
+  if [ "$pin" = none ]; then
+    behind='?'
+  elif [ "$pin" = "$latest" ]; then
+    behind=0
+  elif cmp=$(api "/repos/$SELF_REPO/compare/$pin...$latest"); then
+    behind=$(jq -r '.total_commits // "?"' <<<"$cmp")
+  fi
+
+  stamp=missing
+  if st=$(api "/repos/$repo/raw/.claude/agent-standards.stamp?ref=$branch"); then
+    st=$(tr -d '[:space:]' <<<"$st")
+    if [ "$st" = "$pin" ]; then stamp=ok; else stamp=stale; fi
+  fi
+
+  # Count the expected hooks that are not a symlink.
+  missing=0
+  if listing=$(api "/repos/$repo/contents/.claude/hooks?ref=$branch"); then
+    links=$(jq -r '.[] | select(.type == "symlink") | .name' <<<"$listing")
+  else
+    links=""
+  fi
+  for h in $EXPECTED_HOOKS; do
+    grep -qx "$h" <<<"$links" || missing=$((missing + 1))
+  done
+
+  wiring=ok
+  api "/repos/$repo/raw/.claude/check-wiring.sh?ref=$branch" >/dev/null || wiring=missing
+  api "/repos/$repo/raw/.claude/settings.json?ref=$branch" >/dev/null || wiring=missing
+
+  if [ "$pin" = none ] || [ "$stamp" != ok ] || [ "$missing" -gt 0 ] || [ "$wiring" != ok ]; then
+    verdict=incomplete
+    bad=$((bad + 1))
+  elif [ "$behind" != 0 ]; then
+    verdict=behind
+    behind_n=$((behind_n + 1))
+  else
+    verdict=ok
+    ok=$((ok + 1))
+  fi
+  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$repo" "${pin:0:9}" "$behind" "$stamp" "$missing" "$wiring" "$verdict"
+done < <(tail -n +2 "$REGISTRY")
+
+echo "consumers: $ok ok, $behind_n behind, $bad incomplete" >&2
+[ $((behind_n + bad)) -eq 0 ]
