@@ -127,6 +127,16 @@ ft_eq "exit 69" "$FT_RC" 69
 FORGEJO_TOOL=curl ft_run "edit body, curl" "$S" edit 7 --body-file "$BODY"
 ft_has "tool line" "$FT_ERR" "forgejo: tool=curl"
 
+ft_run "edit base only" "$S" edit 7 --base develop
+ft_eq "exit" "$FT_RC" 0
+ft_eq "ok" "$FT_OUT" ok
+ft_has "fj has no base verb, so tea" "$FT_ERR" "forgejo: tool=tea"
+ft_has "request" "$(log)" 'REQ PATCH repos/o/r/pulls/7 {"base":"develop"}'
+ft_run "edit base with title and body" "$S" edit 7 --title T3 --body-file "$BODY" --base develop
+ft_eq "all three fields" "$(req_body 'REQ PATCH repos/o/r/pulls/7 ' | jq -c '[.title, (.body | length > 0), .base]')" '["T3",true,"develop"]'
+FORGEJO_TOOL=fj ft_run "edit base forced to fj" "$S" edit 7 --base develop
+ft_eq "exit 69" "$FT_RC" 69
+
 # === ready and draft ==========================================================
 ft_run "ready removes the prefix" "$S" ready 7
 ft_eq "exit" "$FT_RC" 0

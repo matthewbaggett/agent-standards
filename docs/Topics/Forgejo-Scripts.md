@@ -140,7 +140,7 @@ script reads its text and fails when it says the label doesn't exist.
 
 ```bash
 forgejo-pr.sh create <title> --body-file <file> [--base <branch>] [--head <branch>] [--draft] [--repo owner/name]
-forgejo-pr.sh edit <n> [--title <title>] [--body-file <file>] [--repo owner/name]
+forgejo-pr.sh edit <n> [--title <title>] [--body-file <file>] [--base <branch>] [--repo owner/name]
 forgejo-pr.sh ready <n> [--repo owner/name]
 forgejo-pr.sh draft <n> [--repo owner/name]
 forgejo-pr.sh close <n> [--repo owner/name]
@@ -163,7 +163,7 @@ forgejo-pr.sh rebase <n> [--repo owner/name]
 | Verb | Order |
 |---|---|
 | `create`, `close`, `merge`, and `edit` with `--title` only | `fj`, `tea`, `curl` |
-| `edit` with `--body-file` | `tea`, `curl`. `fj pr edit body` takes the text on the command line |
+| `edit` with `--body-file` or `--base` | `tea`, `curl`. `fj pr edit body` takes the text on the command line. `fj pr edit` has no base verb |
 | `ready`, `draft` | `tea`, `curl`. The call reads the title first, then writes it |
 | `comment` | `tea`, `curl`. `fj pr comment` prints no comment id |
 | `rebase` | `tea`, `curl`. The call reads the body first, then writes it |
@@ -174,6 +174,7 @@ and `draft` adds `WIP:`. Either one on a pull request already in that state chan
 The prose lint reads a pull request title without a leading `WIP:` or `[WIP]`. The same letters
 in the middle of a title, or in a body, still get the normal check. A finding names the text that
 holds it, such as `In the title:` or `In the body:`.
+`edit --base <branch>` retargets the pull request. It works alone or with `--title` and `--body-file`.
 `create` defaults `--head` to the current branch and `--base` to the default branch of the repo.
 `merge` defaults `--method` to `merge`. For `tea` and `curl`, `merge` reads the pull request back
 and prints `ok` only when `merged` is true. A failed `merge` prints the message of the server on
