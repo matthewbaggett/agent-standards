@@ -57,6 +57,13 @@ version by hand. Check that
 `hooks/check-workroot-branch.sh` resolves as a symlink, if the project adopted it. Read
 `.claude/settings.json` for both under `SessionStart`.
 
+## Step 4a: Check the git hooks work
+
+Run `.claude/agent-standards/bin/check-git-hooks.sh`. It checks that `pre-commit` and
+`pre-push` exist, that each is executable, that `HK=0` isn't set, and that hk starts. A failure
+is a failed check. State the fault line it prints. The fix is `mise install && mise run hooks`.
+A project with no `hk.pkl` and no `git-hooks/` is "not adopted."
+
 ## Step 4b: Check the session scripts
 
 The installer also wires four session scripts. See
