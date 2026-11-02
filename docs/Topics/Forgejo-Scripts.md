@@ -947,6 +947,14 @@ The `SessionStart` hook `hooks/check-wiring.sh` runs the script. It folds the li
 fault. A broken `.git` also shows in the error of a script. `forgejo_resolve_repo` says "this isn't a git
 repository" when `git rev-parse --git-dir` fails, and doesn't blame the remote.
 
+## Clone address: Pick the one that works
+
+`tools/clone-address.sh <host> <owner/repo> [port]` prints the clone address. It runs
+`ssh -T git@<host>`. When that succeeds, it prints the SSH address. When it fails, or `ssh` is
+missing, it prints the HTTPS address. The HTTPS address can ask for a password. The port is the
+third argument, then `CLONE_SSH_PORT`, then 222. Port 22 prints the `git@host:owner/repo.git`
+form. `/self-check` step 4e runs it. `tools/clone-address.test.sh` tests both cases.
+
 ## A scoped token for a worktree session
 
 A plan in a consuming project can need a Forgejo token. An example is a `tofu plan` of a

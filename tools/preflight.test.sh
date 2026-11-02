@@ -87,5 +87,8 @@ stub "$b" tea ""
 run "$b" PREFLIGHT_PKG=brew
 printf '%s' "$out" | grep -q 'neither fj nor tea holds a login'; expect "'No logins' text counts as empty" $?
 
+# --- The clone-address test rides here, because CI already runs this file ---------------
+"$HERE/clone-address.test.sh"; expect "clone-address.test.sh passes" $?
+
 echo "preflight.test: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

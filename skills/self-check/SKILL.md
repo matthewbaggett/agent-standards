@@ -121,6 +121,20 @@ project never adopted the shared document. The fix is `/ci-pipeline-docs`. It wr
 and the diagrams from the template at `templates/ci-pipeline-doc.md`. See
 [CI-Pipelines.md](../../docs/Topics/CI-Pipelines.md).
 
+## Step 4e: Suggest the clone address
+
+Run `.claude/agent-standards/tools/clone-address.sh <host> <owner/repo>`. Use the host and the
+repo of the `origin` remote. In `agent-standards` itself, the path is `tools/clone-address.sh`.
+The script runs `ssh -T git@<host>`. State the address it prints.
+
+| Output | What to tell the user |
+|---|---|
+| An `ssh://` or `git@` address | SSH works. Suggest this address first for each clone and each `git submodule add`. The HTTPS address can ask for a password |
+| An `https://` address | The SSH check failed, or `ssh` is missing. Suggest the HTTPS address. Say that SSH didn't work |
+
+If `origin` or a submodule already uses HTTPS and SSH works, say so. Offer
+`git remote set-url origin <address>`. Don't run it without a yes.
+
 ## Step 5: Check the prose-quality lint, if adopted
 
 Check that the project's `bin/lint-prose-quality.php`, `bin/lint-prose.sh` and `.vale.ini` all
