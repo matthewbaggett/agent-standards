@@ -34,6 +34,9 @@
 #   |   on the user or asked the user                         |                    |
 #   | /triage-loop turn, a line that says an item waits on a  | Block, once        |
 #   |   decision, with fewer than two option lines under it   |                    |
+#   | /triage-loop turn, a waiting-room entry that names no   | Block, once        |
+#   |   blocking PR, no shared files, and no wait for a bed,  |                    |
+#   |   or a line `no overlap test run yet`. See issue 352    |                    |
 #   | /triage-loop turn, any other last message               | Block, once        |
 #
 # A worker heartbeat reaches the nurse as a new user message. That message starts its own
@@ -194,7 +197,55 @@ if [ -n "$BARE_DECISION" ] && [ "$HAS_END $HAS_START $HAS_BACKLOG" = "yes yes ye
     jq -cn --arg r "$DREASON" '{decision: "block", reason: $r}' 2>/dev/null || exit 0
     exit 0
 fi
-[ -z "$BARE_DECISION" ] && [ "$HAS_END $HAS_START $HAS_BACKLOG" = "yes yes yes" ] && exit 0
+
+# Each waiting-room entry must carry the result of the overlap test: a blocking PR, the shared
+# files, or a wait for a bed. The awk program reads the section that starts at a "Waiting room"
+# line and ends at the next heading or the next report section. Each top-level list item or
+# table row is one entry, with its indented lines. It prints the first entry that has none of
+# the three, or the first line that says the test did not run. See issue 352.
+WAITING_BAD=$(printf '%s\n' "$TEXT" | awk '
+    function isitem(l) { return l ~ /^>?[[:space:]]?([-*+][[:space:]]|[0-9]+[.)][[:space:]]|\|)/ }
+    function issep(l) { return l ~ /^[[:space:]>]*\|[[:space:]:|-]*$/ }
+    function verdict(e,    t) {
+        t = tolower(e)
+        gsub(/https?:\/\/[^[:space:])>|]*/, "", t)
+        if (t ~ /^[[:space:]>|*+-]*(nobody|none|no one|nothing|no patient|the waiting room is empty)/) return 1
+        if (t ~ /(block(ed|ing|s)?|stack(ed)?|behind|overlaps?)[^|]*(pr[[:space:]]*#?[0-9]+|#[0-9]+|pulls\/[0-9]+)/) return 1
+        if (t ~ /(^|[^a-z0-9])pr[[:space:]]*#?[0-9]+/ || t ~ /pulls\/[0-9]+/) return 1
+        if (t ~ /[a-z0-9_.*-]+\/[a-z0-9_.*\/-]+/ || t ~ /[a-z0-9_-]+\.(md|sh|php|yml|yaml|json|go|js|ts|py|svg)([^a-z0-9]|$)/) return 1
+        if (t ~ /(wait(s|ing)?|queued|next in line|no free)[^|]*bed/ || t ~ /no (free )?bed/) return 1
+        return 0
+    }
+    function flush() { if (entry != "" && !verdict(entry) && bad == "") bad = entry; entry = "" }
+    { line[NR] = $0 }
+    END {
+        in_wr = 0; entry = ""; bad = ""
+        for (i = 1; i <= NR; i++) {
+            l = line[i]
+            if (l ~ /^[[:space:]>]*(#+[[:space:]]*)?([0-9]+[.)][[:space:]]*)?[*_]*[Ww]aiting room/) { flush(); in_wr = 1; continue }
+            if (!in_wr) continue
+            if (l ~ /^[[:space:]>]*#/ || l ~ /^[[:space:]>]*([0-9]+[.)][[:space:]]*)?[*_]*(Empty beds|The ward|Not fit for admission|Next round|The beads|Waiting on a human|Beads walked:)/) { flush(); in_wr = 0; continue }
+            if (issep(l)) continue
+            if (isitem(l)) {
+                flush()
+                if (l ~ /^[[:space:]>]*\|/ && issep(line[i + 1])) continue
+                entry = l
+            } else if (l ~ /^[[:space:]]*$/) {
+                flush()
+            } else if (entry != "") {
+                entry = entry " " l
+            }
+        }
+        flush()
+        if (bad != "") { print substr(bad, 1, 160); exit }
+        for (i = 1; i <= NR; i++) if (tolower(line[i]) ~ /(no overlap test (run|ran|yet)|overlap test (not|never|was not|has not|had not) (been )?(run|ran)|not tested for overlap)/) { print line[i]; exit }
+    }')
+if [ -n "$WAITING_BAD" ] && [ "$HAS_END $HAS_START $HAS_BACKLOG" = "yes yes yes" ]; then
+    WREASON='This turn ran /triage-loop, and the waiting room holds an entry with no overlap result. Each entry must name the blocking PR, or name the shared files, or say it waits for a bed. The note "no overlap test run yet" is never a result. Re-read skills/triage-loop/ROUND.md, bead 4. Write the file set of each waiting patient, compare it with the taken set, and print the waiting room again with the result on each entry. Keep the first two lines and the "Beads walked: " last line.'
+    jq -cn --arg r "$WREASON" '{decision: "block", reason: $r}' 2>/dev/null || exit 0
+    exit 0
+fi
+[ -z "$BARE_DECISION" ] && [ -z "$WAITING_BAD" ] && [ "$HAS_END $HAS_START $HAS_BACKLOG" = "yes yes yes" ] && exit 0
 
 REASON='This turn ran /triage-loop, and the round report lacks a required line. The first line must be "Main CI: <head sha of main> <CI state> <run link>", the result of bead 5. The second line must be "Backlog: <open> open, <n> no milestone, <n> blocked, <n> claimed, full read <time>", the result of bead 1c. The last line must be "Beads walked: " and the bead numbers you walked, such as "Beads walked: 0-13". Re-read skills/triage-loop/ROUND.md now, bead 0 first. Walk every bead in order, also when the ward looks quiet, and a request for a short recap never removes a bead line. Fix any bead you skipped. Then print both lines.'
 jq -cn --arg r "$REASON" '{decision: "block", reason: $r}' 2>/dev/null || exit 0

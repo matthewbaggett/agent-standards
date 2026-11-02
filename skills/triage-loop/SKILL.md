@@ -523,6 +523,11 @@ Work through the ordered groups with this greedy method, in wave order:
    doesn't wait for that PR to merge.
 4. Stop at the Phase 2 bed count.
 
+Write the file set of every patient before you admit the first one. After each admission,
+compare every waiting patient with `taken` again. When an issue names no files, read the chart,
+then grep the code for the skill, doc, or workflow that it names. See [bead
+4](ROUND.md#the-beads).
+
 Seed `taken` with these before you start, because they're already spoken for:
 
 | Territory | Why |
@@ -1707,7 +1712,9 @@ rule in this section. Then the bed count from Phase 2 (the arithmetic, not the a
 2. **Waiting room.** Patients who lost the cross-contamination test, each named by the blocking
    PR first, then the issue number and title. Add the territory they collided with. Add a note that they're next in line,
    not turned away. Name the open PR that blocks each entry, as `#<idx>`. A recount after a merge reads that name to find the patients
-   the merge freed. An entry with no blocking PR waits for a bed, and says so. This section
+   the merge freed. An entry with no blocking PR names the shared files, or says it waits for a
+   bed. An entry with none of the three is a fault, and the Stop hook holds the report. The
+   note `no overlap test run yet` is never an entry result. Bead 4 runs the test. This section
    makes a quiet ward legible instead of looking like an omission. A parked PR that blocks
    three or more issues isn't an entry here. It's a patient. Name it in this section with its
    blocked issues, and say it needs judging. See [A parked PR that blocks a

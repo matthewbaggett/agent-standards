@@ -241,6 +241,91 @@ Issue 12 is waiting on a decision.
 Beads walked: 0-13")")
 run "options in a table" pass "$T"
 
+WR_HEAD='Main CI: 88a4e60 green https://x/runs/4
+Backlog: 3 open, 0 no milestone, 0 blocked, 1 claimed, full read 2026-10-06T10:00Z
+'
+
+T=$(tx w1 "$(cmd_turn)" "$(say "$WR_HEAD
+## Waiting room
+- #41 Fix the mailer. No overlap test run yet.
+
+## Next round
+Back in 30 minutes.
+Beads walked: 0-13")")
+run "waiting-room entry says no overlap test run yet" block "$T"
+
+T=$(tx w2 "$(cmd_turn)" "$(say "$WR_HEAD
+## Waiting room
+- #41 Fix the mailer.
+- #42 Fix the lint. Blocked by PR #9.
+
+## Next round
+Back in 30 minutes.
+Beads walked: 0-13")")
+run "waiting-room entry with no blocking PR, files, or bed" block "$T"
+
+T=$(tx w3 "$(cmd_turn)" "$(say "$WR_HEAD
+## Waiting room
+- #42 Fix the lint. Blocked by PR #9.
+- #43 Edit the round page. Shares hooks/triage-loop-stop.sh with #42.
+- #44 Add a check. Waits for a bed.
+
+## Next round
+Back in 30 minutes.
+Beads walked: 0-13")")
+run "each waiting-room entry names a PR, files, or a bed" pass "$T"
+
+T=$(tx w4 "$(cmd_turn)" "$(say "$WR_HEAD
+## Waiting room
+| Patient | Blocking PR | Shared files |
+|---|---|---|
+| #42 Fix the lint | #9 | skills/triage-loop/ROUND.md |
+| #45 Fix the docs | none | none |
+
+## Next round
+Back in 30 minutes.
+Beads walked: 0-13")")
+run "waiting-room table row with none, none" block "$T"
+
+T=$(tx w5 "$(cmd_turn)" "$(say "$WR_HEAD
+## Waiting room
+| Patient | Blocking PR | Shared files |
+|---|---|---|
+| #42 Fix the lint | PR #9 | skills/triage-loop/ROUND.md |
+
+## Next round
+Back in 30 minutes.
+Beads walked: 0-13")")
+run "waiting-room table that names PR and files" pass "$T"
+
+T=$(tx w6 "$(cmd_turn)" "$(say "$WR_HEAD
+## Waiting room
+- #46 Fix the hook
+  - Blocked by PR #9.
+
+## Next round
+Back in 30 minutes.
+Beads walked: 0-13")")
+run "indented line under an entry names the PR" pass "$T"
+
+T=$(tx w7 "$(cmd_turn)" "$(say "$WR_HEAD
+## Waiting room
+- #46 [Fix the hook](https://git.grey.ooo/Grey.ooo/agent-standards/issues/46)
+
+## Next round
+Back in 30 minutes.
+Beads walked: 0-13")")
+run "an issue link alone is not a file path" block "$T"
+
+T=$(tx w8 "$(cmd_turn)" "$(say "$WR_HEAD
+## Waiting room
+Nobody waits. No overlap test run yet.
+
+## Next round
+Back in 30 minutes.
+Beads walked: 0-13")")
+run "the note no overlap test run yet in prose" block "$T"
+
 T=$(tx a6 "$(cmd_turn)" "$(say "Quiet ward. Nothing to do.")")
 run "a short report with no table and no line" block "$T"
 
