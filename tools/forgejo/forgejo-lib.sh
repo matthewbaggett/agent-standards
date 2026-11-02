@@ -170,6 +170,14 @@ forgejo_lint_title() {
   forgejo_lint_file "$1/title.txt" "$kind"
 }
 
+# forgejo_git_broken_die: exits 1 with the real cause when git itself fails here. A broken .git
+# (a wiped history, or empty folders only) made "no origin remote" and "cannot read the host"
+# look like a remote fault (issue 408). Returns 0 and prints nothing when git works.
+forgejo_git_broken_die() {
+  git rev-parse --git-dir >/dev/null 2>&1 && return 0
+  forgejo_die "$FORGEJO_EX_FAIL" "this isn't a git repository (git rev-parse --git-dir fails in $(pwd -P)). The .git folder may be broken or empty. The history may have vanished. Check .git before you look at the remote"
+}
+
 # forgejo_resolve_repo [owner/name [remote]]
 # Sets FORGEJO_REPO (owner/name) and FORGEJO_HOST (the web host name). The first argument
 # overrides the repo that `git remote get-url <remote>` gives. The remote is `origin` unless the
@@ -183,6 +191,7 @@ forgejo_resolve_repo() {
   fi
   url="$(git remote get-url "$remote" 2>/dev/null || true)"
   if [ -z "$url" ] && [ -z "$override" ]; then
+    forgejo_git_broken_die
     forgejo_die "$FORGEJO_EX_FAIL" "no $remote remote. Pass --repo owner/name"
   fi
   if [ -n "$url" ]; then
@@ -199,7 +208,10 @@ forgejo_resolve_repo() {
   # repo of origin.
   FORGEJO_REPO_IS_ORIGIN=0
   [ -n "$repo" ] && [ "$FORGEJO_REPO" = "$repo" ] && FORGEJO_REPO_IS_ORIGIN=1
-  [ -n "$FORGEJO_HOST" ] || forgejo_die "$FORGEJO_EX_FAIL" "cannot read the host from the origin remote"
+  if [ -z "$FORGEJO_HOST" ]; then
+    forgejo_git_broken_die
+    forgejo_die "$FORGEJO_EX_FAIL" "cannot read the host from the origin remote"
+  fi
   [[ "$FORGEJO_REPO" =~ ^[^/[:space:]]+/[^/[:space:]]+$ ]] \
     || forgejo_die "$FORGEJO_EX_USAGE" "the repo must look like owner/name, got: $FORGEJO_REPO"
 }

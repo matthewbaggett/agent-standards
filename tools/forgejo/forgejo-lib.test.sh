@@ -43,6 +43,19 @@ ft_eq "--repo overrides the repo, not the host" "$(resolve 'https://git.grey.ooo
 rc=0
 resolve 'https://git.grey.ooo/o/r.git' 'not-a-repo' >/dev/null 2>&1 || rc=$?
 ft_eq "bad --repo exits 64" "$rc" 64
+# A broken .git names the cause. It does not blame the remote.
+mkdir -p "$FT_WORK/broken/.git/objects" "$FT_WORK/broken/.git/refs"
+rc=0
+got="$(cd "$FT_WORK/broken" && FORGEJO_HOST="" forgejo_resolve_repo 2>&1)" || rc=$?
+ft_eq "a broken .git exits 1" "$rc" 1
+case "$got" in *"isn't a git repository"*) rc=0 ;; *) rc=1 ;; esac
+ft_eq "a broken .git says it is not a git repository" "$rc" 0
+case "$got" in *"no origin remote"*) rc=1 ;; *) rc=0 ;; esac
+ft_eq "a broken .git does not say no origin remote" "$rc" 0
+got="$(cd "$FT_WORK/repo" && git remote remove origin && FORGEJO_HOST="" forgejo_resolve_repo 2>&1)" || true
+case "$got" in *"no origin remote"*) rc=0 ;; *) rc=1 ;; esac
+ft_eq "a working repo with no origin still says no origin remote" "$rc" 0
+(cd "$FT_WORK/repo" && git remote add origin 'https://git.grey.ooo/o/r.git')
 # A second argument names another remote. The default stays origin.
 resolve_remote() {
   (

@@ -932,6 +932,21 @@ The script sends no prose, so it has no lint step. See
 **Use it when:** `/issue-triage` or the ward reads a board, or moves a card. It replaces the
 browser tab for those steps. It doesn't start a board, and it doesn't close one.
 
+## Preflight: Check the tools before the first script
+
+`tools/preflight.sh` checks the tools of this pack in one pass. It prints one line for each
+fault and nothing else. It exits 0 when it finds no fault, and 1 when it finds one.
+
+| Check | Fault line |
+|---|---|
+| `jq`, `fj`, and `tea` are on `PATH` | Names the tool and the install command for the host. `brew` on macOS. `apt-get`, `dnf`, or `apk` on Linux. `PREFLIGHT_PKG=brew\|apt\|dnf\|apk\|other` forces the host kind |
+| `fj auth list` and `tea login list` hold a login | Warns when both are empty. One login is enough. With both tools missing, only the missing-tool lines print |
+
+The `SessionStart` hook `hooks/check-wiring.sh` runs the script. It folds the lines, a broken
+`.git`, and a missing `jq` into one numbered list, so the first message of a session names every
+fault. A broken `.git` also shows in the error of a script. `forgejo_resolve_repo` says "this isn't a git
+repository" when `git rev-parse --git-dir` fails, and doesn't blame the remote.
+
 ## A scoped token for a worktree session
 
 A plan in a consuming project can need a Forgejo token. An example is a `tofu plan` of a

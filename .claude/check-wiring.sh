@@ -109,6 +109,42 @@ if [ ! -e .claude/agent-standards ] && [ -f bin/install.sh ] && [ -f hooks/check
     self=1
 fi
 
+# --- Session start: git and tools ------------------------------------------------------------
+# Session mode only. The faults of the project folder and of the tools go into ONE list, so the
+# first message of a session names every fault at once. A project folder with a wiped .git
+# passed this hook in silence before. tools/preflight.sh lists the missing tools and logins.
+# It lives in the submodule, so a project without the submodule falls back to a plain jq test.
+have_jq=1
+command -v jq >/dev/null 2>&1 || have_jq=0
+preflight=.claude/agent-standards/tools/preflight.sh
+[ "$self" -eq 1 ] && preflight=tools/preflight.sh
+session_faults() {
+    local n=0 line
+    local -a lines=()
+    if ! git rev-parse --git-dir >/dev/null 2>&1; then
+        lines+=("this folder holds no working git repository ($root). The history may have vanished. Check .git before you trust any file here")
+    fi
+    if [ -f "$preflight" ]; then
+        while IFS= read -r line; do
+            [ -n "$line" ] && lines+=("$line")
+        done < <(bash "$preflight" 2>/dev/null)
+    elif [ "$have_jq" -eq 0 ]; then
+        lines+=("jq is not installed. Install it with your package manager, for example: brew install jq")
+    fi
+    [ "${#lines[@]}" -gt 0 ] || return 0
+    echo "WARNING: the session start check found ${#lines[@]} fault(s):"
+    for line in "${lines[@]}"; do
+        n=$((n + 1))
+        echo "  $n. $line"
+    done
+}
+
+if [ "$ci" -eq 0 ] && ! git rev-parse --git-dir >/dev/null 2>&1; then
+    # The checks below all need git. Report and stop.
+    session_faults
+    exit 0
+fi
+
 if [ "$self" -eq 0 ]; then
     [ -f .gitmodules ] && grep -q 'agent-standards' .gitmodules 2>/dev/null || exit 0
 fi
@@ -194,6 +230,8 @@ if [ "$ci" -eq 0 ] && [ "$self" -eq 0 ] && [ -z "${AGENT_STANDARDS_NO_UPDATE:-}"
     { auto_update; AGENT_STANDARDS_NO_UPDATE=1 exec bash "$wiring_self" "$@"; }
 fi
 
+[ "$ci" -eq 0 ] && session_faults
+
 # --- Every other submodule ------------------------------------------------------------------
 # A fresh worktree has every submodule of the project empty, not only agent-standards. The
 # project's own plans and builds then fail one error at a time ("Module not installed"). Try
@@ -265,7 +303,9 @@ fi
 installer=.claude/agent-standards/bin/install.sh
 [ "$self" -eq 1 ] && installer=bin/install.sh
 drift=""
-if [ -f "$installer" ]; then
+# The installer needs jq. Without jq its error text would pose as a drift list. In a session
+# the fault list above names jq and the install command, so the drift check stays out of it.
+if [ -f "$installer" ] && { [ "$have_jq" -eq 1 ] || [ "$ci" -eq 1 ]; }; then
     drift=$(bash "$installer" --check "$root" 2>&1) || true
     [ -n "$drift" ] || drift=""
 fi
