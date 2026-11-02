@@ -206,6 +206,18 @@ Four rules hold for every task:
 
 Carry each finding into Phase 10. Name the task in the issue body, under the first heading.
 
+## Phase 9b: Sweep the consumers
+
+Run this phase only in the `agent-standards` repo itself. It has `docs/consumers/registry.tsv`.
+Any other project skips it, and says so in one line. See
+[Consumers.md](../../docs/Topics/Consumers.md).
+
+Run `tools/consumers/consumers-scan.sh`, then `tools/consumers/consumers-sweep.sh`. Commit a
+changed registry in the pass's own PR, as a new row is a finding too. Each `behind` or
+`incomplete` row is a finding for Phase 10. File one issue for each consumer, and name the
+verdict columns in the body. A `gone` row needs a person, so file it as one issue that asks
+whether to drop the row.
+
 ## Phase 10: File what this pass found
 
 File one new issue per regression, not one issue for the whole pass. A pass that finds three
