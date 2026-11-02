@@ -141,6 +141,33 @@ issues are one job. Those are the dialog's cases. Guessing them produces a well-
 tracker about the
 wrong work.
 
+### Post each question first, then read the answer
+
+Every `AskUserQuestion` call in this skill follows the working agreement in
+[VCS.md](../../docs/Topics/VCS.md) and `/ask-me-questions`, *Post the question first*. Before
+the popup, post each of its questions as one comment on the issue it blocks. A question that
+spans a group goes on the lead issue of the group. A question with no issue goes on the PR. Write
+the body to a file in the scratchpad. Lint it. Send it with `forgejo-issue.sh comment <idx>
+--body-file <file>`. Note the comment id.
+
+The first line starts with `❓ Question:` and holds the recap. Each option has its cost. The
+recommendation comes first, with its reason. End with the line `Reply here, or edit a line into
+this comment that starts with `Answer:`.`
+
+After the post, open the popup. Then read the answer from the first place that holds one:
+
+| Where | What counts |
+|---|---|
+| The popup | The option or the free text that the user gives |
+| A reply | A new comment below the question comment |
+| A marker line | A line that starts with `Answer:` in the question comment, with text after it. Read it with `forgejo-comment.sh list <idx>`. An empty `Answer:` line is no answer |
+
+When two answers disagree, the newer one wins. Name both in the report. Then close the
+question. Edit the comment with `forgejo-comment.sh edit <id> --body-file <file>`. Change the
+first line to `✅ Answered:`. Add the line `Answer: <the answer>` and the date. When the popup
+gets no answer, leave the `❓ Question:` comment open and go on with the work that needs no
+answer.
+
 **Bank questions and fire them in batches at the phase boundary.** The dialog takes up to four
 at once, and a sweep can raise a dozen. Forty issues must not produce forty pop-ups. Read on,
 note what you'd ask, and ask at the end of the phase that raised it:
