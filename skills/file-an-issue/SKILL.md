@@ -39,7 +39,8 @@ The five things this skill must not skip, in order. Everything below is how to d
 - [ ] Checked the tracker for a near-duplicate before drafting anything new
 - [ ] Added all the context the tracker, the code, and the session already hold
 - [ ] Asked only what that context couldn't answer, capped to one small `AskUserQuestion`
-      batch. Asked nothing when the context filled every gap
+      batch. Posted each question as a `❓ Question:` comment first, and read the answer from
+      the comment or the popup. Asked nothing when the context filled every gap
 - [ ] Filed without a go-ahead, then showed the full title and body of the filed issue as the
       confirmation. The skill still asks in two cases: a near-duplicate, and a question only
       the user can answer
@@ -63,7 +64,8 @@ forgejo-pr-list.sh --state all
 ```
 
 A close title match, or a PR that clearly targets the same symptom, is a stop. Show it to the
-user with `AskUserQuestion`. Ask whether to comment on the existing one or file anyway, because
+user with `AskUserQuestion`, after you post the question on the existing issue (see *Post the
+question first* in Phase 2). Ask whether to comment on the existing one or file anyway, because
 this is genuinely different. Don't decide either way alone.
 
 **Read enough of the code to sanity-check the report, before you ask the user anything.** This
@@ -106,6 +108,38 @@ When a question survives:
   the question is genuinely "which of these apply." This is the same bar as `/ask-me-questions`
   Phase 3: don't re-derive it, follow it.
 - If the answer comes back as free text through "Other," treat it as the decision.
+
+### Post the question first
+
+Before each popup, post its question as one comment on the issue it blocks. This follows
+`/ask-me-questions`, *Post the question first*, and the working agreement in
+[Version Control System (VCS) guide](../../docs/Topics/VCS.md). Write the body to a file in the scratchpad. Lint it. Send it
+with `forgejo-issue.sh comment <idx> --body-file <file>`. Note the comment id that it prints.
+
+The first line starts with `❓ Question:` and holds the recap. Each option has its cost. The
+recommendation comes first, with its reason. End with the reply line that
+`/ask-me-questions` gives. It lets the user reply, or edit in an `Answer:` line.
+
+The issue doesn't exist yet when you ask a scoping question. Pick the first place that fits:
+
+1. The near-duplicate or the related issue that the question is about.
+2. The new issue. File it with the gap named under `## What stays open`. Post the question on
+   it. Fold the answer in with `forgejo-issue.sh edit` after you read it.
+
+### Read the answer
+
+After the post, open the popup. Then read the answer from the first place that holds one:
+
+| Where | What counts |
+|---|---|
+| The popup | The option or the free text that the user gives |
+| A reply | A new comment below the question comment |
+| A marker line | A line that starts with `Answer:` in the question comment, with text after it. Read it with `forgejo-comment.sh list <idx>`. An empty `Answer:` line is no answer |
+
+When two answers disagree, the newer one wins. Name both in the report. Then close the
+question. Edit the comment with `forgejo-comment.sh edit <id> --body-file <file>`. Change the
+first line to `✅ Answered:`. Add the line `Answer: <the answer>` and the date. When the user
+gives no answer, leave the `❓ Question:` comment open and file what needs no answer.
 
 Write each answer down as you get it. Phase 3 folds them into the body with provenance
 (`decided <date>, during filing`). This is the same shape `/ask-me-questions` uses, so a later
