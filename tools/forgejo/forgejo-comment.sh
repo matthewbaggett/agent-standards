@@ -5,8 +5,10 @@
 # a tool? See docs/Topics/Forgejo-Scripts.md.
 #
 # Output, tab-separated, no header:
-#   list    one row for each comment: comment-id, user, created, body. The body is on one
-#           line. A newline in it is the two characters \n. A tab in it is a space.
+#   list    one row for each comment: comment-id, user, created, body, updated. The body is on
+#           one line. A newline in it is the two characters \n. A tab in it is a space. The
+#           updated time is last, so the body stays in column 4. It is the edit time. A
+#           comment never edited shows its created time.
 #   edit    ok
 #   delete  ok
 #
@@ -98,7 +100,8 @@ case "$verb" in
         (.id | tostring),
         (.user.login // ""),
         (.created_at // ""),
-        ((.body // "") | gsub("\r"; "") | gsub("\n"; "\\n") | gsub("\t"; " "))
+        ((.body // "") | gsub("\r"; "") | gsub("\n"; "\\n") | gsub("\t"; " ")),
+        (.updated_at // .created_at // "")
       ] | join("\t")' <<<"$FORGEJO_BODY" | forgejo_clean
     ;;
   edit)

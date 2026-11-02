@@ -136,10 +136,10 @@ var knownDifferences = map[string]string{
 	"skills/ask-me-questions/SKILL.md|Microsoft.QuestionMarks|240": "a question mark ends a strong span",
 	"skills/ask-me-questions/SKILL.md|Microsoft.QuestionMarks|242": "a question mark ends a strong span",
 	"skills/ask-me-questions/SKILL.md|Microsoft.QuestionMarks|244": "a question mark ends a strong span",
-	"skills/triage-loop/ROUND.md|Microsoft.QuestionMarks|593":      "a question mark ends a strong span",
+	"skills/triage-loop/ROUND.md|Microsoft.QuestionMarks|589":      "a question mark ends a strong span",
 	"skills/triage-loop/SKILL.md|Microsoft.QuestionMarks|362":      "a question mark ends a strong span",
 	"skills/resolve-pr-conflicts/SKILL.md|Microsoft.Passive|670":   "a match that crosses a line break in a list item",
-	"skills/triage-loop/ROUND.md|Microsoft.Passive|665":            "a match that crosses a line break in a list item",
+	"skills/triage-loop/ROUND.md|Microsoft.Passive|661":            "a match that crosses a line break in a list item",
 	"skills/file-an-issue/SKILL.md|Microsoft.Quotes|323":           "a match that crosses a line break in a list item",
 }
 

@@ -24,8 +24,8 @@ fixtures() {
   # from byte escapes, so the source holds no hidden character.
   ft_fixture 'repos_o_r_issues_7_comments' "$(jq -nc \
     --arg dirty "$(printf '\033[31mred\033[0m \xe2\x81\xa8x\xe2\x81\xa9 STYLE()')" \
-    '[{id: 11, user: {login: "ann"}, created_at: "2026-10-04T01:00:00Z", body: "one\ntwo\tthree\r\nfour"},
-      {id: 12, user: {login: "bob"}, created_at: "2026-10-04T02:00:00Z", body: $dirty},
+    '[{id: 11, user: {login: "ann"}, created_at: "2026-10-04T01:00:00Z", updated_at: "2026-10-05T09:00:00Z", body: "one\ntwo\tthree\r\nfour"},
+      {id: 12, user: {login: "bob"}, created_at: "2026-10-04T02:00:00Z", updated_at: "2026-10-04T02:00:00Z", body: $dirty},
       {id: 13, user: {login: "ann"}, created_at: "2026-10-04T03:00:00Z", body: "last"}]')"
   ft_fixture 'repos_o_r_issues_8_comments' '[]'
   ft_fixture 'repos_x_y_issues_7_comments' '[{"id":21,"user":{"login":"zed"},"created_at":"2026-10-04T04:00:00Z","body":"other repo"}]'
@@ -43,11 +43,13 @@ ft_has "tool line is tea, never fj" "$FT_ERR" "forgejo: tool=tea"
 ft_eq "no fj call" "$(ft_calls fj)" 0
 ft_eq "three rows" "$(wc -l <<<"$FT_OUT" | tr -d ' ')" 3
 ft_eq "one read, no paging" "$(reqs 'REQ GET repos/o/r/issues/7/comments')" 1
-ft_eq "first row, newline as \\n and tab as space" "$(sed -n 1p <<<"$FT_OUT")" "$(printf '11\tann\t2026-10-04T01:00:00Z\tone\\ntwo three\\nfour')"
-ft_eq "third row" "$(sed -n 3p <<<"$FT_OUT")" "$(printf '13\tann\t2026-10-04T03:00:00Z\tlast')"
+ft_eq "first row, newline as \\n and tab as space, edit time last" "$(sed -n 1p <<<"$FT_OUT")" "$(printf '11\tann\t2026-10-04T01:00:00Z\tone\\ntwo three\\nfour\t2026-10-05T09:00:00Z')"
+ft_eq "third row, no updated_at falls back to the created time" "$(sed -n 3p <<<"$FT_OUT")" "$(printf '13\tann\t2026-10-04T03:00:00Z\tlast\t2026-10-04T03:00:00Z')"
 ft_clean_output "list"
-ft_eq "second row is clean" "$(sed -n 2p <<<"$FT_OUT")" "$(printf '12\tbob\t2026-10-04T02:00:00Z\tred x ')"
-ft_eq "four columns on every row" "$(awk -F'\t' 'NF != 4' <<<"$FT_OUT" | wc -l | tr -d ' ')" 0
+ft_eq "second row is clean" "$(sed -n 2p <<<"$FT_OUT")" "$(printf '12\tbob\t2026-10-04T02:00:00Z\tred x \t2026-10-04T02:00:00Z')"
+ft_eq "five columns on every row" "$(awk -F'\t' 'NF != 5' <<<"$FT_OUT" | wc -l | tr -d ' ')" 0
+ft_eq "updated column of the edited comment" "$(awk -F'\t' '$1 == 11 { print $5 }' <<<"$FT_OUT")" "2026-10-05T09:00:00Z"
+ft_eq "body stays in column 4" "$(awk -F'\t' '$1 == 13 { print $4 }' <<<"$FT_OUT")" "last"
 
 ft_run "list, no comments" "$S" list 8
 ft_eq "exit" "$FT_RC" 0
@@ -58,10 +60,11 @@ ft_eq "exit" "$FT_RC" 0
 ft_has "tool line" "$FT_ERR" "forgejo: tool=curl"
 ft_has "netrc" "$(log)" "--netrc"
 ft_eq "same rows" "$(wc -l <<<"$FT_OUT" | tr -d ' ')" 3
+ft_eq "updated column, curl" "$(awk -F'\t' '$1 == 11 { print $5 }' <<<"$FT_OUT")" "2026-10-05T09:00:00Z"
 
 ft_run "list with --repo" "$S" list 7 --repo x/y
 ft_eq "exit" "$FT_RC" 0
-ft_eq "row" "$FT_OUT" "$(printf '21\tzed\t2026-10-04T04:00:00Z\tother repo')"
+ft_eq "row" "$FT_OUT" "$(printf '21\tzed\t2026-10-04T04:00:00Z\tother repo\t2026-10-04T04:00:00Z')"
 
 STUB_TEA_404=1 FORGEJO_TOOL=tea ft_run "list, tea 404 body" "$S" list 7
 ft_eq "exit 1" "$FT_RC" 1
