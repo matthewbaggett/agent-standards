@@ -19,6 +19,11 @@ pass that asks eight good questions and writes none of them back has done nothin
 options. A wall of open-ended prose asked in the chat is the failure mode this skill exists
 to replace. Phase 3 is the craft.
 
+**Post each question on the issue first.** A popup reaches only a user who sits at the screen.
+Post the question as a comment on the issue or the pull request it belongs to, and then ask it
+in the popup. The user can answer in the popup, or on Forgejo. Phase 3 gives the comment shape
+and the answer rules. The rule is in [the working agreement](../../docs/Topics/VCS.md#working-agreement-mode).
+
 **Forgejo (`git.grey.ooo`) is canonical. Never use `gh`.** A write to the tracker goes
 through a script of `tools/forgejo/` (`forgejo-issue.sh`, `forgejo-comment.sh`,
 `forgejo-time.sh`). Each script lints its own text. A read goes through a read script, such as
@@ -69,6 +74,7 @@ answers, or writes to code it has no permission to touch.
 - [ ] **Skip an issue that already carries `⏳in-progress`, and leave its body untouched.**
       Someone is editing it right now.
 - [ ] **Every question goes through `AskUserQuestion`, never as open-ended prose in chat.**
+- [ ] **Every question is on its issue as a `❓ Question:` comment before its popup opens.**
 - [ ] **The claim/ledger rule is clear.** A sweep of the whole tracker takes neither. `$1`
       narrowed to one index takes both, before the first edit.
 - [ ] **Primed to write every issue body and comment in ASD-STE100 style.** Use short
@@ -98,6 +104,7 @@ body under a fixed heading, on purpose, for this skill to pick up.
 | Source | How to find it |
 |---|---|
 | **The recent chat** | Read the last few turns of the conversation. Anchor on your own last open question or blocker, and take every question still unanswered after it. A run with no such question skips this row. |
+| **Answers given on Forgejo** | A comment that starts with `❓ Question:` and still has no answer. Read it with `forgejo-comment.sh list <idx>`. Phase 3, *Read the answer*, says what counts. Settle each one before you ask anything new |
 | **`## What stays open`** sections in issue bodies | `forgejo-issue-view.sh <idx>` across the tracker. This is the direct handoff from `/issue-triage`, already stated as decisions. |
 | `needs-scoping` issues | `forgejo-issue-list.sh --label needs-scoping`. This lists titles only. The unknown is the whole body. |
 | `blocked` issues | The label says "waiting on something external." Read the comment: sometimes the block is a **decision**, and this pass unblocks it. |
@@ -174,6 +181,46 @@ worked out to the point of options**, where the user's job is to pick, not to de
 | `multiSelect` | Use it for "pick all that apply" only, and phrase the question to match |
 | `preview` | Use it when the choice is easier seen than described: the two competing issue-body rewrites, the two `Done when` lists, two shapes of a config block |
 | Pass cap | **~3 calls, ~12 questions.** Ask the highest-impact questions first. The rest become the Phase 6 chip. A pass that empties the backlog of unknowns in one sitting has stopped being a conversation |
+
+### Post the question first
+
+Before each popup, post its question as one comment on the issue it blocks. A question with
+no issue goes on the pull request, or on a new issue (Phase 5). Write the body to a file in the
+scratchpad, lint it, and send it with `forgejo-issue.sh comment <idx> --body-file <file>`.
+Note the comment id that the script prints.
+
+```markdown
+❓ Question: What happens at a zero balance?
+- A (recommended): refuse the next deploy. Running services stay up.
+- B: let the balance go negative, and bill later.
+Reply here, or edit a line into this comment that starts with `Answer:`.
+```
+
+The first line starts with `❓ Question:` and holds the recap. Each option has its cost. The
+recommendation comes first, with its reason.
+
+### Read the answer
+
+After the post, open the popup. Then read the answer from the first place that holds one.
+
+| Where | What counts |
+|---|---|
+| The popup | The option or the free text that the user gives |
+| A reply | A new comment below the question comment |
+| A marker line | A line that starts with `Answer:` in the question comment, with text after it. Read the comment again with `forgejo-comment.sh list <idx>`. An empty `Answer:` line is no answer |
+
+**When two answers disagree, the newer one wins.** A reply has its creation time. The marker
+line has the edit time of the question comment (`updated_at`). The popup has the time it
+closed. Name both answers and the winner in the report. Never drop the loser.
+
+**Close the question in the comment.** Edit the comment with `forgejo-comment.sh edit <id>
+--body-file <file>`. Change the first line to `✅ Answered:` and keep the recap. Add one line,
+`Answer: <the answer>`, and the date. A later pass then skips the comment, and the
+[triage loop](../triage-loop/ROUND.md) (bead 1d) skips it too. The answer then follows Phase 5.
+
+A popup can get no answer, because the user is away or dismisses it. Then leave the
+`❓ Question:` comment open, and go on with the work that needs no answer. Bead 1d finds the
+answer later, whether it arrives as a reply or as a marker line.
 
 ### Between batches
 
