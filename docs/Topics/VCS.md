@@ -435,6 +435,26 @@ gate. `bin/coverage-gate.php` does the enforcing. It's vendored in this repo at
 `languages/php/bin/coverage-gate.php` rather than written per project. `composer test` is
 the faster no-coverage run for the inner loop.
 
+### Run the commit alone: Read its whole result first
+
+**Run `git commit` as its own Bash call.** Never chain it with `git push` or with any other
+step. Read the full exit status and the full output before you start the next call.
+
+A step whose failure must stop the next step gets its own call. A chain of `&&` isn't
+enough. The shell can skip one link of a chain and still run a later link after a `;`, a
+`||`, or a pipe. A `tail` of the output isn't a read of the result. The line that shows the
+failure is often before the lines that `tail` keeps.
+
+Issue [#363](https://git.grey.ooo/Grey.ooo/agent-standards/issues/363) shows the fault. An
+agent fixed a lint finding with a macOS `sed -i` call. The call failed, because macOS `sed`
+needs a suffix after `-i`. The `&&` chain skipped the commit. A later `git push` in the same
+command still ran and pushed the old head. The agent read only the tail of the output, and
+the prose lint failed in CI.
+
+[`hooks/vcs-guard.sh`](../../hooks/vcs-guard.sh) backs the rule. It refuses a Bash command
+that holds `git commit` (or `vcs-commit.sh`) together with any other step. The text rule
+stays as the minimum for what the hook can't see.
+
 ### Scope the gate to the diff
 
 A full gate on a one-line change means minutes of waiting for checks that couldn't have

@@ -111,6 +111,34 @@ check deny  "$GOOD" "git -C $MAIN commit -m 'Add the hook'"
 check allow "$GOOD" 'git commit -m "Add the hook"'
 check allow "$GOOD" 'git commit --no-edit'
 
+# A commit runs alone (issue 363). Any other step in the same command is refused.
+check deny  "$GOOD" 'git commit -m "Add x" && git push'
+check deny  "$GOOD" 'git add -A && git commit -m "Add x"'
+check deny  "$GOOD" 'git commit -m "Add x"; git push'
+check deny  "$GOOD" 'git commit -m "Add x" || echo failed'
+check deny  "$GOOD" 'git commit -m "Add x" | tail -5'
+check deny  "$GOOD" 'git commit -m "Add x" 2>&1 | tail -5'
+check deny  "$GOOD" 'echo start && git -C /tmp/x commit -m "Add x"'
+check deny  "$GOOD" 'sed -i x file && git commit -m "Add x" && git push'
+check deny  "$GOOD" 'git commit -m "Add x"
+git push'
+check deny  "$GOOD" 'tools/forgejo/vcs-commit.sh -m "Add x" && git push'
+check deny  "$GOOD" 'git status && vcs-commit.sh -m "Add x"'
+check allow "$GOOD" 'git commit -m "Add x and y && z | w"'
+check allow "$GOOD" 'git commit -m "Add x" 2>&1'
+check allow "$GOOD" 'git commit -m "Add x" > /dev/null 2>&1'
+check allow "$GOOD" 'git -C /tmp/x commit -m "Add x"'
+check allow "$GOOD" 'git commit -m "$(date +%F) Add x"'
+check allow "$GOOD" 'git commit -F - <<'"'EOF'"'
+Add the guard hook; it && runs.
+EOF'
+check allow "$GOOD" 'git commit -m "$(cat <<'"'EOF'"'
+Add the guard hook
+EOF
+)"'
+check allow "$GOOD" 'git add -A && git status'
+check allow "$GOOD" 'git status && git push -u origin feature/x'
+
 # AI attribution
 check deny  "$GOOD" "git commit -F $TMP/trailer.md"
 check deny  "$GOOD" 'git commit -m "Add x" -m "Co-Authored-By: Claude <noreply@anthropic.com>"'

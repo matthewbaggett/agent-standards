@@ -445,6 +445,52 @@ tracker_calls() {
     ' <<<"$CMD"
 }
 
+# --- a commit runs alone ----------------------------------------------------
+# Issue 363. A command that holds `git commit` (or vcs-commit.sh) and any other step is refused.
+# A `&&` chain can skip the commit and still run a later `;` step, such as a push. The agent
+# then reads the tail of the output and misses the failure. The command splits as in
+# curl_write_to_forgejo, after the heredoc bodies, the `$(...)` substitutions, and the redirects
+# such as `2>&1` leave the text. A `git commit` with a `-m "..."` message is one segment, because
+# the quotes keep the message whole. This prints the word `chain` when the commit shares the
+# command with another step.
+# shellcheck disable=SC2016
+commit_chain() {
+    perl -0777 -ne "$PERL_SPLIT"'
+        my (@keep, $tag);
+        for my $line (split /\n/, $_, -1) {
+            if (defined $tag) { undef $tag if $line =~ /^\s*\Q$tag\E\s*$/; next }
+            push @keep, $line;
+            $tag = $2 if $line =~ /(?<!<)<<(?!<)-?\s*(["\x27]?)([A-Za-z_]\w*)\1/;
+        }
+        my $text = join("\n", @keep);
+        $text =~ s/\$\([^()]*\)//g;
+        $text =~ s/\d*[<>]&\d*-?//g;
+        $text =~ s/&>>?//g;
+        my ($commit, $steps) = (0, 0);
+        for my $seg (segs($text)) {
+            next if $seg =~ /^\s*$/;
+            $steps++;
+            my @t = map { bare($_) } toks($seg);
+            my $i = 0;
+            while ($i < @t && ($t[$i] =~ /^(sudo|env|command|exec|time|nohup|builtin|nice)$/
+                    || $t[$i] =~ /^-/ || $t[$i] =~ /=/)) { $i++ }
+            next if $i >= @t;
+            my $base = $t[$i]; $base =~ s{.*/}{};
+            if ($base eq "git") {
+                my $k = $i + 1;
+                while ($k < @t && $t[$k] =~ /^-/) { $k += ($t[$k] =~ /^-[Cc]$/ ? 2 : 1) }
+                $commit = 1 if $k < @t && $t[$k] eq "commit";
+            }
+            elsif ($base eq "vcs-commit.sh") { $commit = 1 }
+        }
+        print "chain\n" if $commit && $steps > 1;
+    ' <<<"$CMD"
+}
+
+if [ "$(commit_chain)" = chain ]; then
+    deny "A commit must run alone. This command holds \`git commit\` (or vcs-commit.sh) together with another step. A chain can skip the commit and still run a later step, such as a push. Run the commit as its own Bash call, read its full exit status and output, then run the next step in a new call. A \`tail\` of the output is not a read of the result. VCS.md § Run the commit alone."
+fi
+
 # --- no force-push, no hook bypass -----------------------------------------
 if has "${GIT}push${REST}[[:space:]](--force|--force-with-lease|--force-if-includes|-[a-zA-Z]*f[a-zA-Z]*)([[:space:]=]|$)" \
     || has "${GIT}push${REST}[[:space:]]\+[^[:space:]]+"; then
