@@ -37,6 +37,7 @@ new_project() {
     printf '[submodule ".claude/agent-standards"]\n\tpath = .claude/agent-standards\n' >"$p/.gitmodules"
     printf '@.claude/agent-standards/CLAUDE.md\n\n## Quality gate\n\n| Check | Command |\n|---|---|\n| test | make test |\n' >"$p/CLAUDE.md"
     : >"$p/hk.pkl"   # a project with no hk.pkl gets a session note. These cases test silence.
+    "${GIT[@]}" -C "$p" init -q -b main   # the session check warns on a folder with no git repository
     printf '%s' "$p"
 }
 install() { bash "$1/.claude/agent-standards/bin/install.sh" "${@:2}" "$1"; }
@@ -235,6 +236,7 @@ S="$TMP/self"
 mkdir -p "$S"
 git -C "$REPO" ls-files -co --exclude-standard -z | tar -C "$REPO" --null -T - -cf - | tar -C "$S" -xf -
 rm -rf "$S/.claude"
+"${GIT[@]}" -C "$S" init -q -b main   # the session check warns on a folder with no git repository
 bash "$S/bin/install.sh" "$S" >/dev/null; rc=$?
 expect "self: install exits 0" "$rc"
 bash "$S/bin/install.sh" --check "$S" >/dev/null; expect "self: --check passes after install" $?
