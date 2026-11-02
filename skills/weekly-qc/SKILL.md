@@ -166,6 +166,19 @@ The agent returns a verdict, a table of assumptions, and a table of findings. Ca
 into one issue. A verdict of **Drifting** or **Off course** goes first in the output, and gets
 its own issue that lists the decisions for the owner.
 
+## Phase 8b: Check the git hooks work
+
+A lint or test failure that reaches CI means a hook didn't run. Run this in the project root:
+
+```bash
+.claude/agent-standards/bin/check-git-hooks.sh
+```
+
+In agent-standards itself, run `bin/check-git-hooks.sh`. Exit 1 is a finding. It names a
+missing hook, `HK=0`, or an hk that won't start. Say which. File one issue for the project.
+The fix is `mise install && mise run hooks`. Also check that each `hk.pkl` hook runs what CI
+runs, by comparing its steps with the lint and test jobs. A step in CI with no hook is a finding.
+
 ## Phase 9: Run the project's own tasks
 
 A project has checks that no shared pass can know. Examples are a coverage ratchet, a schema
