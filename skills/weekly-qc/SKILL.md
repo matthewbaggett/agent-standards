@@ -179,6 +179,18 @@ missing hook, `HK=0`, or an hk that won't start. Say which. File one issue for t
 The fix is `mise install && mise run hooks`. Also check that each `hk.pkl` hook runs what CI
 runs, by comparing its steps with the lint and test jobs. A step in CI with no hook is a finding.
 
+## Phase 8c: Compare each pipeline doc with its workflow
+
+Run the drift check. In `agent-standards` itself, run `scripts/check-pipeline-docs.sh drift`. In
+a consuming project, run `bin/check-pipeline-docs.sh drift`. A project with no
+`.github/workflows/` folder skips this phase, and says so in one line.
+
+Each output line is one pair that drifted: the workflow, its doc, and the reason. Carry each
+line into Phase 10 as its own issue, one issue for each pair. Name the workflow file and the
+doc in the title. State the reason under the first heading. The fix is `/ci-pipeline-docs`
+for that workflow. See [CI-Pipelines.md](../../docs/Topics/CI-Pipelines.md). A pair that an
+open issue already tracks gets a dated comment, not a second issue.
+
 ## Phase 9: Run the project's own tasks
 
 A project has checks that no shared pass can know. Examples are a coverage ratchet, a schema

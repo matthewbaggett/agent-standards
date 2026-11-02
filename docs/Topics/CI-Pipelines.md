@@ -4,7 +4,8 @@ Each project keeps one doc for each CI pipeline. The doc draws the pipeline and 
 full. Every project uses the same style and the same template, so a reader finds the same
 parts in the same place.
 
-This page holds the style guide and a copy-ready template. See
+This page holds the style guide. The copy-ready template is
+[templates/ci-pipeline-doc.md](../../templates/ci-pipeline-doc.md). See
 [CI-Pipelines.md](../CI-Pipelines.md) for this repo's own pipelines, written to this template.
 That makes it the worked example.
 
@@ -139,107 +140,25 @@ understand it.
 
 ## Template
 
-Copy the block below into the new doc. Replace each `<placeholder>`. Delete the hint lines.
+The template is [templates/ci-pipeline-doc.md](../../templates/ci-pipeline-doc.md). Copy the
+file into the project. Replace each `{placeholder}`, braces included. Delete the comment and the hint lines.
 Keep the section order. Keep the colour lines.
 
-````markdown
-# CI pipelines: <Project name>
+The `/ci-pipeline-docs` skill does this work for each workflow. See
+[the skill](../../skills/ci-pipeline-docs/SKILL.md).
 
-This page draws each CI pipeline of <Project name> and explains it. It follows the
-[CI pipeline style guide](<path to CI-Pipelines.md in agent-standards>).
+## The checks
 
-| Workflow | File | Starts on |
-|---|---|---|
-| <Name> | `.github/workflows/<file>.yml` | <events> |
+Two checks keep the docs true. Both run `scripts/check-pipeline-docs.sh`. A consuming project
+gets the same script as `bin/check-pipeline-docs.sh` from the installer.
 
-## <Workflow name>
-
-### Purpose
-
-<One or two sentences. What this pipeline checks or builds, and why.>
-
-### Triggers
-
-| Event | Filter | Who or what starts it |
-|---|---|---|
-| `<event>` | <branches, types, or schedule> | <person, bot, or another workflow> |
-
-### Flow diagram
-
-```mermaid
-flowchart LR
-  push["<event>"]:::trigger --> jobs["<Jobs, as one group>"]:::job
-  jobs -- all green --> ok["<Good outcome>"]:::pass
-  jobs -- any red --> bad["<Bad outcome>"]:::fail
-  classDef trigger fill:#cfe8ff,stroke:#0b3a66,color:#0b3a66
-  classDef job fill:#eeeeee,stroke:#222222,color:#222222
-  classDef external fill:#e6d9f5,stroke:#3d1f66,color:#3d1f66
-  classDef gate fill:#fff0b3,stroke:#5c4500,color:#5c4500
-  classDef pass fill:#c8f0d0,stroke:#124d20,color:#124d20
-  classDef fail fill:#f8caca,stroke:#6b1010,color:#6b1010
-```
-
-### Job graph
-
-```mermaid
-flowchart TD
-  subgraph <theme>
-    job_one["<Job name>"]:::job
-    job_two["<Job name>"]:::job
-  end
-  job_one --> job_two
-  classDef job fill:#eeeeee,stroke:#222222,color:#222222
-  classDef external fill:#e6d9f5,stroke:#3d1f66,color:#3d1f66
-  classDef gate fill:#fff0b3,stroke:#5c4500,color:#5c4500
-```
-
-### Jobs
-
-| Job id | Name | Runner | What it does | Needs |
-|---|---|---|---|---|
-| `<job-id>` | <name> | `<label>` | <one sentence> | <job ids, or None> |
-
-### Steps
-
-<For each job with a step worth explaining: the job id, then a numbered list of its steps.
-Say why any odd step exists.>
-
-### Inputs
-
-| Input | Type | Default | Meaning |
+| Check | Command | What it does | Where it runs |
 |---|---|---|---|
-| `<name>` | <type> | <default> | <one sentence> |
+| Change check | `scripts/check-pipeline-docs.sh diff origin/main HEAD` | Fails when a pull request changes a workflow and changes no doc for it | The `pipeline-docs` job of the main gate |
+| Drift check | `scripts/check-pipeline-docs.sh drift` | Lists each workflow whose doc names a different file, lacks a job id, or doesn't exist | The weekly pass, Phase 8c of [weekly-qc](../../skills/weekly-qc/SKILL.md) |
 
-### Secrets
-
-| Secret | Used by | What it allows |
-|---|---|---|
-| `<NAME>` | `<job-id>` | <one sentence. Never the value> |
-
-### Outputs
-
-| Output | Made by | Where it goes |
-|---|---|---|
-| <status, artifact, cache, comment, or issue> | `<job-id>` | <where a reader finds it> |
-
-### Runners
-
-| Label | Image | Pin |
-|---|---|---|
-| `<label>` | `<image>` | <tag or version, and where to move it> |
-
-### Failure modes
-
-| Symptom | Cause | Fix |
-|---|---|---|
-| <what the reader sees> | <why> | <what to do> |
-
-### Local run
-
-```bash
-<exact command>
-```
-````
+A workflow `<name>.yml` has a doc when `docs/ci/<name>.md` exists, or when
+`docs/CI-Pipelines.md` exists. A change to either file satisfies the change check.
 
 ## Related
 
