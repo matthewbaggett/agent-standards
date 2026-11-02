@@ -1731,7 +1731,7 @@ rule in this section. Then the bed count from Phase 2 (the arithmetic, not the a
    a bot-owned tracking issue here or in the waiting room (`/issue-triage`, *Ignore bot-owned
    tracking issues*).
 6. **Next round.** What has to change before another round would admit anybody new.
-7. **The beads.** One line for bead 1b: each issue it triaged, as a link, and the new mark. One line for bead 1c: the read it ran, or the reason it didn't. Then one line for each of [`ROUND.md`](ROUND.md) beads 5 to 11, with bead 6b after bead 6 and bead 7b after bead 7: acted, waiting (on
+7. **The beads.** One line for bead 1b: each issue it triaged, as a link, and the new mark. One line for bead 1c: the read it ran, or the reason it didn't. One line for bead 1d: each question closed, as a link, or nothing. Then one line for each of [`ROUND.md`](ROUND.md) beads 5 to 11, with bead 6b after bead 6 and bead 7b after bead 7: acted, waiting (on
    what), or nothing. Name each runner fault, each held re-run, and each PR handed on or admitted.
    Name each failure kind filed or commented on (bead 6b), each status request, each claim
    released, and each card placed or moved. This section is
