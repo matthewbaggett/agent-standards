@@ -21,8 +21,9 @@
 #
 # Tools, tried in this order for each verb. A tool must cover the whole call:
 #   create   fj, tea, curl
-#   edit     fj, tea, curl when only --title is set. tea, curl when --body-file is set.
-#            `fj pr edit body` takes the text on the command line, not from a file
+#   edit     fj, tea, curl when only --title is set. tea, curl when --body-file or --base is set.
+#            `fj pr edit body` takes the text on the command line, not from a file.
+#            `fj pr edit` has no base verb
 #   ready    tea, curl. The call reads the title first. `fj` has no raw read of one title
 #   draft    tea, curl. The same reason
 #   close    fj, tea, curl
@@ -47,7 +48,7 @@
 # `[ ]` to `[x]` on that one line. A body with no such line is an error.
 #
 # Usage: forgejo-pr.sh create <title> --body-file <file> [--base <branch>] [--head <branch>] [--draft] [--repo owner/name]
-#        forgejo-pr.sh edit <n> [--title <title>] [--body-file <file>] [--repo owner/name]
+#        forgejo-pr.sh edit <n> [--title <title>] [--body-file <file>] [--base <branch>] [--repo owner/name]
 #        forgejo-pr.sh ready <n> [--repo owner/name]
 #        forgejo-pr.sh draft <n> [--repo owner/name]
 #        forgejo-pr.sh close <n> [--repo owner/name]
@@ -95,7 +96,7 @@ while [ $# -gt 0 ]; do
     --trace) trace="${2:?}"; shift 2 ;;
     --body-file) [ "$verb" = create ] || [ "$verb" = edit ] || [ "$verb" = comment ] || usage; body_file="${2:?}"; shift 2 ;;
     --title) [ "$verb" = edit ] || usage; title="${2:?}"; have_title=1; shift 2 ;;
-    --base) [ "$verb" = create ] || usage; base_branch="${2:?}"; shift 2 ;;
+    --base) [ "$verb" = create ] || [ "$verb" = edit ] || usage; base_branch="${2:?}"; shift 2 ;;
     --head) [ "$verb" = create ] || usage; head_branch="${2:?}"; shift 2 ;;
     --draft) [ "$verb" = create ] || usage; draft=1; shift ;;
     --method) [ "$verb" = merge ] || usage; method="${2:?}"; shift 2 ;;
@@ -123,7 +124,7 @@ case "$verb" in
     ;;
   edit)
     [[ "$n" =~ ^[0-9]+$ ]] || usage
-    [ "$have_title" -eq 1 ] || [ -n "$body_file" ] || usage
+    [ "$have_title" -eq 1 ] || [ -n "$body_file" ] || [ -n "$base_branch" ] || usage
     [ "$have_title" -eq 0 ] || [ -n "$title" ] || usage
     ;;
   merge)
@@ -164,7 +165,7 @@ fj_tools=""
 case "$verb" in
   comment | ready | draft | rebase) forgejo_pick tea curl ;;
   edit)
-    if [ -n "$body_file" ]; then forgejo_pick tea curl; else forgejo_pick $fj_tools tea curl; fi
+    if [ -n "$body_file" ] || [ -n "$base_branch" ]; then forgejo_pick tea curl; else forgejo_pick $fj_tools tea curl; fi
     ;;
   *) forgejo_pick $fj_tools tea curl ;;
 esac
@@ -266,8 +267,12 @@ case "$verb" in
     else
       has_body=0
       [ -z "$body_file" ] || has_body=1
+      has_base=0
+      [ -z "$base_branch" ] || has_base=1
       jq -n --arg t "$title" --argjson ht "$have_title" --rawfile b "${body_file:-/dev/null}" --argjson hb "$has_body" \
-        '(if $ht == 1 then {title: $t} else {} end) + (if $hb == 1 then {body: $b} else {} end)' >"$tmp/req.json"
+        --arg base "$base_branch" --argjson hbase "$has_base" \
+        '(if $ht == 1 then {title: $t} else {} end) + (if $hb == 1 then {body: $b} else {} end)
+         + (if $hbase == 1 then {base: $base} else {} end)' >"$tmp/req.json"
       forgejo_write "$tool" PATCH "repos/$FORGEJO_REPO/pulls/$n" "$tmp/req.json"
       need_pr
     fi
