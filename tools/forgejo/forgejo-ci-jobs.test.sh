@@ -84,6 +84,30 @@ ft_run "--repo" "$S" 55 --repo x/y
 ft_eq "exit 0" "$FT_RC" 0
 ft_eq "rows" "$(wc -l <<<"$FT_OUT" | tr -d ' ')" 5
 
+# --- a web address -------------------------------------------------------------------------------------------------
+# The address holds the number of the run, not its id. The script finds the id in the list.
+mkruns() { # <count> <first index>: a page of runs, newest first, with ids 1000 above the index
+  jq -nc --argjson n "$1" --argjson top "$2" \
+    '{workflow_runs: [range(0; $n) | {id: (1000 + $top - .), html_url: ("https://git.example.test/o/r/actions/runs/" + (($top - .) | tostring))}]}'
+}
+ft_fixture 'repos_o_r_actions_runs_limit_50_page_1' "$(mkruns 50 1900)"
+ft_fixture 'repos_o_r_actions_runs_limit_50_page_2' "$(mkruns 50 1850)"
+ft_fixture 'repos_o_r_actions_runs_2835_jobs' "$JOBS"
+ft_run "address on page 2" "$S" https://git.example.test/o/r/actions/runs/1835
+ft_eq "exit 0" "$FT_RC" 0
+ft_eq "rows of run id 2835" "$(wc -l <<<"$FT_OUT" | tr -d ' ')" 5
+ft_fixture 'repos_x_y_actions_runs_limit_50_page_1' "$(mkruns 3 12 | sed 's#/o/r/#/x/y/#g')"
+ft_fixture 'repos_x_y_actions_runs_1011_jobs' "$JOBS"
+ft_run "address of a job, repo from the address" "$S" https://git.example.test/x/y/actions/runs/11/jobs/0
+ft_eq "exit 0" "$FT_RC" 0
+ft_eq "rows" "$(wc -l <<<"$FT_OUT" | tr -d ' ')" 5
+ft_run "number not on a short last page" "$S" https://git.example.test/x/y/actions/runs/99
+ft_eq "exit 1" "$FT_RC" 1
+ft_has "says why" "$FT_ERR" "run number 99 is not in the newest 250 runs"
+ft_run "index 1 does not match index 11" "$S" https://git.example.test/x/y/actions/runs/1
+ft_eq "exit 1" "$FT_RC" 1
+setup_basic
+
 # --- usage ------------------------------------------------------------------------------------------------------------------
 for args in "" "x" "55 56" "55 --nope" "-5" "55 --repo"; do
   # shellcheck disable=SC2086

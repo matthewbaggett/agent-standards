@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Write to one pull request: create, edit, ready, draft, close, merge, or comment.
+# Write to one pull request: create, edit, ready, draft, close, merge, comment, or rebase.
 #
 # Answers: how do I change a pull request without naming a tool? See docs/Topics/Forgejo-Scripts.md.
 #
@@ -11,6 +11,7 @@
 #   draft     ok
 #   close     ok
 #   merge     ok
+#   rebase    ok, or `already` when the box has a tick
 #
 # Text always comes from a file, never from the command line. The script lints the title and the
 # body before any tool runs. A finding, or a linter that can't run, sends nothing (exit 65 or 69).
@@ -27,12 +28,23 @@
 #   close    fj, tea, curl
 #   merge    fj, tea, curl
 #   comment  tea, curl. `fj pr comment` prints no comment id
+#   rebase   tea, curl. The call reads the body first
 # `tea` and `curl` here mean the raw API, with the login of `tea` or `~/.netrc`. `fj` can act
 # only on the repo of the origin remote, so --repo for another repo skips `fj`.
 # FORGEJO_TOOL=fj|tea|curl forces one tool. The script prints `forgejo: tool=<x>` on stderr.
 # A write makes one attempt. It never falls back to another tool after a failure.
 # A failed merge prints the message of the server on stderr. When the head commit is already on
 # the base branch, it says so, because the server refuses a merge with nothing to merge.
+#
+# Every body that `create`, `edit`, and `comment` send gets a hidden trace line on top
+# (forgejo_trace_stamp in forgejo-lib.sh). `--trace <skill>[:<step>]` fills the skill and the
+# step. `$FORGEJO_TRACE` is the fallback. An exact claim line gets no trace line.
+#
+# `rebase` ticks the rebase box of a Renovate pull request: the line that holds
+# `<!-- rebase-check -->`. Renovate then rebases the branch and pushes, so CI runs again. The
+# Forgejo API has no call that runs a job again, so this is the way to rerun the CI of a bot PR.
+# The body is the bot's text, so `rebase` lints nothing and adds no trace line. It changes only
+# `[ ]` to `[x]` on that one line. A body with no such line is an error.
 #
 # Usage: forgejo-pr.sh create <title> --body-file <file> [--base <branch>] [--head <branch>] [--draft] [--repo owner/name]
 #        forgejo-pr.sh edit <n> [--title <title>] [--body-file <file>] [--repo owner/name]
@@ -41,6 +53,7 @@
 #        forgejo-pr.sh close <n> [--repo owner/name]
 #        forgejo-pr.sh merge <n> [--method merge|rebase|rebase-merge|squash] [--delete-branch] [--repo owner/name]
 #        forgejo-pr.sh comment <n> --body-file <file> [--repo owner/name]
+#        forgejo-pr.sh rebase <n> [--repo owner/name]
 # Exit 0  = done.
 # Exit 1  = the call failed, or the pull request is not found.
 # Exit 64 = usage error.
@@ -61,7 +74,7 @@ usage() {
 verb="${1:-}"
 [ $# -gt 0 ] && shift
 case "$verb" in
-  create | edit | ready | draft | close | merge | comment) ;;
+  create | edit | ready | draft | close | merge | comment | rebase) ;;
   *) usage ;;
 esac
 
@@ -70,6 +83,7 @@ title=""
 have_title=0
 body_file=""
 repo=""
+trace="${FORGEJO_TRACE:-}"
 base_branch=""
 head_branch=""
 draft=0
@@ -78,6 +92,7 @@ delete_branch=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) repo="${2:?}"; shift 2 ;;
+    --trace) trace="${2:?}"; shift 2 ;;
     --body-file) [ "$verb" = create ] || [ "$verb" = edit ] || [ "$verb" = comment ] || usage; body_file="${2:?}"; shift 2 ;;
     --title) [ "$verb" = edit ] || usage; title="${2:?}"; have_title=1; shift 2 ;;
     --base) [ "$verb" = create ] || usage; base_branch="${2:?}"; shift 2 ;;
@@ -116,7 +131,7 @@ case "$verb" in
     method="${method:-merge}"
     case "$method" in merge | rebase | rebase-merge | squash) ;; *) usage ;; esac
     ;;
-  ready | draft | close)
+  ready | draft | close | rebase)
     [[ "$n" =~ ^[0-9]+$ ]] || usage
     ;;
 esac
@@ -134,10 +149,11 @@ if [ -n "$body_file" ]; then
   if [ "$verb" = comment ]; then
     forgejo_lint_comment "$body_file"
   else
-    forgejo_lint_file "$body_file"
+    forgejo_lint_file "$body_file" body
   fi
+  forgejo_trace_stamp "$body_file" "$trace"
 fi
-[ "$have_title" -eq 0 ] || forgejo_lint_title "$tmp" "$title"
+[ "$have_title" -eq 0 ] || forgejo_lint_title "$tmp" "$title" pr-title
 
 forgejo_resolve_repo "$repo"
 
@@ -146,7 +162,7 @@ fj_tools=""
 
 # Pick the tool for the verb.
 case "$verb" in
-  comment | ready | draft) forgejo_pick tea curl ;;
+  comment | ready | draft | rebase) forgejo_pick tea curl ;;
   edit)
     if [ -n "$body_file" ]; then forgejo_pick tea curl; else forgejo_pick $fj_tools tea curl; fi
     ;;
@@ -300,6 +316,23 @@ case "$verb" in
         || merge_fail "$tool" "the merge call answered, but pull request $n is not merged"
     fi
     echo ok
+    ;;
+  rebase)
+    FORGEJO_TOOL="$tool" forgejo_api "repos/$FORGEJO_REPO/pulls/$n"
+    jq -e 'type == "object" and has("body")' <<<"$FORGEJO_BODY" >/dev/null 2>&1 \
+      || forgejo_die "$FORGEJO_EX_FAIL" "the server did not return pull request $n"
+    jq -j '.body // ""' <<<"$FORGEJO_BODY" >"$tmp/old.txt"
+    grep -q '<!-- rebase-check -->' "$tmp/old.txt" \
+      || forgejo_die "$FORGEJO_EX_FAIL" "pull request $n has no rebase box. Only a Renovate pull request has one"
+    if grep -qE '^[[:space:]]*- \[[xX]\][[:space:]]*<!-- rebase-check -->' "$tmp/old.txt"; then
+      echo already
+    else
+      perl -pe 's/^(\s*- )\[ \](\s*<!-- rebase-check -->)/$1\[x\]$2/' "$tmp/old.txt" >"$tmp/new.txt"
+      jq -n --rawfile b "$tmp/new.txt" '{body: $b}' >"$tmp/req.json"
+      forgejo_write "$tool" PATCH "repos/$FORGEJO_REPO/pulls/$n" "$tmp/req.json"
+      need_pr
+      echo ok
+    fi
     ;;
   comment)
     jq -n --rawfile b "$body_file" '{body: $b}' >"$tmp/req.json"

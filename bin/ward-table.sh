@@ -14,6 +14,10 @@
 # The Issue cell holds the linked number and the title. A bed with more than one issue shows
 # each one, joined with "; ". A bed with no PR shows "none yet". Issue and PR numbers link to
 # their tracker pages. The CI cell is a bar of coloured squares and the counts, such as "17/19".
+# The Idle column shows PRs that nobody pushed to for more than 24 hours. The time comes from the
+# head commit (forgejo-pr-status.sh --pushed), so a comment or a label change never resets it.
+# A PR over the limit shows the hours, such as "42h". Any other PR shows "-". A time that can't
+# be read shows "?". WARD_TABLE_NOW (seconds since the epoch) replaces the clock, for the test.
 # Needs jq, and the tools that those scripts need.
 #
 # After the beds, it adds one row, with bed "-", for each open PR that no bed owns. The row shows
@@ -91,8 +95,19 @@ ci_counts() {
                     END { print s + 0, p + 0, f + 0 }'
 }
 
-echo "| Bed | PR | Issue | Description | Status | CI | Updated |"
-echo "|---|---|---|---|---|---|---|"
+# idle <iso-time>: print "42h" when the time is more than 24 hours before now, "?" when it can't
+# be read, and "-" otherwise.
+NOW=${WARD_TABLE_NOW:-$(date -u +%s)}
+idle() {
+    local h
+    h=$(jq -rn --arg t "$1" --argjson now "$NOW" '
+        try (($now - ($t | sub("\\.[0-9]+"; "") | sub("\\+00:00$"; "Z") | fromdateiso8601)) / 3600 | floor)
+        catch "?"') || h="?"
+    if [ "$h" = "?" ]; then echo "?"; elif [ "$h" -ge 24 ]; then echo "${h}h"; else echo "-"; fi
+}
+
+echo "| Bed | PR | Issue | Description | Status | CI | Updated | Idle >24h |"
+echo "|---|---|---|---|---|---|---|---|"
 while IFS=$'\t' read -r bed issues pr status updated; do
     [ -z "$bed" ] && continue
     issuecell=""
@@ -106,16 +121,19 @@ while IFS=$'\t' read -r bed issues pr status updated; do
         prcell="none yet"
         title=""
         ci="-"
+        idlecell="-"
     else
         issue_view "$pr"
         title=$(awk -F'\t' 'NR == 1 { print $2 }' "$CACHE/$pr")
-        sha=$(run forgejo-pr-status.sh "$pr" | cut -f6)
+        st=$(run forgejo-pr-status.sh "$pr" --pushed)
+        sha=$(cut -f6 <<<"$st")
+        idlecell=$(idle "$(cut -f8 <<<"$st")")
         counts=$(ci_counts "$sha")
         read -r s p f <<<"$counts"
         ci=$(bar "$s" "$p" "$f")
         prcell="[$pr]($BASE/pulls/$pr)"
     fi
-    echo "| $bed | $prcell | $issuecell | $title | $status | $ci | $updated |"
+    echo "| $bed | $prcell | $issuecell | $title | $status | $ci | $updated | $idlecell |"
 done <"$BEDS"
 
 # Open PRs that no bed owns. One row for each, so no unmerged PR hides from the table.
@@ -127,7 +145,8 @@ while IFS= read -r row; do
     title=$(cut -f2 <<<"$row")
     case "$owned" in *" $pr "*) continue ;; esac
     # forgejo-pr-status.sh row: state, draft, mergeable, conflicted_files, ci, head-sha, url.
-    st=$(run forgejo-pr-status.sh "$pr")
+    st=$(run forgejo-pr-status.sh "$pr" --pushed)
+    idlecell=$(idle "$(cut -f8 <<<"$st")")
     draft=$(cut -f2 <<<"$st")
     mergeable=$(cut -f3 <<<"$st")
     sha=$(cut -f6 <<<"$st")
@@ -159,5 +178,5 @@ while IFS= read -r row; do
         issue_view "$issue"
         issuecell="[$issue]($BASE/issues/$issue) $(issue_title "$issue")"
     fi
-    echo "| - | [$pr]($BASE/pulls/$pr) | $issuecell | $title | $state | $ci | - |"
+    echo "| - | [$pr]($BASE/pulls/$pr) | $issuecell | $title | $state | $ci | - | $idlecell |"
 done <<<"$prs"

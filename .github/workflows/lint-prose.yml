@@ -60,16 +60,21 @@ on:
         type: string
         default: ""
 
+# A reusable workflow doesn't inherit the env of its caller. See ci.yml for why these two are set.
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
+
 jobs:
   lint-prose:
     name: ASD-STE100 (Vale)
     runs-on: ubuntu-latest
     # The image pins Vale. docs/Topics/Tooling.md says how to move that pin.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:02f9226fa1469e6a3c5fcbd565c1b82e9acf3d0677b7c5c3122b87f43ce9560c
     env:
       ALEX_ROOT: /opt/alex
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       # Scoped to exactly the one path a caller names, never `submodules: true`/`recursive` on

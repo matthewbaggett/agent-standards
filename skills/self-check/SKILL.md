@@ -2,7 +2,7 @@
 name: self-check
 description: Check that a project importing this repo has the wiring right (the submodule, every symlink, the CLAUDE.md imports and quality-gate table, and the Vale-based ASD-STE100 lint, if it's adopted). Run at initial setup, after a version bump, or whenever something about the setup itself seems wrong.
 argument-hint: "(no arguments)"
-allowed-tools: Bash(git *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(php *), Read, Grep, Glob
+allowed-tools: Bash(git *), Bash(.claude/hooks/project-state.sh *), Bash(bin/project-state.sh *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(php *), Read, Grep, Glob
 ---
 
 # Self-check
@@ -57,6 +57,13 @@ version by hand. Check that
 `hooks/check-workroot-branch.sh` resolves as a symlink, if the project adopted it. Read
 `.claude/settings.json` for both under `SessionStart`.
 
+## Step 4a: Check the git hooks work
+
+Run `.claude/agent-standards/bin/check-git-hooks.sh`. It checks that `pre-commit` and
+`pre-push` exist, that each is executable, that `HK=0` isn't set, and that hk starts. A failure
+is a failed check. State the fault line it prints. The fix is `mise install && mise run hooks`.
+A project with no `hk.pkl` and no `git-hooks/` is "not adopted."
+
 ## Step 4b: Check the session scripts
 
 The installer also wires four session scripts. See
@@ -79,6 +86,26 @@ and nothing else.
 
 State a project with no `bin/refresh-main.sh` in its `agent-standards` as an old pin. State a
 project with no `bin/worktree-fleet.sh` the same way.
+
+## Step 4c: Check the project state file
+
+The installer links `project-state.sh` into `.claude/hooks/`, next to `worktree-create.sh`. Check
+that it resolves as a symlink into `bin/` of `agent-standards`, and that the target is
+executable. State a project with no `bin/project-state.sh` in its `agent-standards` as an old
+pin.
+
+Run `.claude/hooks/project-state.sh validate; echo $?`. In this repo, run
+`bin/project-state.sh validate; echo $?`. Report the result with its exit code:
+
+| Exit | Meaning | Report | Fix |
+|---|---|---|---|
+| 0 | The file is valid | Passed | None |
+| 3 | The file is missing | Failed: missing, exit 3 | Run `.claude/hooks/project-state.sh init` |
+| 1 | The file has a bad line | Failed: malformed, exit 1 | Print the line that the helper names. Ask before you edit the file |
+| 4 | The schema is stale | Failed: stale schema, exit 4 | Ask before you change the file. The file and the helper disagree on `schema_version` |
+
+Any other exit code is a failure. State the code and the helper's message. See
+[Worktree-Fleet.md](../../docs/Topics/Worktree-Fleet.md) for the file and its keys.
 
 ## Step 5: Check the prose-quality lint, if adopted
 

@@ -19,7 +19,7 @@ whenever a session wants a quick "what's running" without a full ward round.
 | `TaskList` (the obs chart) | Every bed's `owner`, `status`, `activeForm` (last heartbeat), `metadata` (pr/closes/branch) | Don't trust a stale `activeForm` as current truth for CI state. Cross-check it. |
 | `forgejo-pr-list.sh --ci --limit 100` | Real-time mergeable/CI/label state per PR, for a bed's PR and for every other open PR | Don't re-run `git merge-tree` here. That's a verification step, not a status read. |
 | `git worktree list` | Which beds are actually checked out on this machine right now | Don't assume a task-list row implies a live worktree. A crashed worker can leave one without the other. |
-| `forgejo-issue-list.sh --state open` | What's rejected (`blocked`, `needs-scoping`) and what's `⏳in-progress` elsewhere | Don't re-verify any issue's premise. That's Phase 2's job, not this skill's. Skip bot-owned tracking issues (`/issue-triage`, *Ignore bot-owned tracking issues*). |
+| `forgejo-issue-list.sh --state open` | What's rejected (`blocked`, `needs-scoping`) and what's `⏳in-progress` elsewhere | Don't re-verify any issue's premise. That's Phase 2's job, not this skill's. Skip an issue with the `ignore` label, and skip bot-owned tracking issues (`/issue-triage`, *Ignore bot-owned tracking issues*). |
 
 ## Output: Three tables, nothing more
 

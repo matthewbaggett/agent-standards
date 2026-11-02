@@ -27,7 +27,21 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/.." && pwd)
 HOOK="$HERE/vcs-guard.sh"
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+
+# Each prose row runs alex through tools/alex/run-alex.sh. This scope lets the first call probe
+# Docker and start one container. Every later call reuses both. The trap stops the container on
+# every exit path, and it comes before the first alex call. The owner file names this shell, so
+# a later run can sweep the container if every other cleanup fails.
+export ALEX_PROBE_CACHE="$TMP/alex-probe"
+echo $$ >"$ALEX_PROBE_CACHE--owner"
+cleanup() {
+    "$HERE/../tools/alex/run-alex.sh" --stop >/dev/null 2>&1 || true
+    rm -rf "$TMP"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
 
 # Scratch repos: one on main, one on a tool-generated name, one conforming.
 for b in main claude/some-slug feature/ok-branch; do
@@ -442,6 +456,15 @@ for sc in forgejo-issue forgejo-pr; do
     check deny  "$TMP"  "$S/$sc.sh comment 12 --body-file rel-bad.txt"
     check allow "$TMP"  "$S/$sc.sh comment 12 --body-file rel-good.md"
 done
+# A leading draft marker in a pull request title passes (issue 406). The same letters in the
+# middle of a title, and the marker in an issue title, get the normal check.
+check allow "$GOOD" "$S/forgejo-pr.sh create 'WIP: Add the guard hook' --base main --body-file $TMP/good.md"
+check allow "$GOOD" "$S/forgejo-pr.sh create 'WIP: Add the guard hook' --head feature/x --body-file $TMP/good.md"
+check allow "$GOOD" "$S/forgejo-pr.sh edit 12 --title 'WIP: Add the guard hook'"
+check allow "$GOOD" "$S/forgejo-pr.sh edit 12 --title '[WIP] Add the guard hook'"
+check deny  "$GOOD" "$S/forgejo-pr.sh create 'WIP: Utilize the hook' --base main --body-file $TMP/good.md"
+check deny  "$GOOD" "$S/forgejo-pr.sh edit 12 --title 'Add the WIP guard hook'"
+check deny  "$GOOD" "$S/forgejo-issue.sh create 'WIP: Add the guard hook' --body-file $TMP/good.md"
 check deny  "$GOOD" "$S/forgejo-pr.sh create 'Utilize the hook' --draft --base main --body-file $TMP/good.md"
 check allow "$GOOD" "$S/forgejo-pr.sh create 'Add the guard hook' --draft --base main --head feature/x --body-file $TMP/good.md"
 check deny  "$GOOD" "cd app && $S/forgejo-issue.sh comment 12 --body-file $TMP/bad.txt"
@@ -643,6 +666,28 @@ else
     fail=$((fail + 1)); echo "FAIL the refusal does not name CLAUDE_PROJECT_DIR"
 fi
 
+# A refusal names the text it came from (issue 416). These need the project with the lint.
+PROJECT=$FULL
+if reason "$GOOD" "$S/forgejo-pr.sh edit 12 --title 'Utilize the hook'" | grep -q "In the title:"; then
+    pass=$((pass + 1))
+else
+    fail=$((fail + 1)); echo "FAIL a title refusal does not name the title"
+fi
+if reason "$GOOD" "$S/forgejo-pr.sh create 'Add the guard hook' --base main --body-file $TMP/bad.txt" | grep -q "In the body:"; then
+    pass=$((pass + 1))
+else
+    fail=$((fail + 1)); echo "FAIL a body refusal does not name the body"
+fi
+if reason "$GOOD" "$S/forgejo-issue.sh comment 12 --body-file $TMP/bad.txt" | grep -q "In the comment:"; then
+    pass=$((pass + 1))
+else
+    fail=$((fail + 1)); echo "FAIL a comment refusal does not name the comment"
+fi
+if reason "$GOOD" "$S/forgejo-label.sh create x FBCA04 --desc 'Utilize the label'" | grep -q "In the description:"; then
+    pass=$((pass + 1))
+else
+    fail=$((fail + 1)); echo "FAIL a description refusal does not name the description"
+fi
 # fails open on junk
 out=$(printf 'not json' | "$HOOK")
 if [ -z "$out" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL junk input"; fi

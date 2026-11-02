@@ -1,0 +1,1 @@
+../../hooks/check-green-claims.sh

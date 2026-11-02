@@ -258,9 +258,59 @@ gate, screenshot and video evidence, and claiming work in flight. It also includ
 pull request") stands as permission for those five steps. It grants no permission for
 anything else.
 
+**Pull request mode works the pull request's own follow-up steps without asking.** The steps
+are to watch CI, fix a red check, resolve a conflict, and mark the pull request ready. Each
+step is in scope. Do all the steps in the same turn. Don't end a turn with a "which one next"
+question when every option is in scope. Ask only for a decision that only the user can make.
+See [Work every in-scope step](../../CLAUDE.md#work-every-in-scope-step-dont-ask-which-one-next).
+
+**A fault outside the task goes up to triage, in both modes.** A worker can meet a fault that
+its own task doesn't own. An example is a CI job that fails from a runner network fault, not
+from the diff. The worker sends the fault to the triage session with `SendMessage` to `"main"`.
+The message names the fault, gives the run links, and names the issues that track it. The
+worker keeps its own task and doesn't fix the fault. Triage starts a new session for it. That
+session finds the cause, writes it up, and fixes it. See
+[the triage-loop round](../../skills/triage-loop/ROUND.md#a-fault-a-worker-hands-up).
+
 **A bare `git push --force` is off the table in both modes, always.** "Update the pull
 request" means new commits on top of what's already pushed. The one exception is a rebase
 onto `main`, under the guards below. Pull request mode automates *that* it pushes, not *how*.
+
+### Setup steps: Run the safe ones yourself
+
+**Run each idempotent or local setup step yourself, in both modes.** Hand the user only a
+step that needs the user's credentials or approval. Examples of a step you run:
+`git worktree add`, `git submodule update --init`, and `tofu init`. A command you hand over
+is a command the user must run, and it can fail for a cause you could have found.
+
+**Check the checkout before you hand over any command.** Do these checks first:
+
+- You are in the right directory.
+- The checkout is current: `git fetch`, then count the commits behind `origin/main`.
+- Each submodule matches its pin: `git submodule status` shows no `+` or `-` prefix.
+
+**Check for `PG_CONN_STR` before you run `tofu init`.** When it has a value, run the init.
+When it has no value, hand the step to the user and say why. Never print the value.
+
+**In a cloud session, clone the submodules over HTTPS.** A cloud session has no `ssh`, so a
+submodule with an `ssh://git@git.grey.ooo:222/` address fails to clone. Add this rewrite
+first, then run `git submodule update --init --recursive`:
+
+```bash
+git config --global url.https://git.grey.ooo/.insteadOf ssh://git@git.grey.ooo:222/
+```
+
+The session's proxy adds the token to each HTTPS call, so the rewrite needs no secret.
+
+**Or run the bootstrap script, which does this and more.** A cloud session loads no skill of a
+repo it clones later. [`bin/cloud-bootstrap.sh`](../../bin/cloud-bootstrap.sh) sets the
+rewrite, clones each repo you name, installs `vale` and `shellcheck`, and starts Docker. It also
+links the skills and the Forgejo scripts of each clone, so the session can use them:
+
+```bash
+curl -fsSL https://git.grey.ooo/api/v1/repos/Grey.ooo/agent-standards/raw/bin/cloud-bootstrap.sh \
+  | bash -s -- Grey.ooo/agent-standards
+```
 
 ### Updating a branch from `main`: Merge first, rebase allowed
 
@@ -439,6 +489,11 @@ two are advisory.
 - `pre-pr` lints a PR title and body. Git has no PR event, so a person or a session runs it by
   hand before `forgejo-pr.sh create`.
 
+**hk and mise are the recommended way to run these checks.** `hk.pkl` lints the staged files on
+commit and runs the tests that cover the changed files on push. See
+[Git-Hooks-hk.md](Git-Hooks-hk.md). The `git-hooks/` scripts stay for a project with no mise.
+Use one or the other, never both.
+
 Installing them is opt-in, for the user. Run `git-hooks/install.sh` once. It sets
 `core.hooksPath`, after it checks that no other hook manager owns it. A session never installs
 one on its own. A git hook changes what runs on every future commit and push in the repo, for
@@ -465,7 +520,8 @@ finding.
 - **`pre-pr` stays advisory.** A person or a session runs it by hand.
 - **The wiring check reports a missing install.** In `agent-standards` itself,
   `hooks/check-wiring.sh` warns at session start when `core.hooksPath` doesn't point at
-  `git-hooks/`. It never fails `--ci`, because the install is the user's choice.
+  `git-hooks/` and the user has installed no hk hook. It never fails `--ci`, because the install is the
+  user's choice. In a project that imports agent-standards, it notes a missing `hk.pkl`.
 
 ## Commit messages
 
@@ -741,8 +797,10 @@ A conflict found this way isn't a finding to report. It's work to do, immediatel
 
 ### Watch it with the script
 
-**Start `bin/watch-pr.sh` the moment `forgejo-pr.sh create` returns. Don't wait for someone to
-ask.** The desktop app's automatic CI fixer can't do this job. Its pull request monitor reads a pull
+**Start `bin/watch-pr.sh` the moment `forgejo-pr.sh create` returns. Start it again after each
+push to the pull request, a fix push included. Don't wait for someone to ask.** A red check
+is yours to fix at once. Don't end the turn while the watcher runs. Stop only on exit 0, or
+on exit 3. On exit 4, name the pending checks. Then start the watcher again. The desktop app's automatic CI fixer can't do this job. Its pull request monitor reads a pull
 request through `gh`, and it rejects a `git.grey.ooo` address. So nothing wakes the session
 when a check goes red or when `main` moves. The script is the replacement.
 
@@ -893,6 +951,10 @@ flake. A `net/http: TLS handshake timeout` fetching an anonymous Docker Hub toke
 anything else that's plainly the runner's network rather than the diff, is exactly what
 re-running one job is for.
 
+**A Renovate pull request needs no browser.** Run `forgejo-pr.sh rebase <n>`. It ticks the
+rebase box, and Renovate pushes again, so the whole run starts again. A cloud session has no
+logged-in browser, so it uses this way, or it merges `main` into a pull request of its own.
+
 **Reading a job's log needs no browser.** Three scripts do it. The raw job log route
 (`/actions/jobs/{id}/logs`) answers in plain text, to a token and to `curl` with no login. An
 earlier revision of this file said those routes answer 404, and called log access
@@ -1035,7 +1097,8 @@ Expectations:
     with differently. Pure back-end, API, test, or doc-only changes are exempt.
   - **Screenshots** for static or layout changes. Show before and after for changes to
     existing UI. Show one shot per new page or state for new UI (empty state, filled
-    state, error and flash banners).
+    state, error and flash banners). Mark the changed region in each shot of a pair. See
+    [Before-After-Screenshots.md](Before-After-Screenshots.md).
   - **Video (a short screen recording or a Graphics Interchange Format (GIF) file)** for
     anything interaction-heavy. That includes a multi-step flow, a drag, an animation, or
     any behavior a single frame can't convey. A string of screenshots the reviewer has to
@@ -1386,7 +1449,18 @@ ps -p <pid> -o command=             # empty, or a command that isn't claude, = g
   ```
 
   1. The `label` event that applied `⏳in-progress` is **more than 24 hours old**, and
-  2. **nothing on the index is newer than it**: no commit, push, or comment.
+  2. **the claimant did nothing since**: no commit, no push, and no comment by the claimant.
+
+  **Your own writes never reset the clock.** A comment, a label change, or an evidence note by
+  the triage nurse, or by any session of the triage loop, isn't activity by the claimant. Check
+  who wrote each event. Count only a commit, a push, or a comment by the claimant. A nurse
+  that counts its own evidence comment keeps a dead claim alive for ever. Observed 2026-10-19:
+  a claim 43 hours old from a dead session on another host held issue 2337, which blocked six
+  PRs. The nurse's evidence comment counted as newer activity.
+
+  **When both hold, release the claim. Don't ask.** Delete the claim comment, remove the label,
+  write one line on the issue that says so, and admit a worker. The nurse of a triage loop
+  never asks the user, because an automatic session has nobody to answer.
 
   Say you took it and which of the two you checked. Don't take it without saying so. One rule,
   one wording. A skill that repeats it in its own words is the bug this section exists

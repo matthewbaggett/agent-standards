@@ -19,6 +19,9 @@
 > before every commit and push. PR mode automates them for the task's own PR. Check the
 > consuming repo's `CLAUDE.md` for which mode applies.
 >
+> **Run the safe setup steps yourself.** Hand the user only a step that needs the user's
+> credentials or approval. See [VCS.md](docs/Topics/VCS.md#setup-steps-run-the-safe-ones-yourself).
+>
 > **This paragraph is about the `agent-standards` repository itself.** It doesn't apply to a
 > project that imports this file. Inside the `agent-standards` repository's own checkout, this
 > repo runs in PR mode for its own commits, pushes, and PR. This doesn't apply when you read
@@ -37,6 +40,8 @@
 >
 > **Turn on the task-list tool, and check it, from `.claude/settings.json`.** This needs extra
 > submodule wiring, not only the `@` import. See [TaskList.md](docs/Topics/TaskList.md).
+>
+> **Never ask the user to paste a secret into chat.** See [Secret-Capture.md](docs/Topics/Secret-Capture.md).
 
 ## Answering style: Clear, concise, short
 
@@ -52,6 +57,10 @@ it up. This holds in chat replies, task rows, and tracker comments. It needs no 
 same sentence already names it. Example: [#281](https://git.grey.ooo/Grey.ooo/agent-standards/issues/281),
 Name each issue and PR with its title in every reply.
 
+**Name each bead with its title.** A bead is one check of the triage-loop round. Each mention
+of a bead by number gives the title beside it. Example: bead 5, CI fails on `main`. The titles
+are on [the round page](skills/triage-loop/ROUND.md#the-beads). The same exemption applies.
+
 ## Asking a decision: Offer buttons, with a recap
 
 A choice is sometimes genuinely the user's to make: which of two approaches, confirming a
@@ -64,6 +73,88 @@ This rule doesn't lower the bar for *whether* to ask. Where there's an obvious d
 it, say so, and move on. Don't manufacture a prompt. The rule changes how you surface a
 legitimate decision, not how many decisions exist. Render exactly the confirmations the safety
 rules already require before an irreversible action this way.
+
+**A decision goes through `AskUserQuestion`. Never put it in the next-step box.** The next-step
+box is the app's recap with buttons at the end of a turn. The user wants the question buttons
+for a choice. A turn may still end with a recap, as
+[#311](https://git.grey.ooo/Grey.ooo/agent-standards/issues/311) (sessions stop offering
+next-step prompts) decided. That recap carries no decision.
+
+### Say what the choice is: State the options in place
+
+A report, a hand-back, or a status line that names a pending decision states the decision
+where it names it. A link to the issue alone makes the owner open the tracker and rebuild the
+choice. Give these parts:
+
+- One sentence for the decision.
+- One line for each option, with its cost and what it unblocks.
+- A recommendation, with the reason in a few words.
+- A link to the issue, for the full detail. The link never replaces the options.
+- One button for each option, where the harness has buttons, so one selection answers.
+
+This holds in four places:
+
+- The round report of the triage loop.
+- A worker hand-back that stops on a decision.
+- A consult chip with blocking questions.
+- Any line that says "waiting on the owner."
+
+An item
+that waits on an event, such as a CI run, has no choice and needs no options. The triage loop
+lists each decision as in [State a pending decision in
+place](skills/triage-loop/SKILL.md#state-a-pending-decision-in-place). Its Stop hook holds a
+round report that names a decision with no options under it.
+
+### Work every in-scope step: Don't ask "which one next"
+
+The user names a goal or a story. The next steps are on a list, and each step is in scope.
+Work all the steps in the same turn. Don't stop after the first step to ask which step comes
+next.
+
+Ask only for a decision that only the user can make. The request, the code, or a sensible
+default can't settle that decision. A choice between steps that are all in scope isn't that
+decision. Don't end a turn with a "which one next" question when every option is in scope.
+
+### End each turn with a recap: A question only for a real decision
+
+Each turn that edits files or runs commands ends with a recap of what changed. When the user
+must decide or act, the turn also ends with one question and buttons. When no decision waits,
+the turn ends with the recap alone, unless a next step exists. See below.
+
+**Fill the suggested prompt at each sensible opportunity.** When a real next step exists, end
+the turn with a suggested prompt: a button that fills the input with that step. A next step is
+real when the user would likely ask for it. Examples: a check you didn't run, a PR to open, or
+the next item of the user's goal. The prompt carries no decision, so it's not a question. Fill
+it even when no decision waits. Leave it out when no next step exists. Don't
+invent a step to fill the space. This narrows
+[#311](https://git.grey.ooo/Grey.ooo/agent-standards/issues/311) (sessions stop offering
+next-step prompts). That issue stopped decisions in the box. It didn't stop a suggested prompt.
+
+This rule matches the app's own end-of-turn rule. The app sets the field limits. This file
+doesn't restate them, so the two can't drift apart.
+
+### Save the paste buffer first: When the user names it
+
+The user can say that something is in the paste buffer. The user often copies something else
+over it soon after. So the read is the first step, before any other step.
+
+1. Read the buffer at once. On macOS, run `pbpaste`. On another host, use the host's own tool.
+2. Send the output straight to a file in the session scratchpad. Never print it.
+3. Check the file for a key, a token, or a password. Print only a count or a yes or no.
+4. When the check finds none, read the file into the chat and work from the file.
+5. When the check finds a secret, don't read the file into the chat. Tell the user that the
+   buffer holds a secret. Name the kind, not the value. Work from the file with tools that
+   print no value.
+
+Example of the first two steps, with the file in the scratchpad:
+
+```bash
+pbpaste > "$SCRATCHPAD/paste-buffer.txt"
+```
+
+This rule respects [Secret-Capture.md](docs/Topics/Secret-Capture.md). Never ask the user to
+paste a secret into chat. Never print a secret value, even in part. Delete the file when the
+task ends if it held a secret.
 
 ## Showing progress: A task list, not a prose plan
 
@@ -81,6 +172,9 @@ that. It goes stale the moment the plan moves, and it never says which step is r
 | **The list is the plan of record** | Keep it current as the work moves. A finished step still showing pending is worse than no list |
 | **It runs while the work runs** | A summary written at the end isn't a substitute. The point is visibility *during*, not a report after |
 | **Replanning is an edit to the rows** | When the approach changes, change the list. Don't leave the old plan standing and explain the divergence in prose |
+| **A new, dropped, or changed step edits the rows at once** | Don't wait for the next pause to update the list |
+| **A step done in one tool call moves to complete in the next** | Don't let a finished step stay in progress while later steps run |
+| **A reminder means the list is stale** | A hook reminds you after 12 tool calls with no change to the list. Update the list before the next call |
 
 This isn't licence to narrate. The list carries the steps, so the prose around it stays as
 short as [Answering style](#answering-style-clear-concise-short) asks. Draw the list as a
@@ -139,6 +233,11 @@ These habits catch a change reported as done before it actually is:
   `/ci-local` first.** The pipeline defined in `.github/workflows/*.yml` runs on Forgejo Actions
   through `act`, so a local `act` run catches most failures before you ever push. That beats
   relying on a push-and-watch loop.
+- **Chase each red at once, after every push.** This holds for a new PR and for each later
+  push to it, a fix push included. Start `watch-pr.sh <index>` as soon as the push returns.
+  Don't end the turn while it runs. When a check goes red, read the log, fix it, push, and
+  start the watcher again. Don't wait for a person to point at the red. Stop only on exit 0,
+  or when the PR closes. See [VCS.md](docs/Topics/VCS.md#watch-it-with-the-script).
 - **Green CI isn't the same as mergeable.** Whenever you watch a PR for a check to resolve,
   watch its merge state at the same time (`forgejo-pr-status.sh <index>`, or the
   PR page for conflicts, required review, or protection status). `main` can move underneath the
@@ -166,7 +265,8 @@ only when asked:
   commit it into the repo with a commit-pinned link, or add a Forgejo PR attachment. Don't just
   show it in chat. See [VCS.md § Pull requests](docs/Topics/VCS.md#pull-requests) for the full
   checklist. Don't wait for the PR to show it, though. Share it as soon as you verify the
-  change.
+  change. Outline the changed region in both shots of a pair, so the reader doesn't hunt for
+  the difference. See [Before-After-Screenshots.md](docs/Topics/Before-After-Screenshots.md).
 - **Record a playthrough for anything interaction-heavy:** a multi-step flow, a drag, an
   animation, a state machine a single frame can't convey. A short screen recording or looping
   clip beats a string of screenshots the reader has to sequence themselves. Hold it to the same

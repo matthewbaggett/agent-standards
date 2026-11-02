@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: [main]
 
+# A git fetch that moves under 1 KB/s for 30 s aborts. actions/checkout then retries it. Without
+# this a stalled connection hangs the job for the whole job timeout (run 1677, 2026-10-24).
+env:
+  GIT_HTTP_LOW_SPEED_LIMIT: "1000"
+  GIT_HTTP_LOW_SPEED_TIME: "30"
+
 jobs:
   vale-ste100:
     name: ASD-STE100 (Vale)
@@ -18,17 +24,17 @@ jobs:
     runs-on: ubuntu-latest
     # The image has Node. It has markdownlint-cli, not markdownlint-cli2, and this repo's
     # config is for cli2, so npx still gets cli2.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:02f9226fa1469e6a3c5fcbd565c1b82e9acf3d0677b7c5c3122b87f43ce9560c
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: npx --yes markdownlint-cli2
 
   shell-lint:
     name: ShellCheck
     runs-on: ubuntu-latest
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:02f9226fa1469e6a3c5fcbd565c1b82e9acf3d0677b7c5c3122b87f43ce9560c
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: shellcheck --version
       - name: Lint each tracked shell script
         run: git ls-files -z 'bin/*.sh' 'hooks/*.sh' 'scripts/*.sh' 'tools/*.sh' 'languages/*.sh' | xargs -0 shellcheck
@@ -37,35 +43,62 @@ jobs:
     name: VCS guard test table
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The table's prose rows need Vale. Same release as lint-prose.yml's default.
-      - name: Install Vale
+      - name: Cache Vale
+        id: vale-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ci-tools/vale
+          key: vale-3.21.0-${{ runner.os }}-${{ runner.arch }}
+      - name: Download Vale on a cache miss
+        if: steps.vale-cache.outputs.cache-hit != 'true'
         run: |
-          curl -sSfL "https://github.com/errata-ai/vale/releases/download/v3.21.0/vale_3.21.0_Linux_64-bit.tar.gz" \
-            | sudo tar -xz -C /usr/local/bin vale
+          mkdir -p ~/.cache/ci-tools/vale
+          curl -sSfL --retry 5 --retry-all-errors --retry-delay 5 \
+            "https://github.com/errata-ai/vale/releases/download/v3.21.0/vale_3.21.0_Linux_64-bit.tar.gz" \
+            | tar -xz -C ~/.cache/ci-tools/vale vale
+      - name: Put Vale on the path
+        run: echo "$HOME/.cache/ci-tools/vale" >> "$GITHUB_PATH"
+      # This job runs on the host, not in the image, because the test needs perl and the image
+      # has none. The prose rows skip alex with a note. The test checks the guard, not alex.
       - run: hooks/vcs-guard.test.sh
 
   installer:
     name: Installer
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: jq --version
       - run: bin/install.test.sh
       - name: Wiring check auto-update
         run: hooks/check-wiring.test.sh
       - name: Pre-push hook
         run: git-hooks/pre-push.test.sh
+      - name: Changed-path test map
+        run: scripts/changed-tests.test.sh
       - name: Session scripts
         run: bin/session-scripts.test.sh
       - name: Worktree scripts
         run: bin/worktree-scripts.test.sh
       - name: Ward table script
         run: bin/ward-table.test.sh
+      - name: Cloud round lock
+        run: bin/cloud-round-lock.test.sh
       - name: Find triage loop script
         run: bin/find-triage-loop.test.sh
       - name: Triage-loop stop hook
         run: hooks/triage-loop-stop.test.sh
+      - name: Task-list reminder hook
+        run: hooks/remind-tasklist.test.sh
+      - name: Green-claims stop hook
+        run: hooks/check-green-claims.test.sh
+      - name: Named-work stop hook
+        run: hooks/check-named-work.test.sh
+      - name: Parallel-skills start hook
+        run: hooks/parallel-skills.test.sh
+      - name: Workteam skill wiring
+        run: scripts/workteam.test.sh
       - name: This repo matches its own install
         run: bin/install.sh --check
 
@@ -73,15 +106,26 @@ jobs:
     name: agent-tools (Go)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
         with:
           go-version-file: tools/go.mod
       # The oracle test compares the Go linter with real Vale. Same release as lint-prose.yml.
-      - name: Install Vale
+      - name: Cache Vale
+        id: vale-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ci-tools/vale
+          key: vale-3.21.0-${{ runner.os }}-${{ runner.arch }}
+      - name: Download Vale on a cache miss
+        if: steps.vale-cache.outputs.cache-hit != 'true'
         run: |
-          curl -sSfL "https://github.com/errata-ai/vale/releases/download/v3.21.0/vale_3.21.0_Linux_64-bit.tar.gz" \
-            | sudo tar -xz -C /usr/local/bin vale
+          mkdir -p ~/.cache/ci-tools/vale
+          curl -sSfL --retry 5 --retry-all-errors --retry-delay 5 \
+            "https://github.com/errata-ai/vale/releases/download/v3.21.0/vale_3.21.0_Linux_64-bit.tar.gz" \
+            | tar -xz -C ~/.cache/ci-tools/vale vale
+      - name: Put Vale on the path
+        run: echo "$HOME/.cache/ci-tools/vale" >> "$GITHUB_PATH"
       - name: Format
         working-directory: tools
         run: test -z "$(gofmt -l agent-tools vale/styles)"
@@ -101,9 +145,9 @@ jobs:
     name: actionlint
     runs-on: ubuntu-latest
     # The image has actionlint and shellcheck. actionlint uses shellcheck to lint `run:` blocks.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:02f9226fa1469e6a3c5fcbd565c1b82e9acf3d0677b7c5c3122b87f43ce9560c
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: actionlint -version
       - run: actionlint -color
       - name: Lint the workflow templates for consuming projects
@@ -113,14 +157,14 @@ jobs:
     name: Skill/command frontmatter
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ./scripts/check-frontmatter.sh
 
   svg:
     name: SVG files are valid images
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Test the SVG lint
         run: ./tools/svg/lint-svg.test.sh
       - name: Lint the tracked SVG files
@@ -130,16 +174,20 @@ jobs:
     name: Prose lint baseline
     runs-on: ubuntu-latest
     # The same image as the Vale job in lint-prose.yml. It has PHP, Vale and git.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:02f9226fa1469e6a3c5fcbd565c1b82e9acf3d0677b7c5c3122b87f43ce9560c
+    env:
+      ALEX_ROOT: /opt/alex
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ./tools/vale/lint-prose-quality.baseline.test.sh
+      - name: alex wrapper, lint-prose.sh, and the ALEX_ROOT rule for each job
+        run: ./tools/alex/run-alex.test.sh
 
   watch-pr:
     name: Pull request watcher
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The watcher needs `git merge-tree --write-tree`, from git 2.38.
       - run: git --version && jq --version
       - run: ./tools/forgejo/watch-pr.test.sh
@@ -148,10 +196,11 @@ jobs:
     name: Forgejo script pack
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The scripts need jq and perl. The tests stub fj, tea, and curl.
       - run: bash --version | head -n1 && jq --version && perl -v | head -n2
       - run: ./tools/forgejo/forgejo-lib.test.sh
+      - run: ./tools/consumers/consumers.test.sh
       - run: ./tools/forgejo/forgejo-statuses.test.sh
       - run: ./tools/forgejo/forgejo-issue.test.sh
       - run: ./tools/forgejo/forgejo-pr.test.sh
@@ -175,12 +224,13 @@ jobs:
       - run: ./tools/forgejo/forgejo-runners.test.sh
       - run: ./tools/forgejo/forgejo-issue-new.test.sh
       - run: ./tools/forgejo/forgejo-workflow.test.sh
+      - run: ./tools/forgejo/forgejo-board.test.sh
 
   notify-on-failure:
     name: Failure issue reporter
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: bash --version | head -n1 && jq --version
       - run: ./tools/forgejo/notify-on-failure.test.sh
 
@@ -188,7 +238,7 @@ jobs:
     name: Tracker prose scripts
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: bash --version | head -n1 && jq --version
       - run: ./scripts/tracker-prose.test.sh
 
@@ -196,21 +246,21 @@ jobs:
     name: Doc link targets resolve
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ./scripts/check-doc-paths.sh
 
   tree-sync:
     name: Tree in sync
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: ./tools/git/lint-tree-sync.sh
 
   commit-attribution:
     name: No AI-attribution trailers
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Fetch main
@@ -221,7 +271,7 @@ jobs:
     name: Submodule pins move forward
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
           submodules: recursive
@@ -237,10 +287,17 @@ jobs:
     env:
       GITLEAKS_VERSION: 8.30.1
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - name: Install gitleaks
+      - name: Cache gitleaks
+        id: gitleaks-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ci-tools/gitleaks
+          key: gitleaks-${{ env.GITLEAKS_VERSION }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Download gitleaks on a cache miss
+        if: steps.gitleaks-cache.outputs.cache-hit != 'true'
         run: |
           case "$(uname -m)" in
             x86_64) arch=x64 ;;
@@ -249,10 +306,12 @@ jobs:
           esac
           tarball="gitleaks_${GITLEAKS_VERSION}_linux_${arch}.tar.gz"
           base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          mkdir -p ~/.cache/ci-tools/gitleaks
           cd "$RUNNER_TEMP"
-          curl -fsSLO "${base}/${tarball}"
-          curl -fsSLO "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 5 "${base}/${tarball}"
+          curl -fsSLO --retry 5 --retry-all-errors --retry-delay 5 "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
           grep " ${tarball}\$" "gitleaks_${GITLEAKS_VERSION}_checksums.txt" | sha256sum -c -
-          tar -xzf "$tarball" gitleaks
-          echo "$RUNNER_TEMP" >> "$GITHUB_PATH"
+          tar -xzf "$tarball" -C ~/.cache/ci-tools/gitleaks gitleaks
+      - name: Put gitleaks on the path
+        run: echo "$HOME/.cache/ci-tools/gitleaks" >> "$GITHUB_PATH"
       - run: ./scripts/check-secrets.sh

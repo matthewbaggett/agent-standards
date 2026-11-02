@@ -64,6 +64,11 @@
 # printed line. The normal drift warning then follows as usual.
 set -uo pipefail
 
+# A git hook runs with GIT_DIR and its siblings set. They make every `git -C <dir>` read the
+# repository that runs the hook, not <dir>. A pre-push hook then read the parent's HEAD as the
+# submodule's commit and reported a false "moved" on every push from a linked worktree.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
+
 ci=0
 [ "${1:-}" = "--ci" ] && ci=1
 # The absolute path of this script, taken before the cd below. The auto-update runs it again.
@@ -202,10 +207,29 @@ if [ -f .gitmodules ] && [ -n "$(empty_subs)" ]; then
     export GIT_TERMINAL_PROMPT=0
     limit=()
     command -v timeout >/dev/null 2>&1 && limit=(timeout 10)
+    # In a linked worktree, borrow the objects of the main checkout's populated copy of each
+    # submodule, as for agent-standards above. The clone is then local. Without it, each
+    # submodule is a full network clone, and a fresh worktree can pass the hook's time budget.
+    # `--reference` applies to one level only, so the walk goes down one level at a time.
+    main=$(git worktree list --porcelain 2>/dev/null | sed -n '1s/^worktree //p')
+    [ "$main" = "$root" ] && main=""
     # One call for each path, so one broken submodule can't stop the others.
-    while IFS= read -r sub; do
-        ${limit[@]+"${limit[@]}"} git submodule update --init --recursive -- "$sub" >/dev/null 2>&1 || true
-    done < <(empty_subs)
+    init_empty_subs() {
+        local repo=$1 mainrepo=$2 sub
+        while IFS= read -r sub; do
+            if [ -n "$mainrepo" ] && [ -e "$mainrepo/$sub/.git" ] &&
+                ${limit[@]+"${limit[@]}"} git -C "$repo" submodule update --init \
+                    --reference "$mainrepo/$sub" -- "$sub" >/dev/null 2>&1; then
+                :
+            else
+                ${limit[@]+"${limit[@]}"} git -C "$repo" submodule update --init -- "$sub" >/dev/null 2>&1 || true
+            fi
+            # An empty directory would make `git -C` report the parent's submodules.
+            [ -e "$repo/$sub/.git" ] || continue
+            init_empty_subs "$repo/$sub" "${mainrepo:+$mainrepo/$sub}"
+        done < <(git -C "$repo" submodule status 2>/dev/null | sed -n 's/^-[0-9a-f]* \([^ ]*\).*/\1/p')
+    }
+    init_empty_subs "$root" "$main"
     emptysubs=$(empty_subs | tr '\n' ' ')
     emptysubs=${emptysubs% }
 fi
@@ -272,10 +296,21 @@ fi
 nohook=""
 if [ "$self" -eq 1 ] && [ -d git-hooks ]; then
     hp=$(git config --get core.hooksPath 2>/dev/null || true)
+    hkhook=$(git rev-parse --git-common-dir 2>/dev/null)/hooks/pre-push
     case "$hp" in
         git-hooks | */git-hooks) ;;
-        *) nohook="the pre-push hook isn't installed (core.hooksPath is '${hp:-unset}'), so a lint finding won't block a push here. The user installs it with git-hooks/install.sh" ;;
+        *) if ! grep -qs 'hk' "$hkhook"; then
+               nohook="no git hook is installed (core.hooksPath is '${hp:-unset}'), so a lint finding won't block a commit or a push here. The user installs the hooks with 'mise run hooks', or with git-hooks/install.sh"
+           fi ;;
     esac
+fi
+
+# hk and mise run the lint on commit and the unit tests on push. They are opt-in for the user,
+# so a project with no hk.pkl gets a session note and never a failure. Only a project that
+# imports agent-standards is told. agent-standards itself has the nohook note above.
+nohk=""
+if [ "$self" -eq 0 ] && [ -f .claude/agent-standards/templates/hk.pkl ] && [ ! -f hk.pkl ]; then
+    nohk="this project has no hk.pkl, so no git hook lints a commit or tests a push. See .claude/agent-standards/docs/Topics/Git-Hooks-hk.md"
 fi
 
 subnote=""
@@ -300,9 +335,10 @@ if [ -n "$drift" ]; then
 WARNING: this project's agent-standards install is out of date.
 $drift
 
-Tell the user before you start work. Do not run the installer on your own for a submodule bump
-the user did not ask for. Read the changed files it lists first: a new skill, hook, or rule
-may change how you must work here.
+This line is a status report. It asks nothing of this session. Do not change .claude/ because of
+it, and do not ask the user about it. The triage-loop wiring gate runs the installer, and so does
+a person. Read the changed files the list names: a new skill, hook, or rule may change how you
+must work here.
 EOF
 fi
 
@@ -325,6 +361,10 @@ fi
 
 if [ -n "$nohook" ]; then
     echo "NOTE: $nohook. Run git-hooks/pre-push by hand before each push."
+fi
+
+if [ -n "$nohk" ]; then
+    echo "NOTE: $nohk. Tell the user once. Do not add the hooks yourself, because a git hook is a standing change for every worktree."
 fi
 
 [ -z "$problems" ] && exit 0

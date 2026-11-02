@@ -16,6 +16,7 @@ the work.
 | Coverage decides | If `fj` can't print a column, the script skips `fj` for that call. `fj` reads no commit statuses, so `forgejo-statuses.sh` starts with `tea` |
 | Raw API calls | `tea api` and `curl` share one helper, `forgejo_api`. It tries `tea api`, then `curl --netrc` |
 | Login check | `fj auth list` and `tea login list` must name the host. `curl` needs only the binary. A public repo needs no login, and `--netrc` sends one when `~/.netrc` has it |
+| Robot login | `tea api` calls use a robot account when the machine has one. The script picks the `tea` login named `forgejo-mcp`, else a login for the host whose user is `robot`. With none, `tea` picks its own login. `FORGEJO_TEA_LOGIN=<name>` forces a login. `FORGEJO_TEA_LOGIN=default` turns the search off. `fj` and `curl` keep their own logins |
 | The tool line | The script prints `forgejo: tool=fj`, `forgejo: tool=tea`, or `forgejo: tool=curl` on stderr when it ends |
 | Force a tool | `FORGEJO_TOOL=fj`, `tea`, or `curl`. A forced tool that can't do the job exits 69. A forced tool that fails doesn't fall back |
 | Find the repo | From `git remote get-url origin`. `--repo owner/name` overrides the repo. The host always comes from the remote |
@@ -50,6 +51,8 @@ the work.
 | Read the log of one CI job | `forgejo-ci-log.sh` |
 | List the red jobs of a pull request or a commit, with run id, job id, and first error line | `forgejo-ci-failed.sh` |
 | Find the pull request of a branch. Read its state and its red jobs in one call | `forgejo-pr-bind.sh` |
+| List project boards. Read one. Put issues on one. Move cards between columns | `forgejo-board.sh` |
+| Keep the web session that `forgejo-board.sh` writes need | `forgejo-session.sh` |
 | Check for a stopwatch that still runs | `forgejo-stopwatch.sh` |
 | List the branch protection rules: required checks and approvals | `forgejo-protection.sh` |
 | List the CI runners with their labels and uuid. Needs an admin token | `forgejo-runners.sh` |
@@ -143,6 +146,7 @@ forgejo-pr.sh draft <n> [--repo owner/name]
 forgejo-pr.sh close <n> [--repo owner/name]
 forgejo-pr.sh merge <n> [--method merge|rebase|rebase-merge|squash] [--delete-branch] [--repo owner/name]
 forgejo-pr.sh comment <n> --body-file <file> [--repo owner/name]
+forgejo-pr.sh rebase <n> [--repo owner/name]
 ```
 
 **Output:** Tab-separated, no header.
@@ -152,6 +156,7 @@ forgejo-pr.sh comment <n> --body-file <file> [--repo owner/name]
 | `create` | `index`, then `url` |
 | `comment` | `comment-id`, then `url` |
 | `edit`, `ready`, `draft`, `close`, `merge` | `ok` |
+| `rebase` | `ok`, or `already` when the box has a tick |
 
 **Tools:** The script picks the first tool that covers the whole call.
 
@@ -161,15 +166,24 @@ forgejo-pr.sh comment <n> --body-file <file> [--repo owner/name]
 | `edit` with `--body-file` | `tea`, `curl`. `fj pr edit body` takes the text on the command line |
 | `ready`, `draft` | `tea`, `curl`. The call reads the title first, then writes it |
 | `comment` | `tea`, `curl`. `fj pr comment` prints no comment id |
+| `rebase` | `tea`, `curl`. The call reads the body first, then writes it |
 
 A draft is a title that starts with `WIP:` and a space. `fj` has no draft flag. `tea` has `--draft`, but
 the script writes the prefix itself for every tool. `ready` removes a `WIP:` or `[WIP]` prefix
 and `draft` adds `WIP:`. Either one on a pull request already in that state changes nothing.
+The prose lint reads a pull request title without a leading `WIP:` or `[WIP]`. The same letters
+in the middle of a title, or in a body, still get the normal check. A finding names the text that
+holds it, such as `In the title:` or `In the body:`.
 `create` defaults `--head` to the current branch and `--base` to the default branch of the repo.
 `merge` defaults `--method` to `merge`. For `tea` and `curl`, `merge` reads the pull request back
 and prints `ok` only when `merged` is true. A failed `merge` prints the message of the server on
 stderr, for every tool. It also says when the head commit is already on the base branch. For a write, `tea` and `curl` mean the raw API. A write
 makes one attempt and never falls back to another tool.
+
+`rebase` ticks the rebase box of a Renovate pull request. Renovate then rebases the branch and
+pushes, so CI runs again with no browser. The body is the bot's text, so the call lints nothing.
+It changes only the box on the line that holds `<!-- rebase-check -->`. A pull request with no
+such line exits 1.
 
 **Use it when:** You open, edit, promote, close, merge, or comment on a pull request.
 
@@ -389,10 +403,10 @@ exits 1.
 **Call:**
 
 ```bash
-forgejo-pr-status.sh <n> [--repo owner/name]
+forgejo-pr-status.sh <n> [--pushed] [--repo owner/name]
 ```
 
-**Output:** One row, seven columns, tab-separated.
+**Output:** One row, seven columns, tab-separated. With `--pushed`, the row has an eighth column.
 
 | Column | Value |
 |---|---|
@@ -403,6 +417,7 @@ forgejo-pr-status.sh <n> [--repo owner/name]
 | 5 `ci` | `failure`, `pending`, `warning`, `success`, or `none` |
 | 6 `head-sha` | The full sha of the head commit |
 | 7 `url` | The web address of the pull request |
+| 8 `pushed` | With `--pushed` only. The commit time of the head commit, in Coordinated Universal Time (UTC). A comment or a label change never moves it, so it measures idle time. It costs one more request |
 
 `conflicted_files` is `null` for a real conflict too, on this Forgejo. An empty column 4 doesn't
 prove the merge is clean. Test it with `git merge-tree`, as [VCS.md](VCS.md) says.
@@ -643,8 +658,11 @@ So the script always sends `page`, and reads 50 runs a page until it holds enoug
 **Call:**
 
 ```bash
-forgejo-ci-jobs.sh <run-id> [--repo owner/name]
+forgejo-ci-jobs.sh <run-id|run-address> [--repo owner/name]
 ```
+
+The web address of a run holds its number, not its run-id. Give the whole address, and the
+script finds the run-id in the newest 250 runs. A bare number is always a run-id.
 
 **Output:** One row for each job, oldest first. Five columns, tab-separated.
 
@@ -859,6 +877,60 @@ route. Ask an admin for the list. The script never uses `fj`, because `fj` has n
 **Use it when:** A job failed on one runner. Take the `uuid` from the first line of
 `forgejo-ci-log.sh <job-id>`, and find the name here.
 
+### `forgejo-session.sh`
+
+**Answers:** How a script gets the web session that the project board routes need.
+
+**Call:**
+
+```bash
+forgejo-session.sh login [--user <name>] [--repo owner/name]
+forgejo-session.sh import [--repo owner/name]
+forgejo-session.sh status | logout [--repo owner/name]
+```
+
+**Output:** `ok`. Exit 77 from `status` means there is no session, or the server no longer
+accepts it.
+
+**Tools:** `curl` only. The cookie jar is `~/.config/forgejo/session.<host>.jar`, mode 600. Set
+`FORGEJO_SESSION_JAR` to move it. `login` reads the password from `FORGEJO_PASSWORD`, or asks
+with no echo. The password never goes on a command line. A login that needs a two-factor code
+exits 1. Copy the `i_like_gitea` cookie from a browser and pipe it to `import` then.
+
+**Use it when:** `forgejo-board.sh` exits 77. A human runs it, because it needs the password.
+
+### `forgejo-board.sh`
+
+**Answers:** What a project board holds, and how a script changes it with no browser.
+
+**Call:**
+
+```bash
+forgejo-board.sh list [--state open|closed] [--repo owner/name]
+forgejo-board.sh view <board id> [--repo owner/name]
+forgejo-board.sh add <board id> <issue number>... [--repo owner/name]
+forgejo-board.sh move <board id> <column id|column title> <issue number>... [--repo owner/name]
+```
+
+**Output:** Tab-separated, no header.
+
+| Verb | Columns |
+|---|---|
+| `list` | `id`, `title`, `url` |
+| `view` | `column id`, `column title`, `issue id`, `issue number`, `title`. One row for each card. An empty column has no row |
+| `add`, `move` | `ok` |
+
+**Tools:** `curl` only. Forgejo has no API for boards, so the script calls the web routes. A
+read of a public repo needs no session. `add` and `move` need one, from
+[`forgejo-session.sh`](#forgejo-sessionsh), and exit 77 without it. The routes take no Cross-Site Request Forgery (CSRF)
+token on Forgejo 16: they check the `Origin` and `Sec-Fetch-Site` headers, and `curl` sends
+neither. `move` takes a column id or a column title, and it sends the whole column in order.
+The script sends no prose, so it has no lint step. See
+[Story-Boards.md](Story-Boards.md#the-web-routes).
+
+**Use it when:** `/issue-triage` or the ward reads a board, or moves a card. It replaces the
+browser tab for those steps. It doesn't start a board, and it doesn't close one.
+
 ## A scoped token for a worktree session
 
 A plan in a consuming project can need a Forgejo token. An example is a `tofu plan` of a
@@ -915,6 +987,32 @@ edit` send it without the lint. The check sits in one place, `forgejo_lint_comme
 | No off switch | No flag and no variable turns the exemption on or changes the shape |
 
 When the guard lints a script call, it must skip the same exact shape. Other tools that lint a claim line must also skip it.
+
+### The trace line
+
+**Every body that a script sends starts with one hidden line.** The line says where the write
+came from. Forgejo doesn't render an HTML comment, so a reader sees nothing. `forgejo_trace_stamp`
+in `forgejo-lib.sh` writes it after the lint, so the marker never reaches the prose linter.
+
+```text
+<!-- trace skill=<skill> step=<step> session=<id> host=<host> at=<utc> -->
+```
+
+| Rule | Detail |
+|---|---|
+| Which scripts | `forgejo-issue.sh` (`create`, `edit`, `comment`), `forgejo-pr.sh` (`create`, `edit`, `comment`), and `forgejo-comment.sh edit` |
+| Skill and step | `--trace <skill>[:<step>]`. `$FORGEJO_TRACE` is the fallback. A skill passes its own name and the step of its own text, for example `--trace failure-triage:2` |
+| Session | `$CLAUDE_CODE_SESSION_ID` |
+| Host | `hostname -s` |
+| A missing value | The field holds `?`. The marker never omits a field |
+| A safe value | A character outside letters, digits, and `. _ : / ? -` becomes `_`. A run of hyphens becomes one. The value can't end the comment early |
+| One line only | A body that already starts with a trace line (an edit of a body read back from the tracker) loses the old line first. A body never holds two |
+| A claim line | An exact claim line gets no trace line. Every reader finds a claim by its first line |
+| No off switch | No flag and no variable turns the marker off |
+
+Find every write of one skill with a search of the trace text, for example
+`forgejo-issue-list.sh --state all --query "trace skill=failure-triage"`. The search reads bodies.
+A label or milestone description has no trace line. The API has no body for it.
 
 ## Add a script
 

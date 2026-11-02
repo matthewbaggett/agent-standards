@@ -25,6 +25,10 @@
 # FORGEJO_TOOL=fj|tea|curl forces one tool. The script prints `forgejo: tool=<x>` on stderr.
 # A write makes one attempt. It never falls back to another tool after a failure.
 #
+# Every body that `create`, `edit`, and `comment` send gets a hidden trace line on top
+# (forgejo_trace_stamp in forgejo-lib.sh). `--trace <skill>[:<step>]` fills the skill and the
+# step. `$FORGEJO_TRACE` is the fallback. An exact claim line gets no trace line.
+#
 # Usage: forgejo-issue.sh create <title> --body-file <file> [--repo owner/name]
 #        forgejo-issue.sh edit <n> [--title <title>] [--milestone <title|id|none>] [--body-file <file>] [--repo owner/name]
 #        forgejo-issue.sh label <n> [--add <label>]... [--rm <label>]... [--repo owner/name]
@@ -60,11 +64,13 @@ have_title=0
 milestone=""
 body_file=""
 repo=""
+trace="${FORGEJO_TRACE:-}"
 add=()
 rm=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo) repo="${2:?}"; shift 2 ;;
+    --trace) trace="${2:?}"; shift 2 ;;
     --body-file) body_file="${2:?}"; shift 2 ;;
     --title) [ "$verb" = edit ] || usage; title="${2:?}"; have_title=1; shift 2 ;;
     --milestone) [ "$verb" = edit ] || usage; milestone="${2:?}"; shift 2 ;;
@@ -119,8 +125,9 @@ if [ -n "$body_file" ]; then
   if [ "$verb" = comment ]; then
     forgejo_lint_comment "$body_file"
   else
-    forgejo_lint_file "$body_file"
+    forgejo_lint_file "$body_file" body
   fi
+  forgejo_trace_stamp "$body_file" "$trace"
 fi
 [ "$have_title" -eq 0 ] || forgejo_lint_title "$tmp" "$title"
 

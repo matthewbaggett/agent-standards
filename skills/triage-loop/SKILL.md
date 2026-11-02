@@ -1,7 +1,7 @@
 ---
 name: triage-loop
 description: Triage the tracker the way /issue-triage does. Then run the backlog as a ward. Measure how many beds (worktree stacks) this machine can carry, admit that many patients (issue groups) whose treatment can't touch the same files, and hand each to its own worker. Auto by default (background workers heartbeating onto the task list), or interactive (one work chip per patient). A re-run tops the ward back up.
-argument-hint: "[n] [interactive]  optional: cap the beds. `interactive` admits to work chips instead of background workers"
+argument-hint: "[n] [interactive] [once]  optional: cap the beds. `interactive` admits to work chips instead of background workers. `once` runs one round with no timer, for a scheduled task"
 model: haiku
 allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(bin/find-triage-loop.sh *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
@@ -48,6 +48,59 @@ draft PRs get opened while the user is elsewhere. A bare `/triage-loop` is auto.
 the human gate types `interactive`. Nothing else switches the mode. Never infer `interactive`
 from context.
 
+### Once: One round for a scheduled task
+
+**`once` runs one ward round and ends. It's a third argument, not a third admission mode.** A
+scheduled task has no live session for a timer, no session to wake, and nobody to answer a
+button. So `once` takes away everything that needs a person or a later turn. It works with `n`.
+It works with `interactive` too, but see the last row.
+
+| In `once` mode | Rule |
+|---|---|
+| The timer | None. Never call `CronList`, `CronCreate`, `CronDelete`, or `ScheduleWakeup`. No back-off. [`ROUND.md`](ROUND.md) bead 13 only prints the report. |
+| The sentinel | None. Never call `Monitor`. Bead 1b still reads the mark file and triages each new issue. |
+| Questions | None. Never call `AskUserQuestion`. Report each question as **Waiting** on a human. Offer no consult chip. |
+| Merge, ready, publish | Never merge a PR. Never mark a PR ready. Never run an image publish. List each such action in the report as waiting on a human. |
+| Workers | Auto workers only. Admit up to `n` beds. With no `n`, the default cap is 2. The measured bed count still applies, and it can only lower the cap. |
+| The report | Unchanged. It opens with the `Main CI:` line and ends with the beads walked. |
+| The failure sweep | Unchanged. Bead 6b runs `/failure-triage once`. It asks no question, starts no timer, and never calls `ScheduleWakeup`. |
+| With `interactive` | A work chip needs a person to select it, and a scheduled task has none. Admit nobody to a chip. Report the patients as **Waiting** on a human. |
+
+**Schedule it as a scheduled task that runs `/triage-loop once`. It can run locally or in the cloud.** A local
+task has the `git.grey.ooo` credentials, the Forgejo scripts, and the worktree stacks that a round
+needs. A cloud task gets them from [`bin/cloud-bootstrap.sh`](../../bin/cloud-bootstrap.sh). See
+[Once in the cloud](#once-in-the-cloud). **Don't run it beside the `/loop` timer.** The timer's
+rounds and the task's rounds would claim the same beds and read the same mark file. Stop the
+timer first, or leave `once` unscheduled.
+
+#### Once in the cloud
+
+A cloud round ran on 2026-10-26 in a fresh session, and it admitted two workers. A cloud session
+starts with no repo, so the round does these steps first:
+
+1. Run the bootstrap script. It clones the repo, installs the tools, starts Docker, and links
+   this skill and the Forgejo scripts. See the [setup steps](../../docs/Topics/VCS.md#setup-steps-run-the-safe-ones-yourself).
+2. Use a state folder that outlives the session, such as
+   `/mnt/project-files/triage-loop/state/<repo>`, in place of `<scratchpad>`. It holds
+   `seen-index`, `full-read-at`, `holds.tsv`, and `beds.tsv`. With no such folder, each round
+   triages the last 24 hours again.
+3. Take the lock: `bin/cloud-round-lock.sh take <state folder>`. Exit 1 means that another round
+   still runs. Report that, and end the turn. Drop the lock with `drop` after the report.
+
+Some beads can't act in a cloud session. Report each one as **Waiting**, and walk on:
+
+| Bead | In a cloud session |
+|---|---|
+| 2 | There's no `list_sessions` or `set_session_title`. The workers are background agents, which have no titles. Skip the title fix |
+| 8 | No API runs a job again. For a Renovate PR, run `forgejo-pr.sh rebase <n>`. For any other PR, hand it to `/pr-patrol once`, which merges `main` into the branch |
+| 11 | There's no logged-in browser. List each card move the round would make, and leave the moves to a local round or to the user |
+| 6, runners | Robot reads the runners only as an owner of the repo. Without that, report **Waiting** on access |
+
+The hooks of the repo, such as `vcs-guard.sh`, don't load in a cloud session, because the clone
+comes after the session starts. So the admission notes must state each rule that the guard
+enforces: no `gh`, no force-push, no `--no-verify`, no commit on `main`, and no AI-attribution
+line.
+
 **The nurse takes no commit permission, and needs none.** `Write` is for scratchpad files staged
 for a `forgejo-*.sh` script, not for repo source. A decision that implies a code change becomes an issue, not a
 diff.
@@ -67,12 +120,13 @@ A read goes through a read script, such as `forgejo-pr-status.sh`, `forgejo-pr-l
 [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) and
 `.claude/agent-standards/docs/Topics/VCS.md`.
 
-**Arguments (both optional, either order):**
+**Arguments (all optional, any order):**
 
 | Argument | Effect |
 |---|---|
-| `n` (a number) | A hard cap on the beds admitted. It only ever lowers the measured figure. `/triage-loop 2` on a ward measuring 4 beds admits 2. On a ward measuring 1, it still admits 1. Leave it empty to use the measurement. |
+| `n` (a number) | A hard cap on the beds admitted. It only ever lowers the measured figure. `/triage-loop 2` on a ward measuring 4 beds admits 2. On a ward measuring 1, it still admits 1. Leave it empty to use the measurement. With `once`, an empty `n` means a cap of 2. |
 | `interactive` | Admit to work chips instead of background workers. Anything else, including an empty argument, runs auto. |
+| `once` | Run one round and end. No timer, no back-off, no sentinel, no button question, and no merge. See [Once](#once-one-round-for-a-scheduled-task). |
 
 ## The ward, in plain terms
 
@@ -104,7 +158,7 @@ literal everywhere in this file.
 | **Bed-blocker** | A discharged patient's stack still up and idle, holding a bed nobody is using |
 | **CI-wait** | A bed whose worker has pushed and is only polling a check: no edits, no compute. It counts free for the next admission. See *Bed lifecycle*. |
 | **Ward round** | One iteration of Phase 5 |
-| **Not fit for admission** | `blocked`, still `needs-scoping`, or claimed by another session. A bot-owned tracking issue isn't a patient at all. See `/issue-triage`, *Ignore bot-owned tracking issues* |
+| **Not fit for admission** | `blocked`, still `needs-scoping`, or claimed by another session. An issue with the `ignore` label, or a bot-owned tracking issue, isn't a patient at all. See `/issue-triage`, *Ignore bot-owned tracking issues* |
 
 ---
 
@@ -116,12 +170,14 @@ patients end up cross-contaminating the same files.
 
 - [ ] **Every tracker write goes through a `forgejo-*.sh` script, never `gh`, `fj`, or `tea`.**
 - [ ] **Decide the mode explicitly.** Choose `interactive` only if the user typed it. A bare
-      `/triage-loop` is always auto. Never infer it from context.
+      `/triage-loop` is always auto. Never infer it from context. Choose `once` only if the
+      user, or the scheduled task, typed it.
 - [ ] **Note this session's own worktree (`pwd`) before admitting anyone.** Every admission
       card needs it as the handover address. A session can't learn its own id any other way.
 - [ ] **The wiring is clean before any admission.** Run the gate in Phase 4, [The wiring
-      gate](#the-wiring-gate-before-any-admission). If a check fails, admit nobody. Ask the user
-      to run the installer. A worker's commit would fail on the same fault.
+      gate](#the-wiring-gate-before-any-admission). If a check fails, run the installer in the
+      failing checkout and run the check again. Ask the user nothing. A worker's commit would
+      fail on the same fault.
 - [ ] **The nurse takes no commit permission.** `git commit`, `git push`, `git switch -c`,
       and opening a PR all belong to the worker treating the patient, never to the triage nurse.
 - [ ] **The nurse opens no claim or ledger row.** Each worker claims and times its own
@@ -148,10 +204,14 @@ patients end up cross-contaminating the same files.
       index the ward has seen. Bead 1b of [`ROUND.md`](ROUND.md) reads it, and raises it only
       after the triage.
 - [ ] **The sentinel runs.** A `Monitor` polls for a new issue every two minutes, and the nurse
-      arms it again each round. See [`ROUND.md`](ROUND.md#the-sentinel-between-rounds).
+      arms it again each round. See [`ROUND.md`](ROUND.md#the-sentinel-between-rounds). In
+      `once` mode, skip this box.
 - [ ] **Make sure a timer runs.** Look for this skill's job with `CronList`. If none runs, start
       one at the base interval: `/loop 30m /triage-loop`. Each turn ends with that check again
-      ([`ROUND.md`](ROUND.md#before-the-turn-ends)).
+      ([`ROUND.md`](ROUND.md#before-the-turn-ends)). In `once` mode, skip this box.
+- [ ] **In `once` mode, ask nothing, and finish nothing.** Call no `AskUserQuestion`,
+      `CronCreate`, `CronDelete`, `Monitor`, or `ScheduleWakeup`. Never merge, mark ready, or
+      publish an image. List each such action in the report as waiting on a human.
 
 ![The ward round cycle](images/ward-round-cycle.svg)
 
@@ -212,7 +272,7 @@ than anywhere else, because a ward's whole risk is two sessions touching one ind
 
 **Before reporting an empty ward, clear the questions that are emptying it.** `/issue-triage`
 Phase 5 already asked the four `needs-scoping` questions that most change the approach, and left
-the rest under `## What is *not* established`. A ward has more reason to clear that backlog than
+the rest under `## What stays open`. A ward has more reason to clear that backlog than
 a single-lane pass does. Every answer can make a whole extra patient fit for admission, not just
 move the one group the round already started. If `needs-scoping` or an open question is the
 reason fewer patients are admissible than there are beds, **offer a consult chip** (next
@@ -242,7 +302,7 @@ answer can make a patient fit for admission. Harvest these from Phase 1:
 | Source | Blocks |
 |---|---|
 | A `needs-scoping` issue in an ordered group | The whole group |
-| A bullet under `## What is *not* established` that the group's plan depends on | The group, or one of its presenting complaints |
+| A bullet under `## What stays open` that the group's plan depends on | The group, or one of its presenting complaints |
 | A `blocked` issue whose comment names a decision, not an external wait | That issue, and each group that needs it |
 | A hand-back that states a question (Phase 5) | That patient's re-admission |
 
@@ -271,7 +331,7 @@ The chip's fields:
 The consult's `prompt` carries these:
 
 - **The repo, and the instruction to run `/ask-me-questions`** on these questions only.
-- **Each question, with its source and what it blocks.** Give the issue as a full web address.
+- **Each question, with its source and what it blocks.** Give the issue as a full web address. State each question as in [State a pending decision in place](#state-a-pending-decision-in-place).
   Name the patient it blocks. The consult then skips that skill's Phase 1 harvest for them.
 - **The rules of that skill that apply here.** It writes to the tracker only: no commit, no
   push, no branch. It asks through `AskUserQuestion` popups, never in prose. It writes each
@@ -458,9 +518,9 @@ Work through the ordered groups with this greedy method, in wave order:
    Widen them to the directory where a change is obviously going to spread (a service's whole
    directory, not the one file the issue names).
 3. For each next patient in order: if its file set intersects `taken`, **leave it in the waiting
-   room** and move on. Only a PR with a treating worker adds to `taken`. A patient that overlaps
-   a discharged PR starts stacked on it, as the next heading says. It isn't discharged untreated. It's next in line once the current
-   admissions land.
+   room** and move on. Only a PR whose worker is editing adds to `taken`. A patient that overlaps
+   a PR in `CI-wait`, or a discharged PR, starts stacked on it, as the next heading says. It
+   doesn't wait for that PR to merge.
 4. Stop at the Phase 2 bed count.
 
 Seed `taken` with these before you start, because they're already spoken for:
@@ -471,30 +531,35 @@ Seed `taken` with these before you start, because they're already spoken for:
 | Every group held by another session's `⏳in-progress` | Someone is in there now |
 | Files the whole repo touches: a lockfile, the main compose or config file, `.github/workflows/**` | Two branches editing a shared file always conflict. **At most one patient may own these**, and it should be the one whose treatment genuinely needs them. |
 
-### A discharged patient's files stay open
+### A waiting patient's files stay open
 
 **Split the open PRs in two.** Each kind treats the files differently:
 
 | The open PR | Its files |
 |---|---|
-| A PR with a treating worker (a bed in `Treating` or `CI-wait`) | Closed. Put them in `taken`. |
-| A **discharged** PR: green, mergeable, and waiting on a human to merge | Open. Don't put them in `taken`. |
+| A PR with a treating worker, whose worker is editing (a bed in `Treating`) | Closed. Put them in `taken`. |
+| A PR that only waits: a bed in `CI-wait`, or a **discharged** PR (green, mergeable, waiting on a human to merge) | Open. Don't put them in `taken`. |
 
-A green PR that waits on the user holds no bed and needs no worker. Observed 2026-10-04: the
-nurse treated such PRs as open PRs. It left two patients idle for two rounds, with both beds
-free. A discharged PR doesn't close its files.
+A PR that waits on a CI run or on a merge needs no edit from a worker. It must not block a
+follow-up PR. A follow-up that waits for the merge adds the whole CI and review time to the
+lead time of each change. Observed 2026-10-04: the nurse treated a green PR that waited on the
+user as an open PR. It left two patients idle for two rounds, with both beds free. A waiting
+PR doesn't close its files.
 
-**The stacking rule.** A patient whose files overlap a discharged PR starts stacked on that PR:
+**The stacking rule.** A patient whose files overlap a waiting PR (CI-wait or discharged) starts stacked on that PR:
 
-1. Cut the patient's branch from the head branch of the discharged PR, not from `main`. Fetch
+1. Cut the patient's branch from the head branch of the waiting PR, not from `main`. Fetch
    first, then run `git switch -c <branch> origin/<head-branch>`.
 2. The worker opens its own PR for `main`. It says in the PR body that the diff includes the
    first PR's commits until that PR merges. It never edits the first PR's branch.
 3. After the first PR lands, the worker merges `origin/main` into its branch. It never
    rebases. The diff then shrinks to the worker's own change.
+4. When the first PR gets a new commit (a CI fix, a review change), the worker fetches and merges
+   `origin/<head-branch>` into its branch. It never rebases. A first PR that goes red returns to
+   `Treating`, and its worker owns the fix. The stacked worker only follows it.
 
-Put the stacking in the admission notes: the base branch, the first PR's index, and the three
-steps of the stacking rule. A patient that overlaps a PR with a treating worker still waits. See [A merge
+Put the stacking in the admission notes: the base branch, the first PR's index, and the four
+steps of the stacking rule. A patient that overlaps a PR whose worker is editing still waits. See [A merge
 frees a patient](#a-merge-frees-a-patient-recount-in-the-same-turn).
 
 Three rules the greedy walk doesn't encode:
@@ -602,16 +667,21 @@ Use `--ci`. It's the exact check the guard runs. The plain call always exits 0.
 
 **If a check fails, do this:**
 
-1. **Admit nobody.** Bead 4 reports **Waiting**, on the user. Walk beads 5 to 12 as usual.
-2. **Ask the user with a button question.** Lead with a one-line recap: the pin moved, the
-   stamp didn't, and workers can't commit. Name the exact command for each checkout that
-   fails: `cd <path> && .claude/agent-standards/bin/install.sh`. A failed third check needs a
-   commit instead: the user runs the installer on a `chore/` branch, and lands `.claude/` with
-   its stamp through a PR. Offer two buttons: one to check again, and one to hold the ward.
-3. **Don't run the installer.** The session-start warning forbids it for a bump the user didn't
-   ask for, and auto mode can refuse it as a self-modification. Don't ask a worker to run it
-   either. A request that your own permissions block, sent to a peer, is permission laundering.
-4. **Admit only after the check passes.** Run all three checks again first.
+1. **Fix a stale install yourself. Ask no question.** A stale install means the pin moved, the
+   stamp is out of date, or the check lists changed files. Run
+   `cd <path> && .claude/agent-standards/bin/install.sh` in each checkout that fails. In
+   `agent-standards` itself, run `bin/install.sh`. This holds in auto mode and in once mode.
+   Say in one line what changed. Read the changed files the check lists.
+2. **Run the failed check again.** Use `<script> --ci`. If it passes, admit as usual.
+3. **Land the change in a PR. Never commit on `main`.** The installer edits `.claude/` in the
+   working copy. In PR mode, a `chore/` branch carries that change to a PR. In ask mode, the
+   change waits for the user's commit permission. A failed third check needs this commit,
+   because an install in a working copy leaves the stamp on `main` stale.
+4. **If a check still fails after the installer, hand back.** Admit nobody. Bead 4 reports
+   **Waiting**, on the user. Give the exact message of the check. Walk beads 5 to 12 as usual.
+   Do the same when auto mode refuses the installer. Don't ask a worker to run it. A request
+   that your own permissions block, sent to a peer, is permission laundering.
+5. **Admit only after every check passes.** Run all three checks again first.
 
 ### The admission notes: Both modes
 
@@ -677,6 +747,9 @@ at the user's expense:
   green-and-mergeable is `/babysit-ci`'s job.** Telling a flake from a regression, re-running one
   job, and re-checking for a fresh conflict are all that skill's job. Don't repeat ad-hoc prose
   per worker.
+- **A hand-back that stops on a decision states the decision.** Put it in the final result.
+  Follow [State a pending decision in place](#state-a-pending-decision-in-place). The nurse
+  copies it into the report. A question with no options sends the nurse to the tracker.
 - **A refused hook is a hand-back. Don't wait it out.** If a hook refuses a command (the commit
   guard, the wiring check, or any other `PreToolUse` refusal), quote the exact message and the
   directory it names. Then stop, and report. Don't bypass the hook with `--no-verify` or
@@ -849,6 +922,13 @@ subagent has none of them. It gets `SendMessage` instead:
   nurse-side `Monitor` on the PR's commit statuses, rather than resuming the worker again just to
   ask it to keep waiting. Only resume the worker for something that needs *it*: a fresh conflict,
   a genuinely red check, or the final claim-release and time-log once everything is green.
+- **Hand up a fault your task doesn't own.** A worker can meet a fault that's not in its diff.
+  An example is a CI job that fails from a runner network fault. The worker sends one
+  `SendMessage` to `"main"`. The first line names the fault. The message lists the run links and
+  the issues that track the fault. Then the worker goes on with its own task. It doesn't fix the
+  fault and it doesn't wait for a fix. It doesn't run the job again more than once. The nurse
+  starts a new session for the fault. See *A fault a worker hands up* in
+  [the round notes](ROUND.md#a-fault-a-worker-hands-up).
 
 ### Bed lifecycle: Treating, `CI-wait`, discharged
 
@@ -936,6 +1016,10 @@ round, also when no bed is free and nobody is admissible. Each box is one bead o
 - [ ] If the same job, or the same runner, fails unrelated PRs, stop the re-runs on them. File
       one issue, or update the open one. Hold the re-runs only when every re-run fails the same
       way (bead 6).
+- [ ] If the project ships `/failure-triage`, run `/failure-triage once` once per round. It
+      sweeps the deployed Failure tables, files one deduplicated issue for each new platform-fault
+      kind, and acknowledges the rows it handled. Bead 1b triages the issues it filed. An
+      environment it can't reach is **Waiting** on access, never a skipped bead (bead 6b).
 - [ ] Compare the title of every child session with its branch and PR. Fix each stale title
       (bead 2).
 - [ ] Hand each conflicted or diff-red PR with no live claim to a standing PR-queue bed. If
@@ -1034,6 +1118,7 @@ Until then, the user has seen nothing.
 | Status | The last worker status: its latest heartbeat `summary` |
 | Updated | The age of that bed's last heartbeat or handover, such as `4m` |
 | CI | Added after the six columns, when the nurse knows the PR's CI state. See below |
+| Idle >24h | Added after the CI column. It shows the hours, such as `42h`, for a PR that nobody pushed to for more than 24 hours. It reads the head commit, so a comment never resets it. Any other row shows `-`. A row with hours is a stuck row, and bead 7b acts on it. `bin/ward-table.sh` fills it |
 
 **In every table the nurse prints, the PR number leads the issue.** The PR column comes before
 the Issue column. A bed with no PR yet shows `none yet` in the PR column.
@@ -1352,7 +1437,7 @@ its beads 1 to 7. The round ends only when a full walk finds nothing to do:
    isolate, no bed free, or no open patient fit for admission. Those are three different problems
    with three different fixes, and "no cards this time" tells the user none of them. **This ends
    the admission bead, not the round.** Walk [`ROUND.md`](ROUND.md) beads 5 to 12 next. They
-   hold the work of a quiet ward: a failing `main`, a shared runner fault, a sick PR, an idle
+   run in every round, and need no free bed. They cover a failing `main`, a shared runner fault, a sick PR, an idle
    bed, an orphan claim, and a stale story board.
 
 ### A run that waits on its timer: Start a safe one now
@@ -1380,12 +1465,16 @@ user.
 
 ### A parked pull request that blocks a story
 
-**A parked PR that blocks three or more issues is a patient, not a waiting-room entry.** On
-2026-10-06 a parked draft PR blocked seven issues of one story. Every report listed it as
-parked, and no round judged it. See issue 271.
+**A PR that blocks three or more issues or PRs is a patient, not a waiting-room entry.** The
+label and the draft state don't matter. On 2026-10-06 a parked draft PR blocked seven issues of
+one story. Every report listed it as parked, and no round judged it. See issue 271. On
+2026-10-19 a draft PR with no label blocked six red PRs through one issue, and sat idle for 42
+hours. The rule had counted only PRs that carry the `parked` label.
 
-Bead 1c finds these. For each open PR, count the open issues that wait on it. An issue waits
-on a PR when its body, its chart, or its blocking line names that PR. Then sort the PR:
+Bead 1c and bead 7b find these. For each open PR, count the open issues, and the open PRs, that wait on it.
+An item waits on a PR when its body, its chart, a comment, or its blocking line names that PR.
+Two PRs that share one red job wait on the PR that fixes that job. Count every open PR, with or
+without a label. Then sort the PR:
 
 | Issues it blocks | The PR is | Do this |
 |---|---|---|
@@ -1411,11 +1500,11 @@ first when the wait ends. Then run `forgejo-pr.sh ready <index>`.
 
 ### A merge frees a patient: Recount in the same turn
 
-**A patient waits when its files overlap a PR with a treating worker. A discharged PR doesn't
-block it, because the patient starts stacked on that PR.** A merge of a discharged PR frees
-nothing, and it narrows the diff of each PR stacked on it. The nurse tells each stacked worker
-to merge `origin/main` into its branch (never to rebase). A merge of a PR that had a treating
-worker can still make a waiting patient admissible. Observed 2026-10-04: the
+**A patient waits when its files overlap a PR whose worker is editing. A PR in `CI-wait`, or a
+discharged PR, doesn't block it, because the patient starts stacked on that PR.** A merge of
+such a PR frees nothing, and it narrows the diff of each PR stacked on it. The nurse tells each
+stacked worker to merge `origin/main` into its branch (never to rebase). A merge of a PR that
+had an editing worker can still make a waiting patient admissible. Observed 2026-10-04: the
 nurse merged three PRs on the user's word. It then said that the next 30-minute round could
 admit the two patients they had blocked. Beds were free. The nurse admitted nobody. The user had to
 point it out.
@@ -1488,7 +1577,17 @@ Pair this with `/loop` for the timer, rather than building one here: `/loop 30m 
 Pick the interval based on how fast this repo's CI actually turns a PR around. A round that fires
 before anything could have landed produces an identical board and no admissions.
 
+**A scheduled task uses `once` and has no timer here.** Its own schedule is the clock. Run
+`/triage-loop once` from a local scheduled task, and never beside the `/loop` timer. See
+[Once](#once-one-round-for-a-scheduled-task). Everything below this line about the timer
+doesn't apply to a `once` round.
+
 ### The timer never stops itself. It backs off instead
+
+**Arm the timer before a side task.** A side task comes from any user message except the
+loop's prompt. If no timer runs, arm it first. See [Arm the loop before a side
+task](ROUND.md#arm-the-loop-before-a-side-task). The rule covers `/pr-patrol` and every other
+loop skill.
 
 **A quiet ward is normal. It's not a reason to cancel the loop.** Several no-op rounds in a row
 usually mean the ward is waiting on a human to merge a green PR. It doesn't mean the loop has run
@@ -1625,15 +1724,56 @@ rule in this section. Then the bed count from Phase 2 (the arithmetic, not the a
    a bot-owned tracking issue here or in the waiting room (`/issue-triage`, *Ignore bot-owned
    tracking issues*).
 6. **Next round.** What has to change before another round would admit anybody new.
-7. **The beads.** One line for bead 1b: each issue it triaged, as a link, and the new mark. One line for bead 1c: the read it ran, or the reason it didn't. Then one line for each of [`ROUND.md`](ROUND.md) beads 5 to 11: acted, waiting (on
-   what), or nothing. Name each runner fault, each held re-run, each PR handed on or admitted,
-   each status request, each claim released, and each card placed or moved. This section is
-   mandatory, also on a quiet round.
+7. **The beads.** One line for bead 1b: each issue it triaged, as a link, and the new mark. One line for bead 1c: the read it ran, or the reason it didn't. Then one line for each of [`ROUND.md`](ROUND.md) beads 5 to 11, with bead 6b after bead 6 and bead 7b after bead 7: acted, waiting (on
+   what), or nothing. Name each runner fault, each held re-run, and each PR handed on or admitted.
+   Name each failure kind filed or commented on (bead 6b), each status request, each claim
+   released, and each card placed or moved. This section is
+   mandatory, also on a quiet round. Add bead 7b after bead 7. Each line of beads 7, 7b, and 10
+   names an action taken, or the one event the bead waits on. It never says that the bead waits on the user.
+   See [Never ask about a stuck pull request](ROUND.md#never-ask-about-a-stuck-pull-request).
 8. **Waiting on a human.** Each green, mergeable PR, as a link, with its issue number and title after it,
    once per round (bead 12). Then
    the next interval, and why.
 
 Every index, PR, branch, run and path is a link (`/issue-triage`, *Link everything you name*).
+
+### State a pending decision in place
+
+**A report that names a pending decision states the decision where it names it.** A bare "waits
+on a human" or "needs a decision" forces the reader to open the issue to learn the choice. This
+rule applies in three places:
+
+- The round report, under each item that waits on a human (items 5 and 8, and bead 12).
+- A worker hand-back that stops on a decision, in the final result of the worker.
+- A consult chip that carries blocking questions, in its `prompt` and in the report it sends.
+
+Each such item carries these parts:
+
+| Part | Content |
+|---|---|
+| Decision | One sentence that says what the choice is |
+| Options | One line for each option, with its cost and what it unblocks |
+| Recommendation | The option you pick, and a short reason |
+| Link | The issue, as a link with its title, for the full detail |
+| Buttons | One button for each option, where the harness has buttons. Otherwise the option lines stand alone |
+
+List a decision in the round report as in this example. Put the block under the item, with
+the options as list lines:
+
+```markdown
+- [#12](https://git.grey.ooo/Grey.ooo/agent-standards/issues/12) Drop the old API. Waiting on a decision: keep it or drop it?
+  - Keep: costs a shim, unblocks the release.
+  - Drop: costs a major version, unblocks the cleanup.
+  - Recommend keep, because the release is due. Detail in the issue.
+```
+
+The Stop hook (`hooks/triage-loop-stop.sh`) reads each line that says an item waits on a
+decision or a choice. It looks at the next 8 lines, up to the next heading. It holds the
+report once when it finds fewer than two option lines there. A list item, a table row, or an
+`Option A` line counts as an option line. Two options in one prose line don't count. See issue 304.
+
+A decision that shows only a link, or only the words "see the issue," breaks this rule. An item that waits
+on an event, with no choice to make (a CI run, a runner fix), needs no decision block.
 
 End every round report with one line, `Beads walked: <the bead numbers you walked>`, such as
 `Beads walked: 0-13`. The Stop hook holds a round report that lacks it, or that lacks the

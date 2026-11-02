@@ -16,6 +16,11 @@
 #   ./bin/lint-prose.sh path/to/draft.md            # a file on disk
 #   ./bin/lint-prose.sh "Fixes the thing, see #42"  # inline text
 #
+# It runs alex too, through tools/alex/run-alex.sh, the way bin/lint-prose-quality.php does. So a
+# tracker body gets the same inclusive-language check as a tracked file. alex comes from
+# ALEX_ROOT, from tools/alex/node_modules, or from the php8.5-tools image through docker.
+# With no alex available, the script notes it on STDERR and goes on, as the PHP script does.
+#
 # Every line counts — there is no diff to scope against, since this prose has no git history.
 # Zero-tolerance: every Vale finding fails the exit code, ASD-STE100, Microsoft, and
 # Readability alike — same as bin/lint-prose-quality.php. Fix it, or have a specific, statable
@@ -65,7 +70,27 @@ fi
 # a script error (bin/lint-prose-quality.php notes the same quirk).
 json="$(vale --config .vale.ini --output=JSON "$tmp" || true)"
 
-findings="$(echo "$json" | jq -r --arg f "$tmp" '.[$f] // []')"
+vale_findings="$(echo "$json" | jq --arg f "$tmp" '.[$f] // []')"
+
+# alex's report goes to STDERR, so the command keeps STDERR and drops STDOUT. Exit 3 means no
+# alex is available. tools/alex/filter.json lists the findings to drop, the same list the PHP
+# script reads.
+alex_findings='[]'
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+alex_status=0
+alex_report="$("$here/../alex/run-alex.sh" "$tmp" 2>&1 >/dev/null)" || alex_status=$?
+if [ "$alex_status" = "3" ]; then
+    echo "lint-prose: $alex_report. Skipping the inclusive-language check" >&2
+elif ! alex_findings="$(echo "$alex_report" | jq --slurpfile f "$here/../alex/filter.json" '
+    [(.[0].messages // [])[]
+     | select((.source as $s | $f[0].droppedSources | index($s) | not)
+              and (.ruleId as $r | $f[0].droppedRuleIds | index($r) | not))
+     | {Line: .line, Message: .reason, Match: .actual}]' 2>/dev/null)"; then
+    echo "lint-prose: alex did not return valid JSON. Skipping the inclusive-language check" >&2
+    alex_findings='[]'
+fi
+
+findings="$(jq -s 'add' <<<"$vale_findings $alex_findings")"
 total="$(echo "$findings" | jq 'length')"
 
 if [ "$total" = "0" ]; then

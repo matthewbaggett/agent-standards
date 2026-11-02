@@ -70,7 +70,7 @@ forgejo_stage_body() {
 # agent-standards repo and in a consuming project's submodule alike.
 # Every script that sends text calls this on every title, body, and comment, before any tool call.
 forgejo_lint_file() {
-  local file="$1" linter="$FORGEJO_LIB_DIR/../vale/lint-prose.sh" out rc=0
+  local file="$1" kind="${2:-text}" linter="$FORGEJO_LIB_DIR/../vale/lint-prose.sh" out rc=0
   if [ ! -f "$linter" ] || [ ! -x "$linter" ]; then
     forgejo_die "$FORGEJO_EX_NOTOOL" "the prose linter is missing or not executable: $linter. Nothing was sent"
   fi
@@ -78,8 +78,8 @@ forgejo_lint_file() {
   case "$rc" in
     0) return 0 ;;
     1)
-      printf '%s\n' "$out" >&2
-      forgejo_die "$FORGEJO_EX_LINT" "the prose lint found problems. Nothing was sent"
+      printf 'In the %s:\n%s\n' "$kind" "$out" >&2
+      forgejo_die "$FORGEJO_EX_LINT" "the prose lint found problems in the $kind. Nothing was sent"
       ;;
     *)
       printf '%s\n' "$out" >&2
@@ -111,13 +111,63 @@ forgejo_is_claim_line() {
 # and a missing or broken linter exits 69. No flag or variable changes this. Only the comment
 # verbs call it. A title, an issue body, and a pull request body always get the full lint.
 forgejo_lint_comment() {
-  forgejo_is_claim_line "$1" || forgejo_lint_file "$1"
+  forgejo_is_claim_line "$1" || forgejo_lint_file "$1" comment
 }
 
-# forgejo_lint_title <tmpdir> <title>: lint a one-line title.
+# forgejo_trace_value <text>: one safe token for a trace field. A character outside
+# letters, digits, and . _ : / ? - becomes _. A run of hyphens becomes one, so the value can
+# never hold the two hyphens that would end the HTML comment early. Empty text gives ?.
+forgejo_trace_value() {
+  local v
+  v="$(printf '%s' "${1:-}" | tr -c 'A-Za-z0-9._:/?-' '_' | sed 's/--*/-/g')"
+  printf '%s' "${v:-?}"
+}
+
+# forgejo_trace_stamp <file> [skill[:step]]: put one hidden line at the top of a body that a
+# script is about to send. The line is an HTML comment, so Forgejo does not render it:
+#   <!-- trace skill=<s> step=<n> session=<id> host=<h> at=<utc> -->
+# It says where the write came from (issue 2372 follow-up). The skill and the step come from the
+# argument, which a script fills from `--trace <skill>[:<step>]` or `$FORGEJO_TRACE`. The session
+# comes from `$CLAUDE_CODE_SESSION_ID` and the host from `hostname -s`. A field with no value is
+# `?`. A body that already starts with a trace line (an edit of a body that was read back from
+# the tracker) loses that line first, so a body never holds two. An exact claim line is not
+# stamped, because every reader finds a claim by its first line. Call this after the lint, so
+# the marker never reaches the prose linter. Nothing turns it off.
+forgejo_trace_stamp() {
+  local file="$1" trace="${2:-}" skill step="" out
+  forgejo_is_claim_line "$file" && return 0
+  skill="${trace%%:*}"
+  case "$trace" in *:*) step="${trace#*:}" ;; esac
+  out="$file.trace"
+  {
+    printf '<!-- trace skill=%s step=%s session=%s host=%s at=%s -->\n' \
+      "$(forgejo_trace_value "$skill")" "$(forgejo_trace_value "$step")" \
+      "$(forgejo_trace_value "${CLAUDE_CODE_SESSION_ID:-}")" \
+      "$(forgejo_trace_value "$(hostname -s 2>/dev/null || true)")" \
+      "$(date -u +%FT%TZ)"
+    case "$(head -n 1 "$file")" in
+      '<!-- trace '*' -->') tail -n +2 "$file" ;;
+      *) cat -- "$file" ;;
+    esac
+  } >"$out"
+  cat -- "$out" >"$file"
+  rm -f -- "$out"
+}
+
+# forgejo_lint_title <tmpdir> <title> [kind]: lint a one-line title. The kind names the text in a
+# finding, and is `title` by default. A pull request title may start with the draft marker
+# `WIP:` or `[WIP]`. The lint reads the title without that marker, because the version control
+# rules need it and the lint calls it an abbreviation with no definition (issue 406). Only a
+# leading marker is dropped. The same letters in the middle of a title get the normal check.
+# Only a pull request title takes the marker, so only forgejo-pr.sh passes `pr-title`.
 forgejo_lint_title() {
-  printf '%s\n' "$2" >"$1/title.txt"
-  forgejo_lint_file "$1/title.txt"
+  local text="$2" kind="${3:-title}"
+  if [ "$kind" = pr-title ]; then
+    text="$(perl -pe 's/^\s*(?:WIP:|\[WIP\])\s*//i' <<<"$text")"
+    kind=title
+  fi
+  printf '%s\n' "$text" >"$1/title.txt"
+  forgejo_lint_file "$1/title.txt" "$kind"
 }
 
 # forgejo_resolve_repo [owner/name [remote]]
@@ -220,6 +270,26 @@ forgejo_check_denied() {
   forgejo_die "$FORGEJO_EX_DENIED" "the server refused the read of ${1%%\?*}: $msg. This read needs a token with the right scope. Nothing was changed"
 }
 
+# forgejo_tea_login: print the name of the tea login to use, or nothing. An agent posts as a
+# robot account, not as the person. Order of choice:
+#   1. $FORGEJO_TEA_LOGIN, when set. The value `default` turns the search off.
+#   2. A login for FORGEJO_HOST named `forgejo-mcp`.
+#   3. A login for FORGEJO_HOST whose user is `robot`.
+# Nothing printed means tea picks its own login, as before. A tea call inside a checkout
+# takes the first login that matches the remote, so this call pins the choice.
+forgejo_tea_login() {
+  case "${FORGEJO_TEA_LOGIN:-}" in
+    default) return 0 ;;
+    ?*) printf '%s\n' "$FORGEJO_TEA_LOGIN"; return 0 ;;
+  esac
+  tea login list -o simple 2>/dev/null | forgejo_clean | awk -v host="$FORGEJO_HOST" '
+    index($0, host) {
+      if ($1 == "forgejo-mcp") { print $1; found = 1; exit }
+      if (!pick && $4 == "robot") pick = $1
+    }
+    END { if (!found && pick) print pick }'
+}
+
 # forgejo_api_call <tool> <path> [method] [json-file]: one call on /api/v1/<path>. The method
 # defaults to GET. A json-file is the request body. Prints the body. Fails when the call fails,
 # when the server answers with an error status, or when the body is an error object.
@@ -232,10 +302,13 @@ forgejo_api_call() {
   [ -z "${FORGEJO_ERR_FILE:-}" ] || fail=--fail-with-body
   case "$tool" in
     tea)
+      local login=() name
+      name="$(forgejo_tea_login)"
+      [ -z "$name" ] || login=(--login "$name")
       if [ -n "$data" ]; then
-        out="$(tea api -X "$method" "$path" -d "@$data")" || return 1
+        out="$(tea api ${login[@]+"${login[@]}"} -X "$method" "$path" -d "@$data")" || return 1
       else
-        out="$(tea api -X "$method" "$path")" || return 1
+        out="$(tea api ${login[@]+"${login[@]}"} -X "$method" "$path")" || return 1
       fi
       ;;
     curl)

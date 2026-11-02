@@ -1,0 +1,48 @@
+# Changelog
+
+Each entry names a change that asks a consuming project to act. Entries run newest first. A
+change that needs no action in a project doesn't appear here.
+
+After you bump the submodule, read each entry newer than your last bump. Then run
+`.claude/agent-standards/bin/install.sh`.
+
+## 2026-11-02 - verify the git hooks work
+
+**Action: run `.claude/agent-standards/bin/install.sh`.** It now runs `bin/check-git-hooks.sh`
+and warns when `pre-commit` or `pre-push` is missing, or can't start.
+
+A lint or test failure on CI means a hook didn't run. Installed hooks are per clone, so a new
+clone or machine has none. `/weekly-qc` Phase 8b and `/self-check` Step 4a run the same check.
+The fix is `mise install && mise run hooks`.
+
+## 2026-11-01 - test performance guidance
+
+**Action: optional.** Read [Test-Performance.md](docs/Topics/Test-Performance.md) before a speed
+pass on a project's tests.
+
+It covers PHPUnit and ParaTest, Playwright, and Panther. The biggest gain in two projects was to
+stop rebuilding the database for each test and to put SQLite files on a `tmpfs`.
+
+## 2026-10-26 - workteam runs many repos
+
+**Action: optional.** Run `.claude/agent-standards/bin/install.sh` to link `/workteam`.
+
+The skill runs a mass-development effort across many repos from one meta session. The installer
+links it with the other skills. See [Meta-Project-Workteam.md](docs/Topics/Meta-Project-Workteam.md).
+
+## 2026-10-24 - hk and mise run the git hooks
+
+**Action: recommended.** Lint each commit and test each push with hk and mise.
+
+| Step | Command |
+|---|---|
+| Copy the hook config | `cp .claude/agent-standards/templates/hk.pkl hk.pkl` |
+| Merge the tool pins | Add the entries of `templates/mise.toml` to `mise.toml` |
+| Choose the pre-push test command | Edit `hk.pkl`. Run only the tests that cover the changed files |
+| Install | `mise install`, then `mise run hooks` |
+
+`pre-commit` runs ShellCheck, markdownlint, and the prose lint on the staged files.
+`pre-push` runs the unit tests that cover the changed paths.
+
+Until the project adds `hk.pkl`, each session prints a note at start. The note never fails
+`--ci`. See [Git-Hooks-hk.md](docs/Topics/Git-Hooks-hk.md) for the full steps.

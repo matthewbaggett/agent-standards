@@ -46,6 +46,7 @@ new_project() {
     git clone -q "$UP" "$p/.claude/agent-standards"
     printf '[submodule ".claude/agent-standards"]\n\tpath = .claude/agent-standards\n' >"$p/.gitmodules"
     bash "$p/.claude/agent-standards/bin/install.sh" "$p" >/dev/null
+    : >"$p/hk.pkl"   # a project with no hk.pkl gets a session note. The cases below test silence.
     [ -n "${2:-}" ] && printf '%s\n' "$2" >"$p/.claude/agent-standards.conf"
     "${GIT[@]}" -C "$p" init -q -b main
     "${GIT[@]}" -C "$p" add -A 2>/dev/null
@@ -198,6 +199,28 @@ out=$(CLAUDE_PROJECT_DIR="$P" bash "$REPO/hooks/check-wiring.sh" --ci 2>&1); rc=
 [ "$rc" -eq 1 ]; expect "required empty: --ci exits 1" $?
 printf '%s' "$out" | grep -q 'the submodule is not checked out'; expect "required empty: the failure names it" $?
 unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
+
+# --- hk.pkl: a project with none gets a note, never a failure ------------------
+P=$(new_project hk-missing "")
+rm "$P/hk.pkl"
+out=$(wiring "$P"); rc=$?
+expect "hk missing: exits 0" "$rc"
+printf '%s' "$out" | grep -q 'NOTE: this project has no hk.pkl.*Git-Hooks-hk.md'; expect "hk missing: the note names the doc" $?
+out=$(wiring "$P" --ci); rc=$?
+[ "$rc" -eq 0 ]; expect "hk missing: --ci passes" $?
+! printf '%s' "$out" | grep -q 'hk.pkl'; expect "hk missing: --ci prints nothing about it" $?
+P=$(new_project hk-present "")
+out=$(wiring "$P")
+! printf '%s' "$out" | grep -q 'hk.pkl'; expect "hk present: no note" $?
+
+# --- A git hook sets GIT_DIR: the check must still read the submodule, not the parent ----
+P=$(new_project hook-env "")
+OTHER="$TMP/other-repo"   # a repository whose HEAD is not the submodule's commit
+"${GIT[@]}" init -q -b main "$OTHER"
+"${GIT[@]}" -C "$OTHER" commit -q --allow-empty -m "Another history"
+out=$(GIT_DIR="$OTHER/.git" wiring "$P" --ci); rc=$?
+[ "$rc" -eq 0 ]; expect "GIT_DIR set by a hook: --ci passes" $?
+! printf '%s' "$out" | grep -q 'moved from'; expect "GIT_DIR set by a hook: no false 'moved' report" $?
 
 echo "check-wiring.test: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

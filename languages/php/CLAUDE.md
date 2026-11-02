@@ -119,6 +119,12 @@ ln -s ../.claude/agent-standards/languages/php/bin/coverage-gate.php bin/coverag
 A project with no ParaTest or Clover output doesn't have to meet this gate. It states its own
 gate in its root `CLAUDE.md`. See *Before you commit* in `docs/Topics/VCS.md`.
 
+## Speed of the test suite
+
+A slow suite is usually a suite that waits on a disk, a network, or a rebuild for each test.
+[Test-Performance.md](../../docs/Topics/Test-Performance.md) holds the method and the fixes for
+PHPUnit, ParaTest, Playwright, and Panther. Read it before a speed pass.
+
 ## Base images from `git.grey.ooo/grey.ooo/docker`
 
 The source is [git.grey.ooo/Grey.ooo/docker](https://git.grey.ooo/Grey.ooo/docker). It builds

@@ -132,15 +132,15 @@ func runVale(t *testing.T, root string, files []string) map[string][]valeAlert {
 // in the block text, then looks for the match in the source, and some shapes of markup around the
 // match make the search fail. The Go linter keeps the finding.
 var knownDifferences = map[string]string{
-	"skills/ask-me-questions/SKILL.md|Microsoft.QuestionMarks|185": "a question mark ends a strong span",
-	"skills/ask-me-questions/SKILL.md|Microsoft.QuestionMarks|186": "a question mark ends a strong span",
-	"skills/ask-me-questions/SKILL.md|Microsoft.QuestionMarks|188": "a question mark ends a strong span",
-	"skills/ask-me-questions/SKILL.md|Microsoft.QuestionMarks|190": "a question mark ends a strong span",
-	"skills/triage-loop/ROUND.md|Microsoft.QuestionMarks|406":      "a question mark ends a strong span",
-	"skills/triage-loop/SKILL.md|Microsoft.QuestionMarks|302":      "a question mark ends a strong span",
+	"skills/ask-me-questions/SKILL.md|Microsoft.QuestionMarks|192": "a question mark ends a strong span",
+	"skills/ask-me-questions/SKILL.md|Microsoft.QuestionMarks|193": "a question mark ends a strong span",
+	"skills/ask-me-questions/SKILL.md|Microsoft.QuestionMarks|195": "a question mark ends a strong span",
+	"skills/ask-me-questions/SKILL.md|Microsoft.QuestionMarks|197": "a question mark ends a strong span",
+	"skills/triage-loop/ROUND.md|Microsoft.QuestionMarks|529":      "a question mark ends a strong span",
+	"skills/triage-loop/SKILL.md|Microsoft.QuestionMarks|362":      "a question mark ends a strong span",
 	"skills/resolve-pr-conflicts/SKILL.md|Microsoft.Passive|670":   "a match that crosses a line break in a list item",
-	"skills/triage-loop/ROUND.md|Microsoft.Passive|441":            "a match that crosses a line break in a list item",
-	"skills/file-an-issue/SKILL.md|Microsoft.Quotes|274":           "a match that crosses a line break in a list item",
+	"skills/triage-loop/ROUND.md|Microsoft.Passive|601":            "a match that crosses a line break in a list item",
+	"skills/file-an-issue/SKILL.md|Microsoft.Quotes|289":           "a match that crosses a line break in a list item",
 }
 
 func key(a valeAlert) string {

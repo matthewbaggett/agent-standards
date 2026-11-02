@@ -36,6 +36,7 @@ new_project() {
     "${GIT[@]}" -C "$p/.claude/agent-standards" commit -q -m "Copy the standards"
     printf '[submodule ".claude/agent-standards"]\n\tpath = .claude/agent-standards\n' >"$p/.gitmodules"
     printf '@.claude/agent-standards/CLAUDE.md\n\n## Quality gate\n\n| Check | Command |\n|---|---|\n| test | make test |\n' >"$p/CLAUDE.md"
+    : >"$p/hk.pkl"   # a project with no hk.pkl gets a session note. These cases test silence.
     printf '%s' "$p"
 }
 install() { bash "$1/.claude/agent-standards/bin/install.sh" "${@:2}" "$1"; }
@@ -52,16 +53,23 @@ printf '%s' "$out" | grep -q 'vcs-guard.sh is missing'; expect "fresh: the repor
 
 install "$P" >/dev/null; rc=$?
 expect "install exits 0" "$rc"
-for h in vcs-guard.sh check-local-credentials.sh check-workroot-branch.sh triage-loop-stop.sh; do
+for h in vcs-guard.sh check-local-credentials.sh check-workroot-branch.sh triage-loop-stop.sh check-green-claims.sh run-late-checklists.sh; do
     [ -e "$P/.claude/hooks/$h" ] && [ -L "$P/.claude/hooks/$h" ]; expect "install links $h" $?
 done
+[ -L "$P/.claude/hooks/project-state.sh" ] && [ -L "$P/.claude/hooks/worktree-create.sh" ] \
+    && [ "$(readlink "$P/.claude/hooks/project-state.sh")" = "../agent-standards/bin/project-state.sh" ] \
+    && [ -x "$P/.claude/hooks/project-state.sh" ]; expect "install links project-state.sh beside worktree-create.sh" $?
 cmp -s "$P/.claude/check-wiring.sh" "$REPO/hooks/check-wiring.sh"; expect "install copies check-wiring.sh" $?
 [ -x "$P/.claude/check-wiring.sh" ]; expect "the copy is executable" $?
 jq -e '.permissions.deny | index("Bash(gh *)")' "$P/.claude/settings.json" >/dev/null; expect "settings: deny list merged" $?
 jq -e '.hooks.PreToolUse[0].hooks[0].command | test("vcs-guard")' "$P/.claude/settings.json" >/dev/null; expect "settings: vcs-guard registered" $?
 jq -e '[.hooks.SessionStart[].hooks[].command] | any(test("check-wiring"))' "$P/.claude/settings.json" >/dev/null; expect "settings: check-wiring registered" $?
 jq -e '[.hooks.Stop[].hooks[].command] | any(test("triage-loop-stop"))' "$P/.claude/settings.json" >/dev/null; expect "settings: triage-loop-stop registered as a Stop hook" $?
+jq -e '[.hooks.Stop[].hooks[].command] | any(test("check-green-claims"))' "$P/.claude/settings.json" >/dev/null; expect "settings: check-green-claims registered as a Stop hook" $?
 [ "$(tr -d '[:space:]' <"$P/.claude/agent-standards.stamp")" = "$(git -C "$P/.claude/agent-standards" rev-parse HEAD)" ]; expect "the stamp holds the submodule commit" $?
+[ "$(readlink "$P/.claude/skills/ask-me-questions")" = "../agent-standards/skills/ask-me-questions" ] && [ -f "$P/.claude/skills/ask-me-questions/SKILL.md" ]; expect "install links the ask-me-questions skill" $?
+[ "$(readlink "$P/.claude/commands/ask-me-questions.md")" = "../agent-standards/commands/ask-me-questions.md" ]; expect "install links the ask-me-questions command" $?
+[ ! -e "$P/.claude/skills/port-to-sw-agents" ]; expect "install leaves port-to-sw-agents out" $?
 
 [ "$(readlink "$P/bin/ward-table.sh")" = "../.claude/agent-standards/bin/ward-table.sh" ]; expect "install links bin/ward-table.sh into the submodule" $?
 [ -x "$P/bin/ward-table.sh" ]; expect "the ward table link can run" $?
@@ -112,7 +120,7 @@ cat >"$P/.claude/settings.json" <<'EOF'
 {"permissions":{"deny":["Bash(tofu destroy*)","Bash(gh *)"],"allow":["Bash(ls)"]},"model":"opus","hooks":{"Stop":[{"hooks":[{"type":"command","command":"x"}]}]}}
 EOF
 install "$P" >/dev/null
-jq -e '.model == "opus" and .permissions.allow == ["Bash(ls)"] and (.hooks.Stop | length == 2) and .hooks.Stop[0].hooks[0].command == "x"' "$P/.claude/settings.json" >/dev/null; expect "owned: unrelated keys survive, and a Stop hook of the project stays first" $?
+jq -e '.model == "opus" and .permissions.allow == ["Bash(ls)"] and (.hooks.Stop | length == 3) and .hooks.Stop[0].hooks[0].command == "x"' "$P/.claude/settings.json" >/dev/null; expect "owned: unrelated keys survive, and a Stop hook of the project stays first" $?
 jq -e '.permissions.deny == ["Bash(tofu destroy*)","Bash(gh *)","Bash(git push --force*)","Bash(git push -f*)","Bash(git push --no-verify*)","Bash(git commit --no-verify*)"]' "$P/.claude/settings.json" >/dev/null; expect "owned: deny list keeps order and adds no duplicate" $?
 
 # --- A stale copy of check-wiring.sh -----------------------------------------
@@ -150,6 +158,9 @@ session=$(wiring "$P"); rc=$?
 expect "bump: check-wiring exits 0 in session mode" "$rc"
 printf '%s' "$session" | grep -q 'WARNING: this project'; expect "bump: session mode warns" $?
 printf '%s' "$session" | grep -q 'brand-new/SKILL.md'; expect "bump: the warning carries the file list" $?
+printf '%s' "$session" | grep -q 'status report'; expect "bump: the warning is a status report" $?
+printf '%s' "$session" | grep -q 'Do not change .claude/'; expect "bump: the warning orders no change to .claude/" $?
+printf '%s' "$session" | grep -q 'Run .claude/agent-standards/bin/install.sh'; test $? -ne 0; expect "bump: the warning does not order an installer run" $?
 wiring "$P" --ci 2>/dev/null; rc=$?
 expect "bump: check-wiring --ci exits 1" $((rc == 1 ? 0 : 1))
 install "$P" >/dev/null
@@ -171,6 +182,7 @@ new_worktree_project() {  # name -> a committed project that holds a real submod
     "${GIT[@]}" -C "$p" init -q -b main
     "${GIT[@]}" -C "$p" submodule add -q "$TMP/upstream" .claude/agent-standards
     printf '@.claude/agent-standards/CLAUDE.md\n\n## Quality gate\n\n| Check | Command |\n|---|---|\n| test | make test |\n' >"$p/CLAUDE.md"
+    : >"$p/hk.pkl"   # a project with no hk.pkl gets a session note. These cases test silence.
     bash "$p/.claude/agent-standards/bin/install.sh" "$p" >/dev/null
     "${GIT[@]}" -C "$p" add -A
     "${GIT[@]}" -C "$p" commit -q -m "Adopt the standards"
@@ -187,6 +199,13 @@ expect "worktree: check-wiring exits 0" "$rc"
 [ -e "$TMP/wt-a/.claude/hooks/vcs-guard.sh" ]; expect "worktree: the hook symlink resolves" $?
 find "$P/.git/worktrees/wt-a/modules" -name alternates | grep -q .; expect "worktree: the clone borrows the main checkout objects" $?
 CLAUDE_PROJECT_DIR="$TMP/wt-a" bash "$TMP/wt-a/.claude/check-wiring.sh" --ci 2>/dev/null; expect "worktree: --ci passes after the heal" $?
+
+# A new worktree made by the linked create script gets the state file, with no warning.
+out=$(cd "$P" && CLAUDE_PROJECT_DIR="$P" "$P/.claude/hooks/worktree-create.sh" wt-state 2>"$TMP/wt-state.err"); rc=$?
+expect "worktree: the linked create script exits 0" "$rc"
+[ -L "$out/.agent-standards-state.yml" ] && [ -f "$P/.agent-standards-state.yml" ]; expect "worktree: the new worktree gets the state file" $?
+! grep -q '^ *! .*state' "$TMP/wt-state.err"; expect "worktree: no state file warning" $?
+(cd "$P" && CLAUDE_PROJECT_DIR="$P" bash .claude/hooks/project-state.sh validate >/dev/null 2>&1); expect "worktree: the linked helper validates the file" $?
 
 # The main checkout holds no submodule either. The heal falls back to the submodule URL.
 "${GIT[@]}" -C "$P" submodule deinit -q -f .claude/agent-standards

@@ -13,6 +13,9 @@
 #   | .claude/hooks/triage-loop-stop.sh       | Symlinks it, and registers it as  |
 #   |                                         | a Stop hook. It acts on a turn    |
 #   |                                         | that /triage-loop started, no more|
+#   | .claude/hooks/parallel-skills.sh        | Symlinks it, and registers it as  |
+#   |                                         | a SessionStart hook. It acts only |
+#   |                                         | with a parallel-skills.conf       |
 #   | .claude/hooks/heal-main.sh              | Symlinks the five session scripts |
 #   | .claude/hooks/refresh-main.sh           |                                   |
 #   | .claude/hooks/reap-stacks.sh            | from bin/. They run on            |
@@ -22,6 +25,11 @@
 #   | .claude/hooks/worktree-remove.sh        | A person runs them, and no hook   |
 #   | .claude/hooks/worktree-fleet.sh         | runs them. reap-stacks.sh finds   |
 #   | .claude/hooks/worktree-common.sh        | worktree-fleet.sh here            |
+#   | .claude/hooks/project-state.sh          | Symlinks the state file helper    |
+#   | .claude/hooks/run-late-checklists.sh    | Symlinks it. It starts overdue    |
+#   |                                         | checklists on SessionStart        |
+#   | .claude/skills/*, commands/*         | Symlinks each one, except         |
+#   |                                         | port-to-sw-agents                 |
 #   | bin/ward-table.sh                       | Symlinks it into the project's    |
 #   | bin/find-triage-loop.sh                 | bin/, as for bin/lint-prose.sh    |
 #   | tools/forgejo/forgejo-*.sh              | Symlinks each pack script into    |
@@ -32,7 +40,8 @@
 #   | .claude/agent-standards.stamp           | Records the submodule commit that |
 #   |                                         | the last install matched          |
 #
-# Optional pieces stay manual: skills, slash commands, the Vale lint, the task-list hook
+# It also links every skill directory and every slash command, except port-to-sw-agents.
+# Optional pieces stay manual: the Vale lint, the task-list hook
 # (bin/install-tasklist-hook.sh), and the language and framework layers.
 #
 # The stamp is what makes an update visible. A submodule bump moves the commit, the stamp stays
@@ -47,6 +56,11 @@
 #        1 when --check found a difference, or when a file blocks the install
 #        2 when a tool is missing, or this isn't a consuming project
 set -uo pipefail
+
+# A git hook runs with GIT_DIR and its siblings set. They make every `git -C <dir>` read the
+# repository that runs the hook, not <dir>. A pre-push hook then read the parent's HEAD as the
+# submodule's commit and reported a false "moved" on every push from a linked worktree.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES
 
 MODE=install
 ROOT=.
@@ -76,15 +90,18 @@ STAMP="$ROOT/.claude/agent-standards.stamp"
 # Each entry is the source path in agent-standards. The link takes the file's base name.
 HOOKS=(
     hooks/vcs-guard.sh hooks/check-local-credentials.sh hooks/check-workroot-branch.sh
-    hooks/triage-loop-stop.sh
+    hooks/triage-loop-stop.sh hooks/check-green-claims.sh
+    hooks/check-named-work.sh hooks/parallel-skills.sh
     bin/heal-main.sh bin/refresh-main.sh bin/reap-stacks.sh bin/headroom.sh bin/stop-stack.sh
     bin/worktree-create.sh bin/worktree-remove.sh bin/worktree-fleet.sh bin/worktree-common.sh
+    bin/project-state.sh hooks/run-late-checklists.sh
 )
 # Scripts that a skill runs as bin/<name>. The link goes in the project's bin/.
-BINS=(bin/ward-table.sh bin/find-triage-loop.sh tools/forgejo/forgejo-statuses.sh tools/forgejo/forgejo-issue.sh tools/forgejo/forgejo-pr.sh tools/forgejo/forgejo-comment.sh tools/forgejo/forgejo-label.sh tools/forgejo/forgejo-secret.sh tools/forgejo/forgejo-milestone.sh tools/forgejo/forgejo-time.sh tools/forgejo/forgejo-pr-status.sh tools/forgejo/forgejo-pr-list.sh tools/forgejo/forgejo-issue-list.sh tools/forgejo/forgejo-issue-view.sh tools/forgejo/forgejo-issue-timeline.sh tools/forgejo/forgejo-ci-runs.sh tools/forgejo/forgejo-ci-jobs.sh tools/forgejo/forgejo-ci-log.sh tools/forgejo/forgejo-ci-failed.sh tools/forgejo/forgejo-pr-bind.sh tools/forgejo/forgejo-stopwatch.sh tools/forgejo/forgejo-protection.sh tools/forgejo/forgejo-runners.sh tools/forgejo/forgejo-issue-new.sh tools/forgejo/forgejo-workflow.sh)
+BINS=(bin/ward-table.sh bin/find-triage-loop.sh tools/forgejo/forgejo-statuses.sh tools/forgejo/forgejo-issue.sh tools/forgejo/forgejo-pr.sh tools/forgejo/forgejo-comment.sh tools/forgejo/forgejo-label.sh tools/forgejo/forgejo-secret.sh tools/forgejo/forgejo-milestone.sh tools/forgejo/forgejo-time.sh tools/forgejo/forgejo-pr-status.sh tools/forgejo/forgejo-pr-list.sh tools/forgejo/forgejo-issue-list.sh tools/forgejo/forgejo-issue-view.sh tools/forgejo/forgejo-issue-timeline.sh tools/forgejo/forgejo-ci-runs.sh tools/forgejo/forgejo-ci-jobs.sh tools/forgejo/forgejo-ci-log.sh tools/forgejo/forgejo-ci-failed.sh tools/forgejo/forgejo-pr-bind.sh tools/forgejo/forgejo-stopwatch.sh tools/forgejo/forgejo-protection.sh tools/forgejo/forgejo-runners.sh tools/forgejo/forgejo-issue-new.sh tools/forgejo/forgejo-workflow.sh tools/forgejo/forgejo-board.sh tools/forgejo/forgejo-session.sh)
 FRAGMENTS=(
     "$SUB/templates/vcs-guard.settings.json" "$SUB/templates/wiring.settings.json"
     "$SUB/templates/session.settings.json" "$SUB/templates/triage-loop.settings.json"
+    "$SUB/templates/parallel-skills.settings.json"
 )
 
 DRIFT=()    # each entry is one difference
@@ -129,6 +146,32 @@ if [ "$SELF" -eq 0 ]; then
                 mkdir -p "$ROOT/bin" && ln -s "$want" "$link" && did "linked bin/$b"
             fi
         fi
+    done
+fi
+
+# --- 1c. Skill and command symlinks -----------------------------------------
+# Every skill directory and every command file links in, except port-to-sw-agents. That skill
+# stays in this repo. This repo links its own skills and commands by hand, so it skips this step.
+if [ "$SELF" -eq 0 ]; then
+    for kind in skills commands; do
+        for src in "$SUB/$kind"/*; do
+            [ -e "$src" ] || continue
+            n=${src##*/}
+            [ "$n" = port-to-sw-agents ] && continue
+            link="$ROOT/.claude/$kind/$n"
+            want="../agent-standards/$kind/$n"
+            if [ -L "$link" ] && [ "$(readlink "$link")" = "$want" ]; then
+                continue
+            elif [ -e "$link" ] || [ -L "$link" ]; then
+                drift ".claude/$kind/$n is not a symlink to $want. Replace it by hand. The installer leaves it alone."
+                BLOCKED=1
+            else
+                drift ".claude/$kind/$n is missing"
+                if [ "$MODE" = install ]; then
+                    mkdir -p "$ROOT/.claude/$kind" && ln -s "$want" "$link" && did "linked .claude/$kind/$n"
+                fi
+            fi
+        done
     done
 fi
 
@@ -221,5 +264,10 @@ if [ "$BLOCKED" -ne 0 ]; then
     exit 1
 fi
 [ "${#DRIFT[@]}" -eq 0 ] && echo "install: already up to date"
+# A hook that is missing or cannot start lets a lint or test failure reach CI. Warn, never fail:
+# installing a git hook is the user's choice.
+if [ -x "$SUB/bin/check-git-hooks.sh" ] && { [ "$SELF" -eq 1 ] || [ -f "$ROOT/hk.pkl" ] || [ -d "$ROOT/git-hooks" ]; }; then
+    "$SUB/bin/check-git-hooks.sh" --dir "$ROOT" 2>/dev/null | sed 's/^/install: /' || true
+fi
 echo "install: done. Commit .claude/ (the stamp, settings.json, check-wiring.sh) with the submodule bump."
 exit 0

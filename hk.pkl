@@ -1,0 +1,40 @@
+// hk runs this repo's git hooks. mise installs hk, pkl, and the linters. See
+// docs/Topics/Git-Hooks-hk.md.
+//
+//   pre-commit  lints the staged files. It never changes a file.
+//   pre-push    runs the unit tests that cover the files the push changes.
+//
+// Install once, with `mise run hooks`. Don't also install git-hooks/install.sh. Both set up the
+// same two hooks.
+amends "package://github.com/jdx/hk/releases/download/v2.1.0/hk@2.1.0#/Config.pkl"
+
+local lint = new Mapping<String, Step> {
+    ["shellcheck"] {
+        glob = List("*.sh", "git-hooks/pre-commit", "git-hooks/pre-push")
+        check = "shellcheck {{files}}"
+    }
+    ["markdownlint"] {
+        glob = "*.md"
+        // --no-globs keeps the config's `**/*.md` from widening the run past the staged files.
+        check = "markdownlint-cli2 --no-globs {{files}}"
+    }
+    ["prose"] {
+        glob = "*.md"
+        // --staged reads the index, so the lint sees what the commit holds.
+        check = "php bin/lint-prose-quality.php --base HEAD --staged"
+    }
+}
+
+hooks {
+    ["pre-commit"] {
+        steps = lint
+    }
+    ["pre-push"] {
+        steps {
+            ["changed-tests"] {
+                // hk fills {{files}} with each file the push changes.
+                check = "scripts/changed-tests.sh {{files}}"
+            }
+        }
+    }
+}

@@ -151,6 +151,13 @@ jq -e --arg p "$(jq -r .env.APP_PORT "$S")" '.env.APP_PORT == $p and (.env.APP_P
 [ -L "$out/.env.local" ] && [ "$(cat "$out/.env.local")" = FOO=1 ]; expect "create: links \$WORKTREE_LINK_FILES to the main checkout" $?
 [ "$(cat "$out/setup.ran")" = feature/add-search ]; expect "create: runs the setup script with WORKTREE_BRANCH" $?
 
+SF="$TMP/stack/.agent-standards-state.yml"
+[ -f "$SF" ] && grep -q '^schema_version: 1$' "$SF"; expect "create: makes the project state file in the main checkout" $?
+[ -L "$out/.agent-standards-state.yml" ] && [ "$(readlink "$out/.agent-standards-state.yml")" = "$SF" ]; expect "create: links the project state file into the worktree" $?
+grep -qxF '/.agent-standards-state.yml' "$TMP/stack/.git/info/exclude"; expect "create: excludes the project state file from git" $?
+! git -C "$out" status --porcelain | grep -q agent-standards-state; expect "create: git ignores the state link in the worktree" $?
+[ -L "$TMP/proj/.claude/worktrees/stale-name-2/.agent-standards-state.yml" ]; expect "create: links the state file on a plain project too" $?
+
 out3=$(cd "$TMP/stack" && PATH=$NO_DOCKER WORKTREE_PORT_VAR=WEB_PORT "$CREATE" "feature/other" 2>/dev/null)
 jq -e '.env.WEB_PORT != null and .env.APP_PORT == null' "$out3/.claude/settings.local.json" >/dev/null; expect "create: \$WORKTREE_PORT_VAR names the port variable" $?
 [ "$(jq -r .env.WEB_PORT "$out3/.claude/settings.local.json")" != "$(jq -r .env.APP_PORT "$S")" ]; expect "create: sibling worktrees get different ports" $?
@@ -358,6 +365,11 @@ mkdir -p "$P/.git-init" && rm -rf "$P/.git-init"
 out=$(cd "$P" && PATH=$NO_DOCKER "$P/.claude/hooks/worktree-fleet.sh" reap </dev/null 2>&1); rc=$?
 expect "install: the linked fleet script runs and exits 0" "$rc"
 [ -z "$out" ]; expect "install: the linked fleet script is silent with no docker" $?
+
+# The project state helper has its own test. Run it here so the one CI step covers both.
+"$REPO/bin/project-state.test.sh"; expect "project-state: its own test passes" $?
+"$REPO/hooks/run-late-checklists.test.sh"; expect "run-late-checklists: its own test passes" $?
+"$REPO/bin/hourly-qc.test.sh"; expect "hourly-qc: its own test passes" $?
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]

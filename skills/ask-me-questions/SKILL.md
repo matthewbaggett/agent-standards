@@ -79,7 +79,7 @@ answers, or writes to code it has no permission to touch.
 
 ```mermaid
 flowchart TD
-    A["Phase 1 — Harvest the unknowns\n(issue bodies, needs-scoping, blocked,\nPRs, TODOs, code, contradictions)"] --> B["Phase 2 — Cut to what only\nthe user can answer"]
+    A["Phase 1 — Harvest the unknowns\n(recent chat first, then issue bodies, needs-scoping, blocked,\nPRs, TODOs, code, contradictions)"] --> B["Phase 2 — Cut to what only\nthe user can answer"]
     B --> C["Phase 3 — Draft questions,\nask in batches of up to 4"]
     C --> D{"More batches queued?"}
     D -->|yes| E["Re-read the remaining questions —\nan answer can kill or reshape them"]
@@ -91,12 +91,14 @@ flowchart TD
 
 ## Phase 1: Harvest the unknowns
 
-Sweep every source. The first is the richest: `/issue-triage` writes its open questions into
-the issue body under a fixed heading, on purpose, for this skill to pick up.
+Sweep every source. Read the recent chat first. The tracker's `## What stays open`
+section is the richest after that: `/issue-triage` writes its open questions into the issue
+body under a fixed heading, on purpose, for this skill to pick up.
 
 | Source | How to find it |
 |---|---|
-| **`## What is *not* established`** sections in issue bodies | `forgejo-issue-view.sh <idx>` across the tracker. This is the direct handoff from `/issue-triage`, already stated as decisions. |
+| **The recent chat** | Read the last few turns of the conversation. Anchor on your own last open question or blocker, and take every question still unanswered after it. A run with no such question skips this row. |
+| **`## What stays open`** sections in issue bodies | `forgejo-issue-view.sh <idx>` across the tracker. This is the direct handoff from `/issue-triage`, already stated as decisions. |
 | `needs-scoping` issues | `forgejo-issue-list.sh --label needs-scoping`. This lists titles only. The unknown is the whole body. |
 | `blocked` issues | The label says "waiting on something external." Read the comment: sometimes the block is a **decision**, and this pass unblocks it. |
 | Open PRs | `forgejo-pr-list.sh`, plus `## What's left` sections and review comments whose question never got an answer. |
@@ -126,8 +128,13 @@ What survives is a question that meets three tests. **(a)** Only the person who 
 product can answer it. **(b)** It changes what gets built. **(c)** It's currently blocking or
 mis-aiming real work.
 
-Rank survivors by **impact**: how much work stays blocked, or gets built wrong, without an
-answer. An issue changing the scheduler outranks one changing which colour a banner is. You
+**A recent chat question ranks first.** Each open question from the recent chat that blocks
+the work goes ahead of every tracker question, whatever the impact. The user just heard it.
+Put it in the first `AskUserQuestion` call. Run it through the kill table like any other
+unknown, but don't drop it only because the tracker is silent on it.
+
+Rank the other survivors by **impact**: how much work stays blocked, or gets built wrong,
+without an answer. An issue changing the scheduler outranks one changing which colour a banner is. You
 won't ask all (Phase 3 caps the pass), so the ranking decides what makes the cut.
 
 **Sequence what depends on what.** If answer A changes what question B should even be, don't
@@ -195,7 +202,7 @@ An answer isn't always self-contained. Before writing it back, check what it jus
 
 | What you learned | Where it goes |
 |---|---|
-| A decision on a bullet under `## What is *not* established` | Move the bullet up into `## What is established`, rewritten as the decision. Edit the body. Don't just comment, or the next reader still reads it as open |
+| A decision on a bullet under `## What stays open` | Move the bullet up into `## Known facts`, rewritten as the decision. Edit the body. Don't just comment, or the next reader still reads it as open |
 | A `needs-scoping` issue now scoped | Rewrite the body to the full shape (below), then `forgejo-issue.sh label <idx> --rm needs-scoping` |
 | A block that was a decision, now made | `forgejo-issue.sh label <idx> --rm blocked` |
 | Scope the answers opened up | A new issue (`forgejo-issue.sh create`), labelled, milestoned, and on its story board at creation. See [Story-Boards.md](../../docs/Topics/Story-Boards.md) |
@@ -205,11 +212,11 @@ Issue bodies keep the house shape. The split is the point, so the next reader kn
 half to trust:
 
 ```markdown
-## What is established
+## Known facts
 - <the decision> — decided 2026-08-07, `#310`
 - <verified fact> (`src/Service/Usage/UsageMeter.php:42`)
 
-## What is *not* established
+## What stays open
 - <the unknown that is still open, and why it wasn't asked this pass>
 
 ## Done when
