@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/yuin/goldmark/ast"
+	"github.com/yuin/goldmark/v2/ast"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 )
@@ -27,19 +27,16 @@ var skipTags = map[atom.Atom]bool{
 }
 
 // htmlBlock reads the prose of a block of raw HTML. It starts a block of prose at each block tag.
-func (s *scoper) htmlBlock(n ast.Node) {
-	lines := n.Lines()
-	if lines == nil || lines.Len() == 0 {
+func (s *scoper) htmlBlock(n *ast.HTMLBlock) {
+	// In goldmark v2 the closing line is one of the segments.
+	segs := n.Value.Segments()
+	if len(segs) == 0 {
 		return
 	}
 	var raw []byte
-	base := lines.At(0).Start
-	for i := 0; i < lines.Len(); i++ {
-		seg := lines.At(i)
-		raw = append(raw, seg.Value(s.src)...)
-	}
-	if hb, ok := n.(*ast.HTMLBlock); ok && hb.HasClosure() {
-		raw = append(raw, hb.ClosureLine.Value(s.src)...)
+	base := segs[0].Start
+	for _, seg := range segs {
+		raw = append(raw, seg.Bytes(s.src)...)
 	}
 
 	z := html.NewTokenizer(strings.NewReader(string(raw)))

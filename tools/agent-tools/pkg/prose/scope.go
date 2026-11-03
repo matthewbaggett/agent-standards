@@ -11,12 +11,11 @@ import (
 	"unicode/utf8"
 
 	"github.com/jdkato/prose/v3/segment"
-	"github.com/yuin/goldmark"
-	"github.com/yuin/goldmark/ast"
-	"github.com/yuin/goldmark/extension"
-	east "github.com/yuin/goldmark/extension/ast"
-	"github.com/yuin/goldmark/parser"
-	"github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/v2/ast"
+	"github.com/yuin/goldmark/v2/extension"
+	east "github.com/yuin/goldmark/v2/extension/ast"
+	"github.com/yuin/goldmark/v2/parser"
+	"github.com/yuin/goldmark/v2/text"
 	"gopkg.in/yaml.v3"
 )
 
@@ -96,7 +95,7 @@ func (b *block) pos(i int) (int, int) {
 
 var reEntity = regexp.MustCompile(`^&(?:#[0-9]{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});`)
 
-var goldMd = goldmark.New(goldmark.WithExtensions(extension.GFM, extension.Footnote))
+var goldMd = parser.New(parser.WithExtensions(extension.GFMParser, extension.FootnoteParser))
 
 var (
 	segOnce sync.Once
@@ -215,7 +214,7 @@ func parse(src string) *parsed {
 			s.lineStarts = append(s.lineStarts, i+1)
 		}
 	}
-	doc := goldMd.Parser().Parse(text.NewReader(body), parser.WithContext(parser.NewContext()))
+	doc := goldMd.Parse(body)
 	s.walk(doc, nil)
 	return s.out
 }
@@ -243,24 +242,27 @@ func (s *scoper) where(off int) (int, int) {
 func (s *scoper) walk(n ast.Node, ctx []string) {
 	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
 		switch c.Kind() {
-		case ast.KindParagraph, ast.KindTextBlock:
+		case ast.KindParagraph:
 			s.emit(c, kindOf(ctx), 0)
 		case ast.KindHeading:
 			s.emit(c, kindHeading, c.(*ast.Heading).Level)
 		case ast.KindHTMLBlock:
-			s.htmlBlock(c)
-		case ast.KindFencedCodeBlock, ast.KindCodeBlock, ast.KindThematicBreak:
+			s.htmlBlock(c.(*ast.HTMLBlock))
+		case ast.KindCodeBlock, ast.KindThematicBreak:
 			// not prose
 		case ast.KindListItem:
 			s.walk(c, append(ctx, kindList))
 		case ast.KindBlockquote:
 			s.walk(c, append(ctx, kindQuote))
 		case east.KindTable:
-			for row := c.FirstChild(); row != nil; row = row.NextSibling() {
-				for cell := row.FirstChild(); cell != nil; cell = cell.NextSibling() {
-					s.emit(cell, kindCell, 0)
+			// The header and the body hold the rows. A row holds the cells.
+			_ = ast.Walk(c, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+				if entering && n.Kind() == east.KindTableCell {
+					s.emit(n, kindCell, 0)
+					return ast.WalkSkipChildren, nil
 				}
-			}
+				return ast.WalkContinue, nil
+			})
 		default:
 			s.walk(c, ctx)
 		}
@@ -325,35 +327,39 @@ func (s *scoper) emit(n ast.Node, kind string, level int) {
 		for c := n.FirstChild(); c != nil; c = c.NextSibling() {
 			switch v := c.(type) {
 			case *ast.Text:
-				seg := v.Segment
-				if inEm > 0 && sawCode {
-					mask(utf8.RuneCount(seg.Value(s.src)), seg.Start)
+				if v.Value.IsOwned() {
+					// Text that has no source segment.
+					str := []byte(v.Value.Str(s.src))
+					add(string(str), s.find(str))
 				} else {
-					add(string(seg.Value(s.src)), seg.Start)
+					// The raw source, not the decoded value. add decodes the entities itself.
+					idx := v.Value.Index()
+					raw := s.src[idx.Start:idx.Stop]
+					if inEm > 0 && sawCode {
+						mask(utf8.RuneCount(raw), idx.Start)
+					} else {
+						add(string(raw), idx.Start)
+					}
+					s.cur = idx.Stop
 				}
-				s.cur = seg.Stop
 				if v.SoftLineBreak() || v.HardLineBreak() {
-					add("\n", seg.Stop)
+					add("\n", s.cur)
 				}
-			case *ast.String:
-				add(string(v.Value), s.find(v.Value))
 			case *ast.AutoLink:
 				// An address that stands for itself isn't prose. A www address, which the
 				// link points elsewhere, counts as text.
-				label := v.Label(s.src)
+				label := rawBytes(v.Label, s.src)
 				at := s.find(label)
-				if v.AutoLinkType == ast.AutoLinkEmail || !bytes.Equal(label, v.URL(s.src)) {
+				if !bytes.Equal(label, v.Destination.Bytes(s.src)) {
 					add(string(label), at)
 				} else {
 					mask(utf8.RuneCount(label), at)
 				}
 			case *ast.Emphasis:
-				if v.Level == 1 {
-					inEm++
-					inline(v)
-					inEm--
-					continue
-				}
+				inEm++
+				inline(v)
+				inEm--
+			case *ast.Strong:
 				// Strong text ends the loss.
 				sawCode = false
 				inline(v)
@@ -370,7 +376,7 @@ func (s *scoper) emit(n ast.Node, kind string, level int) {
 				// A link ends the loss of emphasis after code.
 				sawCode = false
 				// A link whose text is its address says no more than the address does.
-				if label := plainText(v, s.src); string(label) == string(v.Destination) {
+				if label := plainText(v, s.src); string(label) == v.Destination.Str(s.src) {
 					mask(utf8.RuneCount(label), s.find(label))
 					continue
 				}
@@ -379,10 +385,10 @@ func (s *scoper) emit(n ast.Node, kind string, level int) {
 				sawCode = false
 				// The alternative text is a block of its own, out of the text around it.
 				s.emit(v, kindAlt, 0)
-			case *east.FootnoteLink:
+			case *east.FootnoteReference:
 				// The reference reads as its number.
 				add(strconv.Itoa(v.Index), s.cur)
-			case *ast.RawHTML, *east.TaskCheckBox:
+			case *ast.RawHTML:
 				// not prose
 			default:
 				inline(c)
@@ -422,13 +428,7 @@ type codeInfo struct {
 
 // codeText reads the text of a code span.
 func codeText(n *ast.CodeSpan, src []byte) codeInfo {
-	var sb strings.Builder
-	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
-		if t, ok := c.(*ast.Text); ok {
-			sb.Write(t.Segment.Value(src))
-		}
-	}
-	text := sb.String()
+	text := string(rawBytes(n.Value, src))
 	first := text
 	if len(first) > 8 {
 		first = first[:8]
@@ -441,8 +441,22 @@ func plainText(n ast.Node, src []byte) []byte {
 	var out []byte
 	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
 		if t, ok := c.(*ast.Text); ok {
-			out = append(out, t.Segment.Value(src)...)
+			out = append(out, rawBytes(t.Value, src)...)
 		}
 	}
 	return out
+}
+
+// rawBytes returns the source text of a value, before goldmark decodes it. A value that owns its
+// string has no source, so it returns the string.
+func rawBytes[V interface {
+	IsOwned() bool
+	Index() text.Index
+	Str([]byte) string
+}](v V, src []byte) []byte {
+	if v.IsOwned() {
+		return []byte(v.Str(src))
+	}
+	idx := v.Index()
+	return src[idx.Start:idx.Stop]
 }
