@@ -78,7 +78,25 @@ vale_findings="$(echo "$json" | jq --arg f "$tmp" '.[$f] // []')"
 alex_findings='[]'
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 alex_status=0
-alex_report="$("$here/../alex/run-alex.sh" "$tmp" 2>&1 >/dev/null)" || alex_status=$?
+# A caller that lints many drafts sets ALEX_PROBE_CACHE, the run scope of run-alex.sh. Many
+# drafts repeat the same text. The scope then keeps each alex answer under a hash of the text,
+# and a repeat reads it back. The answer holds the exit status on line one and the report after
+# it. The report names lines and matches, not the file, so a repeat gets the same findings.
+# run-alex.sh --stop removes these files with the rest of the scope. A run of alex that did not
+# happen (status 3) is not kept.
+alex_key=""
+if [ -n "${ALEX_PROBE_CACHE:-}" ]; then
+    alex_key="$ALEX_PROBE_CACHE--report.$( (shasum -a 256 "$tmp" 2>/dev/null || cksum "$tmp") | cut -d' ' -f1)"
+fi
+if [ -n "$alex_key" ] && [ -s "$alex_key" ]; then
+    alex_status="$(head -n1 "$alex_key")"
+    alex_report="$(tail -n +2 "$alex_key")"
+else
+    alex_report="$("$here/../alex/run-alex.sh" "$tmp" 2>&1 >/dev/null)" || alex_status=$?
+    if [ -n "$alex_key" ] && [ "$alex_status" -lt 2 ]; then
+        printf '%s\n%s\n' "$alex_status" "$alex_report" >"$alex_key.$$" && mv "$alex_key.$$" "$alex_key"
+    fi
+fi
 if [ "$alex_status" = "3" ]; then
     echo "lint-prose: $alex_report. Skipping the inclusive-language check" >&2
 elif ! alex_findings="$(echo "$alex_report" | jq --slurpfile f "$here/../alex/filter.json" '
