@@ -216,7 +216,8 @@ if [ "$MODE" = install ] && { [ ! -f "$dst" ] || ! cmp -s "$src" "$dst"; }; then
 fi
 
 # --- 3. Merge the settings fragments --------------------------------------
-# Adds each hook block, each deny entry, and each allow entry that the target lacks. Compares whole blocks, so a
+# Adds each hook block and each deny entry that the target lacks. It merges no allow list, and it
+# never removes an allow entry that the project has. Compares whole blocks, so a
 # block that the project changed by hand gets an added copy of the canonical one.
 # shellcheck disable=SC2016  # the $ names are jq variables, not shell ones
 MERGE='
@@ -228,10 +229,6 @@ MERGE='
   | if ($f[0].permissions.deny // []) == [] then .
     else .permissions.deny = ((.permissions.deny // []) as $have
         | $have + [$f[0].permissions.deny[] | . as $x | select(($have | index($x)) | not)])
-    end
-  | if ($f[0].permissions.allow // []) == [] then .
-    else .permissions.allow = ((.permissions.allow // []) as $have
-        | $have + [$f[0].permissions.allow[] | . as $x | select(($have | index($x)) | not)])
     end
   | ($f[0].env // {}) as $env | .env = ((.env // {}) + $env) | if .env == {} then del(.env) else . end
 '

@@ -162,23 +162,6 @@
       "Bash(git switch -C *)",
       "Bash(git checkout -b *)",
       "Bash(git checkout -B *)"
-    ],
-    "allow": [
-      "Bash(tools/forgejo/vcs-commit.sh*)",
-      "Bash(tools/forgejo/vcs-push.sh*)",
-      "Bash(tools/forgejo/vcs-branch.sh*)",
-      "Bash(tools/forgejo/vcs-merge.sh*)",
-      "Bash(tools/forgejo/vcs-rebase.sh*)",
-      "Bash(bin/vcs-commit.sh*)",
-      "Bash(bin/vcs-push.sh*)",
-      "Bash(bin/vcs-branch.sh*)",
-      "Bash(bin/vcs-merge.sh*)",
-      "Bash(bin/vcs-rebase.sh*)",
-      "Bash(.claude/agent-standards/tools/forgejo/vcs-commit.sh*)",
-      "Bash(.claude/agent-standards/tools/forgejo/vcs-push.sh*)",
-      "Bash(.claude/agent-standards/tools/forgejo/vcs-branch.sh*)",
-      "Bash(.claude/agent-standards/tools/forgejo/vcs-merge.sh*)",
-      "Bash(.claude/agent-standards/tools/forgejo/vcs-rebase.sh*)"
     ]
   }
 }

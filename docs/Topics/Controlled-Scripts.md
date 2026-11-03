@@ -90,11 +90,11 @@ installer does four things for this page:
 
 1. It links each `vcs-*.sh` script and each old `forgejo-*.sh` name into the project's `bin/`.
    The libs `vcs-lib.sh` and `vcs-host.sh` stay in the submodule.
-2. It merges the `permissions` entries of `templates/vcs-guard.settings.json` into
-   `.claude/settings.json`. The deny entries stop a bare `git commit`, `git push`, `git merge`,
+2. It merges the deny entries of `templates/vcs-guard.settings.json` into
+   `.claude/settings.json`. They stop a bare `git commit`, `git push`, `git merge`,
    `git rebase`, and the write forms of `git branch`, `git switch -c`, and `git checkout -b`. The
-   permit entries name the five git scripts at `tools/forgejo/`, `bin/`, and
-   `.claude/agent-standards/tools/forgejo/`.
+   installer adds no `permissions.allow` entry and removes none. A call of a script still goes through the
+   normal permission prompt, so the ask-permission mode of the project holds.
 3. It registers `hooks/vcs-guard.sh`. The hook refuses a bare write command of `git` too, in every
    permission mode, and names the script to use. It also refuses a `git commit` or a `vcs-commit.sh`
    call that shares a command with another step.
@@ -112,5 +112,5 @@ permission deny entries stay.
 | Checks | Run each check in order. Stop at the first failure. Print one line for each check |
 | Result | Print the full output of the command it wraps. Exit with that exit code |
 | Test | Add `<name>.test.sh` beside it. Add the test to `.github/workflows/ci.yml` |
-| Wire it | Add the script to `BINS` in `bin/install.sh`. Add a deny entry and a permit entry to `templates/vcs-guard.settings.json` when it replaces a command |
+| Wire it | Add the script to `BINS` in `bin/install.sh`. Add a deny entry to `templates/vcs-guard.settings.json` when it replaces a command |
 | List it | Add a row to this page and to the table of the README |
