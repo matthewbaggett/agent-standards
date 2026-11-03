@@ -32,6 +32,7 @@ expect "the pre-push hook maps to its test" "git-hooks/pre-push.test.sh" git-hoo
 expect "the installer maps to both install tests" \
     "bin/install.test.sh
 hooks/check-wiring.test.sh" bin/install.sh
+expect "a checked git script maps to the git script test" "tools/forgejo/vcs-git.test.sh" tools/forgejo/vcs-commit.sh tools/forgejo/vcs-host.sh
 expect "a Go file maps to go test" "go test ./... (in tools/)" tools/agent-tools/main.go
 
 lib=$("$script" --list tools/forgejo/forgejo-lib.sh | grep -c '^tools/forgejo/.*\.test\.sh$')

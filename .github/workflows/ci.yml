@@ -200,6 +200,7 @@ jobs:
       # The scripts need jq and perl. The tests stub fj, tea, and curl.
       - run: bash --version | head -n1 && jq --version && perl -v | head -n2
       - run: ./tools/forgejo/forgejo-lib.test.sh
+      - run: ./tools/forgejo/vcs-git.test.sh
       - run: ./tools/consumers/consumers.test.sh
       - run: ./tools/preflight.test.sh
       - run: ./tools/forgejo/forgejo-statuses.test.sh
