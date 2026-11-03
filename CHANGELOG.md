@@ -6,6 +6,12 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-11-03 - a full commit hash passes the prose lint
+
+**Action: optional.** The Vale `Readability` rules now skip a full 40-character commit hash in
+Markdown. A park line for a pull request can name the head hash with no backticks. Bump the
+submodule to get it.
+
 ## 2026-11-02 - verify the git hooks work
 
 **Action: run `.claude/agent-standards/bin/install.sh`.** It now runs `bin/check-git-hooks.sh`

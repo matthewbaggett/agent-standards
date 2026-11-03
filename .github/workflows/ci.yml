@@ -180,6 +180,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: ./tools/vale/lint-prose-quality.baseline.test.sh
+      - name: Full commit hash in prose
+        run: ./tools/vale/lint-prose.test.sh
       - name: alex wrapper, lint-prose.sh, and the ALEX_ROOT rule for each job
         run: ./tools/alex/run-alex.test.sh
 

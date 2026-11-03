@@ -64,7 +64,8 @@ for f in "$@"; do
             add scripts/tracker-prose.test.sh ;;
         tools/svg/* | bin/lint-svg.sh) add tools/svg/lint-svg.test.sh ;;
         tools/vale/* | bin/lint-prose-quality.php | .vale.ini)
-            add tools/vale/lint-prose-quality.baseline.test.sh ;;
+            add tools/vale/lint-prose-quality.baseline.test.sh
+            add tools/vale/lint-prose.test.sh ;;
     esac
 
     case $f in
