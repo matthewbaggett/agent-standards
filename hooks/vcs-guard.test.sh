@@ -801,6 +801,14 @@ if reason "$GOOD" "$S/forgejo-label.sh create x FBCA04 --desc 'Utilize the label
 else
     fail=$((fail + 1)); echo "FAIL a description refusal does not name the description"
 fi
+# A repeat of one text in one alex scope reads the kept answer. The scope holds one answer for
+# two calls, and the two calls print the same findings.
+REPEAT_SCOPE="$TMP/repeat-probe"
+r1=$(cd "$REPO" && ALEX_PROBE_CACHE=$REPEAT_SCOPE tools/vale/lint-prose.sh 'Utilize the new hook; it helps.' 2>&1)
+r2=$(cd "$REPO" && ALEX_PROBE_CACHE=$REPEAT_SCOPE tools/vale/lint-prose.sh 'Utilize the new hook; it helps.' 2>&1)
+kept=$(find "$TMP" -maxdepth 1 -name 'repeat-probe--report.*' | wc -l | tr -d ' ')
+if [ "$r1" = "$r2" ] && [ "$kept" -le 1 ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL a repeat in one alex scope differs or keeps $kept answers"; fi
+ALEX_PROBE_CACHE=$REPEAT_SCOPE "$HERE/../tools/alex/run-alex.sh" --stop
 # fails open on junk
 out=$(printf 'not json' | "$HOOK")
 if [ -z "$out" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL junk input"; fi
