@@ -97,7 +97,7 @@ that container.
 | `actionlint` | actionlint | `php8.5-tools` | Lints `.github/workflows` and `templates/workflows` |
 | `frontmatter` | Skill/command frontmatter | None | Runs `scripts/check-frontmatter.sh` |
 | `svg` | SVG files are valid images | None | Tests the SVG lint, then lints each tracked SVG |
-| `prose-baseline` | Prose lint baseline | `php8.5-tools` | Runs the test table of the prose baseline |
+| `prose-baseline` | Prose lint baseline | `php8.5-tools` | Runs the test table of the prose baseline, and the test table of the full-hash skip |
 | `watch-pr` | Pull request watcher | None | Runs `tools/forgejo/watch-pr.test.sh` |
 | `forgejo-scripts` | Forgejo script pack | None | Runs the test table of each script in `tools/forgejo/`, the checked git scripts included (`vcs-git.test.sh`) |
 | `notify-on-failure` | Failure issue reporter | None | Runs `tools/forgejo/notify-on-failure.test.sh` |
