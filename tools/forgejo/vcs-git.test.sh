@@ -237,6 +237,18 @@ run "$FG" vcs-commit.sh -m "Add a fourth line"
 want_rc "commit before the second push" 0
 run "$FG" vcs-push.sh
 want_rc "push with an upstream" 0
+# A branch cut from origin/main tracks origin/main. The push must still work, and it must not
+# push to main.
+git -C "$FG" switch -q -c feat/tracks-main origin/main
+printf 'five\n' >>"$FG/file.txt"
+git -C "$FG" add -A
+run "$FG" vcs-commit.sh -m "Add a fifth line"
+want_rc "commit on a branch that tracks main" 0
+run "$FG" vcs-push.sh
+want_rc "push of a branch that tracks main" 0
+git -C "$TMP/fg.bare" rev-parse --verify -q refs/heads/feat/tracks-main >/dev/null && ok || bad "push of a branch that tracks main: the branch is not on the remote"
+[ "$(git -C "$TMP/fg.bare" rev-parse refs/heads/main)" = "$(git -C "$FG" rev-parse main)" ] && ok || bad "push of a branch that tracks main: main moved on the remote"
+git -C "$FG" switch -q feat/first-change
 
 # --- vcs-merge.sh ------------------------------------------------------------
 # Make main move, then merge it into the feature branch.

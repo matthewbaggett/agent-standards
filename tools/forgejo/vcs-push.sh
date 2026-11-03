@@ -52,7 +52,10 @@ vcs_check_project push
 branch="$(vcs_branch)"
 args=("$@")
 if [ "${#args[@]}" -eq 0 ] && [ -n "$branch" ]; then
-  if git rev-parse --abbrev-ref --symbolic-full-name '@{u}' >/dev/null 2>&1; then
+  # A branch cut from origin/main tracks origin/main, and a plain push then refuses. So the
+  # upstream must carry the name of the branch. Any other upstream gets a new one.
+  upstream="$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)"
+  if [ -n "$upstream" ] && [ "${upstream#*/}" = "$branch" ]; then
     args=()
   else
     args=(-u origin "$branch")
