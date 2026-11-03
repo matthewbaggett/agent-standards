@@ -8,6 +8,18 @@ build order. This page lists the scripts that exist now. It grows with each pull
 the build order. Issue [#165](https://git.grey.ooo/Grey.ooo/agent-standards/issues/165) tracks
 the work.
 
+## Names: Each script has a `vcs-` name
+
+Issue [#364](https://git.grey.ooo/Grey.ooo/agent-standards/issues/364) gave every script of
+this pack a `vcs-` name. `forgejo-pr.sh` is now `vcs-pr.sh`, `forgejo-lib.sh` is now
+`vcs-lib.sh`, and the same for each other script. The old `forgejo-` name stays as a link to the new name for one
+release, so a skill or a project that names the old script still runs. This page keeps the old
+names in its tables until the links go. Read each `forgejo-<name>.sh` as `vcs-<name>.sh`.
+
+The pack now also holds the checked git scripts `vcs-commit.sh`, `vcs-push.sh`,
+`vcs-branch.sh`, `vcs-merge.sh`, and `vcs-rebase.sh`. They write to git, not to the tracker.
+See [Controlled-Scripts.md](Controlled-Scripts.md) for them and for the full list.
+
 ## Ground rules
 
 | Rule | Detail |

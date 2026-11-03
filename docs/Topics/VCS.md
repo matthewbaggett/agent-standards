@@ -28,6 +28,14 @@ source of truth. Never push to it, comment on it, or open an issue or pull reque
   an exception. Every script lints its own text before it sends anything. See
   [Forgejo-Scripts.md](Forgejo-Scripts.md) for the script of each task. See
   [`tea` vs `fj`](#tea-vs-fj-forgejo-cli) for the gaps.
+- **Write to git through the checked scripts, not bare `git`.** Run `vcs-commit.sh`,
+  `vcs-push.sh`, `vcs-branch.sh`, `vcs-merge.sh`, and `vcs-rebase.sh` from `tools/forgejo/`.
+  Each one runs its checks, stops at the first failure, and prints the full result. The
+  read-only commands (`status`, `log`, `diff`, `show`, `fetch`) stay open to bare use. The
+  installer denies the write commands of `git` in the settings, and the guard hook refuses them
+  and names the script. The scripts read the `origin` address: `github.com` means GitHub, and
+  any other address means Forgejo. See [Controlled-Scripts.md](Controlled-Scripts.md) for
+  every script, its checks, and how a project wires it.
 - **Don't commit secrets.** `.env` carries dev defaults. Real secrets belong in
   `.env.local` or the deploy host's `prod.env`. Never put them in a tracked file.
 - **Never pick the "for all later sessions" option for a command that holds a literal
@@ -453,7 +461,8 @@ the prose lint failed in CI.
 
 [`hooks/vcs-guard.sh`](../../hooks/vcs-guard.sh) backs the rule. It refuses a Bash command
 that holds `git commit` (or `vcs-commit.sh`) together with any other step. The text rule
-stays as the minimum for what the hook can't see.
+stays as the minimum for what the hook can't see. The commit script `vcs-commit.sh` follows
+the same rule. See [Controlled-Scripts.md](Controlled-Scripts.md).
 
 ### Scope the gate to the diff
 

@@ -83,6 +83,88 @@ check() {  # expected, cwd, command
     fi
 }
 
+# The table below tests each rule with the bare-git refusal off, so a row for the branch rule or
+# the message rule reaches that rule. The next block turns the refusal on (issue 364).
+export AGENT_STANDARDS_BARE_GIT=allow
+
+# check_bare <want> <cwd> <command> [<text the refusal must hold>]: the bare-git refusal is on.
+check_bare() {
+    local got out
+    out=$(jq -cn --arg c "$3" --arg d "$2" '{tool_name:"Bash",tool_input:{command:$c},cwd:$d}' \
+        | AGENT_STANDARDS_BARE_GIT=deny CLAUDE_PROJECT_DIR=$PROJECT "$HOOK")
+    if printf '%s' "$out" | grep -q '"permissionDecision":"deny"'; then got=deny; else got=allow; fi
+    if [ "$got" != "$1" ]; then
+        fail=$((fail + 1))
+        printf 'FAIL bare want=%s got=%s  %s\n' "$1" "$got" "$3"
+    elif [ -n "${4:-}" ] && ! printf '%s' "$out" | grep -Fq -- "$4"; then
+        fail=$((fail + 1))
+        printf 'FAIL bare: the refusal lacks %s  %s\n     %s\n' "$4" "$3" "$out"
+    else
+        pass=$((pass + 1))
+    fi
+}
+
+# A bare write command of git is refused, and the refusal names the matching script.
+check_bare deny  "$GOOD" 'git commit -m "Add the hook"' 'vcs-commit.sh'
+check_bare deny  "$GOOD" 'git commit' 'vcs-commit.sh'
+check_bare deny  "$GOOD" 'git -C /tmp/x commit -m "Add the hook"' 'vcs-commit.sh'
+check_bare deny  "$GOOD" 'git -c user.name=x commit --amend --no-edit' 'vcs-commit.sh'
+check_bare deny  "$GOOD" 'cd app && git commit -m "Add x"' 'vcs-commit.sh'
+check_bare deny  "$GOOD" 'bash -c "git commit -m x"' 'vcs-commit.sh'
+check_bare deny  "$GOOD" 'x=$(git commit -m x)' 'vcs-commit.sh'
+check_bare deny  "$GOOD" 'git push' 'vcs-push.sh'
+check_bare deny  "$GOOD" 'git push -u origin feature/x' 'vcs-push.sh'
+check_bare deny  "$GOOD" 'git merge origin/main' 'vcs-merge.sh'
+check_bare deny  "$GOOD" 'git rebase origin/main' 'vcs-rebase.sh'
+check_bare deny  "$GOOD" 'git branch feature/new' 'vcs-branch.sh'
+check_bare deny  "$GOOD" 'git branch -d feature/old' 'vcs-branch.sh'
+check_bare deny  "$GOOD" 'git branch -D feature/old' 'vcs-branch.sh'
+check_bare deny  "$GOOD" 'git branch -m feature/old feature/new' 'vcs-branch.sh'
+check_bare deny  "$GOOD" 'git branch --set-upstream-to=origin/main' 'vcs-branch.sh'
+check_bare deny  "$GOOD" 'git branch -vv -d feature/old' 'vcs-branch.sh'
+check_bare deny  "$GOOD" 'git switch -c feature/new' 'vcs-branch.sh'
+check_bare deny  "$GOOD" 'git checkout -b feature/new origin/main' 'vcs-branch.sh'
+# A force flag and a bypass flag keep their own refusals, which name the flag.
+check_bare deny  "$GOOD" 'git push --force origin x' 'Force-push'
+check_bare deny  "$GOOD" 'git commit --no-verify -m x' '--no-verify'
+# A chain keeps its own refusal too.
+check_bare deny  "$GOOD" 'git add -A && git commit -m "Add x"' 'must run alone'
+# The read-only commands stay open.
+check_bare allow "$GOOD" 'git status'
+check_bare allow "$GOOD" 'git status --short && git log --oneline -5'
+check_bare allow "$GOOD" 'git diff origin/main...HEAD'
+check_bare allow "$GOOD" 'git show HEAD:README.md'
+check_bare allow "$GOOD" 'git fetch origin main'
+check_bare allow "$GOOD" 'git log --grep "git push"'
+check_bare allow "$GOOD" 'git branch'
+check_bare allow "$GOOD" 'git branch -vv'
+check_bare allow "$GOOD" 'git branch -a'
+check_bare allow "$GOOD" 'git branch -r --list "origin/*"'
+check_bare allow "$GOOD" 'git branch --show-current'
+check_bare allow "$GOOD" 'git branch --contains HEAD'
+check_bare allow "$GOOD" 'git branch --merged origin/main'
+check_bare allow "$GOOD" 'git switch main'
+check_bare allow "$GOOD" 'git checkout main'
+check_bare allow "$GOOD" 'git merge-base origin/main HEAD'
+check_bare allow "$GOOD" 'git add -A'
+check_bare allow "$GOOD" 'git stash list'
+check_bare allow "$GOOD" 'git worktree list'
+# Text that only names a write command is not a command.
+check_bare allow "$GOOD" 'echo "run git commit and git push later"'
+check_bare allow "$GOOD" 'grep -rn "git push" docs/'
+check_bare allow "$GOOD" "cat <<'EOF'
+git commit -m x
+EOF"
+# The scripts run git inside their own files, so a call of one passes.
+check_bare allow "$GOOD" 'tools/forgejo/vcs-commit.sh -m "Add the hook"'
+check_bare allow "$GOOD" 'bin/vcs-push.sh'
+check_bare allow "$GOOD" '.claude/agent-standards/tools/forgejo/vcs-merge.sh origin/main'
+check_bare allow "$GOOD" 'tools/forgejo/vcs-branch.sh create feat/x'
+check_bare allow "$GOOD" 'tools/forgejo/vcs-rebase.sh origin/main'
+# The off switch.
+out=$(jq -cn --arg c 'git push' --arg d "$GOOD" '{tool_name:"Bash",tool_input:{command:$c},cwd:$d}' | AGENT_STANDARDS_BARE_GIT=allow CLAUDE_PROJECT_DIR=$FULL "$HOOK")
+if [ -z "$out" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL AGENT_STANDARDS_BARE_GIT=allow does not turn the refusal off"; fi
+
 # tea, never gh
 check deny  "$GOOD" 'gh pr view 12'
 check deny  "$GOOD" 'cd app && gh run list'
@@ -231,6 +313,9 @@ check deny  "$GOOD" "env PATH=/tmp/fake $S/forgejo-comment.sh add 12 --body-file
 check deny  "$GOOD" "export PATH=/tmp/fake:\$PATH && $S/forgejo-label.sh add 12 bug"
 check deny  "$GOOD" "export PATH=/tmp/fake; $S/forgejo-time.sh add 12 5m"
 check deny  "$GOOD" "cd x && PATH=/tmp/fake $S/forgejo-milestone.sh list"
+check deny  "$GOOD" "PATH=/tmp/fake $S/vcs-pr.sh comment 12 --body-file b.md"
+check deny  "$GOOD" "PATH=/tmp/fake bin/vcs-issue.sh create 'Add x'"
+check deny  "$GOOD" "env PATH=/tmp/fake $S/vcs-commit.sh -m 'Add x'"
 check deny  "$GOOD" "forgejo-issue.sh list; PATH=\$PATH:/tmp/fake true"
 check deny  "$GOOD" "env -i $S/forgejo-pr.sh status 12"
 check deny  "$GOOD" "PATH=/tmp/fake $S/watch-pr.sh 12"
@@ -465,7 +550,7 @@ printf '⏳ claim host=Utilize session=s pid=1 since=t\r\n' >"$TMP/claim-cr.txt"
 cp "$TMP/bad.txt" "$TMP/rel-bad.txt"
 cp "$TMP/good.md" "$TMP/rel-good.md"
 
-for sc in forgejo-issue forgejo-pr; do
+for sc in forgejo-issue forgejo-pr vcs-issue vcs-pr; do
     check deny  "$GOOD" "$S/$sc.sh create 'Utilize the hook' --body-file $TMP/good.md"
     check deny  "$GOOD" "$S/$sc.sh create 'Add the guard hook' --body-file $TMP/bad.txt"
     check deny  "$GOOD" "$S/$sc.sh create \"Utilize the hook\" --body-file $TMP/good.md"

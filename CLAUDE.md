@@ -7,12 +7,19 @@
 
 > **Forgejo (`git.grey.ooo`) is canonical. GitHub is a read-only mirror.** Always use the
 > Forgejo scripts of `tools/forgejo/` to create, edit, comment on, label, milestone, time,
-> merge, or close an issue or PR (`forgejo-issue.sh`, `forgejo-pr.sh`, `forgejo-comment.sh`,
-> `forgejo-label.sh`, `forgejo-milestone.sh`, `forgejo-time.sh`). Each script lints its own
+> merge, or close an issue or PR (`vcs-issue.sh`, `vcs-pr.sh`, `vcs-comment.sh`,
+> `vcs-label.sh`, `vcs-milestone.sh`, `vcs-time.sh`). The old `forgejo-` name of each script
+> stays as a link for one release. Each script lints its own
 > text. See [Forgejo-Scripts.md](docs/Topics/Forgejo-Scripts.md). For a read that no script
 > covers, use `fj`. `tea` stays a fallback where `fj` has no command. Never use `gh`, not even
 > to only read. See [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints), the Version
 > Control System (VCS) reference.
+>
+> **Write to git through the checked scripts, never bare `git`.** Use `vcs-commit.sh`,
+> `vcs-push.sh`, `vcs-branch.sh`, `vcs-merge.sh`, and `vcs-rebase.sh` of `tools/forgejo/`.
+> Run `vcs-commit.sh` as its own Bash call, and read its whole result before the next step.
+> `git status`, `git log`, `git diff`, `git show`, and `git fetch` stay open. See
+> [Controlled-Scripts.md](docs/Topics/Controlled-Scripts.md).
 >
 > **Commit and push permission depends on the repo's [working agreement
 > mode](docs/Topics/VCS.md#working-agreement-mode).** Ask-permission mode (the default) asks

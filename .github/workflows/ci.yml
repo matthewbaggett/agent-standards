@@ -199,34 +199,34 @@ jobs:
       - uses: actions/checkout@v7
       # The scripts need jq and perl. The tests stub fj, tea, and curl.
       - run: bash --version | head -n1 && jq --version && perl -v | head -n2
-      - run: ./tools/forgejo/forgejo-lib.test.sh
+      - run: ./tools/forgejo/vcs-lib.test.sh
       - run: ./tools/forgejo/vcs-git.test.sh
       - run: ./tools/consumers/consumers.test.sh
       - run: ./tools/preflight.test.sh
-      - run: ./tools/forgejo/forgejo-statuses.test.sh
-      - run: ./tools/forgejo/forgejo-issue.test.sh
-      - run: ./tools/forgejo/forgejo-pr.test.sh
-      - run: ./tools/forgejo/forgejo-comment.test.sh
-      - run: ./tools/forgejo/forgejo-label.test.sh
-      - run: ./tools/forgejo/forgejo-secret.test.sh
-      - run: ./tools/forgejo/forgejo-milestone.test.sh
-      - run: ./tools/forgejo/forgejo-time.test.sh
-      - run: ./tools/forgejo/forgejo-pr-status.test.sh
-      - run: ./tools/forgejo/forgejo-pr-list.test.sh
-      - run: ./tools/forgejo/forgejo-issue-list.test.sh
-      - run: ./tools/forgejo/forgejo-issue-view.test.sh
-      - run: ./tools/forgejo/forgejo-issue-timeline.test.sh
-      - run: ./tools/forgejo/forgejo-ci-runs.test.sh
-      - run: ./tools/forgejo/forgejo-ci-jobs.test.sh
-      - run: ./tools/forgejo/forgejo-ci-log.test.sh
-      - run: ./tools/forgejo/forgejo-ci-failed.test.sh
-      - run: ./tools/forgejo/forgejo-pr-bind.test.sh
-      - run: ./tools/forgejo/forgejo-stopwatch.test.sh
-      - run: ./tools/forgejo/forgejo-protection.test.sh
-      - run: ./tools/forgejo/forgejo-runners.test.sh
-      - run: ./tools/forgejo/forgejo-issue-new.test.sh
-      - run: ./tools/forgejo/forgejo-workflow.test.sh
-      - run: ./tools/forgejo/forgejo-board.test.sh
+      - run: ./tools/forgejo/vcs-statuses.test.sh
+      - run: ./tools/forgejo/vcs-issue.test.sh
+      - run: ./tools/forgejo/vcs-pr.test.sh
+      - run: ./tools/forgejo/vcs-comment.test.sh
+      - run: ./tools/forgejo/vcs-label.test.sh
+      - run: ./tools/forgejo/vcs-secret.test.sh
+      - run: ./tools/forgejo/vcs-milestone.test.sh
+      - run: ./tools/forgejo/vcs-time.test.sh
+      - run: ./tools/forgejo/vcs-pr-status.test.sh
+      - run: ./tools/forgejo/vcs-pr-list.test.sh
+      - run: ./tools/forgejo/vcs-issue-list.test.sh
+      - run: ./tools/forgejo/vcs-issue-view.test.sh
+      - run: ./tools/forgejo/vcs-issue-timeline.test.sh
+      - run: ./tools/forgejo/vcs-ci-runs.test.sh
+      - run: ./tools/forgejo/vcs-ci-jobs.test.sh
+      - run: ./tools/forgejo/vcs-ci-log.test.sh
+      - run: ./tools/forgejo/vcs-ci-failed.test.sh
+      - run: ./tools/forgejo/vcs-pr-bind.test.sh
+      - run: ./tools/forgejo/vcs-stopwatch.test.sh
+      - run: ./tools/forgejo/vcs-protection.test.sh
+      - run: ./tools/forgejo/vcs-runners.test.sh
+      - run: ./tools/forgejo/vcs-issue-new.test.sh
+      - run: ./tools/forgejo/vcs-workflow.test.sh
+      - run: ./tools/forgejo/vcs-board.test.sh
 
   notify-on-failure:
     name: Failure issue reporter

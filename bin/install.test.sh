@@ -73,6 +73,15 @@ cmp -s "$P/.claude/check-wiring.sh" "$REPO/hooks/check-wiring.sh"; expect "insta
 [ -x "$P/.claude/check-wiring.sh" ]; expect "the copy is executable" $?
 jq -e '.permissions.deny | index("Bash(gh *)")' "$P/.claude/settings.json" >/dev/null; expect "settings: deny list merged" $?
 jq -e '.hooks.PreToolUse[0].hooks[0].command | test("vcs-guard")' "$P/.claude/settings.json" >/dev/null; expect "settings: vcs-guard registered" $?
+# The write commands of git are denied in Bash, and the checked scripts are permitted (issue 364).
+for c in commit push merge rebase; do
+    jq -e --arg c "Bash(git $c)" --arg d "Bash(git $c *)" '.permissions.deny | index($c) and index($d)' "$P/.claude/settings.json" >/dev/null; expect "settings: a bare git $c is denied" $?
+done
+jq -e '.permissions.deny | index("Bash(git branch -D*)") and index("Bash(git switch -c *)") and index("Bash(git checkout -b *)")' "$P/.claude/settings.json" >/dev/null; expect "settings: the branch writes of git are denied" $?
+jq -e '.permissions.deny | index("Bash(git status*)") | not' "$P/.claude/settings.json" >/dev/null; expect "settings: a read-only git command stays open" $?
+for s in commit push branch merge rebase; do
+    jq -e --arg a "Bash(tools/forgejo/vcs-$s.sh*)" --arg b "Bash(bin/vcs-$s.sh*)" --arg c "Bash(.claude/agent-standards/tools/forgejo/vcs-$s.sh*)" '.permissions.allow | index($a) and index($b) and index($c)' "$P/.claude/settings.json" >/dev/null; expect "settings: vcs-$s.sh is permitted" $?
+done
 jq -e '[.hooks.SessionStart[].hooks[].command] | any(test("check-wiring"))' "$P/.claude/settings.json" >/dev/null; expect "settings: check-wiring registered" $?
 jq -e '[.hooks.Stop[].hooks[].command] | any(test("triage-loop-stop"))' "$P/.claude/settings.json" >/dev/null; expect "settings: triage-loop-stop registered as a Stop hook" $?
 jq -e '[.hooks.Stop[].hooks[].command] | any(test("check-green-claims"))' "$P/.claude/settings.json" >/dev/null; expect "settings: check-green-claims registered as a Stop hook" $?
@@ -99,6 +108,16 @@ for s in secret pr-status pr-list issue-list issue-view issue-timeline ci-runs c
     [ -x "$P/bin/forgejo-$s.sh" ]; expect "bin/forgejo-$s.sh can run" $?
 done
 [ ! -e "$P/bin/forgejo-lib.sh" ]; expect "the lib gets no link" $?
+# Every pack script has a vcs- name, and the forgejo- name stays as a link for one release.
+for s in statuses issue pr comment label milestone time secret pr-status pr-list issue-list issue-view issue-timeline ci-runs ci-jobs ci-log ci-failed pr-bind stopwatch protection runners issue-new workflow board session; do
+    [ "$(readlink "$P/bin/vcs-$s.sh")" = "../.claude/agent-standards/tools/forgejo/vcs-$s.sh" ] && [ -x "$P/bin/vcs-$s.sh" ]; expect "install links bin/vcs-$s.sh into the submodule" $?
+    [ "$(readlink "$P/.claude/agent-standards/tools/forgejo/forgejo-$s.sh")" = "vcs-$s.sh" ]; expect "forgejo-$s.sh is a link to vcs-$s.sh" $?
+done
+# The checked git scripts are linked and can run from the project's bin/.
+for s in commit push branch merge rebase; do
+    [ "$(readlink "$P/bin/vcs-$s.sh")" = "../.claude/agent-standards/tools/forgejo/vcs-$s.sh" ] && [ -x "$P/bin/vcs-$s.sh" ]; expect "install links bin/vcs-$s.sh into the submodule" $?
+done
+[ ! -e "$P/bin/vcs-host.sh" ] && [ ! -e "$P/bin/vcs-lib.sh" ]; expect "the libs get no link" $?
 
 check "$P" >/dev/null; expect "installed: --check exits 0" $?
 rm "$P/bin/forgejo-statuses.sh"
@@ -132,8 +151,9 @@ cat >"$P/.claude/settings.json" <<'EOF'
 {"permissions":{"deny":["Bash(tofu destroy*)","Bash(gh *)"],"allow":["Bash(ls)"]},"model":"opus","hooks":{"Stop":[{"hooks":[{"type":"command","command":"x"}]}]}}
 EOF
 install "$P" >/dev/null
-jq -e '.model == "opus" and .permissions.allow == ["Bash(ls)"] and (.hooks.Stop | length == 3) and .hooks.Stop[0].hooks[0].command == "x"' "$P/.claude/settings.json" >/dev/null; expect "owned: unrelated keys survive, and a Stop hook of the project stays first" $?
-jq -e '.permissions.deny == ["Bash(tofu destroy*)","Bash(gh *)","Bash(git push --force*)","Bash(git push -f*)","Bash(git push --no-verify*)","Bash(git commit --no-verify*)"]' "$P/.claude/settings.json" >/dev/null; expect "owned: deny list keeps order and adds no duplicate" $?
+jq -e '.model == "opus" and .permissions.allow[0] == "Bash(ls)" and (.hooks.Stop | length == 3) and .hooks.Stop[0].hooks[0].command == "x"' "$P/.claude/settings.json" >/dev/null; expect "owned: unrelated keys survive, and a Stop hook of the project stays first" $?
+jq -e --slurpfile t "$REPO/templates/vcs-guard.settings.json" '.permissions.deny == (["Bash(tofu destroy*)"] + $t[0].permissions.deny)' "$P/.claude/settings.json" >/dev/null; expect "owned: deny list keeps order and adds no duplicate" $?
+jq -e --slurpfile t "$REPO/templates/vcs-guard.settings.json" '.permissions.allow == (["Bash(ls)"] + $t[0].permissions.allow)' "$P/.claude/settings.json" >/dev/null; expect "owned: allow list keeps the project entry first and adds no duplicate" $?
 
 # --- A stale copy of check-wiring.sh -----------------------------------------
 P=$(new_project stale)
