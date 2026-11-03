@@ -69,7 +69,41 @@ printf 'Add the hook \xe2\x80\x94 it reads the full command.\n' >"$TMP/dash.md"
 
 pass=0 fail=0
 PROJECT=$FULL
-check() {  # expected, cwd, command
+# Rows run in parallel. check and check_bare start the row in a background job and return. A job
+# writes its failure text to a file and its failure count to a second file. settle waits for every
+# job, then adds the counts in row order, so the output reads the same as a serial run. A row that
+# reads state another statement changes must run after settle, and the statement that changes the
+# state must run after settle too. Every such statement below has a settle in front of it.
+RES="$TMP/rows"
+mkdir -p "$RES"
+ROWS=0
+JOBS=${VCS_GUARD_TEST_JOBS:-8}
+# The job counts its own failures in its own copy of fail, on purpose. settle reads the file.
+# shellcheck disable=SC2030,SC2031
+async() {  # function name, then its arguments
+    local n
+    while [ "$(jobs -rp | wc -l)" -ge "$JOBS" ]; do sleep 0.02; done
+    ROWS=$((ROWS + 1))
+    n=$(printf '%s/%05d' "$RES" "$ROWS")
+    ( fail=0; "$@" >"$n.out" 2>&1; echo "$fail" >"$n.rc" ) &
+}
+# shellcheck disable=SC2031
+settle() {
+    local i n
+    wait
+    i=1
+    while [ "$i" -le "$ROWS" ]; do
+        n=$(printf '%s/%05d' "$RES" "$i")
+        if [ "$(cat "$n.rc")" -eq 0 ]; then pass=$((pass + 1)); else fail=$((fail + 1)); cat "$n.out"; fi
+        rm -f "$n.rc" "$n.out"
+        i=$((i + 1))
+    done
+    ROWS=0
+}
+check() { async _check "$@"; }
+check_bare() { async _check_bare "$@"; }
+
+_check() {  # expected, cwd, command
     local got out
     out=$(jq -cn --arg c "$3" --arg d "$2" '{tool_name:"Bash",tool_input:{command:$c},cwd:$d}' \
         | CLAUDE_PROJECT_DIR=$PROJECT "$HOOK")
@@ -88,7 +122,7 @@ check() {  # expected, cwd, command
 export AGENT_STANDARDS_BARE_GIT=allow
 
 # check_bare <want> <cwd> <command> [<text the refusal must hold>]: the bare-git refusal is on.
-check_bare() {
+_check_bare() {
     local got out
     out=$(jq -cn --arg c "$3" --arg d "$2" '{tool_name:"Bash",tool_input:{command:$c},cwd:$d}' \
         | AGENT_STANDARDS_BARE_GIT=deny CLAUDE_PROJECT_DIR=$PROJECT "$HOOK")
@@ -672,9 +706,11 @@ PROJECT=$WIRED
 check deny  "$GOOD" 'git commit -m "Add the hook"'       # nothing is installed yet
 check deny  "$GOOD" 'git push -u origin feature/ok-branch'
 check allow "$GOOD" 'git status'
+settle
 bash "$REPO/bin/install.sh" "$WIRED" >/dev/null
 check allow "$GOOD" 'git commit -m "Add the hook"'
 check allow "$GOOD" 'git push -u origin feature/ok-branch'
+settle
 rm "$WIRED/.claude/agent-standards.stamp"                # a bump with no install run since
 check deny  "$GOOD" 'git commit -m "Add the hook"'
 check deny  "$GOOD" 'git -C agent push origin feature/x'
@@ -698,6 +734,7 @@ rm "$TREE_STALE/.claude/agent-standards.stamp"
 check allow "$TREE_OK" 'git commit -m "Add the hook"'       # its own tree is clean, the project is not
 check allow "$TREE_OK/sub" 'git commit -m "Add the hook"'   # a subdirectory counts as the same tree
 check allow "$GOOD" "git -C $TREE_OK commit -m \"Add the hook\""
+settle
 bash "$REPO/bin/install.sh" "$WIRED" >/dev/null             # now the project is clean
 check deny  "$TREE_STALE" 'git commit -m "Add the hook"'    # its own tree is stale, the project is not
 check deny  "$TREE_STALE" 'git push -u origin feature/ok-tree'
@@ -716,14 +753,17 @@ git -C "$WT_MAIN" worktree add -q -b feature/wt-ok "$WT_OK"
 git -C "$WT_MAIN" worktree add -q -b feature/wt-stale "$WT_STALE"
 PROJECT=$WT_MAIN
 check deny  "$WT_MAIN" 'git commit -m "Add the hook"'        # the main checkout is stale
-bash "$REPO/bin/install.sh" "$WT_OK" >/dev/null             # the worktree is fixed, main is not
+settle
+bash "$REPO/bin/install.sh" "$WT_OK" >/dev/null            # the worktree is fixed, main is not
 rm -f "$WT_STALE/.claude/agent-standards.stamp"             # this worktree is stale
 check allow "$WT_OK" 'git commit -m "Add the hook"'         # worktree correct, main stale: allowed
 check allow "$WT_OK" 'git push -u origin feature/wt-ok'
 check deny  "$WT_STALE" 'git commit -m "Add the hook"'      # worktree stale: still denied
 check deny  "$WT_STALE" 'git push -u origin feature/wt-stale'
-bash "$REPO/bin/install.sh" "$WT_MAIN" >/dev/null           # now main is correct, and the stale worktree is not
+settle
+bash "$REPO/bin/install.sh" "$WT_MAIN" >/dev/null          # now main is correct, and the stale worktree is not
 check deny  "$WT_STALE" 'git commit -m "Add the hook"'      # a correct main must not hide a stale worktree
+settle
 rm "$WT_MAIN/.claude/agent-standards.stamp"                 # main is stale again, for the script rows
 # A submodule keeps a relative core.worktree in its shared config. There `git rev-parse
 # --show-toplevel` names a wrong directory from inside a linked worktree. The guard must still
@@ -731,10 +771,12 @@ rm "$WT_MAIN/.claude/agent-standards.stamp"                 # main is stale agai
 mkdir -p "$TMP/decoy/bin" "$TMP/decoy/hooks"          # a tree that looks wired but has no templates
 cp "$REPO/bin/install.sh" "$TMP/decoy/bin/"
 cp "$REPO/hooks/check-wiring.sh" "$TMP/decoy/hooks/"
-git config --file "$WT_MAIN/.git/config" extensions.worktreeConfig true   # git then honours core.worktree in a linked worktree
+settle
+git config --file "$WT_MAIN/.git/config" extensions.worktreeConfig true  # git then honours core.worktree in a linked worktree
 git config --file "$WT_MAIN/.git/config" core.worktree "$TMP/decoy"
 check allow "$WT_OK" 'git commit -m "Add the hook"'
 check deny  "$WT_STALE" 'git commit -m "Add the hook"'
+settle
 git config --file "$WT_MAIN/.git/config" --unset core.worktree
 git config --file "$WT_MAIN/.git/config" --unset extensions.worktreeConfig
 if (cd "$WT_OK" && CLAUDE_PROJECT_DIR=$WT_MAIN bash "$REPO/hooks/check-wiring.sh" --ci >/dev/null 2>&1); then
@@ -772,6 +814,7 @@ if reason "$TREE_STALE" 'git commit -m "Add the hook"' | grep -q "Checked: .*/tr
 else
     fail=$((fail + 1)); echo "FAIL the refusal does not name the stale tree"
 fi
+settle
 rm "$WIRED/.claude/agent-standards.stamp"
 if reason "$GOOD" 'git commit -m "Add the hook"' | grep -q "Checked: .*/proj-wired "; then
     pass=$((pass + 1))
@@ -813,5 +856,6 @@ ALEX_PROBE_CACHE=$REPEAT_SCOPE "$HERE/../tools/alex/run-alex.sh" --stop
 out=$(printf 'not json' | "$HOOK")
 if [ -z "$out" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL junk input"; fi
 
+settle
 printf '%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
