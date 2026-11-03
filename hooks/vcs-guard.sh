@@ -85,11 +85,30 @@ set -uo pipefail
 
 command -v jq >/dev/null 2>&1 || exit 0
 
-INPUT=$(cat 2>/dev/null || true)
-CMD=$(printf '%s' "$INPUT" | jq -r '.tool_input.command // empty' 2>/dev/null) || exit 0
+IFS= read -r -d '' INPUT 2>/dev/null || true
+# One jq run reads both fields. The unit separator (0x1f) splits them.
+FIELDS=$(printf '%s' "$INPUT" | jq -r '((.cwd // "") | tostring) + "\u001f" + ((.tool_input.command // "") | tostring)' 2>/dev/null) || exit 0
+CWD=${FIELDS%%$'\x1f'*}
+CMD=${FIELDS#*$'\x1f'}
 [ -n "$CMD" ] || exit 0
-CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null)
 [ -n "$CWD" ] && [ -d "$CWD" ] || CWD=$PWD
+
+# Start-cost gate (issue 376). Every check below acts on a command word: gh, git, curl, tea, fj,
+# a forgejo-*.sh script, or a vcs-*.sh script. The perl splitter strips quotes and a leading
+# backslash from a word, so this gate strips them too before it looks for the name. It matches
+# the name anywhere in the text, so it can only keep more commands than the checks need, never
+# fewer. A command with none of the names passes with no further process. Each later check
+# runs only when its own names appear.
+STRIPPED=${CMD//[\"\'\\]/}
+mentions() {  # $@ = glob patterns. True when the stripped command holds one of them.
+    local p
+    for p in "$@"; do
+        # shellcheck disable=SC2254
+        case $STRIPPED in *$p*) return 0 ;; esac
+    done
+    return 1
+}
+mentions gh git curl tea fj forgejo vcs- || exit 0
 
 # A linked worktree has a git dir that differs from the common git dir. In a worktree session,
 # CLAUDE_PROJECT_DIR names the main checkout. That is the wrong tree to check. Use the
@@ -114,7 +133,10 @@ worktree_top() {  # $1 = dir. Prints the top level when $1 is in a linked worktr
     [ -n "$gd" ] && [ "$gd" != "$cd" ] || return 1
     top_of "$1"
 }
-PROJECT=$(worktree_top "$CWD") || PROJECT=${CLAUDE_PROJECT_DIR:-$CWD}
+PROJECT=""
+need_project() {  # Set PROJECT on first use. It costs two git runs, so a plain command skips it.
+    [ -n "$PROJECT" ] || PROJECT=$(worktree_top "$CWD") || PROJECT=${CLAUDE_PROJECT_DIR:-$CWD}
+}
 
 deny() {
     jq -cn --arg r "$1" '{hookSpecificOutput: {hookEventName: "PreToolUse",
@@ -129,10 +151,19 @@ GIT='git([[:space:]]+-[Cc][[:space:]]+[^[:space:]]+|[[:space:]]+--[a-z-]+(=[^[:s
 # The rest of one simple command.
 REST='[^;&|]*'
 
-has() { printf '%s' "$CMD" | grep -Eq -- "$1"; }
+# grep matches line by line, so a command with a newline keeps grep. A one-line command uses the
+# shell's own ERE match, which runs no process. Both read the same POSIX regex.
+NL=$'\n'
+has() {
+    if [[ $CMD == *"$NL"* ]]; then
+        printf '%s' "$CMD" | grep -Eq -- "$1"
+    else
+        [[ $CMD =~ $1 ]]
+    fi
+}
 
 # --- fj (or tea), never gh ---------------------------------------------------------
-if has "${B}(sudo[[:space:]]+)?gh[[:space:]]"; then
+if mentions gh && has "${B}(sudo[[:space:]]+)?gh[[:space:]]"; then
     deny "gh talks to the GitHub mirror. Forgejo (git.grey.ooo) is canonical: use the tools/forgejo/forgejo-*.sh scripts. They pick fj or tea for you. VCS.md § Ground rules, and docs/Topics/Forgejo-Scripts.md."
 fi
 
@@ -221,7 +252,7 @@ curl_write_to_forgejo() {
     ' <<<"$CMD"
 }
 
-if CURLW=$(curl_write_to_forgejo) && [ -n "$CURLW" ]; then
+if mentions curl && CURLW=$(curl_write_to_forgejo) && [ -n "$CURLW" ]; then
     case $CURLW in
         */comments*)   USE="tools/forgejo/forgejo-comment.sh" ;;
         */actions/secrets*) USE="tools/forgejo/forgejo-secret.sh" ;;
@@ -237,7 +268,7 @@ fi
 
 # A forgejo script call that sets PATH in the same command. \`env -i` empties PATH, so it counts.
 SCRIPT_RE='(tools/forgejo/[A-Za-z0-9_-]+|bin/vcs-[A-Za-z0-9_-]+|forgejo-[A-Za-z0-9_-]+)\.sh'
-if has "$SCRIPT_RE" && has "(^|[^A-Za-z0-9_./-])PATH\+?=|(^|[;&|(\`[:space:]])env[[:space:]]+(-[a-zA-Z]*i|--ignore-environment)([[:space:]]|$)"; then
+if mentions forgejo vcs- && has "$SCRIPT_RE" && has "(^|[^A-Za-z0-9_./-])PATH\+?=|(^|[;&|(\`[:space:]])env[[:space:]]+(-[a-zA-Z]*i|--ignore-environment)([[:space:]]|$)"; then
     deny "This command sets PATH in the same line as a Forgejo script. The scripts find the prose linter by a path from their own folder, and a PATH override is the last way to swap in a fake tool. Run the script with no PATH change. If a tool is missing, fix the real PATH in your shell setup. See docs/Topics/Forgejo-Scripts.md."
 fi
 
@@ -493,7 +524,7 @@ commit_chain() {
     ' <<<"$CMD"
 }
 
-if [ "$(commit_chain)" = chain ]; then
+if mentions git vcs-commit.sh && [ "$(commit_chain)" = chain ]; then
     deny "A commit must run alone. This command holds \`git commit\` (or vcs-commit.sh) together with another step. A chain can skip the commit and still run a later step, such as a push. Run the commit as its own Bash call, read its full exit status and output, then run the next step in a new call. A \`tail\` of the output is not a read of the result. VCS.md § Run the commit alone."
 fi
 
@@ -553,18 +584,18 @@ bare_git_write() {
 }
 
 # --- no force-push, no hook bypass -----------------------------------------
-if has "${GIT}push${REST}[[:space:]](--force|--force-with-lease|--force-if-includes|-[a-zA-Z]*f[a-zA-Z]*)([[:space:]=]|$)" \
-    || has "${GIT}push${REST}[[:space:]]\+[^[:space:]]+"; then
+if mentions git && { has "${GIT}push${REST}[[:space:]](--force|--force-with-lease|--force-if-includes|-[a-zA-Z]*f[a-zA-Z]*)([[:space:]=]|$)" \
+    || has "${GIT}push${REST}[[:space:]]\+[^[:space:]]+"; }; then
     deny "Force-push is off the table in both modes. Update the PR with new commits on top. To fix a conflict, merge origin/main and push. VCS.md § Working agreement mode."
 fi
-if has "${GIT}(commit|push|merge|rebase|am)${REST}[[:space:]]--no-verify" \
-    || has "${GIT}commit${REST}[[:space:]]-[a-zA-Z]*n[a-zA-Z]*([[:space:]]|$)"; then
+if mentions git && { has "${GIT}(commit|push|merge|rebase|am)${REST}[[:space:]]--no-verify" \
+    || has "${GIT}commit${REST}[[:space:]]-[a-zA-Z]*n[a-zA-Z]*([[:space:]]|$)"; }; then
     deny "--no-verify skips the git hooks, which run the same steps as CI. Fix what the hook reports. VCS.md § Before you commit."
 fi
 
 # A bare write command of git. The two refusals above name the force flag and the bypass flag
 # first, because those say more than "use the script".
-if [ "${AGENT_STANDARDS_BARE_GIT:-deny}" != allow ] && BARE=$(bare_git_write) && [ -n "$BARE" ]; then
+if [ "${AGENT_STANDARDS_BARE_GIT:-deny}" != allow ] && mentions git && BARE=$(bare_git_write) && [ -n "$BARE" ]; then
     case $BARE in
         commit) USE="vcs-commit.sh [-C <dir>] <git commit arguments>. It checks the branch, the message, and the wiring, then commits" ;;
         push)   USE="vcs-push.sh [-C <dir>] [<git push arguments>]. It refuses a force-push, checks the wiring, then pushes" ;;
@@ -618,6 +649,7 @@ check_message() {  # $1 = what the text is for, in the deny reason
     fi
     [ -s "$MSG" ] || return 0
     command -v vale >/dev/null 2>&1 || return 0
+    need_project
     [ -f "$PROJECT/.vale.ini" ] || return 0
     local found
     found=$(cd "$PROJECT" && vale --config .vale.ini --output=line \
@@ -644,10 +676,19 @@ $found"
 # fallback, for a tree with no check-wiring.sh of its own. A linked worktree never takes that
 # fallback, because there $CLAUDE_PROJECT_DIR names the main checkout. The refusal names the
 # directory it checked.
-DIR=$(perl -ne 'print "$1\n" if /git\s+-C\s+["\x27]?([^"\x27\s]+)/' <<<"$CMD" | head -1)
+DIR=""
+if mentions git; then
+    if [[ $CMD != *"$NL"* ]]; then
+        # shellcheck disable=SC1003
+        [[ $CMD =~ git[[:space:]]+-C[[:space:]]+[\"\']?([^\"\'[:space:]]+) ]] && DIR=${BASH_REMATCH[1]}
+    else
+        DIR=$(perl -ne 'print "$1\n" if /git\s+-C\s+["\x27]?([^"\x27\s]+)/' <<<"$CMD" | head -1)
+    fi
+fi
 case $DIR in "") DIR=$CWD ;; /*) ;; *) DIR="$CWD/$DIR" ;; esac
 
-if [ "${AGENT_STANDARDS_WIRING_GUARD:-on}" != off ] && has "${GIT}(commit|push)([[:space:]]|$)"; then
+if [ "${AGENT_STANDARDS_WIRING_GUARD:-on}" != off ] && mentions git && has "${GIT}(commit|push)([[:space:]]|$)"; then
+    need_project
     wiring_of() { if [ -f "$1/.claude/agent-standards/hooks/check-wiring.sh" ]; then printf "%s" "$1/.claude/agent-standards/hooks/check-wiring.sh"; elif [ ! -e "$1/.claude/agent-standards" ] && [ -f "$1/bin/install.sh" ] && [ -f "$1/hooks/check-wiring.sh" ]; then printf "%s" "$1/hooks/check-wiring.sh"; fi; }
     TREE=$(top_of "$DIR" || true)
     WHICH="the checkout this command runs in"
@@ -665,7 +706,8 @@ Fix the wiring in that directory first: run $TREE/.claude/agent-standards/bin/in
 fi
 
 # --- git commit ------------------------------------------------------------
-if has "${GIT}commit([[:space:]]|$)"; then
+if mentions git && has "${GIT}commit([[:space:]]|$)"; then
+    need_project
     BRANCH=$(git -C "$DIR" symbolic-ref --quiet --short HEAD 2>/dev/null || true)
     if [ "$BRANCH" = main ] || [ "$BRANCH" = master ]; then
         deny "This commit would land on $BRANCH. Work on a <type>/<short-description> branch: git switch -c feature/<desc> main. VCS.md § Branching."
@@ -692,7 +734,7 @@ while IFS= read -r -d $'\x1e' rec; do
         lint) LINT_TEA=1 ;;
         text) TEXTS+=("$rest") ;;
     esac
-done < <(tracker_calls)
+done < <(mentions tea fj forgejo vcs- && tracker_calls)
 
 if [ -n "$DENY_WHAT" ]; then
     deny "A direct \`$DENY_WHAT\` writes to the tracker without the prose lint that the Forgejo scripts force. Use $DENY_USE instead. It lints the text, then sends it. A read stays allowed. See docs/Topics/Forgejo-Scripts.md and docs/Topics/VCS.md § Direct tea and fj writes."
@@ -710,6 +752,7 @@ fi
 # one run for each text. A file that does not exist yet (the same command writes it) is for the
 # script to lint. The claim line check is the library's own function, so the shape cannot drift.
 if [ "${#TEXTS[@]}" -gt 0 ]; then
+    need_project
     AS_DIR=""
     for d in "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "$0")")/.." \
              "$PROJECT/.claude/agent-standards" "$PROJECT"; do
