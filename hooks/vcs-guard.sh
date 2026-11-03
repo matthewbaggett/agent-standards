@@ -23,6 +23,12 @@
 #   | A forgejo script call that sets PATH   | Forgejo-Scripts.md: lint is forced |
 #   | A direct `tea` or `fj` tracker write   | Forgejo-Scripts.md: use a script |
 #   | A script call whose text fails the lint| Forgejo-Scripts.md: lint is forced |
+#   | `git commit` with another step         | VCS.md: run the commit alone (363) |
+#   | A bare `git commit`, `push`, `merge`,  | Controlled-Scripts.md: use the     |
+#   | `rebase`, or a `git branch` write      | vcs-*.sh script instead (364)      |
+#
+# The last row has an off switch: AGENT_STANDARDS_BARE_GIT=allow in the settings `env` block.
+# The read-only commands (status, log, diff, show, fetch) always pass.
 #
 # The Forgejo rows are the second layer behind the write scripts' own forced lint (issues 165
 # and 240). A `curl` write is POST, PUT, PATCH, DELETE, or -d/--data/-F/-T/--json, and -G keeps
@@ -230,7 +236,7 @@ if CURLW=$(curl_write_to_forgejo) && [ -n "$CURLW" ]; then
 fi
 
 # A forgejo script call that sets PATH in the same command. \`env -i` empties PATH, so it counts.
-SCRIPT_RE='(tools/forgejo/[A-Za-z0-9_-]+|forgejo-[A-Za-z0-9_-]+)\.sh'
+SCRIPT_RE='(tools/forgejo/[A-Za-z0-9_-]+|bin/vcs-[A-Za-z0-9_-]+|forgejo-[A-Za-z0-9_-]+)\.sh'
 if has "$SCRIPT_RE" && has "(^|[^A-Za-z0-9_./-])PATH\+?=|(^|[;&|(\`[:space:]])env[[:space:]]+(-[a-zA-Z]*i|--ignore-environment)([[:space:]]|$)"; then
     deny "This command sets PATH in the same line as a Forgejo script. The scripts find the prose linter by a path from their own folder, and a PATH override is the last way to swap in a fake tool. Run the script with no PATH change. If a tool is missing, fix the real PATH in your shell setup. See docs/Topics/Forgejo-Scripts.md."
 fi
@@ -378,7 +384,7 @@ tracker_calls() {
         # The text of a forgejo script call. It names the same texts the script lints.
         sub script {
             my ($name, @t) = @_;
-            my ($sc) = $name =~ /^forgejo-(\w+)\.sh$/;
+            my ($sc) = $name =~ /^(?:forgejo|vcs)-(\w+)\.sh$/;
             my ($v, @rest) = verb_of(qr/^$/, @t); return unless defined $v;
             my $texty = ($sc =~ /^(?:issue|pr)$/ && $v =~ /^(?:create|edit|comment)$/)
                      || ($sc eq "comment" && $v eq "edit")
@@ -418,7 +424,7 @@ tracker_calls() {
                 if ($base =~ /^(sh|bash|zsh|dash|ksh|eval)$/) {
                     # `bash <script> args` runs a forgejo script. Anything else is `-c <text>`.
                     my $k = $i + 1; $k++ while $k <= $#t && $t[$k] =~ /^-/;
-                    if ($k <= $#t && $base ne "eval" && $t[$k] =~ m{(?:^|/)(forgejo-\w+\.sh)$}) {
+                    if ($k <= $#t && $base ne "eval" && $t[$k] =~ m{(?:^|/)((?:forgejo|vcs)-\w+\.sh)$}) {
                         script($1, @t[$k + 1 .. $#t]); next;
                     }
                     for my $j ($i + 1 .. $#raw) {
@@ -429,7 +435,7 @@ tracker_calls() {
                 }
                 if    ($base eq "tea") { tea(@t[$i + 1 .. $#t]) }
                 elsif ($base eq "fj")  { fj(@t[$i + 1 .. $#t]) }
-                elsif ($base =~ /^forgejo-\w+\.sh$/) { script($base, @t[$i + 1 .. $#t]) }
+                elsif ($base =~ /^(?:forgejo|vcs)-\w+\.sh$/) { script($base, @t[$i + 1 .. $#t]) }
             }
         }
 
@@ -445,6 +451,107 @@ tracker_calls() {
     ' <<<"$CMD"
 }
 
+# --- a commit runs alone ----------------------------------------------------
+# Issue 363. A command that holds `git commit` (or vcs-commit.sh) and any other step is refused.
+# A `&&` chain can skip the commit and still run a later `;` step, such as a push. The agent
+# then reads the tail of the output and misses the failure. The command splits as in
+# curl_write_to_forgejo, after the heredoc bodies, the `$(...)` substitutions, and the redirects
+# such as `2>&1` leave the text. A `git commit` with a `-m "..."` message is one segment, because
+# the quotes keep the message whole. This prints the word `chain` when the commit shares the
+# command with another step.
+# shellcheck disable=SC2016
+commit_chain() {
+    perl -0777 -ne "$PERL_SPLIT"'
+        my (@keep, $tag);
+        for my $line (split /\n/, $_, -1) {
+            if (defined $tag) { undef $tag if $line =~ /^\s*\Q$tag\E\s*$/; next }
+            push @keep, $line;
+            $tag = $2 if $line =~ /(?<!<)<<(?!<)-?\s*(["\x27]?)([A-Za-z_]\w*)\1/;
+        }
+        my $text = join("\n", @keep);
+        $text =~ s/\$\([^()]*\)//g;
+        $text =~ s/\d*[<>]&\d*-?//g;
+        $text =~ s/&>>?//g;
+        my ($commit, $steps) = (0, 0);
+        for my $seg (segs($text)) {
+            next if $seg =~ /^\s*$/;
+            $steps++;
+            my @t = map { bare($_) } toks($seg);
+            my $i = 0;
+            while ($i < @t && ($t[$i] =~ /^(sudo|env|command|exec|time|nohup|builtin|nice)$/
+                    || $t[$i] =~ /^-/ || $t[$i] =~ /=/)) { $i++ }
+            next if $i >= @t;
+            my $base = $t[$i]; $base =~ s{.*/}{};
+            if ($base eq "git") {
+                my $k = $i + 1;
+                while ($k < @t && $t[$k] =~ /^-/) { $k += ($t[$k] =~ /^-[Cc]$/ ? 2 : 1) }
+                $commit = 1 if $k < @t && $t[$k] eq "commit";
+            }
+            elsif ($base eq "vcs-commit.sh") { $commit = 1 }
+        }
+        print "chain\n" if $commit && $steps > 1;
+    ' <<<"$CMD"
+}
+
+if [ "$(commit_chain)" = chain ]; then
+    deny "A commit must run alone. This command holds \`git commit\` (or vcs-commit.sh) together with another step. A chain can skip the commit and still run a later step, such as a push. Run the commit as its own Bash call, read its full exit status and output, then run the next step in a new call. A \`tail\` of the output is not a read of the result. VCS.md § Run the commit alone."
+fi
+
+# --- a write command of git goes through its checked script ------------------
+# Issue 364. A bare `git commit`, `git push`, `git merge`, `git rebase`, a `git branch` that
+# writes, `git switch -c`, or `git checkout -b` skips the checks that tools/forgejo/vcs-*.sh run
+# and the full result they print. The refusal names the script that replaces the command. The
+# read-only commands (status, log, diff, show, fetch, and a `git branch` that only lists) stay
+# open. The script runs `git` inside its own file, so the call never reaches this check. This
+# splits the command as commit_chain does. It looks inside `bash -c`, `eval`, and $(...) too. It
+# prints the word for the script: commit, push, merge, rebase, or branch.
+# AGENT_STANDARDS_BARE_GIT=allow in the settings `env` block turns the refusal off on purpose.
+# shellcheck disable=SC2016
+bare_git_write() {
+    perl -0777 -ne "$PERL_SPLIT"'
+        sub check {
+            my ($s) = @_;
+            for my $seg (segs($s)) {
+                for my $in ($seg =~ /\$\(([^()]*)\)/g, $seg =~ /`([^`]*)`/g) { my $r = check($in); return $r if $r }
+                my @raw = toks($seg); my @t = map { bare($_) } @raw;
+                my $i = 0;
+                while ($i < @t && ($t[$i] =~ /^(sudo|env|command|exec|time|nohup|xargs|builtin|nice|do|then|else|elif|if|while|until|!|\{)$/
+                        || $t[$i] =~ /^-/ || $t[$i] =~ /=/ || $t[$i] eq "{}")) { $i++ }
+                next if $i >= @t;
+                my $base = $t[$i]; $base =~ s{.*/}{};
+                if ($base =~ /^(sh|bash|zsh|dash|ksh|eval)$/) {
+                    for my $j ($i + 1 .. $#raw) {
+                        my $r = $raw[$j]; $r =~ s/^(["\x27])(.*)\1$/$2/s;
+                        my $got = check($r); return $got if $got;
+                    }
+                    next;
+                }
+                next unless $base eq "git";
+                my $k = $i + 1;
+                while ($k < @t && $t[$k] =~ /^-/) { $k += ($t[$k] =~ /^-[Cc]$/ ? 2 : 1) }
+                next unless $k < @t;
+                my $sub = $t[$k]; my @a = @t[$k + 1 .. $#t];
+                return $sub if $sub =~ /^(commit|push|merge|rebase)$/;
+                if ($sub eq "switch") { return "branch" if grep { /^(-c|-C|--create|--force-create)$/ || /^--(create|force-create)=/ } @a }
+                if ($sub eq "checkout") { return "branch" if grep { /^(-b|-B)$/ } @a }
+                if ($sub eq "branch") {
+                    return "branch" if grep { /^(-[dDmMcCu]+|--delete|--move|--copy|--set-upstream-to|--set-upstream|--unset-upstream|-f|--force|--edit-description|--track|--no-track)(=.*)?$/ } @a;
+                    next if grep { /^(-l|--list|-a|--all|-r|--remotes|-v|-vv|--verbose|--show-current|--contains|--no-contains|--merged|--no-merged|--points-at|--sort|--format|--column|--no-column|--omit-empty)(=.*)?$/ } @a;
+                    return "branch" if grep { !/^-/ } @a;
+                }
+            }
+            return "";
+        }
+        my (@keep, $tag);
+        for my $line (split /\n/, $_, -1) {
+            if (defined $tag) { undef $tag if $line =~ /^\s*\Q$tag\E\s*$/; next }
+            push @keep, $line;
+            $tag = $2 if $line =~ /(?<!<)<<(?!<)-?\s*(["\x27]?)([A-Za-z_]\w*)\1/;
+        }
+        my $found = check(join("\n", @keep)); print "$found\n" if $found;
+    ' <<<"$CMD"
+}
+
 # --- no force-push, no hook bypass -----------------------------------------
 if has "${GIT}push${REST}[[:space:]](--force|--force-with-lease|--force-if-includes|-[a-zA-Z]*f[a-zA-Z]*)([[:space:]=]|$)" \
     || has "${GIT}push${REST}[[:space:]]\+[^[:space:]]+"; then
@@ -453,6 +560,19 @@ fi
 if has "${GIT}(commit|push|merge|rebase|am)${REST}[[:space:]]--no-verify" \
     || has "${GIT}commit${REST}[[:space:]]-[a-zA-Z]*n[a-zA-Z]*([[:space:]]|$)"; then
     deny "--no-verify skips the git hooks, which run the same steps as CI. Fix what the hook reports. VCS.md § Before you commit."
+fi
+
+# A bare write command of git. The two refusals above name the force flag and the bypass flag
+# first, because those say more than "use the script".
+if [ "${AGENT_STANDARDS_BARE_GIT:-deny}" != allow ] && BARE=$(bare_git_write) && [ -n "$BARE" ]; then
+    case $BARE in
+        commit) USE="vcs-commit.sh [-C <dir>] <git commit arguments>. It checks the branch, the message, and the wiring, then commits" ;;
+        push)   USE="vcs-push.sh [-C <dir>] [<git push arguments>]. It refuses a force-push, checks the wiring, then pushes" ;;
+        merge)  USE="vcs-merge.sh [-C <dir>] <git merge arguments>. It refuses a merge on main, checks the message, then merges" ;;
+        rebase) USE="vcs-rebase.sh [-C <dir>] <git rebase arguments>. It refuses a rebase of a pushed branch, then rebases" ;;
+        *)      USE="vcs-branch.sh [-C <dir>] create|switch|rename|delete|list. It checks the branch name, then runs the git command" ;;
+    esac
+    deny "A bare git $BARE skips the checks of the checked scripts and the full result they print. Use $USE. The script sits in tools/forgejo/ of agent-standards. A project that imports it finds it at bin/ after the installer runs, or at .claude/agent-standards/tools/forgejo/. Read-only git commands (status, log, diff, show, fetch) stay open. See docs/Topics/Controlled-Scripts.md. To turn this refusal off on purpose, set AGENT_STANDARDS_BARE_GIT=allow in the settings env block."
 fi
 
 # --- helpers for the message checks ----------------------------------------

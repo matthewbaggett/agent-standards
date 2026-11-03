@@ -33,8 +33,10 @@
 #   | bin/ward-table.sh                       | Symlinks it into the project's    |
 #   | bin/find-triage-loop.sh                 | bin/, as for bin/lint-prose.sh    |
 #   | bin/check-pipeline-docs.sh              | Symlinks the pipeline doc check   |
-#   | tools/forgejo/forgejo-*.sh              | Symlinks each pack script into    |
-#   |                                         | bin/. The lib stays in place      |
+#   | tools/forgejo/vcs-*.sh                  | Symlinks each pack script and each|
+#   | tools/forgejo/forgejo-*.sh              | checked git script into bin/. It  |
+#   |                                         | links the old forgejo- name too.  |
+#   |                                         | The libs stay in place            |
 #   | .claude/check-wiring.sh                 | Copies it, and copies it again    |
 #   |                                         | when the canonical file changes   |
 #   | .claude/settings.json                   | Merges templates/*.settings.json  |
@@ -98,7 +100,32 @@ HOOKS=(
     bin/project-state.sh hooks/run-late-checklists.sh
 )
 # Scripts that a skill runs as bin/<name>. The link goes in the project's bin/.
-BINS=(bin/ward-table.sh bin/find-triage-loop.sh scripts/check-pipeline-docs.sh tools/forgejo/forgejo-statuses.sh tools/forgejo/forgejo-issue.sh tools/forgejo/forgejo-pr.sh tools/forgejo/forgejo-comment.sh tools/forgejo/forgejo-label.sh tools/forgejo/forgejo-secret.sh tools/forgejo/forgejo-milestone.sh tools/forgejo/forgejo-time.sh tools/forgejo/forgejo-pr-status.sh tools/forgejo/forgejo-pr-list.sh tools/forgejo/forgejo-issue-list.sh tools/forgejo/forgejo-issue-view.sh tools/forgejo/forgejo-issue-timeline.sh tools/forgejo/forgejo-ci-runs.sh tools/forgejo/forgejo-ci-jobs.sh tools/forgejo/forgejo-ci-log.sh tools/forgejo/forgejo-ci-failed.sh tools/forgejo/forgejo-pr-bind.sh tools/forgejo/forgejo-stopwatch.sh tools/forgejo/forgejo-protection.sh tools/forgejo/forgejo-runners.sh tools/forgejo/forgejo-issue-new.sh tools/forgejo/forgejo-workflow.sh tools/forgejo/forgejo-board.sh tools/forgejo/forgejo-session.sh)
+#
+# The pack scripts have a vcs- name, and the old forgejo- name stays as a link for one release
+# (issue 364). The installer links both names. The checked git scripts (vcs-commit.sh,
+# vcs-push.sh, vcs-branch.sh, vcs-merge.sh, vcs-rebase.sh) are new. The lib vcs-host.sh stays in
+# place, as the pack lib does.
+BINS=(bin/ward-table.sh bin/find-triage-loop.sh scripts/check-pipeline-docs.sh
+    tools/forgejo/vcs-commit.sh tools/forgejo/vcs-push.sh tools/forgejo/vcs-branch.sh
+    tools/forgejo/vcs-merge.sh tools/forgejo/vcs-rebase.sh
+    tools/forgejo/vcs-statuses.sh tools/forgejo/vcs-issue.sh tools/forgejo/vcs-pr.sh
+    tools/forgejo/vcs-comment.sh tools/forgejo/vcs-label.sh tools/forgejo/vcs-secret.sh
+    tools/forgejo/vcs-milestone.sh tools/forgejo/vcs-time.sh tools/forgejo/vcs-pr-status.sh
+    tools/forgejo/vcs-pr-list.sh tools/forgejo/vcs-issue-list.sh tools/forgejo/vcs-issue-view.sh
+    tools/forgejo/vcs-issue-timeline.sh tools/forgejo/vcs-ci-runs.sh tools/forgejo/vcs-ci-jobs.sh
+    tools/forgejo/vcs-ci-log.sh tools/forgejo/vcs-ci-failed.sh tools/forgejo/vcs-pr-bind.sh
+    tools/forgejo/vcs-stopwatch.sh tools/forgejo/vcs-protection.sh tools/forgejo/vcs-runners.sh
+    tools/forgejo/vcs-issue-new.sh tools/forgejo/vcs-workflow.sh tools/forgejo/vcs-board.sh
+    tools/forgejo/vcs-session.sh
+    tools/forgejo/forgejo-statuses.sh tools/forgejo/forgejo-issue.sh tools/forgejo/forgejo-pr.sh
+    tools/forgejo/forgejo-comment.sh tools/forgejo/forgejo-label.sh tools/forgejo/forgejo-secret.sh
+    tools/forgejo/forgejo-milestone.sh tools/forgejo/forgejo-time.sh tools/forgejo/forgejo-pr-status.sh
+    tools/forgejo/forgejo-pr-list.sh tools/forgejo/forgejo-issue-list.sh tools/forgejo/forgejo-issue-view.sh
+    tools/forgejo/forgejo-issue-timeline.sh tools/forgejo/forgejo-ci-runs.sh tools/forgejo/forgejo-ci-jobs.sh
+    tools/forgejo/forgejo-ci-log.sh tools/forgejo/forgejo-ci-failed.sh tools/forgejo/forgejo-pr-bind.sh
+    tools/forgejo/forgejo-stopwatch.sh tools/forgejo/forgejo-protection.sh tools/forgejo/forgejo-runners.sh
+    tools/forgejo/forgejo-issue-new.sh tools/forgejo/forgejo-workflow.sh tools/forgejo/forgejo-board.sh
+    tools/forgejo/forgejo-session.sh)
 FRAGMENTS=(
     "$SUB/templates/vcs-guard.settings.json" "$SUB/templates/wiring.settings.json"
     "$SUB/templates/session.settings.json" "$SUB/templates/triage-loop.settings.json"
@@ -189,7 +216,8 @@ if [ "$MODE" = install ] && { [ ! -f "$dst" ] || ! cmp -s "$src" "$dst"; }; then
 fi
 
 # --- 3. Merge the settings fragments --------------------------------------
-# Adds each hook block and each deny entry that the target lacks. Compares whole blocks, so a
+# Adds each hook block and each deny entry that the target lacks. It merges no allow list, and it
+# never removes an allow entry that the project has. Compares whole blocks, so a
 # block that the project changed by hand gets an added copy of the canonical one.
 # shellcheck disable=SC2016  # the $ names are jq variables, not shell ones
 MERGE='
