@@ -80,8 +80,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run-late-checklists.sh",
-            "timeout": 15
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/parallel-skills.sh",
+            "timeout": 10
           }
         ]
       },
@@ -89,8 +89,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/parallel-skills.sh",
-            "timeout": 10
+            "command": "f=\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run-late-checklists.sh; [ -r \"$f\" ] || \"$CLAUDE_PROJECT_DIR\"/.claude/check-wiring.sh </dev/null >/dev/null 2>&1; if [ -r \"$f\" ]; then exec \"$f\"; fi; echo \"run-late-checklists: the hook link .claude/hooks/run-late-checklists.sh dangles, because .claude/agent-standards is empty. No overdue checklist started. Run: git submodule update --init\"",
+            "timeout": 30
           }
         ]
       }

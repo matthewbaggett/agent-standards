@@ -222,6 +222,10 @@ fi
 # shellcheck disable=SC2016  # the $ names are jq variables, not shell ones
 MERGE='
   . as $t
+  | (if (.hooks.SessionStart // null) == null then .
+     else .hooks.SessionStart |= map(select(any(.hooks[]?; .command == "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/run-late-checklists.sh") | not))
+     end)
+  | . as $t
   | reduce (($f[0].hooks // {}) | to_entries[]) as $e ($t;
       .hooks[$e.key] = ((.hooks[$e.key] // []) as $have
         | $have + [$e.value[] | . as $b

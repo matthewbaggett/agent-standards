@@ -95,10 +95,37 @@ if [ "${1:-}" = "--run" ]; then
     # The main checkout holds the state file. Start there, even from a worktree.
     common=$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
     [ -z "$common" ] || [ ! -d "${common%/.git}" ] || root=${common%/.git}
-    cd "$root" || exit 1
     log_dir="${common:-$root/.git}/agent-standards"
     mkdir -p "$log_dir" 2>/dev/null || true
     log="$log_dir/checklist-$c.log"
+    # `claude -p "/<c>-qc"` finds the skill through .claude/skills/ of its start directory. A link
+    # that dangles there makes it print "Unknown command". The main checkout is not the checkout
+    # where the hook ran, and its submodule may be empty. So find a start directory where the
+    # skill resolves: the main checkout first, after a wiring repair, then the hook's own checkout.
+    skill_ok() { [ -r "$1/.claude/skills/$c-qc/SKILL.md" ]; }
+    hookroot=$(cd "${CLAUDE_PROJECT_DIR:-$PWD}" && git rev-parse --show-toplevel 2>/dev/null) || hookroot=$root
+    start=""
+    if skill_ok "$root"; then
+        start=$root
+    else
+        if [ -x "$root/.claude/check-wiring.sh" ]; then
+            ( cd "$root" && CLAUDE_PROJECT_DIR=$root "$root/.claude/check-wiring.sh" ) >/dev/null 2>&1 || true
+        fi
+        if skill_ok "$root"; then start=$root
+        elif skill_ok "$hookroot"; then start=$hookroot
+        fi
+    fi
+    if [ -z "$start" ]; then
+        {
+            echo "run-late-checklists: the /$c-qc skill is not found."
+            echo ".claude/skills/$c-qc/SKILL.md does not resolve in $root, nor in $hookroot."
+            echo "The .claude/agent-standards submodule is probably empty there. Run: git submodule update --init"
+        } >"$log"
+        state checklist-finish "$c" failed 2>/dev/null || true
+        echo "run-late-checklists: the /$c-qc skill is not found. Recorded failed. Log: $log" >&2
+        exit 0
+    fi
+    cd "$start" || exit 1
     # shellcheck disable=SC2086  # CHECKLIST_ARGS is a list of words on purpose
     "$CMD" ${CHECKLIST_ARGS:-} -p "/$c-qc" >"$log" 2>&1
     rc=$?
@@ -116,7 +143,10 @@ say() { printf 'run-late-checklists: %s\n' "$*"; }
 
 [ -z "${AGENT_STANDARDS_CHECKLIST_RUN:-}" ] || exit 0
 [ "${CHECKLIST_OFF:-0}" != 1 ] || exit 0
-[ -x "$STATE_SH" ] || exit 0
+if [ ! -x "$STATE_SH" ]; then
+    say "the state helper project-state.sh is missing, so no checklist was checked or started. Run: git submodule update --init"
+    exit 0
+fi
 
 INPUT=$(cat 2>/dev/null || true)
 if [ -n "$INPUT" ] && command -v jq >/dev/null 2>&1; then
