@@ -6,6 +6,14 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-11-04 - late checklists start in a new worktree
+
+**Action: required.** The SessionStart entry for `run-late-checklists.sh` is now a short command
+that repairs a dangling hook link before it runs the hook, and says so when it can't. The
+runner also finds the skill in the checkout where the hook ran, so `claude -p "/<cadence>-qc"` no
+longer fails with `Unknown command`. Bump the submodule, then run
+`.claude/agent-standards/bin/install.sh`. The installer replaces the old entry.
+
 ## 2026-11-03 - a full commit hash passes the prose lint
 
 **Action: optional.** The Vale `Readability` rules now skip a full 40-character commit hash in

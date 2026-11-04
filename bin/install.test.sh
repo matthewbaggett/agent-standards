@@ -73,6 +73,13 @@ cmp -s "$P/.claude/check-wiring.sh" "$REPO/hooks/check-wiring.sh"; expect "insta
 [ -x "$P/.claude/check-wiring.sh" ]; expect "the copy is executable" $?
 jq -e '.permissions.deny | index("Bash(gh *)")' "$P/.claude/settings.json" >/dev/null; expect "settings: deny list merged" $?
 jq -e '.hooks.PreToolUse[0].hooks[0].command | test("vcs-guard")' "$P/.claude/settings.json" >/dev/null; expect "settings: vcs-guard registered" $?
+# The old plain entry for the late-checklist hook is replaced by the repairing command (issue 448).
+jq -e '[.hooks.SessionStart[].hooks[].command | select(contains("run-late-checklists"))] | length == 1 and (.[0] | contains("check-wiring.sh"))' "$P/.claude/settings.json" >/dev/null; expect "settings: one late-checklist entry, with the wiring repair" $?
+# shellcheck disable=SC2016  # the text is the literal command
+old='"$CLAUDE_PROJECT_DIR"/.claude/hooks/run-late-checklists.sh'
+jq --arg o "$old" '.hooks.SessionStart += [{hooks:[{type:"command",command:$o,timeout:15}]}]' "$P/.claude/settings.json" >"$P/s.tmp" && mv "$P/s.tmp" "$P/.claude/settings.json"
+install "$P" >/dev/null
+jq -e --arg o "$old" '[.hooks.SessionStart[].hooks[].command | select(contains("run-late-checklists"))] | length == 1 and (.[0] != $o)' "$P/.claude/settings.json" >/dev/null; expect "settings: the installer drops the old plain entry" $?
 # The write commands of git are denied in Bash (issue 364). The installer permits nothing.
 for c in commit push merge rebase; do
     jq -e --arg c "Bash(git $c)" --arg d "Bash(git $c *)" '.permissions.deny | index($c) and index($d)' "$P/.claude/settings.json" >/dev/null; expect "settings: a bare git $c is denied" $?

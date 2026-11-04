@@ -88,6 +88,8 @@ flowchart TD
 | Loops | The hook starts nothing while a `triage-loop` or `pr-patrol` session runs on the machine. The check reads the process list for a `claude` command line that names a loop |
 | Weekly guard | `weekly-qc` switches the checkout to `main`. The hook skips the weekly run when the checkout is off `main`, or has local changes |
 | A checklist session | A run sets `AGENT_STANDARDS_CHECKLIST_RUN`. The hook starts nothing inside it |
+| A dangling hook link | A new worktree has an empty `.claude/agent-standards`, so the hook link dangles. The registered command in `.claude/settings.json` runs `.claude/check-wiring.sh` first, to repair it. When the link still dangles, the command prints one line that says no checklist started, and why |
+| The skill must resolve | `claude -p "/<cadence>-qc"` finds the skill through `.claude/skills/` of its start directory. A dangling link there gives `Unknown command`. The runner starts in the main checkout, repairs its wiring when the skill is missing, and falls back to the checkout where the hook ran. When no skill resolves, it starts no session. It records `failed` and writes the reason to the log |
 | Log | The run writes its output to `.git/agent-standards/checklist-<cadence>.log` in the main checkout |
 
 The result values:

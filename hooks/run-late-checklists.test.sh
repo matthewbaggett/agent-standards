@@ -25,6 +25,19 @@ expect() { if [ "$2" -eq 0 ]; then ok; else bad "$1"; fi; }
 # A project with one commit on main, and a stub for the session command.
 git init -q -b main "$TMP/proj"
 git -C "$TMP/proj" -c user.name=t -c user.email=t@example.invalid commit -q --allow-empty -m one
+# link_skills <dir> <ok|dangle>: the four skills of <dir>, as real files or as dangling links.
+link_skills() {
+    local c
+    rm -rf "$1/.claude/skills"; mkdir -p "$1/.claude/skills"
+    for c in hourly daily weekly monthly; do
+        if [ "$2" = ok ]; then
+            mkdir -p "$1/.claude/skills/$c-qc"; echo skill >"$1/.claude/skills/$c-qc/SKILL.md"
+        else
+            ln -s "../agent-standards/skills/$c-qc" "$1/.claude/skills/$c-qc"
+        fi
+    done
+}
+link_skills "$TMP/proj" ok   # the runner needs the skill to resolve
 export CLAUDE_PROJECT_DIR=$TMP/proj
 export AGENT_STANDARDS_STATE_FILE=$TMP/proj/.agent-standards-state.yml
 CALLS=$TMP/calls.log
@@ -184,6 +197,69 @@ out=$(hook); settle
 [ "$(started)" = "daily hourly monthly" ] && printf '%s' "$out" | grep -q 'Skipped it'; expect "skip: a dirty checkout skips weekly only" $?
 git -C "$TMP/proj" reset -q
 rm -f "$TMP/proj/tracked.txt"
+
+# --- the skill must resolve where the run starts (issue 448) ---------------------------------------
+# A session stub that acts like `claude -p "/<c>-qc"`. It finds the skill through .claude/skills/ of
+# its start directory, and prints "Unknown command" when the link dangles. It then ends the run.
+cat >"$TMP/skillstub.sh" <<EOF
+#!/usr/bin/env bash
+c=\${AGENT_STANDARDS_CHECKLIST_RUN:-none}
+printf '%s %s\n' "\$c" "\$PWD" >>"$CALLS"
+if [ ! -r ".claude/skills/\$c-qc/SKILL.md" ]; then echo "Unknown command: /\$c-qc"; exit 1; fi
+"$PS" checklist-finish "\$c" ok
+EOF
+chmod +x "$TMP/skillstub.sh"
+git -C "$TMP/proj" worktree add -q -b wt "$TMP/wt" >/dev/null 2>&1
+export CLAUDE_PROJECT_DIR=$TMP/wt
+export CHECKLIST_CMD=$TMP/skillstub.sh
+
+# The hook runs in a new worktree whose skills resolve. The main checkout's links dangle.
+reset
+link_skills "$TMP/proj" dangle; link_skills "$TMP/wt" ok
+hook >/dev/null; settle; expect "skill: the runs end" $?
+[ "$(started)" = "daily hourly monthly" ]; expect "skill: the runs start (weekly skips off main), though the main checkout's links dangle" $?
+grep -q " $TMP/wt$" "$CALLS" && ! grep -q "Unknown" "$AGENT_STANDARDS_STATE_FILE"; expect "skill: a run starts in the checkout where the skill resolves" $?
+[ "$("$PS" get checklist.daily.last_result)" = ok ]; expect "skill: the end to end run records ok" $?
+
+# Both checkouts dangle. No session starts. The log says why, and the state records failed.
+reset
+link_skills "$TMP/proj" dangle; link_skills "$TMP/wt" dangle
+hook >/dev/null; settle; expect "dangle: the runs end" $?
+[ ! -f "$CALLS" ]; expect "dangle: no session starts when no skill resolves" $?
+[ "$("$PS" get checklist.daily.last_result)" = failed ]; expect "dangle: the state records failed" $?
+grep -q 'daily-qc skill is not found' "$TMP/proj/.git/agent-standards/checklist-daily.log"; expect "dangle: the log names the missing skill" $?
+
+# The main checkout has a wiring repair. The runner runs it, and the skill then resolves there.
+reset
+link_skills "$TMP/proj" dangle; link_skills "$TMP/wt" dangle
+cat >"$TMP/proj/.claude/check-wiring.sh" <<EOF
+#!/usr/bin/env bash
+cd "$TMP/proj" && { $(declare -f link_skills); link_skills "$TMP/proj" ok; }
+EOF
+chmod +x "$TMP/proj/.claude/check-wiring.sh"
+hook >/dev/null; settle
+[ "$(started)" = "daily hourly monthly" ] && grep -q " $TMP/proj$" "$CALLS"; expect "repair: the runner repairs the wiring of the main checkout first" $?
+rm -f "$TMP/proj/.claude/check-wiring.sh"
+
+# The settings command for the hook. A dangling hook link prints one line. A repair fixes the link.
+reset
+cmd=$(jq -r '.hooks.SessionStart[] | .hooks[] | .command | select(contains("run-late-checklists"))' "$REPO/templates/session.settings.json")
+[ -n "$cmd" ]; expect "settings: the template registers the hook" $?
+sw=$TMP/sw; mkdir -p "$sw/.claude/hooks"
+ln -s ../agent-standards/hooks/run-late-checklists.sh "$sw/.claude/hooks/run-late-checklists.sh"
+out=$(CLAUDE_PROJECT_DIR=$sw bash -c "$cmd" </dev/null)
+printf '%s' "$out" | grep -q 'run-late-checklists: the hook link .* dangles' && [ "$(printf '%s\n' "$out" | wc -l)" -eq 1 ]
+expect "settings: a dangling hook link prints one line that says why" $?
+cat >"$sw/.claude/check-wiring.sh" <<EOF
+#!/usr/bin/env bash
+rm -f "$sw/.claude/hooks/run-late-checklists.sh"
+ln -s "$HOOK" "$sw/.claude/hooks/run-late-checklists.sh"
+EOF
+chmod +x "$sw/.claude/check-wiring.sh"
+export CHECKLIST_OFF=1   # the hook starts no run here. This case tests the repair and the hand-off only
+out=$(CLAUDE_PROJECT_DIR=$sw bash -c "$cmd" </dev/null); rc=$?
+unset CHECKLIST_OFF
+[ "$rc" -eq 0 ] && [ -z "$out" ] && [ -r "$sw/.claude/hooks/run-late-checklists.sh" ]; expect "settings: the wiring repair runs first, then the hook runs" $?
 
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]
