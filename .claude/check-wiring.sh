@@ -253,8 +253,12 @@ if [ -f .gitmodules ] && [ -n "$(empty_subs)" ]; then
     [ "$main" = "$root" ] && main=""
     # One call for each path, so one broken submodule can't stop the others.
     init_empty_subs() {
-        local repo=$1 mainrepo=$2 sub
+        local repo=$1 mainrepo=$2 depth=${3:-0} sub
+        # A cut-short clone can leave a folder that git reads as its parent. The parent's status
+        # then lists that folder as "." and the walk never ends. A depth cap stops it.
+        [ "$depth" -lt 8 ] || return 0
         while IFS= read -r sub; do
+            case $sub in . | ./ | "") continue ;; esac
             if [ -n "$mainrepo" ] && [ -e "$mainrepo/$sub/.git" ] &&
                 ${limit[@]+"${limit[@]}"} git -C "$repo" submodule update --init \
                     --reference "$mainrepo/$sub" -- "$sub" >/dev/null 2>&1; then
@@ -264,7 +268,9 @@ if [ -f .gitmodules ] && [ -n "$(empty_subs)" ]; then
             fi
             # An empty directory would make `git -C` report the parent's submodules.
             [ -e "$repo/$sub/.git" ] || continue
-            init_empty_subs "$repo/$sub" "${mainrepo:+$mainrepo/$sub}"
+            # A folder that is not its own repository belongs to the parent. Stop here.
+            [ "$(git -C "$repo/$sub" rev-parse --show-toplevel 2>/dev/null)" = "$(cd "$repo/$sub" && pwd -P)" ] || continue
+            init_empty_subs "$repo/$sub" "${mainrepo:+$mainrepo/$sub}" $((depth + 1))
         done < <(git -C "$repo" submodule status 2>/dev/null | sed -n 's/^-[0-9a-f]* \([^ ]*\).*/\1/p')
     }
     init_empty_subs "$root" "$main"
