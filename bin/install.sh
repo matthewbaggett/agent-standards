@@ -215,6 +215,23 @@ if [ "$MODE" = install ] && { [ ! -f "$dst" ] || ! cmp -s "$src" "$dst"; }; then
     mkdir -p "$ROOT/.claude" && cp "$src" "$dst" && chmod +x "$dst" && did "copied hooks/check-wiring.sh to .claude/check-wiring.sh"
 fi
 
+# --- 2b. The restamp workflow ---------------------------------------------
+# A pin bump leaves the stamp, and sometimes the copied check-wiring.sh, behind. The workflow
+# runs this installer on the bump PR and commits the result, so no one opens a wiring fix PR.
+# A project with no .github/workflows has no CI to heal, and this repo has no pin to bump.
+wsrc="$SUB/templates/workflows/restamp-agent-standards.yml"
+wdst="$ROOT/.github/workflows/restamp-agent-standards.yml"
+if [ "$SELF" -eq 0 ] && [ -d "$ROOT/.github/workflows" ] && [ -f "$wsrc" ]; then
+    if [ ! -f "$wdst" ]; then
+        drift ".github/workflows/restamp-agent-standards.yml is missing, so a pin bump needs a hand-made wiring fix PR"
+    elif ! cmp -s "$wsrc" "$wdst"; then
+        drift ".github/workflows/restamp-agent-standards.yml is a stale copy of templates/workflows/restamp-agent-standards.yml"
+    fi
+    if [ "$MODE" = install ] && { [ ! -f "$wdst" ] || ! cmp -s "$wsrc" "$wdst"; }; then
+        cp "$wsrc" "$wdst" && did "copied templates/workflows/restamp-agent-standards.yml to .github/workflows/"
+    fi
+fi
+
 # --- 3. Merge the settings fragments --------------------------------------
 # Adds each hook block and each deny entry that the target lacks. It merges no allow list, and it
 # never removes an allow entry that the project has. Compares whole blocks, so a
