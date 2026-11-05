@@ -263,7 +263,9 @@ jobs:
       - name: Fetch main
         run: git fetch --no-tags --prune origin +refs/heads/main:refs/remotes/origin/main
       - run: ./scripts/check-pipeline-docs.test.sh
-      - run: ./scripts/check-pipeline-docs.sh diff origin/main HEAD
+      # A Renovate digest bump edits workflows and can't edit docs. A `renovate/` branch is exempt.
+      - if: ${{ !startsWith(github.head_ref, 'renovate/') }}
+        run: ./scripts/check-pipeline-docs.sh diff origin/main HEAD
 
   tree-sync:
     name: Tree in sync

@@ -103,7 +103,7 @@ that container.
 | `notify-on-failure` | Failure issue reporter | None | Runs `tools/forgejo/notify-on-failure.test.sh` |
 | `tracker-prose` | Tracker prose scripts | None | Runs `scripts/tracker-prose.test.sh` |
 | `doc-paths` | Doc link targets resolve | None | Runs `scripts/check-doc-paths.sh`. This is the doc link check |
-| `pipeline-docs` | Pipeline docs match workflows | None | Tests `scripts/check-pipeline-docs.sh`, then runs its `diff` mode. A pull request that changes a workflow must change its doc |
+| `pipeline-docs` | Pipeline docs match workflows | None | Tests `scripts/check-pipeline-docs.sh`, then runs its `diff` mode. A pull request that changes a workflow must change its doc. A `renovate/` branch skips the `diff` step |
 | `tree-sync` | Tree in sync | None | Runs `tools/git/lint-tree-sync.sh` |
 | `commit-attribution` | No AI-attribution trailers | None | Runs `scripts/check-commit-attribution.sh origin/main HEAD` |
 | `submodule-pin-direction` | Submodule pins move forward | None | Runs `scripts/check-submodule-pin-direction.sh origin/main HEAD` |
@@ -162,7 +162,7 @@ None. The jobs use only the default job token that `actions/checkout` reads.
 | `ASD-STE100 (Vale)` fails | A doc or comment breaks a prose rule | Run `php bin/lint-prose-quality.php --all --code`. Fix each finding |
 | `agent-tools (Go)` fails in `TestOracle` | The Go linter and Vale differ on a new line | Make the line match, or add the difference to `oracle_test.go` |
 | `Doc link targets resolve` fails | A link points at a file that doesn't exist | Run `./scripts/check-doc-paths.sh`. Fix the path |
-| `Pipeline docs match workflows` fails | A pull request changes a workflow and changes no doc for it | Change the section and diagrams of that workflow in this file. Run `./scripts/check-pipeline-docs.sh diff origin/main HEAD` |
+| `Pipeline docs match workflows` fails | A pull request changes a workflow and changes no doc for it | Change the section and diagrams of that workflow in this file. Run `./scripts/check-pipeline-docs.sh diff origin/main HEAD`. A Renovate branch never fails here |
 | `Markdown structure` fails | A heading or list breaks `markdownlint-cli2` | Run `npx --yes markdownlint-cli2` |
 | `Tree in sync` fails | The working tree and the index disagree on a submodule or a symlink | Run `./tools/git/lint-tree-sync.sh`. It names the fix |
 | No job starts | No runner took the run, or the event didn't match | Check the runner list with `tools/forgejo/forgejo-runners.sh` |

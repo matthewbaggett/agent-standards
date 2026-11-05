@@ -51,9 +51,13 @@ never deletes a branch. `worktree-fleet.sh reap` removes landed branches.
 
 A pull request that moves the `.claude/agent-standards` pin leaves `.claude/agent-standards.stamp`
 behind. The wiring guard then fails every session. `templates/workflows/restamp-agent-standards.yml`
-fixes this in CI. A project copies it to `.github/workflows/`. On a pull request that changes
+fixes this in CI. `bin/install.sh` copies it to `.github/workflows/` when the project has that
+folder, and `--check` reports a missing or stale copy. On a pull request that changes
 the pin, it runs `bin/install.sh`, commits what the installer changed to the pull request branch,
 then runs `bin/install.sh --check`. The stamp lands in the same pull request as the bump.
+
+Add the secret `RESTAMP_TOKEN`, a token that can push to the branch. A push with the job token
+doesn't start CI, so without the secret the healed commit has no checks.
 
 ## Rules every script follows
 
