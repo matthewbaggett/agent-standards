@@ -284,7 +284,13 @@ only when asked:
   interactive. This applies to explaining existing code just as much as to proposing new
   structure.
 
-These three rules cover proof of one change. The state of a whole system is a different job.
+- **Make swatches as portable HTML, and agree the design first.** A request for swatches gets
+  a browser presentation of self-contained HTML files, fit to commit as style and design
+  documentation. Build them, show them, and hold a few rounds of talk with the user about the
+  design choices. Don't commit a swatch or open a PR for it until the user agrees. See
+  [Swatches.md](docs/Topics/Swatches.md).
+
+The first three rules cover proof of one change. The state of a whole system is a different job.
 See [Showing state](#showing-state-a-picture-not-only-words).
 
 ## Showing state: A picture, not only words
