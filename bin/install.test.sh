@@ -171,6 +171,25 @@ printf '%s' "$out" | grep -q 'stale copy'; expect "stale copy: the report says s
 install "$P" >/dev/null
 check "$P" >/dev/null; expect "stale copy: install repairs it" $?
 
+# --- The restamp workflow ----------------------------------------------------
+P=$(new_project nociwf)
+install "$P" >/dev/null
+[ ! -e "$P/.github" ]; expect "restamp: a project with no workflows gets none" $?
+check "$P" >/dev/null; expect "restamp: and --check stays clean" $?
+
+P=$(new_project cihealed)
+mkdir -p "$P/.github/workflows"
+out=$(check "$P"); rc=$?
+printf '%s' "$out" | grep -q 'restamp-agent-standards.yml is missing'; expect "restamp: --check names the missing workflow" $?
+install "$P" >/dev/null
+cmp -s "$P/.github/workflows/restamp-agent-standards.yml" "$REPO/templates/workflows/restamp-agent-standards.yml"; expect "restamp: install copies the workflow" $?
+check "$P" >/dev/null; expect "restamp: --check is clean after install" $?
+printf '\n# old\n' >>"$P/.github/workflows/restamp-agent-standards.yml"
+out=$(check "$P"); rc=$?
+printf '%s' "$out" | grep -q 'restamp-agent-standards.yml is a stale copy'; expect "restamp: --check names a stale workflow" $?
+install "$P" >/dev/null
+check "$P" >/dev/null; expect "restamp: install repairs a stale workflow" $?
+
 # --- A real file where a symlink belongs is never overwritten ----------------
 P=$(new_project conflict)
 mkdir -p "$P/.claude/hooks"
