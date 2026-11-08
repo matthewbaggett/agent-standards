@@ -1316,6 +1316,18 @@ steps on request. In that mode, ask to open the draft at the first push, not at 
   passes. Mark it ready, then keep watching CI. A red check on a ready pull request
   is a fix to push, not a reason to return it to draft (see [Sending a ready pull
   request back to draft](#sending-a-ready-pull-request-back-to-draft-rework-isnt-a-quick-fix)).
+- **Never end a turn with a finished pull request as a draft.** When you stop work on a
+  pull request, CI is green, and the task's scope is complete, run `forgejo-pr.sh ready
+  <index>` first. This step is part of the task. It needs no new go-ahead, and a go-ahead
+  that came through another session isn't needed. A report that says "CI runs the rest
+  of the gate" isn't a reason to leave the draft. If work remains, keep the draft and
+  name that work in the pull request description. State in the wrap-up whether the pull
+  request is draft or ready. `hooks/check-draft-pr.sh` is a Stop hook that holds a turn
+  once when the branch's pull request is a green draft and the report names no open
+  work. A consuming project registers it next to `check-named-work.sh`.
+- **Always fix a red check on a team pull request, unasked.** This holds for a session
+  and for the patrol. A person never has to ask. A red check on a pull request from
+  outside the team is out of scope.
 - **Ready needs the local gate.** The project's quality gate passes in full. Every
   check the diff earns (see [Before you commit](#before-you-commit)).
 - **Track CI and mergeable on their own.** They gate the merge, not the ready
