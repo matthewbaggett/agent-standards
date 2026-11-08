@@ -16,6 +16,11 @@ source of truth. Never push to it, comment on it, or open an issue or pull reque
   own initiative isn't. In **pull request mode**, intermediate commits, pushes, opening the
   draft pull request, and updating it are automatic within the scope of the task. Nothing
   else in this document relaxes.
+- **You always have permission to file an issue and to open a pull request on `git.grey.ooo`.**
+  This holds in both modes, with no ask. Use the Forgejo scripts of `tools/forgejo/`. Each
+  script lints its own text. The permission covers the filing and the opening only. It
+  doesn't cover a commit or a push. A pull request needs a branch on the remote, so the push
+  still follows the active [mode](#working-agreement-mode). It doesn't cover a merge.
 - **No AI attribution in commit messages.** Don't add `Co-Authored-By: Claude`,
   `Generated with Claude Code`, or any similar trailer or line. A commit message describes
   the change, nothing else. Leave the line out in silence. Don't tell the user that you left
@@ -251,7 +256,7 @@ declaration means ask-permission mode.
 |---|---|---|
 | Intermediate commits | Ask before every `git commit` | Automatic |
 | Pushing the branch | Ask before every `git push` | Automatic, once there's something to share |
-| Opening the pull request | Ask, at the first push | Automatic, at the first push. Opens as a **draft** (see [Work in progress](#work-in-progress-commit-early-draft-early-ready-on-completion)) |
+| Opening the pull request | Never asks. Open it once the branch is on the remote. The push is the step that asks | Automatic, at the first push. Opens as a **draft** (see [Work in progress](#work-in-progress-commit-early-draft-early-ready-on-completion)) |
 | Watching CI, fixing red checks | As directed | Autonomous. Watch to green, fix failures, push fixes |
 | Updating the pull request | Ask before any push | Automatic. **New commits on top**, or a guarded rebase onto `main` (see [Updating a branch from `main`](#updating-a-branch-from-main-merge-first-rebase-allowed)) |
 | Marking the pull request ready (dropping `WIP:`) | Ask | Automatic, once the work is complete and the local gate passes. Doesn't wait for CI. Pull request mode only |
