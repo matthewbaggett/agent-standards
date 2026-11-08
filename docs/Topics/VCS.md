@@ -256,7 +256,7 @@ declaration means ask-permission mode.
 | Updating the pull request | Ask before any push | Automatic. **New commits on top**, or a guarded rebase onto `main` (see [Updating a branch from `main`](#updating-a-branch-from-main-merge-first-rebase-allowed)) |
 | Marking the pull request ready (dropping `WIP:`) | Ask | Automatic, once the work is complete and the local gate passes. Doesn't wait for CI. Pull request mode only |
 | Returning a ready pull request to draft for rework | Ask | Automatic, the moment rework (not a quick fix) shows up. See [Sending a pull request back to draft](#sending-a-ready-pull-request-back-to-draft-rework-isnt-a-quick-fix) |
-| Merging | Ask, or offer automerge on small, low-risk pull requests | Same as ask-permission mode. The mode doesn't automate merging |
+| Merging | Ask, or offer automerge on small, low-risk pull requests. A pin bump pull request you open gets automerge with no ask | Same as ask-permission mode. The mode doesn't automate merging |
 
 **Pull request mode relaxes exactly one thing: per-action confirmation on commit, push,
 opening the draft, updating it, and marking it ready.** Everything else in this document
@@ -779,6 +779,22 @@ forces the reader to go look it up before they can answer. Never enable it unask
 never offer it on anything substantial (a multi-file feature, a migration, anything
 touching auth, security, or billing). Those get a human merge regardless of how green CI
 is.
+
+**A pin bump pull request you open is the exception. Set it to automerge, unasked.** This
+covers a pull request that moves a submodule pin because you changed that submodule during
+the task. Don't offer it as a button. The user already decided it. It stays small and
+low-risk because it holds only the gitlink move. See [Submodule pins can go backwards without
+a conflict](#submodule-pins-can-go-backwards-without-a-conflict). Follow these steps:
+
+1. Prove the pin moves forward, and keep the bump apart from any other change.
+2. Open the pull request, then arm automerge in the web UI.
+3. If the pull request is already green and mergeable, merge it directly. See the first trap below.
+4. Say in the pull request body that automerge is on.
+
+Two limits hold. A pin bump that Renovate opens follows the rules of the
+`renovate-config` repo. Those rules keep Infrastructure's pins manual, because a merge there
+runs a production `tofu apply`. A pin bump that feeds a deploy, in any repo, still gets a
+human merge.
 
 **No script has an automerge verb, and there's no shortcut around checking state first.**
 `forgejo-pr.sh merge` only performs an immediate merge. Neither `fj pr merge` nor the API
