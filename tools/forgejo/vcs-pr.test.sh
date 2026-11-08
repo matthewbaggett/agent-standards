@@ -334,6 +334,22 @@ lint_blocked comment 7 --body-file "$LB"
 ft_has "a comment finding names the comment" "$FT_ERR" "In the comment:"
 unset STUB_LINT
 
+# An AI-attribution line stops every text-sending verb, with a clean prose lint. The hook cannot
+# read a body that the same command writes, so the script is the last guard.
+AB="$FT_WORK/attrbody.txt"
+for footer in '🤖 Generated with [Claude Code](https://claude.com/claude-code)' \
+              'Co-Authored-By: Claude <noreply@anthropic.com>'; do
+  printf 'Original text.\n\n%s\n' "$footer" >"$AB"
+  : >"$FT_WORK/linted.log"
+  lint_blocked create "T" --body-file "$AB" --head h
+  lint_blocked edit 7 --body-file "$AB"
+  lint_blocked comment 7 --body-file "$AB"
+  ft_has "an attribution refusal names the body" "$FT_ERR" "AI-attribution"
+  ft_eq "the prose linter never ran for: $footer" "$(wc -c <"$FT_WORK/linted.log" | tr -d ' ')" 0
+done
+lint_blocked edit 7 --title "Add x 🤖"
+ft_has "an attribution refusal names the title" "$FT_ERR" "the title carries an AI-attribution line"
+
 # A leading draft marker is not linted (issue 406). The same letters in the middle of a title are.
 : >"$FT_WORK/linted.log"
 FORGEJO_TOOL=tea ft_run "lint: leading marker is dropped" "$S" create "WIP: Add the hook" --body-file "$LB" --head h --base main
