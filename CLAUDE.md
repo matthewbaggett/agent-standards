@@ -26,6 +26,10 @@
 > before every commit and push. PR mode automates them for the task's own PR. Check the
 > consuming repo's `CLAUDE.md` for which mode applies.
 >
+> **You may always file an issue and open a PR on `git.grey.ooo`, in either mode.** Never ask
+> first. This covers the filing and the opening only. A commit, a push, and a merge keep
+> their own rules. See [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints).
+>
 > **Run the safe setup steps yourself.** Hand the user only a step that needs the user's
 > credentials or approval. See [VCS.md](docs/Topics/VCS.md#setup-steps-run-the-safe-ones-yourself).
 >
