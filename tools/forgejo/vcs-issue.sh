@@ -25,7 +25,7 @@
 # FORGEJO_TOOL=fj|tea|curl forces one tool. The script prints `forgejo: tool=<x>` on stderr.
 # A write makes one attempt. It never falls back to another tool after a failure.
 #
-# Every body that `create`, `edit`, and `comment` send gets a hidden trace line on top
+# Every body that `create`, `edit`, and `comment` send gets a hidden trace line at the end
 # (forgejo_trace_stamp in forgejo-lib.sh). `--trace <skill>[:<step>]` fills the skill and the
 # step. `$FORGEJO_TRACE` is the fallback. An exact claim line gets no trace line.
 #

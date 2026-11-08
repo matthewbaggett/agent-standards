@@ -20,7 +20,7 @@
 # edit or delete a comment by id. FORGEJO_TOOL=tea|curl forces one tool. The script prints
 # `forgejo: tool=<x>` on stderr. A write makes one attempt. It never falls back to another tool.
 #
-# A body that `edit` sends gets a hidden trace line on top (forgejo_trace_stamp in
+# A body that `edit` sends gets a hidden trace line at the end (forgejo_trace_stamp in
 # forgejo-lib.sh). `--trace <skill>[:<step>]` fills the skill and the step. `$FORGEJO_TRACE` is
 # the fallback. An exact claim line gets no trace line.
 #

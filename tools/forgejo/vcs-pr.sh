@@ -37,7 +37,7 @@
 # A failed merge prints the message of the server on stderr. When the head commit is already on
 # the base branch, it says so, because the server refuses a merge with nothing to merge.
 #
-# Every body that `create`, `edit`, and `comment` send gets a hidden trace line on top
+# Every body that `create`, `edit`, and `comment` send gets a hidden trace line at the end
 # (forgejo_trace_stamp in forgejo-lib.sh). `--trace <skill>[:<step>]` fills the skill and the
 # step. `$FORGEJO_TRACE` is the fallback. An exact claim line gets no trace line.
 #
