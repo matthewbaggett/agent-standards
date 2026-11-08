@@ -80,6 +80,36 @@ The first group comes from ASD-STE100. The rest come from the Microsoft style.
 `just`, `simple`, `obvious`, `clearly`, `easy`, and `host` are exempt. The script drops those
 rule IDs because they measured as noise. Every other `alex` rule blocks.
 
+## Triggers that surprise first drafts
+
+Three checks catch more first drafts than the rest. Each one has an exact rule.
+
+**Passive voice.** The check matches any form of `be` followed by a word that ends in `-ed`, or
+by an irregular participle such as `built`, `set`, `run`, `sent`, `kept`, `given`. `The disk is
+full` passes. `The disk is mounted`, `is offered`, `were fixed`, and `been tested` fail. Say
+who does the action: `the host mounts the disk`.
+
+**The A-Z word list.** The Microsoft style blocks these words. The message starts with
+`Verify your use of`:
+
+| Don't write | Write |
+|---|---|
+| `set the`, `set a`, `set your` | `configure the`, `choose the`, `put the` |
+| `alias` | `second name`, `nickname` |
+| `allows` | `lets` |
+| `against` | `compare with`, `check on` |
+| `alert`, `alarm` | `warning`, `notice`, `page` |
+| `author` | `write`, `creator` |
+| `above` | `earlier`, or name the section |
+| `as well as` | `and` |
+| `sample`, `beta`, `specify`, `assure`, `insure` | `example`, `name`, `state` |
+
+**Acronyms.** Any run of three to five capital letters needs a definition in the same file.
+The words before the parentheses must start with a capital: `Preboot Execution Environment
+(PXE)`. A lowercase definition doesn't count. A definition in another file doesn't help. A
+name in a code span needs none. A short form in the exception list of
+`tools/vale/styles/Microsoft/Acronyms.yml` needs no definition.
+
 ## Check it before you commit
 
 Run the linter yourself. Don't learn about a finding from a red pipeline.
