@@ -129,32 +129,39 @@ forgejo_trace_value() {
   printf '%s' "${v:-?}"
 }
 
-# forgejo_trace_stamp <file> [skill[:step]]: put one hidden line at the top of a body that a
+# forgejo_trace_stamp <file> [skill[:step]]: put one hidden line at the end of a body that a
 # script is about to send. The line is an HTML comment, so Forgejo does not render it:
 #   <!-- trace skill=<s> step=<n> session=<id> host=<h> at=<utc> -->
-# It says where the write came from (issue 2372 follow-up). The skill and the step come from the
+# It says where the write came from (issue 2372 follow-up). It goes last, after one blank line,
+# because the tracker shows the first bytes of a body as a short description in a hover card.
+# Those bytes must hold the text, not the marker. The skill and the step come from the
 # argument, which a script fills from `--trace <skill>[:<step>]` or `$FORGEJO_TRACE`. The session
 # comes from `$CLAUDE_CODE_SESSION_ID` and the host from `hostname -s`. A field with no value is
-# `?`. A body that already starts with a trace line (an edit of a body that was read back from
-# the tracker) loses that line first, so a body never holds two. An exact claim line is not
+# `?`. A body that already holds a trace line (an edit of a body that was read back from the
+# tracker) loses that line first, so a body never holds two. The old line may be the last line
+# (the current place) or the first line (the place before the move). An exact claim line is not
 # stamped, because every reader finds a claim by its first line. Call this after the lint, so
 # the marker never reaches the prose linter. Nothing turns it off.
 forgejo_trace_stamp() {
-  local file="$1" trace="${2:-}" skill step="" out
+  local file="$1" trace="${2:-}" skill step="" out text
   forgejo_is_claim_line "$file" && return 0
   skill="${trace%%:*}"
   case "$trace" in *:*) step="${trace#*:}" ;; esac
   out="$file.trace"
+  # Read the text without the old trace line, and without trailing blank lines.
+  text="$(perl -0777 -pe '
+    s/\A<!-- trace [^\n]* -->\n?//;
+    s/\n*<!-- trace [^\n]* -->\s*\z//;
+    s/\n+\z//;
+  ' -- "$file"; printf x)"
+  text="${text%x}"
   {
+    if [ -n "$text" ]; then printf '%s\n\n' "$text"; fi
     printf '<!-- trace skill=%s step=%s session=%s host=%s at=%s -->\n' \
       "$(forgejo_trace_value "$skill")" "$(forgejo_trace_value "$step")" \
       "$(forgejo_trace_value "${CLAUDE_CODE_SESSION_ID:-}")" \
       "$(forgejo_trace_value "$(hostname -s 2>/dev/null || true)")" \
       "$(date -u +%FT%TZ)"
-    case "$(head -n 1 "$file")" in
-      '<!-- trace '*' -->') tail -n +2 "$file" ;;
-      *) cat -- "$file" ;;
-    esac
   } >"$out"
   cat -- "$out" >"$file"
   rm -f -- "$out"

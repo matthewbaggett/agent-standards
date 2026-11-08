@@ -215,20 +215,28 @@ stamp() { # stamp <trace> <text>: the stamped file, as the tracker would receive
 }
 host="$(hostname -s)"
 out="$(stamp 'failure-triage:step-2' $'Body one.\nBody two.\n')"
-ft_eq "the first line is the hidden marker" "$(printf '%s\n' "$out" | sed -n 1p | sed 's/ at=[^ ]* -->$/ at=T -->/')" \
+last() { printf '%s\n' "$1" | tail -n 1; }
+ft_eq "the last line is the hidden marker" "$(last "$out" | sed 's/ at=[^ ]* -->$/ at=T -->/')" \
   "<!-- trace skill=failure-triage step=step-2 session=sess-1 host=$host at=T -->"
-ft_match "the time is UTC and ISO 8601" "$(printf '%s\n' "$out" | sed -n 1p)" ' at=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z -->$'
-ft_eq "the text follows, unchanged" "$(printf '%s\n' "$out" | sed 1d)" $'Body one.\nBody two.'
+ft_match "the time is UTC and ISO 8601" "$(last "$out")" ' at=[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z -->$'
+ft_eq "the text comes first, unchanged" "$(printf '%s\n' "$out" | head -n 2)" $'Body one.\nBody two.'
+ft_eq "one blank line sits before the marker" "$(printf '%s\n' "$out" | sed -n 3p)" ""
+ft_eq "the body has four lines in all" "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" 4
+ft_lacks "the first line is not the marker" "$(printf '%s\n' "$out" | sed -n 1p)" "<!-- trace"
 out="$(stamp 'weekly' 'Text')"
-ft_has "no step gives ?" "$(printf '%s\n' "$out" | sed -n 1p)" "skill=weekly step=? "
+ft_has "no step gives ?" "$(last "$out")" "skill=weekly step=? "
 out="$(SID='' stamp '' 'Text')"
-ft_has "no trace and no session give ?" "$(printf '%s\n' "$out" | sed -n 1p)" "skill=? step=? session=? "
+ft_has "no trace and no session give ?" "$(last "$out")" "skill=? step=? session=? "
 out="$(stamp 'a b>c--d:e -->f' 'Text')"
-ft_lacks "a hostile value cannot end the comment early" "$(printf '%s\n' "$out" | sed -n 1p | sed 's/ -->$//')" "-->"
-ft_has "a hostile value is made safe" "$(printf '%s\n' "$out" | sed -n 1p)" "skill=a_b_c-d step=e_-_f "
+ft_lacks "a hostile value cannot end the comment early" "$(last "$out" | sed 's/ -->$//')" "-->"
+ft_has "a hostile value is made safe" "$(last "$out")" "skill=a_b_c-d step=e_-_f "
+out="$(stamp 'old:1' $'Kept text.\n\n<!-- trace skill=x step=y session=z host=h at=t -->\n')"
+ft_eq "an old last-line trace is replaced, never doubled" "$(printf '%s\n' "$out" | grep -c '^<!-- trace ')" 1
+ft_eq "the text before the old last-line trace stays" "$(printf '%s\n' "$out" | head -n 1)" "Kept text."
+ft_has "the replaced marker is still last" "$(last "$out")" "<!-- trace skill=old step=1 "
 out="$(stamp 'old:1' $'<!-- trace skill=x step=y session=z host=h at=t -->\nKept text.\n')"
-ft_eq "an old trace line is replaced, never doubled" "$(printf '%s\n' "$out" | grep -c '^<!-- trace ')" 1
-ft_eq "the old trace line's text stays" "$(printf '%s\n' "$out" | sed 1d)" "Kept text."
+ft_eq "an old first-line trace moves to the end, never doubled" "$(printf '%s\n' "$out" | grep -c '^<!-- trace ')" 1
+ft_eq "the text of an old first-line trace stays first" "$(printf '%s\n' "$out" | head -n 1)" "Kept text."
 claim='⏳ claim host=h session=s pid=1 since=2026-10-24T20:00Z'
 out="$(stamp 'weekly:1' "$claim")"
 ft_eq "an exact claim line is not stamped" "$out" "$claim"

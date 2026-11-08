@@ -1026,9 +1026,13 @@ When the guard lints a script call, it must skip the same exact shape. Other too
 
 ### The trace line
 
-**Every body that a script sends starts with one hidden line.** The line says where the write
+**Every body that a script sends ends with one hidden line.** The line says where the write
 came from. Forgejo doesn't render an HTML comment, so a reader sees nothing. `forgejo_trace_stamp`
 in `forgejo-lib.sh` writes it after the lint, so the marker never reaches the prose linter.
+
+The line goes last, after one blank line. The tracker shows the first bytes of a body as a short
+description, for example in the hover card of an issue link. Those bytes are the best place for
+text that jogs the memory of a reader. A marker at the top used them up.
 
 ```text
 <!-- trace skill=<skill> step=<step> session=<id> host=<host> at=<utc> -->
@@ -1042,7 +1046,7 @@ in `forgejo-lib.sh` writes it after the lint, so the marker never reaches the pr
 | Host | `hostname -s` |
 | A missing value | The field holds `?`. The marker never omits a field |
 | A safe value | A character outside letters, digits, and `. _ : / ? -` becomes `_`. A run of hyphens becomes one. The value can't end the comment early |
-| One line only | A body that already starts with a trace line (an edit of a body read back from the tracker) loses the old line first. A body never holds two |
+| One line only | A body that already holds a trace line (an edit of a body read back from the tracker) loses the old line first. The old line may be the last line or, in a body written before the move, the first line. A body never holds two |
 | A claim line | An exact claim line gets no trace line. Every reader finds a claim by its first line |
 | No off switch | No flag and no variable turns the marker off |
 

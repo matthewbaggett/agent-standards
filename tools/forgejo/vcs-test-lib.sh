@@ -79,11 +79,11 @@ STUB
   return 0
 }
 
-# ft_untrace: drop the hidden trace line that a script puts on top of a body it sends
-# (forgejo_trace_stamp). Reads stdin, writes stdout. A test that compares the text of a body
-# pipes the sent body through this.
+# ft_untrace: drop the hidden trace line that a script puts at the end of a body it sends
+# (forgejo_trace_stamp), with the one blank line before it. Reads stdin, writes stdout. A test
+# that compares the text of a body pipes the sent body through this.
 ft_untrace() {
-  sed '1{/^<!-- trace .* -->$/d;}'
+  perl -0777 -pe 's/\n?<!-- trace [^\n]* -->\s*\z//'
 }
 
 # Link the plain tools that the scripts need. Everything else stays off PATH.
