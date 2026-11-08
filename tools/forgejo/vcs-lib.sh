@@ -71,6 +71,12 @@ forgejo_stage_body() {
 # Every script that sends text calls this on every title, body, and comment, before any tool call.
 forgejo_lint_file() {
   local file="$1" kind="${2:-text}" linter="$FORGEJO_LIB_DIR/../vale/lint-prose.sh" out rc=0
+  # An AI-attribution line is refused here, at send time. The hook can only read a body file that
+  # exists when it runs. A body that the same command writes, or that arrives on stdin, skips it.
+  # Keep the pattern the same as TRAILER_RE in hooks/vcs-guard.sh.
+  if grep -Eiq -- 'Co-Authored-By:.*(Claude|Anthropic)|noreply@anthropic\.com|Generated with \[?Claude|🤖' "$file" 2>/dev/null; then
+    forgejo_die "$FORGEJO_EX_LINT" "the $kind carries an AI-attribution line (Co-Authored-By: Claude, Generated with Claude Code, or similar). The project rules forbid it. Remove it. Nothing was sent"
+  fi
   if [ ! -f "$linter" ] || [ ! -x "$linter" ]; then
     forgejo_die "$FORGEJO_EX_NOTOOL" "the prose linter is missing or not executable: $linter. Nothing was sent"
   fi

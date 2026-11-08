@@ -690,6 +690,23 @@ check deny  "$GOOD" "fj issue comment 12 \"\$(cat $TMP/bad.txt)\""
 check allow "$GOOD" "tea pulls reject 12 \"\$(cat $TMP/bad.txt)\""             # no .vale.ini: no prose check
 check allow "$GOOD" "$S/forgejo-issue.sh create 'Utilize the hook' --body-file $TMP/bad.txt"
 check deny  "$GOOD" "$S/forgejo-issue.sh comment 12 --body-file $TMP/trailer.md"  # attribution still refuses
+# A body that the same command writes is no file as the hook runs (PR 2686 in someones.computer).
+check deny  "$GOOD" "cat > $TMP/new.md <<'X'
+Add the guard hook
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+X
+$S/forgejo-pr.sh create 'Add the guard hook' --body-file $TMP/new.md --draft"
+check deny  "$GOOD" "f=\$(mktemp) && printf 'Add the guard hook\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n' >\$f && $S/forgejo-pr.sh create 'Add the guard hook' --body-file \$f"
+check deny  "$GOOD" "$S/forgejo-pr.sh create 'Add the guard hook' --body-file - --draft <<'X'
+Add the guard hook
+
+🤖 Generated with [Claude Code](https://claude.com/claude-code)
+X"
+check allow "$GOOD" "cat > $TMP/new.md <<'X'
+Add the guard hook
+X
+$S/forgejo-pr.sh create 'Add the guard hook' --body-file $TMP/new.md --draft"
 check deny  "$MAIN" 'git commit -m "Add the hook"'
 check deny  "$GOOD" "git commit -F $TMP/trailer.md"
 check deny  "$GOOD" 'gh pr view 12'

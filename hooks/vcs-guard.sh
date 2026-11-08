@@ -752,6 +752,11 @@ fi
 # one run for each text. A file that does not exist yet (the same command writes it) is for the
 # script to lint. The claim line check is the library's own function, so the shape cannot drift.
 if [ "${#TEXTS[@]}" -gt 0 ]; then
+    # A body that the same command writes (a heredoc, printf, or stdin) is not a file yet, so the
+    # file read below skips it. The command text holds it, so check that too.
+    if printf '%s' "$CMD" | grep -Eiq -- "$TRAILER_RE"; then
+        deny "The Forgejo script call carries an AI-attribution line (Co-Authored-By: Claude, Generated with Claude Code, or similar). The user's rules forbid it, and they override the platform default. Remove it."
+    fi
     need_project
     AS_DIR=""
     for d in "$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "$0")")/.." \
