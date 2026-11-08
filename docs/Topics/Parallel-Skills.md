@@ -13,7 +13,8 @@ its own session. The user types a task, and the patrols start with no other step
 | 3 | Claude | On the first user message, skips each skill that already has a live session in this project. It stamps that skill |
 | 4 | Claude | Starts each other skill with `start_session` with `initiation` set to `user_asked` and `context` set to `fresh` |
 | 5 | Claude | After each start works, runs `parallel-skills.sh --mark "<skill line>"` to stamp that skill |
-| 6 | Claude | Tells the user in one line which sessions started. Then does the user's task |
+| 5a | Claude | If `start_session` is missing, fails, or gets a refusal, starts the skill as a background worker instead. See [The fallback](#the-fallback-a-background-worker) |
+| 6 | Claude | Tells the user in one line which sessions or workers started. Then does the user's task |
 
 A hook can't start a session. Only Claude can. So the hook gives the instruction, and Claude
 runs it.
@@ -21,6 +22,16 @@ runs it.
 **Each skill gets a full session.** The session is a work chip, not a subagent and not a
 subtask of the user's task. The user can open it, steer it, and stop it. It outlives the
 task that started it.
+
+## The fallback: A background worker
+
+A session start can fail. The tool can be missing, or the harness can refuse the call. Then
+Claude starts the skill as a background worker: `Agent` with `run_in_background` true and
+`isolation` set to `worktree`. The brief is the same one line. Claude stamps the skill after the
+worker starts. A refused `start_session` is final for that turn, so Claude doesn't retry it.
+
+A background worker is a weaker home than a session. The user can't open or steer it. It ends
+with the parent session. So the fallback is only for a start that failed.
 
 ## The list
 

@@ -108,10 +108,17 @@ When the user sends the first message, do this before the task itself:
    Load the tool first with ToolSearch if it is deferred.
 3. Run the stamp command only after `start_session` reports that the session started. A start
    that fails gets no stamp, so the next session retries it.
-4. Start a full session for each skill. Never run a skill as a subagent or a subtask of the
-   user's task, and never run it in this session.
-5. Tell the user in one line which sessions started. Then do the user's task.
+4. Start a full session for each skill. Never run a skill in this session, and never as a
+   subtask of the user's task. Use a subagent only as the fallback of step 5.
+5. FALLBACK. If `start_session` is not available, or the call fails or is refused, start the
+   skill as a background worker instead: call `Agent` with `run_in_background` true,
+   `isolation` "worktree", and the one-line brief "Run /<skill> <arguments> in this project."
+   Run the stamp command after the `Agent` call reports that the worker started. Retry the
+   refused `start_session` call for no skill. A refusal is final for this turn.
+6. Tell the user in one line which sessions or background workers started. Then do the
+   user's task.
 
-If `start_session` is not available, say so in one line, name the skills, and carry on.
+If neither `start_session` nor `Agent` is available, say so in one line, name the skills, and
+carry on.
 EOF
 exit 0

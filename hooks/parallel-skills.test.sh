@@ -26,6 +26,8 @@ START='{"source":"startup"}'
 def=$(CLAUDE_PROJECT_DIR="$proj" XDG_STATE_HOME="$TMP/state0" bash "$HOOK" <<<"$START")
 case "$def" in *"/triage-loop interactive"*"/pr-patrol"*) check "no conf gives the default list" ok ok ;; *) check "no conf gives the default list" ok bad ;; esac
 
+case "$def" in *"FALLBACK"*"run_in_background"*) check "the note carries the background-worker fallback" ok ok ;; *) check "the note carries the background-worker fallback" ok bad ;; esac
+
 printf '# only a comment\n\n' >"$proj/.claude/parallel-skills.conf"
 check "an empty conf is the opt-out" silent "$(run "$proj" "$START")"
 
