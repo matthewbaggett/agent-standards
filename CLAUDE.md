@@ -26,6 +26,12 @@
 > before every commit and push. PR mode automates them for the task's own PR. Check the
 > consuming repo's `CLAUDE.md` for which mode applies.
 >
+> **Never end a turn with a finished pull request as a draft.** When work stops, CI is green,
+> and the scope is complete, run `forgejo-pr.sh ready <index>`. That step needs no new
+> go-ahead. A draft that stays names its missing work in the description. Always fix a red
+> check on a team pull request, unasked. See
+> [VCS.md](docs/Topics/VCS.md#work-in-progress-commit-early-draft-early-ready-on-completion).
+>
 > **You may always file an issue and open a PR on `git.grey.ooo`, in either mode.** Never ask
 > first. This covers the filing and the opening only. A commit, a push, and a merge keep
 > their own rules. See [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints).
