@@ -32,8 +32,19 @@ pass=0 fail=0
 ok() { pass=$((pass + 1)); }
 bad() { fail=$((fail + 1)); echo "FAIL $1"; }
 expect() {  # description, condition exit status
-    if [ "$2" -eq 0 ]; then ok; else bad "$1"; fi
+    if [ "$2" -eq 0 ]; then ok; else bad "$1"; show_out; fi
 }
+# A failed case prints the last captured hook output. A flaky failure on a CI runner then
+# leaves evidence in the log. Issue 469 had none.
+show_out() {
+    [ -n "${out+set}" ] || return 0
+    echo "--- hook output, ${#out} bytes ---" >&2
+    printf '%s\n' "$out" >&2
+    echo "--- end of hook output ---" >&2
+}
+# has <text>: the last captured output holds <text>. It reads the output from a here-string.
+# `printf | grep -q` under pipefail fails when grep exits before printf finishes its write.
+has() { grep -q -- "$1" <<<"$out"; }
 
 UP="$TMP/upstream"
 mkdir -p "$UP"
@@ -79,8 +90,8 @@ expect "off: exits 0" "$rc"
 P=$(new_project off-drift "")
 printf '\n# old\n' >>"$P/.claude/check-wiring.sh"
 out=$(wiring "$P")
-printf '%s' "$out" | grep -q 'WARNING: this project'; expect "off: drift still warns" $?
-! printf '%s' "$out" | grep -q 'auto-update'; expect "off: no auto-update line" $?
+has 'WARNING: this project'; expect "off: drift still warns" $?
+! has 'auto-update'; expect "off: no auto-update line" $?
 grep -q '# old' "$P/.claude/check-wiring.sh"; expect "off: the stale copy is untouched" $?
 
 # --- Flag explicitly off ------------------------------------------------------
@@ -267,7 +278,7 @@ printf '%s' "$out" | grep -q 'jq is not installed. Run: brew install jq'; expect
 ! printf '%s' "$out" | grep -q 'out of date'; expect "no jq: the drift warning is not mixed in" $?
 [ "$(printf '%s\n' "$out" | grep -c 'jq is not installed')" -eq 1 ]; expect "no jq: named once" $?
 out=$(wiring "$P")
-printf '%s' "$out" | grep -q 'out of date'; expect "with jq: the drift warning prints" $?
+has 'out of date'; expect "with jq: the drift warning prints" $?
 
 echo "check-wiring.test: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]
