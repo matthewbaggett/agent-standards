@@ -1,0 +1,54 @@
+# Template: copy to .github/workflows/ in a project. Needs scripts/check-pr-screenshots.sh and
+# scripts/check-text-attribution.sh (symlinks into agent-standards). Set VISUAL_PATHS_RE in the
+# screenshot step env when the project layout is not Symfony with templates/ and assets/.
+name: PR body rules
+
+# A pull request that changes a template or a front-end asset carries screenshots. The rule
+# is in the agent-standards (Show, don't just tell). Own workflow, so body and label edits can
+# re-run it without re-running the whole of CI.
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled]
+
+concurrency:
+  group: pr-body-rules-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    name: Screenshots
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Count the pull request attachments
+        id: assets
+        env:
+          API: ${{ github.server_url }}/api/v1/repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/assets
+          TOKEN: ${{ github.token }}
+        run: |
+          # An unreadable list counts as none: the body link still passes, and a failure
+          # message names both routes.
+          n=$(curl -fsS -H "Authorization: token $TOKEN" "$API" | jq 'length' || echo 0)
+          echo "count=$n" >> "$GITHUB_OUTPUT"
+
+      - name: Visual changes carry screenshots
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_LABELS: ${{ join(github.event.pull_request.labels.*.name, '\n') }}
+          PR_ASSET_COUNT: ${{ steps.assets.outputs.count }}
+        run: scripts/check-pr-screenshots.sh "origin/${{ github.base_ref }}" HEAD
+
+      # Same shape, same event: the PR body is checked for an AI-attribution trailer with the
+      # shared agent-standards script, so one body-reading workflow covers both rules.
+      - name: Fetch the agent-standards submodule
+        run: git submodule update --init .claude/agent-standards
+
+      - name: No AI attribution in the pull request body
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s\n' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
+          scripts/check-text-attribution.sh "$RUNNER_TEMP/pr-body.md"
