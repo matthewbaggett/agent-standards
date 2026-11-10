@@ -23,6 +23,9 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Fetch the agent-standards submodule
+        run: git submodule update --init .claude/agent-standards
+
       - name: Count the pull request attachments
         id: assets
         env:
@@ -43,9 +46,6 @@ jobs:
 
       # Same shape, same event: the PR body is checked for an AI-attribution trailer with the
       # shared agent-standards script, so one body-reading workflow covers both rules.
-      - name: Fetch the agent-standards submodule
-        run: git submodule update --init .claude/agent-standards
-
       - name: No AI attribution in the pull request body
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
