@@ -348,7 +348,7 @@ moot), then red, oldest first. For each PR, up to the cap:
    `forgejo-issue.sh comment <n> --body-file <file>`. Release with `forgejo-comment.sh delete
    <comment-id>` and `forgejo-issue.sh label <n> --rm "⏳in-progress"`.
    Mark the PR as healing too: `vcs-heal-label.sh add <n>`. It makes the red `➕healing` label
-   when the repo has none. The label is not a claim. It tells a reader that a worker heals the
+   when the repo has none. The label isn't a claim. It tells a reader that a worker heals the
    PR now. See [The healing label](#the-healing-label).
 2. **Dispatch one background `Agent`** (`subagent_type: general-purpose`). Don't set
    `run_in_background: false`, and don't pass `isolation: "worktree"`. The worker builds its
@@ -389,8 +389,8 @@ A red `➕healing` label shows that a live worker heals a PR now. Run `vcs-heal-
 | A worker reports, whatever it says (`green`, `parked`, `flake`, `failed`), and when the heal stops for any other reason | `vcs-heal-label.sh remove <n>` |
 | The start of every pass, and after step 3 | `vcs-heal-label.sh sweep --live <n,n,...>`, with the PRs a live worker owns now, or `none` |
 
-`sweep` clears each mark whose PR no live worker owns, whose CI is `success` and that is
-mergeable, or that is closed. So a crashed worker, a stopped patrol, or a PR that went green by
+`sweep` clears each mark in three cases: no live worker owns the PR, CI is `success` and the PR
+is mergeable, or the PR left the open list. So a crashed worker, a stopped patrol, or a PR that went green by
 itself never keeps a stale label. The list of live workers is the task-list rows still in
 flight. A label alone proves nothing: never read it as a claim.
 

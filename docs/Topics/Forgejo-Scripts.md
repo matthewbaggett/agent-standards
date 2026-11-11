@@ -218,8 +218,8 @@ vcs-heal-label.sh sweep --live <n,n,...|none> [--repo owner/name]
 **Output:** Tab-separated, no header. `ensure` prints `created` or `exists`. `add` prints `ok`.
 `remove` prints `ok`, or `absent` when the pull request had no mark. `sweep` prints one
 `cleared<TAB>index<TAB>reason` row for each mark it removes. The reason is `no-worker`
-(the pull request is not in `--live`), `healthy` (CI is `success` and it is mergeable), or
-`closed`.
+(the pull request isn't in `--live`), `healthy` (CI is `success` and it's mergeable), or
+`closed` (it left the open list).
 
 **Use it when:** `/pr-patrol` starts a heal (`add`), a heal stops (`remove`), or a pass starts
 (`sweep --live <the pull requests a live worker owns>`). `$VCS_HEAL_LABEL` changes the label

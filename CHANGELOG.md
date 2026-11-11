@@ -6,7 +6,7 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
-## 2026-11-11 - the patrol marks a PR it heals
+## 2026-11-11 - the patrol marks a pull request it heals
 
 **Action: run `.claude/agent-standards/bin/install.sh`.** `/pr-patrol` now puts a red
 `➕healing` label on a PR while a worker heals it. It takes the label off when the PR is green
