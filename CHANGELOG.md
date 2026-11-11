@@ -6,6 +6,16 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-11-11 - dev-session joins the shared skills
+
+**Action: optional.** The `dev-session` skill (a clearinghouse that starts and runs a room of
+subsessions from `.claude/dev-session.yaml`) now lives here, with its brief file, its room-file
+checker and the `heavy-job.sh` queue wrapper. Run `.claude/agent-standards/bin/install.sh` to link
+`/dev-session`. A project that kept its own copy in `.claude/skills/dev-session/` deletes that
+directory first, keeps its room file, and runs the checker from
+`.claude/skills/dev-session/check-dev-session.py`. The shared brief has a new rule 11: sessions take
+the next open issue without asking, and ask only before a write to an external resource or repo.
+
 ## 2026-11-04 - late checklists start in a new worktree
 
 **Action: required.** The SessionStart entry for `run-late-checklists.sh` is now a short command
