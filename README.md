@@ -561,7 +561,7 @@ jobs:
   agent-standards-wiring:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: true
       - run: .claude/agent-standards/hooks/check-wiring.sh --ci
