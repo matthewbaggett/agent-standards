@@ -137,7 +137,9 @@ the turn ends with the recap, plus a next-step line when a next step exists. See
 **Let the input box autofill the next step, at each sensible opportunity.** The app fills the
 input box with a suggested next step. The app predicts that step from the end of your last
 message. You can't set it. You can make it likely. So end the closing message with one plain
-line that names the next step, in the words the user would type. Example: "Next: open the PR."
+line that asks, as a yes or no question, whether to do the next step. Name the step in full, so
+the reply is "Yes, do X," or "No, don't do X." Example: "Next: open the PR for this branch?"
+Write it as text. Don't put it in `ask` or `actions`.
 
 When a real next step exists, write that line. Do it every time, even when no decision waits. A
 next step is real when the user would likely ask for it. Examples: a check you didn't run, a PR
@@ -146,14 +148,16 @@ invent a step to fill the space.
 
 | | Next step | Decision |
 |---|---|---|
-| **Example** | "Next: open the PR." | "Which of two approaches?" |
+| **Example** | "Next: open the PR for this branch?" | "Which of two approaches?" |
+| **Likely reply** | "Yes, open the PR." or "No, don't open the PR." | A pick from the buttons |
 | **Where it goes** | The last line of the closing message | `AskUserQuestion` |
 | **Buttons** | None. Don't put it in `ask` or `actions` | Yes |
 | **Why** | The user would say yes anyway | The user must choose |
 
 To tell them apart, ask: "Would the user say yes without thinking?" If yes, it's a next step.
-A next step in a button, or in a question, replaces the autofill with a prompt. So keep it as
-a plain line. This narrows
+A next step in a button replaces the autofill with a prompt. So keep it as a plain line of
+text. The yes or no form shapes the autofill: it gives the app a clear step to accept or
+refuse. This narrows
 [#311](https://git.grey.ooo/Grey.ooo/agent-standards/issues/311) (sessions stop offering
 next-step prompts). That issue stopped decisions in the box. It didn't stop a next step.
 
