@@ -200,6 +200,31 @@ such line exits 1.
 
 **Use it when:** You open, edit, promote, close, merge, or comment on a pull request.
 
+### `vcs-heal-label.sh`
+
+**Answers:** Which pull requests a worker heals now, and which marks are stale. The patrol puts
+a red `➕healing` label on a pull request for the length of a heal. The script is new, so it has
+no `forgejo-` link.
+
+**Call:**
+
+```bash
+vcs-heal-label.sh ensure [--repo owner/name]
+vcs-heal-label.sh add <pr> [--repo owner/name]
+vcs-heal-label.sh remove <pr> [--repo owner/name]
+vcs-heal-label.sh sweep --live <n,n,...|none> [--repo owner/name]
+```
+
+**Output:** Tab-separated, no header. `ensure` prints `created` or `exists`. `add` prints `ok`.
+`remove` prints `ok`, or `absent` when the pull request had no mark. `sweep` prints one
+`cleared<TAB>index<TAB>reason` row for each mark it removes. The reason is `no-worker`
+(the pull request is not in `--live`), `healthy` (CI is `success` and it is mergeable), or
+`closed`.
+
+**Use it when:** `/pr-patrol` starts a heal (`add`), a heal stops (`remove`), or a pass starts
+(`sweep --live <the pull requests a live worker owns>`). `$VCS_HEAL_LABEL` changes the label
+name. `$VCS_HEAL_COLOR` changes the colour. The test table is `vcs-heal-label.test.sh`.
+
 ### `forgejo-label.sh`
 
 **Answers:** Which labels the repo has, and how to make or rename one. The verb is the first

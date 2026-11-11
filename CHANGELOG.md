@@ -6,6 +6,13 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-11-11 - the patrol marks a PR it heals
+
+**Action: run `.claude/agent-standards/bin/install.sh`.** `/pr-patrol` now puts a red
+`➕healing` label on a PR while a worker heals it. It takes the label off when the PR is green
+and mergeable, when the heal stops, or when no live worker owns it. The installer links the new
+`bin/vcs-heal-label.sh`. The script makes the label when the repo has none.
+
 ## 2026-11-04 - late checklists start in a new worktree
 
 **Action: required.** The SessionStart entry for `run-late-checklists.sh` is now a short command

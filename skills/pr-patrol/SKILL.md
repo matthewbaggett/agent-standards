@@ -347,6 +347,9 @@ moot), then red, oldest first. For each PR, up to the cap:
    before its dispatch. Use `forgejo-issue.sh label <n> --add "⏳in-progress"` and
    `forgejo-issue.sh comment <n> --body-file <file>`. Release with `forgejo-comment.sh delete
    <comment-id>` and `forgejo-issue.sh label <n> --rm "⏳in-progress"`.
+   Mark the PR as healing too: `vcs-heal-label.sh add <n>`. It makes the red `➕healing` label
+   when the repo has none. The label is not a claim. It tells a reader that a worker heals the
+   PR now. See [The healing label](#the-healing-label).
 2. **Dispatch one background `Agent`** (`subagent_type: general-purpose`). Don't set
    `run_in_background: false`, and don't pass `isolation: "worktree"`. The worker builds its
    own worktree on the PR's real branch (`/resolve-pr-conflicts` Phase 4).
@@ -376,14 +379,29 @@ The worker starts with none of this context. Its prompt states:
 | **Poll CI inside its own turn until every context is terminal.** It has no `Monitor`, and nothing wakes it later | A worker that ends its turn "to wait" never comes back (`VCS.md`, the background-agent paragraph) |
 | Report one line back: `green`, `parked: <reason>`, `flake: <run-id> <job>`, or `failed: <reason>`, plus what it pushed | Step 3 acts on it |
 
+### The healing label
+
+A red `➕healing` label shows that a live worker heals a PR now. Run `vcs-heal-label.sh`:
+
+| When | Run |
+|---|---|
+| Before a dispatch (step 2) | `vcs-heal-label.sh add <n>` |
+| A worker reports, whatever it says (`green`, `parked`, `flake`, `failed`), and when the heal stops for any other reason | `vcs-heal-label.sh remove <n>` |
+| The start of every pass, and after step 3 | `vcs-heal-label.sh sweep --live <n,n,...>`, with the PRs a live worker owns now, or `none` |
+
+`sweep` clears each mark whose PR no live worker owns, whose CI is `success` and that is
+mergeable, or that is closed. So a crashed worker, a stopped patrol, or a PR that went green by
+itself never keeps a stale label. The list of live workers is the task-list rows still in
+flight. A label alone proves nothing: never read it as a claim.
+
 ### Step 3: Act on each report
 
 | Report | Do |
 |---|---|
-| `green` | Mark the row done. The PR still gets sorted again next pass |
-| `flake: <run-id> <job>` | Re-run that one job yourself (the worker may not have the authenticated browser `/babysit-ci` needs). Let the next pass judge the result |
-| `parked: <reason>` | Check the park comment landed. The PR drops out until its head moves |
-| `failed: <reason>` | Check the claim came off. Release it yourself if it didn't. The next pass sorts it again. The second identical failure on the same head parks it (see [Parking](#parking)) |
+| `green` | Remove the healing label (`vcs-heal-label.sh remove <n>`). Mark the row done. The PR still gets sorted again next pass |
+| `flake: <run-id> <job>` | Remove the healing label. Re-run that one job yourself (the worker may not have the authenticated browser `/babysit-ci` needs). Let the next pass judge the result |
+| `parked: <reason>` | Remove the healing label. Check the park comment landed. The PR drops out until its head moves |
+| `failed: <reason>` | Remove the healing label. Check the claim came off. Release it yourself if it didn't. The next pass sorts it again. The second identical failure on the same head parks it (see [Parking](#parking)) |
 
 When the queue is empty and no worker runs, the pass is over. **Go straight back to step 1.**
 
