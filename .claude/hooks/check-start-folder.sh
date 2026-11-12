@@ -1,0 +1,1 @@
+../../hooks/check-start-folder.sh

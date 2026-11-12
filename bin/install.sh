@@ -94,7 +94,7 @@ STAMP="$ROOT/.claude/agent-standards.stamp"
 HOOKS=(
     hooks/vcs-guard.sh hooks/check-local-credentials.sh hooks/check-workroot-branch.sh
     hooks/triage-loop-stop.sh hooks/check-green-claims.sh
-    hooks/check-named-work.sh hooks/parallel-skills.sh
+    hooks/check-named-work.sh hooks/parallel-skills.sh hooks/check-start-folder.sh
     bin/heal-main.sh bin/refresh-main.sh bin/reap-stacks.sh bin/headroom.sh bin/stop-stack.sh
     bin/worktree-create.sh bin/worktree-remove.sh bin/worktree-fleet.sh bin/worktree-common.sh
     bin/project-state.sh hooks/run-late-checklists.sh
@@ -116,7 +116,8 @@ BINS=(bin/ward-table.sh bin/find-triage-loop.sh scripts/check-pipeline-docs.sh
     tools/forgejo/vcs-ci-log.sh tools/forgejo/vcs-ci-failed.sh tools/forgejo/vcs-pr-bind.sh
     tools/forgejo/vcs-stopwatch.sh tools/forgejo/vcs-protection.sh tools/forgejo/vcs-runners.sh
     tools/forgejo/vcs-issue-new.sh tools/forgejo/vcs-workflow.sh tools/forgejo/vcs-board.sh
-    tools/forgejo/vcs-session.sh tools/forgejo/vcs-heal-label.sh
+    tools/forgejo/vcs-session.sh tools/forgejo/vcs-heal-label.sh tools/forgejo/vcs-package.sh
+    tools/forgejo/forgejo-package.sh
     tools/forgejo/forgejo-statuses.sh tools/forgejo/forgejo-issue.sh tools/forgejo/forgejo-pr.sh
     tools/forgejo/forgejo-comment.sh tools/forgejo/forgejo-label.sh tools/forgejo/forgejo-secret.sh
     tools/forgejo/forgejo-milestone.sh tools/forgejo/forgejo-time.sh tools/forgejo/forgejo-pr-status.sh

@@ -6,6 +6,14 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-11-12 - a script uploads a package
+
+**Action: run `.claude/agent-standards/bin/install.sh`.** The new `vcs-package.sh` uploads a file
+to the generic package registry of the repo's owner. It scopes the owner, the type, and the
+names, never replaces a version, and reports old versions that need cleanup. The guard now
+refuses a direct `curl` write to `/api/packages/` and names the script. The installer links
+both names.
+
 ## 2026-11-11 - dev-session joins the shared skills
 
 **Action: optional.** The `dev-session` skill (a clearinghouse that starts and runs a room of
