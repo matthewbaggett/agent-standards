@@ -89,7 +89,7 @@ ft_untrace() {
 # Link the plain tools that the scripts need. Everything else stays off PATH.
 ft_plain_tools() {
   local t p
-  for t in env bash jq perl awk sed tr grep git cat dirname readlink head tail wc sort mktemp rm printf date hostname sleep; do
+  for t in env bash jq perl awk sed tr grep git cat dirname readlink head tail wc sort mktemp rm printf date hostname sleep basename cut sha256sum stat; do
     p="$(command -v "$t" 2>/dev/null || true)"
     case "$p" in /*) [ -e "$FT_WORK/bin/$t" ] || ln -s "$p" "$FT_WORK/bin/$t" ;; esac
   done

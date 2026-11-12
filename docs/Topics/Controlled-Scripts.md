@@ -67,6 +67,7 @@ sends nothing when the lint finds a fault, and it exits 65. See
 | `vcs-milestone.sh` | `forgejo-milestone.sh` | Create of a milestone |
 | `vcs-time.sh` | `forgejo-time.sh` | `tea times add` |
 | `vcs-secret.sh` | `forgejo-secret.sh` | A `curl` write to the Actions secrets. The value never goes on a command line |
+| `vcs-package.sh` | `forgejo-package.sh` | A `curl` write to the package registry. The script fixes the owner, the type, and the names, and it reports old versions |
 | `vcs-workflow.sh` | `forgejo-workflow.sh` | A manual workflow dispatch |
 | `vcs-board.sh` | `forgejo-board.sh` | A write to a project board |
 

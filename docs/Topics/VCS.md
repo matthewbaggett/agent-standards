@@ -99,6 +99,7 @@ a `grep` pattern, and a heredoc body all pass.
 | `tea labels create`, `tea labels update`, `fj repo labels create`, `fj repo labels edit` | `forgejo-label.sh create`, `rename` |
 | `tea milestones create` | `forgejo-milestone.sh create` |
 | `tea api` write to `/actions/secrets` (and a `curl` write to the same address) | `forgejo-secret.sh set`, `delete` |
+| A `curl` write to `/api/packages/` | `forgejo-package.sh upload`, `delete` |
 | `tea milestones issues add`, `tea milestones issues remove` | `forgejo-issue.sh edit --milestone` |
 | `tea times add` | `forgejo-time.sh add` |
 | `tea api` with `-X POST`, `PUT`, `PATCH`, or `DELETE` (or with `-f`, `-F`, `-d`, which default to `POST`) to an address with `/issues`, `/pulls`, `/comments`, `/labels`, `/milestones`, `/times`, or `/actions/secrets` | The script of that noun |

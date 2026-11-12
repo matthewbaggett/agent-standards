@@ -256,7 +256,8 @@ if mentions curl && CURLW=$(curl_write_to_forgejo) && [ -n "$CURLW" ]; then
     case $CURLW in
         */comments*)   USE="tools/forgejo/forgejo-comment.sh" ;;
         */actions/secrets*) USE="tools/forgejo/forgejo-secret.sh" ;;
-        */labels*)     USE="tools/forgejo/forgejo-label.sh" ;;
+        */api/packages/*) USE="tools/forgejo/forgejo-package.sh upload (it scopes the owner, the type, and the file name, and lists old versions)" ;;
+        */labels*)    USE="tools/forgejo/forgejo-label.sh" ;;
         */milestones*) USE="tools/forgejo/forgejo-milestone.sh" ;;
         */times*)      USE="tools/forgejo/forgejo-time.sh" ;;
         */pulls*)      USE="tools/forgejo/forgejo-pr.sh" ;;
