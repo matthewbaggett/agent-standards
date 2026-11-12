@@ -198,7 +198,7 @@ def check(room, briefs_path):
         err(f"briefs.md lists {{{{{p}}}}} in Placeholders but never uses it")
     if "Common block" not in sections:
         err("briefs.md has no '## Common block' section")
-    brief_roles = {k[len("Role: "):] for k in sections if k.startswith("Role: ")}
+    brief_roles = {k[: -len(" role")].lower() for k in sections if k.endswith(" role")}
 
     workspace = room.get("workspace")
     if not isinstance(workspace, str) or not workspace:
@@ -251,7 +251,7 @@ def check(room, briefs_path):
             err(f"{where}: role {role!r} is not one of {', '.join(ROLES)}")
         brief = s.get("brief")
         if brief not in brief_roles:
-            err(f"{where}: brief {brief!r} has no '## Role: {brief}' section in briefs.md")
+            err(f"{where}: brief {brief!r} has no '## {brief.capitalize()} role' section in briefs.md")
         if s.get("start") not in START:
             err(f"{where}: start must be one of {', '.join(START)}")
         if s.get("repo") and s["repo"] not in names:
@@ -358,7 +358,7 @@ def dry_run(room, briefs_path, only, spike, no_patrol):
             out.append(f"before it, in {rp}:")
             out.append(f"  git fetch origin {s['resume_branch']}")
             out.append(f"  git branch {s['resume_branch']} origin/{s['resume_branch']}  (skip if it exists)")
-        brief = fill(sections["Common block"] + "\n\n" + sections["Role: " + s["brief"]], values)
+        brief = fill(sections["Common block"] + "\n\n" + sections[s["brief"].capitalize() + " role"], values)
         left = re.findall(r"\{\{(\w+)\}\}", brief)
         if left:
             out.append(f"ERROR: placeholders left in the brief: {sorted(set(left))}")

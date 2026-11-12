@@ -16,6 +16,13 @@ directory first, keeps its room file, and runs the checker from
 `.claude/skills/dev-session/check-dev-session.py`. The shared brief has a new rule 11: sessions take
 the next open issue without asking, and ask only before a write to an external resource or repo.
 
+## 2026-11-11 - the patrol marks a pull request it heals
+
+**Action: run `.claude/agent-standards/bin/install.sh`.** `/pr-patrol` now puts a red
+`➕healing` label on a PR while a worker heals it. It takes the label off when the PR is green
+and mergeable, when the heal stops, or when no live worker owns it. The installer links the new
+`bin/vcs-heal-label.sh`. The script makes the label when the repo has none.
+
 ## 2026-11-04 - late checklists start in a new worktree
 
 **Action: required.** The SessionStart entry for `run-late-checklists.sh` is now a short command

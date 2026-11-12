@@ -91,11 +91,13 @@ it, say so, and move on. Don't manufacture a prompt. The rule changes how you su
 legitimate decision, not how many decisions exist. Render exactly the confirmations the safety
 rules already require before an irreversible action this way.
 
-**A decision goes through `AskUserQuestion`. Never put it in the next-step box.** The next-step
-box is the app's recap with buttons at the end of a turn. The user wants the question buttons
-for a choice. A turn may still end with a recap, as
+**A decision goes through `AskUserQuestion`. Never put a decision in the next-step box.** The
+next-step box is the app's recap with buttons at the end of a turn. The user wants the question
+buttons for a choice. A next step needs no choice, so it stays out of the box too. It goes in
+the closing message, where the input box autofills it. See [End each turn with a
+recap](#end-each-turn-with-a-recap-a-question-only-for-a-real-decision).
 [#311](https://git.grey.ooo/Grey.ooo/agent-standards/issues/311) (sessions stop offering
-next-step prompts) decided. That recap carries no decision.
+next-step prompts) decided the first part only.
 
 ### Say what the choice is: State the options in place
 
@@ -136,16 +138,34 @@ decision. Don't end a turn with a "which one next" question when every option is
 
 Each turn that edits files or runs commands ends with a recap of what changed. When the user
 must decide or act, the turn also ends with one question and buttons. When no decision waits,
-the turn ends with the recap alone, unless a next step exists. See below.
+the turn ends with the recap, plus a next-step line when a next step exists. See below.
 
-**Fill the suggested prompt at each sensible opportunity.** When a real next step exists, end
-the turn with a suggested prompt: a button that fills the input with that step. A next step is
-real when the user would likely ask for it. Examples: a check you didn't run, a PR to open, or
-the next item of the user's goal. The prompt carries no decision, so it's not a question. Fill
-it even when no decision waits. Leave it out when no next step exists. Don't
-invent a step to fill the space. This narrows
+**Let the input box autofill the next step, at each sensible opportunity.** The app fills the
+input box with a suggested next step. The app predicts that step from the end of your last
+message. You can't set it. You can make it likely. So end the closing message with one plain
+line that asks, as a yes or no question, whether to do the next step. Name the step in full, so
+the reply is "Yes, do X," or "No, don't do X." Example: "Next: open the PR for this branch?"
+Write it as text. Don't put it in `ask` or `actions`.
+
+When a real next step exists, write that line. Do it every time, even when no decision waits. A
+next step is real when the user would likely ask for it. Examples: a check you didn't run, a PR
+to open, or the next item of the user's goal. Write no line when no next step exists. Don't
+invent a step to fill the space.
+
+| | Next step | Decision |
+|---|---|---|
+| **Example** | "Next: open the PR for this branch?" | "Which of two approaches?" |
+| **Likely reply** | "Yes, open the PR." or "No, don't open the PR." | A pick from the buttons |
+| **Where it goes** | The last line of the closing message | `AskUserQuestion` |
+| **Buttons** | None. Don't put it in `ask` or `actions` | Yes |
+| **Why** | The user would say yes anyway | The user must choose |
+
+To tell them apart, ask: "Would the user say yes without thinking?" If yes, it's a next step.
+A next step in a button replaces the autofill with a prompt. So keep it as a plain line of
+text. The yes or no form shapes the autofill: it gives the app a clear step to accept or
+refuse. This narrows
 [#311](https://git.grey.ooo/Grey.ooo/agent-standards/issues/311) (sessions stop offering
-next-step prompts). That issue stopped decisions in the box. It didn't stop a suggested prompt.
+next-step prompts). That issue stopped decisions in the box. It didn't stop a next step.
 
 This rule matches the app's own end-of-turn rule. The app sets the field limits. This file
 doesn't restate them, so the two can't drift apart.
