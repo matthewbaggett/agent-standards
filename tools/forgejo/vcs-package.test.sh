@@ -54,6 +54,11 @@ STUB
 ft_tools curl
 ft_make_package_curl
 
+# An upload needs the login in `~/.netrc`. This HOME has one. A case below removes it.
+export HOME="$FT_WORK/home"
+mkdir -p "$HOME"
+printf 'machine git.grey.ooo login u password t\n' >"$HOME/.netrc"
+
 export FORGEJO_NOW
 FORGEJO_NOW="$(date -u -d 2026-11-12T12:00:00Z +%s)"
 
@@ -142,6 +147,19 @@ ft_eq "first row" "$(head -n 1 <<<"$FT_OUT")" "$(printf 'dry-run\thttps://git.gr
 ft_eq "nothing uploaded" "$(grep -c '^UPLOAD' "$FT_WORK/calls.log")" 0
 ft_lacks "nothing linked" "$(log)" "link"
 ft_has "the cleanup notice" "$FT_ERR" "1 older version(s)"
+
+rm "$HOME/.netrc"
+ft_run "upload with no login" "$S" upload bedrock 1.27.0.0 "$FT_WORK/b.zip"
+ft_eq "exit 69" "$FT_RC" 69
+# shellcheck disable=SC2088
+ft_has "says what to add" "$FT_ERR" "~/.netrc"
+ft_has "says the scope" "$FT_ERR" "write:package"
+ft_eq "no request left" "$(ft_calls curl)" 0
+ft_run "a dry run needs no login" "$S" upload bedrock 1.27.0.0 "$FT_WORK/b.zip" --dry-run
+ft_eq "exit" "$FT_RC" 0
+ft_run "a list needs no netrc file here" "$S" list bedrock
+ft_eq "exit" "$FT_RC" 0
+printf 'machine git.grey.ooo login u password t\n' >"$HOME/.netrc"
 
 ft_run "upload to another repo" "$S" upload bedrock 1.27.0.0 "$FT_WORK/b.zip" --repo x/y
 ft_eq "exit" "$FT_RC" 0

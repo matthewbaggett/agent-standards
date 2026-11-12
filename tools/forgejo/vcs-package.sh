@@ -28,9 +28,11 @@
 # The script never deletes an old version by itself. It reports. `delete` removes one version
 # that you name, and it refuses the newest version unless you pass --allow-newest.
 #
-# The upload needs `curl`, because `tea api` can't send a file. The login is the `~/.netrc` of
-# curl. Every call uses curl, so there is one tool and no fallback. A write makes one attempt.
-# The script prints `forgejo: tool=curl` on stderr.
+# The upload needs `curl`, because `tea api` can't send a file. Its login is the `~/.netrc` of
+# curl, and the script stops with exit 69 before any request when that file is missing. Every
+# other call (the list, the link, the delete) tries `tea` first, then `curl`. A write makes one
+# attempt and never falls back. FORGEJO_TOOL=tea|curl forces the tool of those calls. The script
+# prints `forgejo: tool=<x>` on stderr.
 #
 # FORGEJO_NOW=<epoch seconds> sets the clock for the age column. A test uses it.
 #
@@ -136,9 +138,17 @@ forgejo_resolve_repo "$repo"
 owner="${FORGEJO_REPO%%/*}"
 repo_name="${FORGEJO_REPO#*/}"
 
-# Every call uses curl: an upload can't use another tool, and one tool keeps the answers alike.
-forgejo_pick curl
-export FORGEJO_TOOL=curl
+# The list, the link, and the delete use `tea` or `curl`, as the other scripts do. The upload
+# uses `curl` only, and it needs the login in `~/.netrc`. A dry run sends nothing, so it needs
+# neither.
+forgejo_pick tea curl
+tool="$FORGEJO_PICKED"
+export FORGEJO_TOOL="$tool"
+if [ "$verb" = upload ] && [ "$dry_run" -eq 0 ]; then
+  command -v curl >/dev/null 2>&1 || forgejo_die "$FORGEJO_EX_NOTOOL" "an upload needs curl, because tea can't send a file"
+  [ -f "${HOME:-/nonexistent}/.netrc" ] \
+    || forgejo_die "$FORGEJO_EX_NOTOOL" "an upload needs a login in ~/.netrc: a line 'machine $FORGEJO_HOST login <user> password <token>', with a token that has the write:package scope. The file is missing. Nothing was sent"
+fi
 now="${FORGEJO_NOW:-$(date +%s)}"
 
 # pkg_rows [<name>]: the `list` rows of one name, or of every generic package of the owner.
@@ -187,14 +197,14 @@ case "$verb" in
       printf 'dry-run\t%s\t%s\n' "$url" "$sha"
       [ -z "$rows" ] || printf '%s\n' "$rows"
       pkg_notice "$rows"
-      forgejo_tool_line curl
+      forgejo_tool_line "$tool"
       exit 0
     fi
     # One attempt, no retry: a retry after a slow answer could race the first upload.
     curl --silent --show-error --fail-with-body --netrc -X PUT --upload-file "$file" "$url" >/dev/null \
       || forgejo_die "$FORGEJO_EX_FAIL" "the upload of $file_name to $name $version failed"
     # Link the package to the repo, so it has an owner repo and shows on the repo's page.
-    if ! forgejo_api_call curl "packages/$owner/generic/$name/-/link/$repo_name" POST >/dev/null 2>&1; then
+    if ! forgejo_api_call "$tool" "packages/$owner/generic/$name/-/link/$repo_name" POST >/dev/null 2>&1; then
       printf 'ok\t%s\t%s\n' "$url" "$sha"
       forgejo_die "$FORGEJO_EX_FAIL" "the file is uploaded, but the link to $FORGEJO_REPO failed. Link it by hand, or delete $name $version"
     fi
@@ -210,9 +220,9 @@ case "$verb" in
     if [ "$status" = newest ] && [ "$allow_newest" -eq 0 ]; then
       forgejo_die "$FORGEJO_EX_FAIL" "$name $version is the newest version. Pass --allow-newest to delete it on purpose"
     fi
-    forgejo_write curl DELETE "packages/$owner/generic/$name/$version"
+    forgejo_write "$tool" DELETE "packages/$owner/generic/$name/$version"
     echo ok
     ;;
 esac
 
-forgejo_tool_line curl
+forgejo_tool_line "$tool"

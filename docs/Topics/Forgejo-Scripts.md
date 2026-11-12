@@ -335,9 +335,11 @@ with a name, an `upload`, or a `--dry-run`, it says on stderr how many older ver
 least `--stale-days` old. `delete` removes one version that you name. It refuses the newest
 version unless you pass `--allow-newest`.
 
-**Tools:** `curl` only, with the login of `~/.netrc`, because `tea api` can't send a file. A
-write makes one attempt and never falls back. The guard refuses a direct `curl` write to
-`/api/packages/` and names this script.
+**Tools:** The upload uses `curl` only, because `tea api` can't send a file. Its login is
+`~/.netrc`, with a token that has the `write:package` scope. When that file is missing, the
+script exits 69 before it sends anything. The list, the link, and the delete try `tea`, then
+`curl`. A write makes one attempt and never falls back. A `--dry-run` sends nothing, so it needs
+no login. The guard refuses a direct `curl` write to `/api/packages/` and names this script.
 
 **Use it when:** A build needs a file that its source won't serve to a script. Also use it to
 publish or remove a build input in the registry of the forge.
