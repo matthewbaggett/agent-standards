@@ -56,6 +56,9 @@ folder, and `--check` reports a missing or stale copy. On a pull request that ch
 the pin, it runs `bin/install.sh`, commits what the installer changed to the pull request branch,
 then runs `bin/install.sh --check`. The stamp lands in the same pull request as the bump.
 
+The job clones only the `.claude/agent-standards` submodule. A project's other submodules stay
+unfetched, because the job token can fail to read them.
+
 Add the secret `RESTAMP_TOKEN`, a token that can push to the branch. A push with the job token
 doesn't start CI, so without the secret the healed commit has no checks.
 
