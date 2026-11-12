@@ -307,6 +307,7 @@ check deny  "$GOOD" "curl -X POST $F/issues -d '{\"title\":\"x\"}'"
 check deny  "$GOOD" "curl -sS --netrc -X PATCH $F/issues/12 --data @body.json"
 check deny  "$GOOD" "curl -XPUT $F/issues/12/labels"
 check deny  "$GOOD" "curl -XPUT $F/actions/secrets/KEY -d @v.json"
+check deny  "$GOOD" "curl --netrc -X PUT --upload-file a.zip https://git.grey.ooo/api/packages/Grey.ooo/generic/x/1/a.zip"
 check deny  "$GOOD" "curl --request DELETE $F/issues/comments/9"
 check deny  "$GOOD" "curl --request=post $F/issues"
 check deny  "$GOOD" "curl -d '{}' $F/issues"
@@ -469,6 +470,7 @@ says "$GOOD" 'tea times add 12 1h' 'forgejo-time.sh add'
 says "$GOOD" 'tea api -X POST repos/{owner}/{repo}/issues/12/comments -f body=x' 'forgejo-comment.sh'
 says "$GOOD" 'tea api -X PUT repos/{owner}/{repo}/issues/12/labels -d {}' 'forgejo-label.sh'
 says "$GOOD" 'tea api -X PUT repos/{owner}/{repo}/actions/secrets/KEY -d @v.json' 'forgejo-secret.sh'
+says "$GOOD" 'curl --netrc -X PUT --upload-file a.zip https://git.grey.ooo/api/packages/Grey.ooo/generic/x/1/a.zip' 'forgejo-package.sh upload'
 says "$GOOD" 'fj issue comment 12 "Add x"' 'forgejo-issue.sh comment'
 says "$GOOD" 'fj pr create "Add x"' 'forgejo-pr.sh create'
 says "$GOOD" 'fj pr merge 12' 'forgejo-pr.sh merge'

@@ -48,6 +48,7 @@ See [Controlled-Scripts.md](Controlled-Scripts.md) for them and for the full lis
 | List the comments of an issue with their ids. Edit or delete a comment by id. Release a claim comment | `forgejo-comment.sh` |
 | List the labels of the repo with their ids and colours. Make a label. Rename a label | `forgejo-label.sh` |
 | List the Actions secrets of the repo by name. Set or delete one. The value never goes on a command line | `forgejo-secret.sh` |
+| Upload a file to the generic package registry of the repo's owner. List its versions and the old ones. Delete one version | `forgejo-package.sh` |
 | List the milestones of the repo with their progress. View one. Make a milestone | `forgejo-milestone.sh` |
 | Start a manual run of a workflow that has a `workflow_dispatch` trigger | `forgejo-workflow.sh` |
 | Log time on an issue. List the time entries. Total the time of an issue, or your own time | `forgejo-time.sh` |
@@ -294,6 +295,52 @@ prose lint, because a secret isn't prose. The guard refuses a direct `tea api` o
 to `/actions/secrets` and names this script.
 
 **Use it when:** A session must add, rotate, or remove a CI secret, or check that one exists.
+
+### `forgejo-package.sh`
+
+**Answers:** How a session puts a file in the package registry, such as a vendor archive that a
+build can't fetch from its own source. It also answers which older versions of a package are now
+candidates for cleanup. The verb is the first argument.
+
+**Call:**
+
+```bash
+forgejo-package.sh list [<name>] [--stale-days <n>] [--repo owner/name]
+forgejo-package.sh upload <name> <version> <file> [--sha256 <hex>] [--max-mib <n>] [--stale-days <n>] [--dry-run] [--repo owner/name]
+forgejo-package.sh delete <name> <version> [--allow-newest] [--repo owner/name]
+```
+
+**Output:** Tab-separated, no header.
+
+| Verb | Output |
+|---|---|
+| `list` | One row for each version. Columns: `name`, `version`, `created`, `age` in days, `status`. The status is `newest`, `old` (not the newest, and at least `--stale-days` old, default 30), or `recent` |
+| `upload` | First row: `ok`, the download address, and the checksum of the file. Then the `list` rows of the same name. With `--dry-run` the first row is `dry-run`, and the script sends nothing |
+| `delete` | `ok` |
+
+**Scope:** The script fixes the places a call can reach.
+
+| Rule | Value |
+|---|---|
+| Registry type | `generic` only |
+| Owner | The owner of the repo (origin, or `--repo`). The script has no owner flag |
+| Link | After an upload, the script links the package to the repo |
+| Names | A name, a version, and a file name use a short list of characters. A path, a space, or `..` exits 64 before a request leaves |
+| File | A plain file. Not a link, not empty, and no larger than `--max-mib` (default 512) |
+| Replace | Never. A version that exists stops the upload with exit 1 |
+| Checksum | `--sha256` makes the script refuse a file that has another sum, before it sends anything |
+
+**Old versions:** The script never deletes an old version by itself. It reports. After a `list`
+with a name, an `upload`, or a `--dry-run`, it says on stderr how many older versions are at
+least `--stale-days` old. `delete` removes one version that you name. It refuses the newest
+version unless you pass `--allow-newest`.
+
+**Tools:** `curl` only, with the login of `~/.netrc`, because `tea api` can't send a file. A
+write makes one attempt and never falls back. The guard refuses a direct `curl` write to
+`/api/packages/` and names this script.
+
+**Use it when:** A build needs a file that its source won't serve to a script. Also use it to
+publish or remove a build input in the registry of the forge.
 
 ### `forgejo-comment.sh`
 
