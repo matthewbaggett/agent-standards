@@ -31,8 +31,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           ref: ${{ github.event.pull_request.head.ref }}
-          submodules: true
           token: ${{ secrets.RESTAMP_TOKEN || github.token }}
+      # Only the standards submodule. A project can have other submodules that are private, and
+      # the job token can't read them. `submodules: true` made the checkout fail on the first one.
+      - name: Initialize the standards submodule
+        run: git submodule update --init .claude/agent-standards
       - name: Run the installer
         run: .claude/agent-standards/bin/install.sh
       - name: Commit what the installer changed

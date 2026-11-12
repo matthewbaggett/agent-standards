@@ -6,6 +6,13 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-11-12 - the restamp job clones one submodule
+
+**Action: run `.claude/agent-standards/bin/install.sh`.** The restamp workflow no longer clones
+every submodule. It clones only `.claude/agent-standards`. A project with a private submodule
+that the job token can't read failed the checkout with a 403, so no pin bump got its stamp. The
+installer refreshes the workflow copy.
+
 ## 2026-11-11 - the patrol marks a pull request it heals
 
 **Action: run `.claude/agent-standards/bin/install.sh`.** `/pr-patrol` now puts a red
