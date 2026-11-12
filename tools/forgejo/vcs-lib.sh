@@ -184,6 +184,24 @@ forgejo_git_broken_die() {
   forgejo_die "$FORGEJO_EX_FAIL" "this isn't a git repository (git rev-parse --git-dir fails in $(pwd -P)). The .git folder may be broken or empty. The history may have vanished. Check .git before you look at the remote"
 }
 
+# forgejo_warn_wrong_folder <owner/name of origin>: warns on stderr when the folder is not the
+# project. The project repo is FORGEJO_PROJECT_REPO, else the `origin` of CLAUDE_PROJECT_DIR. A
+# session that runs a script from another checkout, such as the agent-standards submodule, would
+# act on the wrong repo without a word (lexi issue 3). The warning stops nothing, and it stays
+# silent when the project is unknown or the repos match. Pass --repo to name the repo on purpose.
+forgejo_warn_wrong_folder() {
+  local actual="${1:-}" want="${FORGEJO_PROJECT_REPO:-}" url=""
+  [ -n "$actual" ] || return 0
+  if [ -z "$want" ] && [ -n "${CLAUDE_PROJECT_DIR:-}" ] && [ -d "$CLAUDE_PROJECT_DIR" ]; then
+    url="$(git -C "$CLAUDE_PROJECT_DIR" remote get-url origin 2>/dev/null || true)"
+    want="$(sed -E 's#^(https?://[^/]+/|ssh://[^/]+/|[^@]+@[^:]+:)##; s#\.git$##' <<<"$url")"
+  fi
+  [ -n "$want" ] || return 0
+  [ "$(tr '[:upper:]' '[:lower:]' <<<"$want")" = "$(tr '[:upper:]' '[:lower:]' <<<"$actual")" ] && return 0
+  printf 'forgejo: WARNING: origin of %s is %s, but the project repo is %s. This is probably the wrong folder. Run from the project root, or pass --repo %s\n' \
+    "$(pwd -P)" "$actual" "$want" "$want" >&2
+}
+
 # forgejo_resolve_repo [owner/name [remote]]
 # Sets FORGEJO_REPO (owner/name) and FORGEJO_HOST (the web host name). The first argument
 # overrides the repo that `git remote get-url <remote>` gives. The remote is `origin` unless the
@@ -214,6 +232,7 @@ forgejo_resolve_repo() {
   # repo of origin.
   FORGEJO_REPO_IS_ORIGIN=0
   [ -n "$repo" ] && [ "$FORGEJO_REPO" = "$repo" ] && FORGEJO_REPO_IS_ORIGIN=1
+  [ -z "$override" ] && forgejo_warn_wrong_folder "$repo"
   if [ -z "$FORGEJO_HOST" ]; then
     forgejo_git_broken_die
     forgejo_die "$FORGEJO_EX_FAIL" "cannot read the host from the origin remote"

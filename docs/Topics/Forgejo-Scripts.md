@@ -32,6 +32,7 @@ See [Controlled-Scripts.md](Controlled-Scripts.md) for them and for the full lis
 | The tool line | The script prints `forgejo: tool=fj`, `forgejo: tool=tea`, or `forgejo: tool=curl` on stderr when it ends |
 | Force a tool | `FORGEJO_TOOL=fj`, `tea`, or `curl`. A forced tool that can't do the job exits 69. A forced tool that fails doesn't fall back |
 | Find the repo | From `git remote get-url origin`. `--repo owner/name` overrides the repo. The host always comes from the remote |
+| Wrong folder | A script warns on stderr when the `origin` of the folder differs from the project repo. The project repo is `FORGEJO_PROJECT_REPO`, else the `origin` of `CLAUDE_PROJECT_DIR`. `--repo` turns the warning off. The `SessionStart` hook `hooks/check-start-folder.sh` stops a session that opens in such a folder. It also reads `repo=owner/name` in `.claude/agent-standards.conf`, and the superproject of a submodule checkout |
 | Output | Plain text. Tab-separated. One row on each line. No header. A skill reads a column by position |
 | Clean text | No terminal colour code, no U+2068, no U+2069, and no `STYLE()` text. One function, `forgejo_clean`, strips all three. A tab or a newline inside a field becomes a space |
 | Messages | Messages and the tool line go to stderr. Stdout holds data only |

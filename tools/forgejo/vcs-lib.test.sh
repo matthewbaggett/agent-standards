@@ -56,6 +56,27 @@ got="$(cd "$FT_WORK/repo" && git remote remove origin && FORGEJO_HOST="" forgejo
 case "$got" in *"no origin remote"*) rc=0 ;; *) rc=1 ;; esac
 ft_eq "a working repo with no origin still says no origin remote" "$rc" 0
 (cd "$FT_WORK/repo" && git remote add origin 'https://git.grey.ooo/o/r.git')
+# A folder whose origin is not the project repo gets a warning on stderr (lexi issue 3).
+warn_case() {  # $1 = project repo or empty, $2 = project dir or empty, $3 = --repo value
+  (
+    cd "$FT_WORK/repo"
+    git remote set-url origin 'https://git.grey.ooo/o/r.git'
+    export FORGEJO_PROJECT_REPO="$1" CLAUDE_PROJECT_DIR="$2"
+    FORGEJO_HOST=""
+    # shellcheck disable=SC2069  # keep stderr, drop stdout
+    forgejo_resolve_repo "${3:-}" 2>&1 >/dev/null
+  )
+}
+FT_CASE="forgejo_warn_wrong_folder"
+ft_has "a project repo that differs warns" "$(warn_case 'x/proj' '')" "WARNING: origin of"
+ft_has "the warning names the project repo" "$(warn_case 'x/proj' '')" "project repo is x/proj"
+ft_eq "a matching project repo is silent" "$(warn_case 'O/R' '')" ""
+ft_eq "an unknown project is silent" "$(warn_case '' '')" ""
+ft_eq "--repo is silent" "$(warn_case 'x/proj' '' 'x/proj')" ""
+mkdir -p "$FT_WORK/proj"
+git init -q -b main "$FT_WORK/proj"
+git -C "$FT_WORK/proj" remote add origin 'git@git.grey.ooo:x/proj.git'
+ft_has "CLAUDE_PROJECT_DIR gives the project repo" "$(warn_case '' "$FT_WORK/proj")" "project repo is x/proj"
 # A second argument names another remote. The default stays origin.
 resolve_remote() {
   (
