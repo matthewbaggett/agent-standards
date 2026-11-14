@@ -1,0 +1,82 @@
+# The room file for the /dev-session skill. Copy it to .claude/dev-session.yaml in the project.
+# Every {{placeholder}} in briefs.md is filled from this file. Check it with
+# `python3 bin/check-dev-session.py`. See docs/Topics/Dev-Session.md.
+
+project: Example
+workspace: ~/Projects/example           # every repo lives at <workspace>/<short-name>
+main_checkout: <workspace>/example
+handoff: docs/HANDOFF.md                # the hand-off page: decisions and open items
+rules_file: CLAUDE.md                   # repo rules every session must read first
+read_first:                             # optional: more files to read first, before the two above
+  - README.md
+gate: |
+  make check
+  # Chain the commands. A session reads the exit code, never a count or a pipe.
+
+# Optional. Free text that goes into every brief.
+limits: |
+  Run at most one heavy job at a time. Check `uptime` first, and wait while the load is high.
+project_rules: |
+  Put the rules that only this project has here: a visual evidence rule, a data rule, a build
+  keeper. Leave the key out when there are none.
+
+# Optional. A grant is the user's own words and the date. Only the user's own message makes one.
+# With no grant, juniors don't start, the merge queue has no role, and every merge asks the user.
+# Never write a grant for the user. Delete this block until the user has said the words.
+# grants:
+#   juniors:
+#     quote: "The lead may start as many research subsessions as it needs."
+#     date: 2026-01-01
+#   merge_queue:
+#     quote: "Yes, add the merge queue role."
+#     date: 2026-01-01
+#   merge:
+#     quote: "Merge a green pull request on its own live checks."
+#     date: 2026-01-01
+
+watch_interval: 10m                     # how often the clearinghouse polls each open pull request
+idle_limit: 15m                         # a session silent longer than this gets its next task
+# work_host: My Preset                  # a saved session preset where extra work sessions start
+# places:                               # roles of places; the skill works them out and asks once
+#   display: this-computer
+#   compute: My Preset
+# juniors:                              # needs grants.juniors
+#   max: 3
+# heavy_wrapper: <workspace>/heavy-job.sh   # a wrapper that queues heavy jobs, if the project has one
+
+repos:
+  # path is always <workspace>/<short>. Writers' worktrees stay under <path>/.claude/worktrees/.
+  - name: Org/example
+    short: example
+    path: <workspace>/example
+
+# Session fields: key (unique, a-z 0-9 and -, at most 24 characters), role (lead, service, spike,
+# merge-queue, patrol, or a custom role with its own `## Role <name>` section in briefs.md),
+# title (unique), repo, cwd or use_worktree, source_branch, resume_branch, context, start
+# (always or on-request), brief (a section of briefs.md), notes, and for the patrol: interval,
+# workers and repos. Optional, and left out to inherit: effort, model, permission_mode.
+sessions:
+  - key: lead
+    role: lead
+    title: "Example: development (lead)"
+    repo: Org/example
+    use_worktree: true
+    source_branch: main
+    context: fresh
+    start: always
+    brief: lead
+    notes: |
+      Work: the open issues of Org/example.
+
+  - key: patrol
+    role: patrol
+    title: "Example: patrol (pr-patrol + triage-loop)"
+    cwd: <workspace>/example
+    use_worktree: false
+    context: fresh
+    start: always
+    brief: patrol
+    interval: 60m
+    workers: true
+    repos:
+      - Org/example

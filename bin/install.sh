@@ -33,6 +33,8 @@
 #   | bin/ward-table.sh                       | Symlinks it into the project's    |
 #   | bin/find-triage-loop.sh                 | bin/, as for bin/lint-prose.sh    |
 #   | bin/check-pipeline-docs.sh              | Symlinks the pipeline doc check   |
+#   | bin/check-dev-session.py                | Symlinks the room file checker    |
+#   |                                         | that /dev-session runs            |
 #   | tools/forgejo/vcs-*.sh                  | Symlinks each pack script and each|
 #   | tools/forgejo/forgejo-*.sh              | checked git script into bin/. It  |
 #   |                                         | links the old forgejo- name too.  |
@@ -105,7 +107,7 @@ HOOKS=(
 # (issue 364). The installer links both names. The checked git scripts (vcs-commit.sh,
 # vcs-push.sh, vcs-branch.sh, vcs-merge.sh, vcs-rebase.sh) are new. The lib vcs-host.sh stays in
 # place, as the pack lib does.
-BINS=(bin/ward-table.sh bin/find-triage-loop.sh scripts/check-pipeline-docs.sh
+BINS=(bin/ward-table.sh bin/find-triage-loop.sh scripts/check-pipeline-docs.sh bin/check-dev-session.py
     tools/forgejo/vcs-commit.sh tools/forgejo/vcs-push.sh tools/forgejo/vcs-branch.sh
     tools/forgejo/vcs-merge.sh tools/forgejo/vcs-rebase.sh
     tools/forgejo/vcs-statuses.sh tools/forgejo/vcs-issue.sh tools/forgejo/vcs-pr.sh
