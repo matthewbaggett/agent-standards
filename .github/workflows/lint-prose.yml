@@ -23,7 +23,8 @@ name: Lint prose (ASD-STE100)
 # The job runs in the `php8.5-tools` image from Grey.ooo/actions-runner. The image holds PHP,
 # Vale, and alex, so the job installs nothing. alex is at /opt/alex, and ALEX_ROOT below points
 # the script at it. Without ALEX_ROOT, the script skips alex with only a warning, and CI loses
-# the inclusive-language check.
+# the inclusive-language check. The script prefers lexi, the Go port of alex, when LEXI_BIN names
+# it or it sits on PATH. Set ALEX_ENGINE=alex to force alex. See docs/Topics/Tooling.md.
 on:
   workflow_call:
     inputs:

@@ -3,7 +3,11 @@
 # place that decides where alex comes from. tools/vale/lint-prose-quality.php and
 # tools/vale/lint-prose.sh both call it, so a tracked file and a tracker body get the same check.
 #
-# alex comes from the first of these that exists:
+# The checker comes from the first of these that exists:
+#   0. lexi, the static Go port of alex (github.com/matthewbaggett/lexi). It is LEXI_BIN, else
+#      `lexi` on PATH. The script calls it with --reporter=json. ALEX_ENGINE picks the engine:
+#      auto (the default) tries lexi first, then alex. alex skips lexi. lexi never falls back,
+#      and exits 3 when lexi is missing.
 #   1. ALEX_ROOT, a directory that holds node_modules/. A CI job in the php8.5-tools image sets
 #      ALEX_ROOT=/opt/alex.
 #   2. tools/alex/node_modules/, from `npm --prefix tools/alex ci`.
@@ -75,6 +79,32 @@ fi
 # NO_UPDATE_NOTIFIER skips alex's check for a newer release. NODE_NO_WARNINGS keeps a Node
 # deprecation warning, which alex's dependencies raise, out of the JSON report on STDERR.
 export NO_UPDATE_NOTIFIER=1 NODE_NO_WARNINGS=1
+
+engine="${ALEX_ENGINE:-auto}"
+case "$engine" in
+    auto | alex | lexi) ;;
+    *)
+        echo "run-alex: ALEX_ENGINE must be alex, lexi, or auto, not $engine" >&2
+        exit 2
+        ;;
+esac
+
+# lexi, the static Go port of alex, needs no Node and no Docker. It takes the report format from
+# --reporter=json, the same JSON as vfile-reporter-json. LEXI_BIN names the binary. Without it,
+# lexi comes from PATH. ALEX_ENGINE=alex skips lexi. ALEX_ENGINE=lexi never falls back to alex.
+if [ "$engine" != alex ]; then
+    lexi="${LEXI_BIN:-}"
+    if [ -z "$lexi" ]; then
+        lexi="$(command -v lexi 2>/dev/null || true)"
+    fi
+    if [ -n "$lexi" ] && [ -x "$lexi" ]; then
+        exec "$lexi" --reporter=json "$@"
+    fi
+    if [ "$engine" = lexi ]; then
+        echo "run-alex: ALEX_ENGINE=lexi, but no lexi found. Set LEXI_BIN or put lexi on PATH" >&2
+        exit 3
+    fi
+fi
 
 has_alex() { # dir
     [ -x "$1/node_modules/.bin/alex" ] && [ -f "$1/node_modules/vfile-reporter-json/index.js" ]
