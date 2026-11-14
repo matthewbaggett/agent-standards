@@ -6,6 +6,15 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-11-14 - /dev-session runs a room of sessions
+
+**Action: run `.claude/agent-standards/bin/install.sh`, then write a room file.** The installer
+links the skills `dev-session`, `dev-session-stop` and `status-of-the-room`, their commands, and
+`bin/check-dev-session.py`. The skill does nothing until a project copies
+`templates/dev-session.yaml` to `.claude/dev-session.yaml` and fills it in. Juniors and merging
+need a `grants` entry that holds the user's own words. See
+[Dev-Session.md](docs/Topics/Dev-Session.md).
+
 ## 2026-11-12 - a script uploads a package
 
 **Action: run `.claude/agent-standards/bin/install.sh`.** The new `vcs-package.sh` uploads a file

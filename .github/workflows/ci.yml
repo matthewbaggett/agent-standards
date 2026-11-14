@@ -87,6 +87,8 @@ jobs:
         run: bin/cloud-round-lock.test.sh
       - name: Find triage loop script
         run: bin/find-triage-loop.test.sh
+      - name: Dev-session room checker
+        run: bin/check-dev-session.test.sh
       - name: Triage-loop stop hook
         run: hooks/triage-loop-stop.test.sh
       - name: Task-list reminder hook

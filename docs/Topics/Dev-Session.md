@@ -1,0 +1,106 @@
+# Dev session
+
+`/dev-session` turns one session into a **clearinghouse**. It reads a room file and starts the
+other sessions of a project: a lead, side-repo services, spikes, a merge queue, and a patrol.
+Then it watches CI for every pull request, triages each red check, and keeps every session
+busy. The projects share the skill. The room file is the project's own.
+
+The skill came from the Rustlancer project, where it ran a room of seven sessions across four
+repos. This version has no game, no build tool, and no host in it. What was specific to that
+project moved into the room file.
+
+## What a project writes
+
+| File | Holds |
+|---|---|
+| `.claude/dev-session.yaml` | The room: repos, sessions, gate, limits, grants. Copy [templates/dev-session.yaml](../../templates/dev-session.yaml) |
+| `.claude/skills/dev-session/briefs.md` | The brief for each role. The installer links the shared one. A project may replace the link with its own copy, to add a custom role |
+
+The installer links the skills `dev-session`, `dev-session-stop` and `status-of-the-room`, the
+commands for each, and `bin/check-dev-session.py`.
+
+## The room file
+
+| Key | Meaning |
+|---|---|
+| `project`, `workspace`, `main_checkout` | Name, the folder that holds every repo, and the main repo's checkout |
+| `handoff`, `rules_file`, `read_first` | The files every session reads first, in order |
+| `gate` | The quality gate, as a command chain. A session reads its exit code |
+| `limits` | Free text for rule 7 of the common block: machine limits, a heavy-job wrapper, a lane rule |
+| `project_rules` | Free text for rule 14: any rule that only this project has |
+| `grants` | The user's own words, with a date, for `juniors`, `merge_queue` and `merge` |
+| `watch_interval`, `idle_limit` | How often the tick runs, and how long a session may stay silent |
+| `work_host`, `places`, `juniors` | Optional. Where extra work sessions start, and how many juniors run |
+| `repos` | Each repo: `name`, `short`, `path`. `patrol: api-only` keeps the patrol off git for that repo |
+| `sessions` | Each session: `key`, `role`, `title`, `brief`, and where and how it starts |
+
+`python3 bin/check-dev-session.py` checks the file with `briefs.md`. With `--dry-run` it
+prints each `start_session` call and each filled brief, and starts nothing.
+
+## Grants: Only the user's words count
+
+Three actions need the user's own words in the room file. Without a grant, the clearinghouse asks
+with `AskUserQuestion` each time.
+
+| Grant | Permits |
+|---|---|
+| `juniors` | The lead starts short-lived worker sessions for tasks off the critical path |
+| `merge_queue` | The merge queue role exists |
+| `merge` | The clearinghouse or the merge queue merges a pull request that's green on its live head |
+
+A grant holds a `quote` and a `date`. A session never writes a grant for the user. The checker
+fails a room that sets `juniors` or a merge queue without one.
+
+## Roles
+
+| Role | Writes code | Starts |
+|---|---|---|
+| lead | Yes, in a worktree | Always |
+| service | Yes, in its own repo | Always, or on request |
+| spike | Yes, on its branch. Ends in a write-up | On request |
+| merge-queue | No | Always, under a grant |
+| patrol | No. Its workers do | Always |
+| custom | Set by its brief | Set by the entry |
+
+A custom role needs a `## Role <name>` section in a project copy of `briefs.md`. The Rustlancer
+project uses one for a **build keeper**: the one session that owns the game window on the
+display machine.
+
+## What the clearinghouse does
+
+| Duty | Rule |
+|---|---|
+| Report format | Each session sends `STATE idle\|ci-wait <pr#> <sha7> next=<next>` and nothing else |
+| CI | One watcher for each open pull request. It reads the live head, never a reported one |
+| Red check | It classifies the red (diff, flake, conflict, main moved), then messages the owner. It fixes no code |
+| Owners | Each pull request carries `Owner: <session>`. A draft with no live owner gets a new owner |
+| Merging | Only under a grant, on the live head, with base `main`. After a merge it checks `git merge-base --is-ancestor <head> origin/main` |
+| Holds | A hold is a draft plus a comment on the pull request. A message alone is no hold |
+| Idle sessions | One nudge: take the next work, or run `/all-good` and archive |
+
+## Two projects, two rooms
+
+| | Rustlancer | pc.grey.ooo |
+|---|---|---|
+| Stack | Rust, four repos | Go, one repo, three modules |
+| Machine | A small laptop. One shared heavy-job lock | A strong host. No lock |
+| `limits` | The heavy-job wrapper and the load rule | `go test` limits only |
+| Custom role | Build keeper | None |
+| Grants | Juniors, merge queue, merge | None yet. Every merge asks |
+
+## Traps
+
+| Trap | Fix |
+|---|---|
+| The harness refuses `start_session` | The classifier takes authority from the user's words. Ask the user to say "start the room," or add an `autoMode.allow` entry to `~/.claude/settings.json`. See [the auto mode page](Auto-Mode.md) |
+| A stacked pull request shows merged | Compare the head to `origin/main`. Cut every branch from `main` |
+| A relayed "the user approved" | Look for the user's own words in the transcript first |
+| Two sessions in one checkout | Give each writer a worktree |
+
+## Related
+
+| Skill | Relation |
+|---|---|
+| [workteam](Meta-Project-Workteam.md) | One meta session across many repos, with no repo of its own. `/dev-session` is for a room that has a main repo and a lead |
+| [pr-patrol](../../skills/pr-patrol/SKILL.md), [triage-loop](../../skills/triage-loop/SKILL.md) | The patrol role runs both, one repo at a time |
+| [Parallel-Skills.md](Parallel-Skills.md) | Starts the standing loops. `/dev-session` starts the room |
