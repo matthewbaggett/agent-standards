@@ -338,13 +338,13 @@ format, in these two cases:
 - It's about to end a turn with no next task: **idle**.
 - Its pull request waits on CI: **ci-wait**.
 
-```
+```text
 STATE idle|ci-wait <pr#> <sha7> next=<what you do next, or none>
 ```
 
 `<pr#>` is the pull request number, or `-` when there is none. `<sha7>` is the first seven
 characters of the head commit, or `-`. The line stays on one line. You find it with a search for
-`STATE `. The common block of `briefs.md` tells each session to do this.
+the word `STATE`. The common block of `briefs.md` tells each session to do this.
 
 You treat the line as a claim. Check the live pull request. You keep the last `STATE` line of
 each session in your session table, with the time you got it.

@@ -68,14 +68,14 @@ Rules that never change:
     the clearinghouse in this exact format. Send it in two cases: you are about to end a turn
     with no next task, and your pull request waits on CI.
 
-    ```
+    ```text
     STATE idle|ci-wait <pr#> <sha7> next=<what you do next, or none>
     ```
 
     `<pr#>` is the pull request number (`-` if none). `<sha7>` is the first seven characters of
     its head commit (`-` if none). Keep it on one line. Examples:
 
-    ```
+    ```text
     STATE ci-wait 134 1a2b3c4 next=issue 98, the retry fix
     STATE idle - - next=none
     ```
@@ -100,7 +100,7 @@ Rules that never change:
 
 The quality gate. Chain the commands, and read the exit code:
 
-```
+```text
 {{gate}}
 ```
 

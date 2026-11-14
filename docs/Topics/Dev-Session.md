@@ -102,5 +102,5 @@ display machine.
 | Skill | Relation |
 |---|---|
 | [workteam](Meta-Project-Workteam.md) | One meta session across many repos, with no repo of its own. `/dev-session` is for a room that has a main repo and a lead |
-| [pr-patrol](pr-patrol.md), [triage-loop](triage-loop.md) | The patrol role runs both, one repo at a time |
+| [pr-patrol](../../skills/pr-patrol/SKILL.md), [triage-loop](../../skills/triage-loop/SKILL.md) | The patrol role runs both, one repo at a time |
 | [Parallel-Skills.md](Parallel-Skills.md) | Starts the standing loops. `/dev-session` starts the room |

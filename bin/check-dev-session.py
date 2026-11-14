@@ -210,7 +210,7 @@ def read_briefs(path):
 
 
 def check_juniors(room, sections, err):
-    """Check `work_host` and `juniors`. Both are optional; juniors need a host and a brief."""
+    """Check `work_host` and `juniors`. Both are optional. Juniors need a host and a brief."""
     work_host = room.get("work_host")
     if "work_host" in room and not (isinstance(work_host, str) and work_host.strip()):
         err("`work_host` is empty; name the session preset, or leave it out")
@@ -247,7 +247,7 @@ def check_juniors(room, sections, err):
 
 
 def minutes(value):
-    """Return a duration such as `10m` or `2h` as whole minutes, or None when it is not valid."""
+    """Return a duration such as `10m` or `2h` as whole minutes, or None when it's not valid."""
     m = DURATION_RE.match(value) if isinstance(value, str) else None
     return int(m.group(1)) * (60 if m.group(2) == "h" else 1) if m else None
 
