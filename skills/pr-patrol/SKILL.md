@@ -2,7 +2,7 @@
 name: pr-patrol
 description: A patrol that never ends. Each pass fixes a red main first. Then it finds every open PR with red CI or a merge conflict, works each one to green and mergeable in parallel, one background worker per PR, then starts the next pass. When a pass finds nothing to fix, it sleeps, lengthens the sleep on each quiet pass up to one hour, and patrols again. Only the user can stop it.
 argument-hint: "[once] [prs=2020,2049] [max]  optional: once runs one pass with no loop. prs= limits the pass to those PRs. max is the most workers at once (default 4)"
-allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(gh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Read, Grep, Glob, Edit, Write, Skill, Agent, ScheduleWakeup, TaskCreate, TaskList, TaskUpdate
+allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(gh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Read, Grep, Glob, Edit, Write, Skill, Agent, ScheduleWakeup, SendMessage, mcp__ccd_session_mgmt__list_sessions, TaskCreate, TaskList, TaskUpdate
 ---
 
 Find the open PRs that can't merge, fix them, and then look again. Forever.
@@ -136,7 +136,7 @@ own timer uses, such as `/triage-loop auto` (`ROUND.md` bead 7). In `once` mode:
   `isolation`, each on its own scratch worktree. Wait inside the turn for the batch (poll
   with `watch-pr.sh <index> --timeout <seconds>`, bounded) before the pass report. Park what won't finish, per [Parking](#parking).
 - End with the pass report. Name every PR that's still sick or still running, so the caller
-  can show them as **Waiting**.
+  can show them as **Waiting**. Send the [upward reports](#report-upward-tell-someone-about-each-held-pull-request) in this mode too.
 - A caller that finds a live `/pr-patrol` loop session (`list_sessions`, title or branch
   `pr-patrol`) doesn't run `once`. Two patrols on one tracker claim the same PRs.
 
@@ -400,7 +400,7 @@ flight. A label alone proves nothing: never read it as a claim.
 |---|---|
 | `green` | Remove the healing label (`vcs-heal-label.sh remove <n>`). Mark the row done. The PR still gets sorted again next pass |
 | `flake: <run-id> <job>` | Remove the healing label. Re-run that one job yourself (the worker may not have the authenticated browser `/babysit-ci` needs). Let the next pass judge the result |
-| `parked: <reason>` | Remove the healing label. Check the park comment landed. The PR drops out until its head moves |
+| `parked: <reason>` | Remove the healing label. Check the park comment landed. The PR drops out until its head moves. [Report it upward](#report-upward-tell-someone-about-each-held-pull-request) |
 | `failed: <reason>` | Remove the healing label. Check the claim came off. Release it yourself if it didn't. The next pass sorts it again. The second identical failure on the same head parks it (see [Parking](#parking)) |
 
 When the queue is empty and no worker runs, the pass is over. **Go straight back to step 1.**
@@ -445,6 +445,51 @@ the reason, and run the script again.
   file. Write it in ASD-STE100. `forgejo-pr.sh comment` lints it, and sends nothing on a
   finding.
 
+## Report upward: Tell someone about each held pull request
+
+**The patrol never holds, parks, or skips a sick PR without telling someone.** A PR that waits
+on `main`, a PR the patrol parks, and a failure the patrol won't work are all held PRs. A
+held PR with no report looks healthy from outside. A real coverage gap once sat for hours
+because the patrol said "waiting on `main`" only to itself.
+
+**Report each held PR once for each head sha.** Send one `SendMessage` per held PR to each
+live receiver. Skip a PR whose head sha already has a report from this patrol.
+
+| The patrol | Report it as |
+|---|---|
+| Sorts a red PR as **waiting on `main`** (Step 1) | `held: waiting on main` |
+| Parks a PR (Step 3, [Parking](#parking)) | `parked: <reason>` |
+| Finds a failure it won't work: not its PR, a fix outside the PR's files, or a flake it won't chase | `not worked: <reason>` |
+
+**The receivers.** Call `list_sessions` once for the pass. Pick these two, and only these:
+
+1. The `triage-loop` session of this project. Run `bin/find-triage-loop.sh` on the list.
+2. The dev-session clearinghouse. Its title ends `: clearinghouse`.
+
+A session counts as live when it isn't archived and its state is working, idle, or waiting for
+the user. Send nothing to a session that isn't live. If neither is live, send nothing and put the
+held PR in the pass report only.
+
+**The message** holds the diagnosis, in plain words, so the receiver can act without a lookup:
+
+| Field | Source |
+|---|---|
+| PR and head sha | `forgejo-pr-status.sh <n>` |
+| The state | `held: waiting on main`, `parked: <reason>`, or `not worked: <reason>` |
+| The failing job and the run id | `forgejo-ci-failed.sh <n>`, columns 1 to 3 |
+| The first error line | `forgejo-ci-failed.sh <n>`, column 4 |
+| The files | The files the error names, or the PR's changed files |
+| What would release it | For example, "main must go green first" |
+
+**Remember what you sent.** Use the pass report. Its held rows each carry the head sha that you
+reported (see [The pass report](#the-pass-report)). On the next pass, compare each held PR's
+live head sha with that column. A match means you sent it. Send nothing. A new head sha is a
+new report. A PR that leaves the held state and comes back on the same head sha isn't a new
+report.
+
+A failed send is a tool failure. Note it in one line. Don't stop the pass, and don't count
+that report as sent.
+
 ## The pass report
 
 After each pass, print one short board: the time in Coordinated Universal Time (UTC), the counts, then one row per PR the
@@ -455,13 +500,17 @@ one line only:
 2026-09-23T14:05Z  pass 12  main green. open 9, sick 0, waiting on main 0, parked 2, running 0. Quiet pass 3. Next pass in 30m.
 ```
 
+Every held row (waiting on `main`, parked, or not worked) names the head sha, and says whether
+the pass sent the report for it (`reported` or `already reported`, to whom). A held PR with
+neither is a fault in the pass. See [Report upward](#report-upward-tell-someone-about-each-held-pull-request).
+
 | PR | Symptom | Result |
 |---|---|---|
 | `main` | red: `E2E (Playwright)` since `f11ce58` | fix PR #420 open, run prioritized |
 | #412 Add the fleet view | conflict: `app/src/Kernel.php` | green |
-| #414 Split the tier setting | red: `E2E (Playwright)` | waiting on `main` |
+| #414 Split the tier setting | red: `E2E (Playwright)` | waiting on `main`, head `a1b2c3d`, reported to triage-loop and clearinghouse |
 | #415 Bump phpunit | red: `Test` | flake, re-ran job 3 |
-| #409 Rework the claims | red: `Lint` | parked: the fix renames a public API |
+| #409 Rework the claims | red: `Lint` | parked: the fix renames a public API, head `9f8e7d6`, already reported |
 
 ## Cookbook
 
