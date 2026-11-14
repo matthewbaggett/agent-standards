@@ -348,7 +348,7 @@ def read_first(room):
 
 
 def grant_text(room, key):
-    """The user's own words for a grant, or the plain statement that none was given."""
+    """The user's own words for a grant, or the plain statement that the room has none."""
     g = (room.get("grants") or {}).get(key)
     if isinstance(g, dict) and g.get("quote"):
         return f"The user's grant ({g.get('date', 'undated')}): \"{g['quote'].strip()}\""

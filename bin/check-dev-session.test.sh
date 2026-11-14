@@ -21,10 +21,13 @@ python3 -I "$HERE/check-dev-session.py" --room "$ROOT/templates/dev-session.yaml
     --briefs "$ROOT/skills/dev-session/briefs.md" >/dev/null 2>&1
 expect "the checker accepts the shipped template" $?
 
-out=$(python3 -I "$HERE/check-dev-session.py" --room "$ROOT/templates/dev-session.yaml" \
-    --briefs "$ROOT/skills/dev-session/briefs.md" --dry-run 2>&1)
-[ $? -eq 0 ] && ! printf '%s' "$out" | grep -q '{{'
-expect "the dry run fills every placeholder" $?
+if out=$(python3 -I "$HERE/check-dev-session.py" --room "$ROOT/templates/dev-session.yaml" \
+    --briefs "$ROOT/skills/dev-session/briefs.md" --dry-run 2>&1) && ! printf '%s' "$out" | grep -q '{{'; then
+    ok=0
+else
+    ok=1
+fi
+expect "the dry run fills every placeholder" "$ok"
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
