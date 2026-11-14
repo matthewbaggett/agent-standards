@@ -39,7 +39,7 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
 |---|---|---|---|
 | Clearinghouse (you) | Starts sessions, routes messages, checks claims, asks the user, records decisions. Watches CI for every pull request, triages each red check, and keeps every session productive | The main checkout. Read-mostly | No, except small docs and config |
 | Lead | Owns the main code, CI config, and the open issues. Keeps its own wake-up scheduled, so it never idles | Its own worktree, cut from `main` | Yes |
-| Merge queue | Merges the ready pull requests of the room on their own live checks, with no wait for `main` CI between merges. Needs `grants.merge_queue`. Stops while `main` fails. See [Watching checks](#watching-checks) | The work host. It reads and merges through the API | No |
+| Merge queue | Runs `/dev-merger`: evaluates each open pull request through its gates and lands the ready ones, one at a time. Needs `grants.merge_queue`. Stops while a workflow on `main` fails | The work host. It reads and merges through the API | No |
 | Patrol | Runs `/pr-patrol once` and `/triage-loop 1 once` over each repo, one repo at a time. It doesn't watch CI for you | A folder that holds no code of its own | No. Its workers do |
 | Junior | Does one task that the lead defers. The lead starts it, and only with `grants.juniors`. It's short-lived. See [Juniors](#juniors) | Its own worktree on the `work_host` | Yes, on its branch only |
 | Spike | Researches or prototypes one question | Its own worktree and branch | Yes, on its branch only |

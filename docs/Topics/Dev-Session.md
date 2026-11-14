@@ -16,7 +16,7 @@ project moved into the room file.
 | `.claude/dev-session.yaml` | The room: repos, sessions, gate, limits, grants. Copy [templates/dev-session.yaml](../../templates/dev-session.yaml) |
 | `.claude/skills/dev-session/briefs.md` | The brief for each role. The installer links the shared one. A project may replace the link with its own copy, to add a custom role |
 
-The installer links the skills `dev-session`, `dev-session-stop` and `status-of-the-room`, the
+The installer links the skills `dev-session`, `dev-session-stop`, `status-of-the-room` and `dev-merger`, the
 commands for each, and `bin/check-dev-session.py`.
 
 ## The room file
@@ -58,13 +58,41 @@ fails a room that sets `juniors` or a merge queue without one.
 | lead | Yes, in a worktree | Always |
 | service | Yes, in its own repo | Always, or on request |
 | spike | Yes, on its branch. Ends in a write-up | On request |
-| merge-queue | No | Always, under a grant |
+| merge-queue | No. It runs [`/dev-merger`](#the-merger) | Always, under a grant |
 | patrol | No. Its workers do | Always |
 | custom | Set by its brief | Set by the entry |
 
 A custom role needs a `## Role <name>` section in a project copy of `briefs.md`. The Rustlancer
 project uses one for a **build keeper**: the one session that owns the game window on the
 display machine.
+
+## The merger
+
+The `merge-queue` role runs the skill `/dev-merger`. One merger evaluates each open pull request
+of the room's repos in number order, and lands the ready ones one at a time. A pull request
+passes seven gates:
+
+| Gate | Rule |
+|---|---|
+| 1. Candidate | Open, not a draft, no `blocked` or `parked` label, base `main`, mergeable, and the owner reported it done. The merger never marks a draft ready |
+| 2. Main | The newest finished run of **every workflow** on `main` must be green. One green workflow doesn't clear a red one. While one fails, merging stops. Only the user lifts the stop, through the clearinghouse |
+| 3. Green | CI `success` on the live head, read with `bin/vcs-pr-status.sh`. A pending or skipped required job isn't green. No re-runs from the API |
+| 4. Sane | The whole diff and body match the `Done when` of the issue. Tests cover the new branches. No secret, no stray file, clean prose. A migration, a security path, billing, credit, or a deploy path goes to the user |
+| 5. Order | The lower number first. Read the next pull request again on top of the new `main` |
+| 6. Merge | `bin/vcs-pr.sh merge <n> --method merge`. Then `git merge-base --is-ancestor <head> origin/main` must exit 0 |
+| 7. Main again | Read every workflow on `main` after the merge. Stop when one goes red |
+
+A pull request that fixes the red run can be an exception, but only on the user's own yes for
+that pull request. An exception covers only the pull request it names.
+
+The lesson behind gate 2: a merger once merged four pull requests when the user's exception
+covered one. It read a green SDK sync run as proof that `main` was clear. A Staging verdict run
+failed.
+
+After each pass the merger reports a table of pull requests to the clearinghouse. Each row gives
+the gate it stopped at, or `merged <sha7>`, and what only the user decides. It sends `STATE`
+lines, schedules its own wake-up, and changes no code. The role needs `grants.merge_queue`. The
+template has a commented `merger` entry.
 
 ## What the clearinghouse does
 

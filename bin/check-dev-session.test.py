@@ -202,6 +202,33 @@ class Briefs(unittest.TestCase):
         for phrase, _ in chk.MERGE_QUEUE_PHRASES:
             self.assertIn(phrase, body)
 
+    def test_the_merger_skill_holds_its_rules(self):
+        body = chk.squash((ROOT / "skills" / "dev-merger" / "SKILL.md").read_text()).lower()
+        for phrase, _ in chk.MERGER_PHRASES:
+            self.assertIn(phrase.lower(), body)
+
+    def test_a_missing_merger_skill_or_phrase_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            skills = Path(d) / "skills"
+            (skills / "dev-session").mkdir(parents=True)
+            briefs = skills / "dev-session" / "briefs.md"
+            briefs.write_text(BRIEFS.read_text())
+            errs = []
+            chk.check_merger(briefs, errs.append)
+            self.assertEqual(errs, [])
+            (skills / "dev-session" / "SKILL.md").write_text("x")
+            chk.check_merger(briefs, errs.append)
+            self.assertTrue(any("is missing" in e for e in errs))
+            (skills / "dev-merger").mkdir()
+            (skills / "dev-merger" / "SKILL.md").write_text("empty")
+            errs = []
+            chk.check_merger(briefs, errs.append)
+            self.assertEqual(len(errs), len(chk.MERGER_PHRASES))
+            briefs.write_text("no role here")
+            errs = []
+            chk.check_merger(briefs, errs.append)
+            self.assertEqual(errs, [])
+
     def test_the_skills_hold_the_merge_and_status_rules(self):
         skill = chk.squash((ROOT / "skills" / "dev-session" / "SKILL.md").read_text())
         for phrase, _ in chk.MERGE_PHRASES:

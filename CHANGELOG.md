@@ -6,6 +6,15 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-11-15 - /dev-merger is the merge queue
+
+**Action: run `.claude/agent-standards/bin/install.sh`.** The installer links the new skill
+`dev-merger` and its command. The `merge-queue` role of `/dev-session` now runs `/dev-merger`.
+A room that has no merge queue changes nothing. To add one, uncomment the `merger` entry of
+`templates/dev-session.yaml` and record `grants.merge_queue` in the user's own words. A merge
+queue that ran before no longer merges while any workflow on `main` fails. See
+[Dev-Session.md](docs/Topics/Dev-Session.md#the-merger).
+
 ## 2026-11-14 - /dev-session runs a room of sessions
 
 **Action: run `.claude/agent-standards/bin/install.sh`, then write a room file.** The installer

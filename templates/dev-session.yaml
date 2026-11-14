@@ -68,6 +68,18 @@ sessions:
     notes: |
       Work: the open issues of Org/example.
 
+  # Optional. Needs grants.merge_queue above. It runs the skill /dev-merger.
+  # - key: merger
+  #   role: merge-queue
+  #   title: "Example: merger (/dev-merger)"
+  #   cwd: <workspace>/example
+  #   use_worktree: false
+  #   context: fresh
+  #   start: always
+  #   brief: merge-queue
+  #   repos:
+  #     - Org/example
+
   - key: patrol
     role: patrol
     title: "Example: patrol (pr-patrol + triage-loop)"
