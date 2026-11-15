@@ -77,7 +77,7 @@ passes seven gates:
 | 1. Candidate | Open, not a draft, no `blocked` or `parked` label, base `main`, mergeable, and the owner reported it done. The merger never marks a draft ready |
 | 2. Main | The newest finished run of **every workflow** on `main` must be green. One green workflow doesn't clear a red one. While one fails, merging stops. Only the user lifts the stop, through the clearinghouse |
 | 3. Green | CI `success` on the live head, read with `bin/vcs-pr-status.sh`. A pending or skipped required job isn't green. No re-runs from the API |
-| 4. Sane | The whole diff and body match the `Done when` of the issue. Tests cover the new branches. No secret, no stray file, clean prose. A migration, a security path, billing, credit, or a deploy path goes to the user |
+| 4. Review | The whole diff and body match the `Done when` of the issue. Tests cover the new branches. No secret, no stray file, clean prose. A migration, a security path, billing, credit, or a deploy path goes to the user |
 | 5. Order | The lower number first. Read the next pull request again on top of the new `main` |
 | 6. Merge | `bin/vcs-pr.sh merge <n> --method merge`. Then `git merge-base --is-ancestor <head> origin/main` must exit 0 |
 | 7. Main again | Read every workflow on `main` after the merge. Stop when one goes red |

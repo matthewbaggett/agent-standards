@@ -85,7 +85,7 @@ reported.
 - A pending job, a failed job, or a skipped required job isn't green.
 - Don't re-run a job. This forge can't do it from the API. Ask the owner to push a fix.
 
-### Gate 4: Sane
+### Gate 4: Review
 
 Read the whole diff and the body:
 
