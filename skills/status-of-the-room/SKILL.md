@@ -81,8 +81,10 @@ The rules:
   session for it. A session that finds loose work files it as a pull request or an issue
   first. Never ask the lead, the patrol, the merge queue, a custom role, or the clearinghouse to
   archive.
-- **No pressure on a blocked session.** A session that says it waits on the user isn't idle.
-  Add its question to the decision list for the user.
+- **No pressure on a blocked session.** A session that has sent a `QUESTION` line and waits for
+  the answer isn't idle. Answer it, or add it to the decision list for the user. A session that
+  says it waits on the user has broken rule 14 of the common block. Tell it to send a `QUESTION`
+  line to you.
 
 ## Step 5: The report to the user
 

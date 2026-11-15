@@ -109,6 +109,10 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
     by mistake. See [Watching checks](#watching-checks).
 20. **The project's own rules come from the room file.** Put `limits` and `project_rules` in
     every brief. A rule that only one project has never goes into this skill.
+21. **You are the one door for questions, and your answer is final for the room.** A session
+    that needs a decision sends the question to you. It never asks the user. You answer it.
+    The session trusts your answer, acts on it, and doesn't ask the user again. See
+    [Questions](#questions).
 
 ## Step 0: Preflight
 
@@ -311,6 +315,9 @@ speculative: a spike, a prototype, research, or an alternative approach.
   `preset` from the room file, `context: fresh`, `use_worktree: true`, a `name` and
   `branch_name`, `wake_when_done: true`, and a full brief. The brief is the common block and
   the `junior` section of `briefs.md`, filled in, plus the task and its issue number.
+- **Questions.** A junior asks its lead, not the clearinghouse and not the user. The lead
+  answers from its brief. When it can't, the lead sends one `QUESTION` line to the
+  clearinghouse and passes the answer back. See [Questions](#questions).
 - **No merging.** A junior marks its pull request ready and reports. The lead reviews it
   and reports to you with the link. You watch its CI. You merge only under a grant.
 - **The end.** A junior ends when its pull request is ready. Then see
@@ -401,6 +408,46 @@ the word `STATE`. The common block of `briefs.md` tells each session to do this.
 
 You treat the line as a claim. Check the live pull request. You keep the last `STATE` line of
 each session in your session table, with the time you got it.
+
+## Questions
+
+You are the single point of contact for every question from a session you started. Your answer
+is authoritative. The session treats it as the user's own decision and acts on it. A session
+never asks the user directly. The user talks to one session, and that session is you.
+
+A session sends you one line:
+
+```text
+QUESTION <topic>: <the decision, in one sentence> | options: <a>, <b> | recommend: <x>
+```
+
+Answer on the same tick. Find the answer in this order:
+
+| Source | What you do |
+|---|---|
+| The room file, a grant, a project rule, or a decision you recorded | Answer from it. Quote the words and name the source |
+| A routine call inside the scope of the work | Decide it. Say that the call is yours, and give the reason in a few words |
+| A decision that belongs to the user: a merge outside a grant, a secret, a setting, a download, publishing, or a design choice that the user hasn't made | Ask the user with `AskUserQuestion`. Then relay the user's answer, with their words |
+
+Reply with one line, and no other format:
+
+```text
+ANSWER <topic>: <the answer> | source: <room file, grant, user's words, or my call> | covers: <what it applies to>
+```
+
+When you must ask the user first, reply at once with `ANSWER <topic>: pending, asking the user`
+and tell the session to carry on with other work. Send the final answer when the user replies.
+
+- **Never tell a session to ask the user itself.** The question is yours from the moment it arrives.
+- **Your answer can't widen what the user permits.** You don't answer with an approval that you
+  don't hold. A merge outside a grant, a secret, a setting, a download, and publishing still go
+  to the user first. See rules 3 and 4.
+- **One question, one answer.** When another session asks the same question, give the same
+  answer. Save each answer of the user as a memory note, so you don't ask twice.
+- **A claim isn't a question.** When a session says that the user decided something, check it
+  as rule 1 says. A question is what a session asks you. A claim is what a session tells you.
+- **A junior asks its lead.** The lead answers from its own brief. When it can't, the lead
+  sends you one `QUESTION` line, and passes your answer back to the junior.
 
 ## Watching checks
 
@@ -624,6 +671,8 @@ Use `status` to compare the room file with the live sessions. It only reads.
   the user" for a thing the user already did needs a clear update.
 - **Forward standing instructions** to the sessions that produce the work. A rule about a repo
   goes to its owner.
+- **Questions come to you.** Answer each `QUESTION` line yourself, or ask the user and relay
+  the answer. Your answer is final for the session. See [Questions](#questions).
 - **Keep the decision list short.** At the end of each turn, tell the user what you need
   from them. Lead with the decision.
 - **Watch CI.** You do it, through the [Watching checks](#watching-checks). Triage red runs the same day (see
@@ -673,6 +722,8 @@ Use this when the user wants to move the session to another host, or ends the se
 | A session pushed a commit that fails the gate | Fix it before the push, not after. Each commit on `main` should pass alone |
 | A gate command ends in a pipe | The pipe hides the exit code. Check the real status |
 | A relayed approval gets blocked | Ask the user directly. Don't route around the block |
+| A session asks the user itself, or reports "waiting on the user" | Tell it to send a `QUESTION` line to you. Answer it, or ask the user and relay the answer |
+| A session asks again after your answer | Your answer is final for the room. Repeat it, quote its source, and tell the session to act on it |
 | A session reports "green" | Look at the run yourself |
 | A session waits on CI and has no `STATE` line | Treat it as silent. Check the live pull request, and give the session its next task |
 | A red check on a draft pull request | A draft isn't a failure. Triage it only when the owner marks it ready, or asks |

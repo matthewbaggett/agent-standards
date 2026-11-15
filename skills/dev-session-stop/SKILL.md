@@ -49,8 +49,9 @@ Repeat on each tick until each pull request has a final state (closed, held, or 
 - **Supersede** a pull request whose owner has left. Take it over on a new branch from `main`.
   A session never pushes to the branch of another session.
 - **Never** merge a secret route, a repo setting, or a release without the user.
-- Answer a session that asks a question. A session that waits on the user isn't idle. Add its
-  question to the decision list.
+- Answer each `QUESTION` line of a session. Your answer is final for that session. A session
+  that waits for an answer isn't idle. When the decision is the user's, add it to the decision
+  list and ask the user.
 
 ## Step 4: Archive
 
@@ -85,5 +86,5 @@ Say plainly what you didn't verify.
 
 - It never merges a pull request itself while the merge queue lives.
 - It never deletes a branch of another session, and it never force-pushes.
-- It never stops a session that waits on the user, and it never answers for the user.
+- It never stops a session that waits for an answer, and it never answers a decision that is the user's.
 - It never edits `CLAUDE.md` or a setting without the user's word.
