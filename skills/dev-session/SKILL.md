@@ -92,13 +92,16 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
     open pull request and triage each red check. See [Watching checks](#watching-checks) and
     [Triaging a red check](#triaging-a-red-check).
 16. **You keep every session productive.** You never let a session idle with open work, and the
-    lead never idles. See [Keeping sessions productive](#keeping-sessions-productive).
+    lead never idles. A session whose items all wait on an open pull request builds ahead on it.
+    See [Stacking](#stacking) and [Keeping sessions productive](#keeping-sessions-productive).
 17. **Every open pull request has one owner session.** You record it, and you reassign a
     Work-In-Progress (WIP) draft that has no live owner. See [Owning a draft](#owning-a-draft).
-18. **No stacked pull requests.** Every branch comes from `main`. A stacked pull request's base
-    must be `main` before it's ready. After any merge, verify that the head landed with
+18. **Stack pull requests when it lets more work happen.** Never idle because an item waits on an
+    open pull request. Build the item on the branch of that pull request, and open it as a draft.
+    Nobody merges a stacked pull request while its parent is open. A change that waits on nothing
+    comes from `main`. After any merge, verify that the head landed with
     `git merge-base --is-ancestor <head> origin/main`. The tracker showing "merged" doesn't
-    prove it. See [Watching checks](#watching-checks).
+    prove it. See [Stacking](#stacking) and [Watching checks](#watching-checks).
 19. **A hold lives on the pull request itself.** To hold a pull request for a reason, put it
     back to draft (`bin/vcs-pr.sh draft <n>`) and add a comment (`bin/vcs-pr.sh comment <n>
     --body-file <file>`). The comment says the reason, who may lift the hold, and what lifts it.
@@ -277,17 +280,25 @@ A junior is a short-lived worker. It does one task off the critical path. That t
 speculative: a spike, a prototype, research, or an alternative approach.
 
 - **A grant first.** Juniors need `grants.juniors` in the room file: the user's own words and
-  the date. With no grant, the lead doesn't start a junior. It tells you which tasks it would
-  defer, and you ask the user with `AskUserQuestion`. Never write the grant yourself.
+  the date. Ask for it once, with `AskUserQuestion`, at the start of the room, whenever the room
+  has no grant and the backlog holds independent tasks. Don't wait until the lead is idle. Never
+  write the grant yourself. With no grant, the lead doesn't start a junior. It tells you which
+  tasks it would defer.
 - **Who starts it.** The lead starts it, with `start_session`. You start none, and the room file
   lists none. The lead keeps the critical path, the work on the user's current priority.
   It defers every other task to a junior. A lead that does all the work alone, with a grant
   in place, is a fault. Remind it.
+- **Start them on its own.** With a grant, the lead starts a junior whenever a task is
+  independent and a slot is free. It doesn't ask you or the user for each start. A task is
+  independent when it touches no file of the lead's current work. A task that waits on an open
+  pull request is independent too: the junior stacks on that pull request (see
+  [Stacking](#stacking)). A free slot beside an open independent task is a fault.
 - **One task each.** One junior for one independent task, in its own worktree. Never two juniors
   on the same files, and never a junior on files the lead is changing.
 - **The limit.** `juniors.max` is a soft default (3). The lead may exceed it when the grant's
-  words permit it. Load bounds the count: the lead checks `uptime` first, and each session runs one
-  heavy job at a time.
+  words permit it. The machine bounds the count, not caution: the lead checks `uptime` and the
+  free memory before each start. It starts another junior while both have room. Each session runs
+  one heavy job at a time.
 - **Speculative work is welcome**, when the grant's words say so. Each ends as a draft pull
   request, or as an issue that holds the findings. Nobody merges speculative work without the
   user.
@@ -304,6 +315,46 @@ speculative: a spike, a prototype, research, or an alternative approach.
   and reports to you with the link. You watch its CI. You merge only under a grant.
 - **The end.** A junior ends when its pull request is ready. Then see
   [Finished sessions](#finished-sessions).
+
+### Stacking
+
+Stacked pull requests are welcome. They let a session keep working while a merge waits. A
+session that waits on an open pull request builds ahead on its branch, and the work isn't lost
+when the parent merges.
+
+1. Cut the new branch from the parent's branch, not from `main`.
+2. Open it as a draft. Write `Stacked on #<n>. Don't merge before it.` in the body, beside the
+   `Owner:` line.
+3. Nobody readies or merges it while the parent is open. The clearinghouse never merges a pull
+   request whose base isn't `main`.
+4. When the parent gets new commits, merge the parent into the child.
+5. When the parent merges, merge `origin/main` into the child, retarget its base to `main`, and
+   run the gate again. Then ready it.
+6. When the parent closes without a merge, the owner of the child rebases it onto `main` or drops
+   it, and tells you.
+7. Keep the parent's branch until the child's base has moved. Don't delete a branch that another
+   open pull request uses as its base.
+
+A stack can have more than one level. Each branch has one writer. A change that waits on nothing
+still comes from `main`.
+
+### Several leads
+
+A room can run more than one lead in the same repo, so the work divides. Each lead owns a lane:
+a set of issues whose files no other lane touches.
+
+- **Cut the lanes in the room file.** Each lead is a session with `role: lead`, its own `key`,
+  and its own `title`. Its `notes` name the lane: a milestone, a label, or a list of paths.
+- **No two lanes share a file.** When a task needs a file of another lane, the lead of that lane
+  does it. Or the lead stacks on that lane's pull request. Rule 7 still holds.
+- **Each lead has its own worktree and its own juniors.** A junior stays in the lane of the lead
+  that started it.
+- **You assign work by lane.** An issue that fits no lane goes to the lead with the lightest
+  queue. Tell both leads.
+- **Leads settle a shared file between them.** They tell you the result.
+- **The machine bounds the count.** Each lead costs a session and a worktree stack. Start another
+  lead only while the load is under the core count and free memory remains. On a small machine,
+  prefer juniors under one lead.
 
 ### Spikes and services
 
@@ -447,10 +498,13 @@ Run this on every watch tick, and when you handle any session report.
 6. **Give each stalled session work.** In this order:
    1. Assign the next open issue, taken from the lead's plan or from `bin/vcs-issue-list.sh`.
       Send it with `SendMessage`. Name the issue. Check that no other session owns it and that
-      its files don't overlap another session's files.
-   2. If no session fits the issue, and a grant permits it, start a worker for it with a full
+      its files don't overlap another session's files. With several leads, give it to the lead
+      whose lane holds it (see [Several leads](#several-leads)).
+   2. If every open item waits on an open pull request, tell the session to build ahead on that
+      pull request's branch (see [Stacking](#stacking)).
+   3. If no session fits the issue, and a grant permits it, start a worker for it with a full
       brief.
-   3. If the session is truly blocked on a decision that only the user can make, ask the user
+   4. If the session is truly blocked on a decision that only the user can make, ask the user
       with `AskUserQuestion`. Lead with the decision.
 7. **Check the lead.** The lead must never idle. Before it ends any turn, it schedules its own
    wake-up (`/loop` in dynamic mode, or `ScheduleWakeup`). A lead with no wake-up and an empty
@@ -623,6 +677,8 @@ Use this when the user wants to move the session to another host, or ends the se
 | A session waits on CI and has no `STATE` line | Treat it as silent. Check the live pull request, and give the session its next task |
 | A red check on a draft pull request | A draft isn't a failure. Triage it only when the owner marks it ready, or asks |
 | The lead ends a turn with no wake-up | Tell it to schedule one now. It must never idle |
+| A session reports no unblocked work, and every item waits on an open pull request | Tell it to build ahead on that pull request's branch, as a draft. Idling until the merge is a defect |
+| A free junior slot sits beside an open independent task | The lead starts the junior now, without asking. The machine's load and memory bound the count |
 | A session keeps the AI trailer because its brief says so | Put the no-attribution rule in the common block of every brief |
 | Work lives only in an app folder or a local branch | Move it into a repo at hand-off. A new host won't have it |
 | The room file or `briefs.md` changed | Run `python3 bin/check-dev-session.py` before you start the room |

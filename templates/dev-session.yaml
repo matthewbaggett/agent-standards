@@ -56,6 +56,10 @@ repos:
     short: example
     path: <workspace>/example
 
+# More than one lead: add a second session with `role: lead`, its own key and title, and a lane in
+# its `notes` (a milestone, a label, or a list of paths). No two lanes share a file. Each lead
+# starts its own juniors. Add a lead only while the machine has the cores and the memory.
+#
 # Session fields: key (unique, a-z 0-9 and -, at most 24 characters), role (lead, service, spike,
 # merge-queue, patrol, or a custom role with its own `## Role <name>` section in briefs.md),
 # title (unique), repo, cwd or use_worktree, source_branch, resume_branch, context, start
