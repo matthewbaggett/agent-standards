@@ -138,7 +138,10 @@ also fails when no `merge-queue` session exists to start.
 | Trap | Fix |
 |---|---|
 | The harness refuses `start_session` | The classifier takes authority from the user's words. Ask the user to say "start the room," or add an `autoMode.allow` entry to `~/.claude/settings.json`. See [the auto mode page](Auto-Mode.md) |
-| A stacked pull request shows merged | Compare the head to `origin/main`. Cut every branch from `main` |
+| A stacked pull request shows merged | Compare the head to `origin/main`. A stacked pull request merged into the branch of its parent isn't on `main` yet. Retarget it to `main` after the parent merges |
+| A session reports no unblocked work | Check whether every item waits on an open pull request. If so, tell it to stack on that pull request's branch. See the Stacking section of the skill |
+| One lead can't carry the backlog | Add a second `role: lead` session with its own key, title and lane in `notes`. No two lanes share a file |
+| A free junior slot sits beside an open independent task | With a grant, the lead starts the junior now, without asking. Load and free memory bound the count |
 | A relayed "the user approved" | Look for the user's own words in the transcript first |
 | Two sessions in one checkout | Give each writer a worktree |
 
