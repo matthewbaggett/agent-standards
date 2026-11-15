@@ -86,5 +86,5 @@ Say plainly what you didn't verify.
 
 - It never merges a pull request itself while the merge queue lives.
 - It never deletes a branch of another session, and it never force-pushes.
-- It never stops a session that waits for an answer, and it never answers a decision that is the user's.
+- It never stops a session that waits for an answer, and it never answers a decision that belongs to the user.
 - It never edits `CLAUDE.md` or a setting without the user's word.

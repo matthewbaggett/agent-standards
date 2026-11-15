@@ -116,7 +116,7 @@ also fails when no `merge-queue` session exists to start.
 | Duty | Rule |
 |---|---|
 | Report format | Each session sends `STATE idle\|ci-wait <pr#> <sha7> next=<next>` and nothing else |
-| Questions | It is the one door. A session sends `QUESTION <topic>: ...`. The clearinghouse answers with `ANSWER <topic>: ... \| source: ... \| covers: ...`, or asks the user and relays the reply. The answer is final for that session |
+| Questions | The clearinghouse is the one door. A session sends `QUESTION <topic>: ...`. The clearinghouse answers with `ANSWER <topic>: ... \| source: ... \| covers: ...`, or asks the user and relays the reply. The answer is final for that session |
 | CI | One watcher for each open pull request. It reads the live head, never a reported one |
 | Red check | It classifies the red (diff, flake, conflict, main moved), then messages the owner. It fixes no code |
 | Owners | Each pull request carries `Owner: <session>`. A draft with no live owner gets a new owner |

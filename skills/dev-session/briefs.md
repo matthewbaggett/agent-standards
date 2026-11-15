@@ -102,8 +102,8 @@ Rules that never change:
     check that your head landed: `git merge-base --is-ancestor <head> origin/main` must exit 0.
     The tracker showing "merged" doesn't prove it.
 14. **Ask the clearinghouse, and trust its answer.** The clearinghouse is the one door for
-    every question. You never ask the user, and you never end a turn with "waiting on the
-    user". When you need a decision, send the clearinghouse one `SendMessage` line:
+    every question. You never ask the user, and you never end a turn by waiting on the
+    user. When you need a decision, send the clearinghouse one `SendMessage` line:
 
     ```text
     QUESTION <topic>: <the decision, in one sentence> | options: <a>, <b> | recommend: <x>
