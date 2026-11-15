@@ -16,8 +16,12 @@ project moved into the room file.
 | `.claude/dev-session.yaml` | The room: repos, sessions, gate, limits, grants. Copy [templates/dev-session.yaml](../../templates/dev-session.yaml) |
 | `.claude/skills/dev-session/briefs.md` | The brief for each role. The installer links the shared one. A project may replace the link with its own copy, to add a custom role |
 
-The installer links the skills `dev-session`, `dev-session-stop` and `status-of-the-room`, the
-commands for each, and `bin/check-dev-session.py`.
+The installer links the skills `dev-session`, `dev-session-stop`, `status-of-the-room` and
+`dev-task`, the commands for each, and `bin/check-dev-session.py`.
+
+`/dev-task <task>` routes one task. It finds a linked session that can take it, or starts one as
+`dev-session` does. It finds the matching issue, or files one. It writes an `Owner:` line on the
+issue and reports who owns it. It never merges, and it starts a junior only under a grant.
 
 ## The room file
 
