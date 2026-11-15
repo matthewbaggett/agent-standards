@@ -9,7 +9,10 @@
 # Exit 0 = every case passed. 1 = at least one case failed.
 set -euo pipefail
 
-unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE ALEX_ROOT ALEX_IMAGE
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE ALEX_ROOT ALEX_IMAGE LEXI_BIN
+# The alex cases below must not pick a lexi that sits on the PATH of the machine. The lexi cases
+# set ALEX_ENGINE themselves.
+export ALEX_ENGINE=alex
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
@@ -58,6 +61,32 @@ check "ALEX_ROOT without alex exits 3" 3 "holds no alex" env ALEX_ROOT="$work/em
 fake_alex "$work/hit" "retext-equality:man-woman"
 check "ALEX_ROOT runs that alex" 0 "args: --reporter=$work/hit/node_modules/vfile-reporter-json/index.js $work/clean.md" \
   env FAKE_ALEX_ARGS=1 ALEX_ROOT="$work/hit" "$run" "$work/clean.md"
+
+# The lexi route. A fake lexi prints its arguments on STDERR and exits 1, as lexi does for a finding.
+cat >"$work/lexi" <<'FAKE'
+#!/usr/bin/env bash
+echo "lexi args: $*" >&2
+exit 1
+FAKE
+chmod +x "$work/lexi"
+mkdir "$work/lexibin"
+cp "$work/lexi" "$work/lexibin/lexi"
+
+check "an unknown ALEX_ENGINE exits 2" 2 "must be alex, lexi, or auto" env ALEX_ENGINE=bogus "$run" "$work/clean.md"
+check "LEXI_BIN runs lexi with --reporter=json" 1 "lexi args: --reporter=json $work/clean.md" \
+  env ALEX_ENGINE=auto LEXI_BIN="$work/lexi" "$run" "$work/clean.md"
+check "lexi on PATH runs in auto mode" 1 "lexi args: --reporter=json" \
+  env ALEX_ENGINE=auto PATH="$work/lexibin:$PATH" "$run" "$work/clean.md"
+check "auto prefers lexi over ALEX_ROOT" 1 "lexi args:" \
+  env ALEX_ENGINE=auto LEXI_BIN="$work/lexi" ALEX_ROOT="$work/hit" "$run" "$work/clean.md"
+check "auto falls back to alex when lexi is missing" 0 "args: --reporter=$work/hit/node_modules/vfile-reporter-json/index.js" \
+  env ALEX_ENGINE=auto FAKE_ALEX_ARGS=1 LEXI_BIN="$work/nolexi" ALEX_ROOT="$work/hit" "$run" "$work/clean.md"
+check "ALEX_ENGINE=alex skips lexi" 0 "args: --reporter=$work/hit/node_modules/vfile-reporter-json/index.js" \
+  env ALEX_ENGINE=alex FAKE_ALEX_ARGS=1 LEXI_BIN="$work/lexi" ALEX_ROOT="$work/hit" "$run" "$work/clean.md"
+check "ALEX_ENGINE=lexi runs lexi" 1 "lexi args:" \
+  env ALEX_ENGINE=lexi LEXI_BIN="$work/lexi" ALEX_ROOT="$work/hit" "$run" "$work/clean.md"
+check "ALEX_ENGINE=lexi without lexi exits 3, with no fallback" 3 "no lexi found" \
+  env ALEX_ENGINE=lexi LEXI_BIN="$work/nolexi" ALEX_ROOT="$work/hit" "$run" "$work/clean.md"
 
 # The Docker route. A fake docker keeps its containers as directories in $FAKE_DOCKER_DIR and logs
 # each call to $FAKE_DOCKER_LOG. Both routes print the same report, so a case compares findings.

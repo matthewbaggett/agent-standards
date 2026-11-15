@@ -71,10 +71,23 @@ the host and its prose rows skip alex.
 ## Local alex: Run it from the image
 
 `tools/alex/run-alex.sh` runs alex for both `lint-prose-quality.php` and `lint-prose.sh`. It
-takes alex from `ALEX_ROOT`, then from `tools/alex/node_modules`, then from the
-`php8.5-tools` image with `docker run`. A local run needs no `npm` install on the host. The
-first run pulls the image. Set `ALEX_IMAGE` to use another image. With none of the three, the
-lint skips alex and prints a note.
+takes the checker from `lexi` first. lexi is the static Go port of alex
+([Grey.ooo/lexi](https://git.grey.ooo/Grey.ooo/lexi)). The script uses `LEXI_BIN`, else `lexi` on
+`PATH`, and calls it with `--reporter=json`. Without lexi, it takes alex from `ALEX_ROOT`, then
+from `tools/alex/node_modules`, then from the `php8.5-tools` image with `docker run`. A local run
+needs no `npm` install on the host. The first run pulls the image. Set `ALEX_IMAGE` to use
+another image. With none of these, the lint skips the check, and it prints a note.
+
+`ALEX_ENGINE` picks the engine:
+
+| Value | Effect |
+|---|---|
+| `auto` (default) | lexi if found, else alex |
+| `alex` | Skip lexi. Use the alex routes only |
+| `lexi` | Use lexi only. Exit 3 when lexi is missing. Never fall back to alex |
+
+Both engines keep the same contract. Exit 0 or 1 means the check ran. The report is JSON on
+STDERR. Exit 3 means no engine is available.
 
 A new Vale release can find more with the same styles. Before you move a pin, run the old and
 the new version over a few consumers' docs and a few recent issue bodies. Read the new matches.

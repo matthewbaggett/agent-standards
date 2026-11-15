@@ -255,7 +255,8 @@ and diff steps run in `diff` mode. The last step runs in `full` mode.
 | `baseline` | string | Empty | Full mode only. A baseline file of known findings |
 
 The job also sets `ALEX_ROOT=/opt/alex`. Without it the script skips alex with a warning, and
-CI loses the inclusive-language check.
+CI loses the inclusive-language check. The script uses lexi when `LEXI_BIN` names it, or when it
+sits on `PATH`. Set `ALEX_ENGINE=alex` to force alex.
 
 ### Lint prose: Secrets
 
