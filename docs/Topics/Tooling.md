@@ -76,7 +76,7 @@ takes the checker from `lexi` first. lexi is the static Go port of alex
 `PATH`, and calls it with `--reporter=json`. Without lexi, it takes alex from `ALEX_ROOT`, then
 from `tools/alex/node_modules`, then from the `php8.5-tools` image with `docker run`. A local run
 needs no `npm` install on the host. The first run pulls the image. Set `ALEX_IMAGE` to use
-another image. With none of these, the lint skips the check and prints a note.
+another image. With none of these, the lint skips the check, and it prints a note.
 
 `ALEX_ENGINE` picks the engine:
 
