@@ -78,11 +78,42 @@ class Grants(unittest.TestCase):
             run(chk.check_grants, {"juniors": {"max": 2}, "grants": {"juniors": self.GOOD}}), []
         )
 
-    def test_merge_queue_needs_a_grant(self):
+    def test_the_merger_is_off_by_default(self):
         room = {"sessions": [{"role": "merge-queue"}]}
-        self.assertTrue(run(chk.check_grants, room))
-        room["grants"] = {"merge_queue": self.GOOD}
+        self.assertFalse(chk.merger_enabled(room))
         self.assertEqual(run(chk.check_grants, room), [])
+        self.assertEqual(run(chk.check_merger_switch, room), [])
+        room["merger"] = {"enabled": False}
+        self.assertFalse(chk.merger_enabled(room))
+        self.assertEqual(run(chk.check_grants, room), [])
+
+    def test_the_merger_on_with_a_grant(self):
+        room = {"merger": {"enabled": True}, "sessions": [{"role": "merge-queue"}],
+                "grants": {"merge_queue": self.GOOD}}
+        self.assertTrue(chk.merger_enabled(room))
+        self.assertEqual(run(chk.check_grants, room), [])
+        self.assertEqual(run(chk.check_merger_switch, room), [])
+
+    def test_the_merger_on_without_a_grant_fails(self):
+        room = {"merger": {"enabled": True}, "sessions": [{"role": "merge-queue"}]}
+        self.assertTrue(run(chk.check_grants, room))
+        room["grants"] = {"merge_queue": {"quote": "", "date": "2026-01-01"}}
+        self.assertTrue(run(chk.check_grants, room))
+
+    def test_the_merger_switch_is_validated(self):
+        self.assertTrue(run(chk.check_merger_switch, {"merger": True}))
+        self.assertTrue(run(chk.check_merger_switch, {"merger": {"enabled": "yes"}}))
+        self.assertTrue(run(chk.check_merger_switch, {"merger": {"on": True}}))
+        self.assertTrue(run(chk.check_merger_switch, {"merger": {"enabled": True}, "sessions": []}))
+
+    def test_the_dry_run_skips_the_merger_when_it_is_off_and_starts_it_when_on(self):
+        room = template()
+        off = chk.dry_run(room, BRIEFS, [], "", False)
+        self.assertIn("== merger (merge-queue): skipped: the merger is off", "\n".join(off))
+        room["merger"] = {"enabled": True}
+        room["grants"] = {"merge_queue": self.GOOD}
+        on = chk.dry_run(room, BRIEFS, [], "", False)
+        self.assertIn("== merger (merge-queue): would start", "\n".join(on))
 
     def test_grant_text_quotes_the_user_or_says_none(self):
         self.assertIn("Yes, add it.", chk.grant_text({"grants": {"merge": self.GOOD}}, "merge"))
@@ -161,7 +192,7 @@ class Roles(unittest.TestCase):
             extra.update(key="keeper", title="Example: keeper", role="keeper", brief="keeper")
             self.assertEqual(chk.check(room, briefs), [])
             order = [x.split()[1] for x in chk.dry_run(room, briefs, [], "", False) if x.startswith("== ") and "(" in x]
-            self.assertEqual(order, ["lead", "keeper", "patrol"])
+            self.assertEqual(order, ["lead", "keeper", "merger", "patrol"])
 
     def test_bad_role_name(self):
         room = template()
@@ -201,6 +232,33 @@ class Briefs(unittest.TestCase):
         body = chk.squash(self.sections()["Role merge-queue"])
         for phrase, _ in chk.MERGE_QUEUE_PHRASES:
             self.assertIn(phrase, body)
+
+    def test_the_merger_skill_holds_its_rules(self):
+        body = chk.squash((ROOT / "skills" / "dev-merger" / "SKILL.md").read_text()).lower()
+        for phrase, _ in chk.MERGER_PHRASES:
+            self.assertIn(phrase.lower(), body)
+
+    def test_a_missing_merger_skill_or_phrase_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            skills = Path(d) / "skills"
+            (skills / "dev-session").mkdir(parents=True)
+            briefs = skills / "dev-session" / "briefs.md"
+            briefs.write_text(BRIEFS.read_text())
+            errs = []
+            chk.check_merger(briefs, errs.append)
+            self.assertEqual(errs, [])
+            (skills / "dev-session" / "SKILL.md").write_text("x")
+            chk.check_merger(briefs, errs.append)
+            self.assertTrue(any("is missing" in e for e in errs))
+            (skills / "dev-merger").mkdir()
+            (skills / "dev-merger" / "SKILL.md").write_text("empty")
+            errs = []
+            chk.check_merger(briefs, errs.append)
+            self.assertEqual(len(errs), len(chk.MERGER_PHRASES))
+            briefs.write_text("no role here")
+            errs = []
+            chk.check_merger(briefs, errs.append)
+            self.assertEqual(errs, [])
 
     def test_the_skills_hold_the_merge_and_status_rules(self):
         skill = chk.squash((ROOT / "skills" / "dev-session" / "SKILL.md").read_text())

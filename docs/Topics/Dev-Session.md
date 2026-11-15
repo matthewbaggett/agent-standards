@@ -16,8 +16,8 @@ project moved into the room file.
 | `.claude/dev-session.yaml` | The room: repos, sessions, gate, limits, grants. Copy [templates/dev-session.yaml](../../templates/dev-session.yaml) |
 | `.claude/skills/dev-session/briefs.md` | The brief for each role. The installer links the shared one. A project may replace the link with its own copy, to add a custom role |
 
-The installer links the skills `dev-session`, `dev-session-stop`, `status-of-the-room` and
-`dev-task`, the commands for each, and `bin/check-dev-session.py`.
+The installer links the skills `dev-session`, `dev-session-stop`, `status-of-the-room`,
+`dev-task` and `dev-merger`, the commands for each, and `bin/check-dev-session.py`.
 
 `/dev-task <task>` routes one task. It finds a linked session that can take it, or starts one as
 `dev-session` does. It finds the matching issue, or files one. It writes an `Owner:` line on the
@@ -32,6 +32,7 @@ issue and reports who owns it. It never merges, and it starts a junior only unde
 | `gate` | The quality gate, as a command chain. A session reads its exit code |
 | `limits` | Free text for rule 7 of the common block: machine limits, a heavy-job wrapper, a lane rule |
 | `project_rules` | Free text for rule 14: any rule that only this project has |
+| `merger` | Optional. `enabled: true` starts the `merge-queue` session. The merger is off when the key is absent. It needs `grants.merge_queue` |
 | `grants` | The user's own words, with a date, for `juniors`, `merge_queue` and `merge` |
 | `watch_interval`, `idle_limit` | How often the tick runs, and how long a session may stay silent |
 | `work_host`, `places`, `juniors` | Optional. Where extra work sessions start, and how many juniors run |
@@ -62,13 +63,53 @@ fails a room that sets `juniors` or a merge queue without one.
 | lead | Yes, in a worktree | Always |
 | service | Yes, in its own repo | Always, or on request |
 | spike | Yes, on its branch. Ends in a write-up | On request |
-| merge-queue | No | Always, under a grant |
+| merge-queue | No. It runs [`/dev-merger`](#the-merger) | Always, under a grant |
 | patrol | No. Its workers do | Always |
 | custom | Set by its brief | Set by the entry |
 
 A custom role needs a `## Role <name>` section in a project copy of `briefs.md`. The Rustlancer
 project uses one for a **build keeper**: the one session that owns the game window on the
 display machine.
+
+## The merger
+
+The `merge-queue` role runs the skill `/dev-merger`. One merger evaluates each open pull request
+of the room's repos in number order, and lands the ready ones one at a time. A pull request
+passes seven gates:
+
+| Gate | Rule |
+|---|---|
+| 1. Candidate | Open, not a draft, no `blocked` or `parked` label, base `main`, mergeable, and the owner reported it done. The merger never marks a draft ready |
+| 2. Main | The newest finished run of **every workflow** on `main` must be green. One green workflow doesn't clear a red one. While one fails, merging stops. Only the user lifts the stop, through the clearinghouse |
+| 3. Green | CI `success` on the live head, read with `bin/vcs-pr-status.sh`. A pending or skipped required job isn't green. No re-runs from the API |
+| 4. Review | The whole diff and body match the `Done when` of the issue. Tests cover the new branches. No secret, no stray file, clean prose. A migration, a security path, billing, credit, or a deploy path goes to the user |
+| 5. Order | The lower number first. Read the next pull request again on top of the new `main` |
+| 6. Merge | `bin/vcs-pr.sh merge <n> --method merge`. Then `git merge-base --is-ancestor <head> origin/main` must exit 0 |
+| 7. Main again | Read every workflow on `main` after the merge. Stop when one goes red |
+
+A pull request that fixes the red run can be an exception, but only on the user's own yes for
+that pull request. An exception covers only the pull request it names.
+
+The lesson behind gate 2: a merger once merged four pull requests when the user's exception
+covered one. It read a green SDK sync run as proof that `main` was clear. A Staging verdict run
+failed.
+
+After each pass the merger reports a table of pull requests to the clearinghouse. Each row gives
+the gate it stopped at, or `merged <sha7>`, and what only the user decides. It sends `STATE`
+lines, schedules its own wake-up, and changes no code.
+
+**The project turns the merger on.** The room file holds the switch:
+
+```yaml
+merger:
+  enabled: true
+```
+
+The switch is off when the key is absent, and the template ships it off. A `merge-queue` session
+entry stays in `sessions`, and `/dev-session` starts it only when the switch is on. The dry run of
+`bin/check-dev-session.py` shows the entry as skipped when the switch is off. `enabled: true`
+needs `grants.merge_queue`, with the user's own words. Without the grant, the check fails. It
+also fails when no `merge-queue` session exists to start.
 
 ## What the clearinghouse does
 

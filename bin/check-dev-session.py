@@ -291,13 +291,20 @@ STATUS_PHRASES = [
 ]
 # The merge-queue brief must hold these sentences.
 MERGE_QUEUE_PHRASES = [
-    ("Don't wait for CI of `main` between merges", "the rule not to wait for main CI between merges"),
-    ("Red `main` stops all merging", "the rule that a red main stops merging"),
-    ("Never merge a stacked pull request", "the rule against stacked pull requests"),
+    ("/dev-merger", "the call of the dev-merger skill"),
     ("{{merge_grant}}", "the place for the user's merge grant"),
+    ("Without a grant, merge nothing", "the rule that no grant means no merge"),
     ("exceptions", "the exceptions that stay with the user"),
-    ("A draft is never merged", "the rule that a draft is never merged"),
-    ("Report it to the clearinghouse", "the report of a held pull request that isn't a draft"),
+]
+# The skill /dev-merger must hold these sentences.
+MERGER_PHRASES = [
+    ("MERGING STOPPED", "the red main flag"),
+    ("every workflow", "the rule that every workflow on main must be green"),
+    ("covers only the pull request it names", "the rule that an exception covers one pull request"),
+    ("live head", "the rule to read CI on the live head"),
+    ("git merge-base --is-ancestor", "the check that a merge landed"),
+    ("Never merge them alone", "the rule that migrations and security paths go to the user"),
+    ("never marks a draft ready", "the rule that a draft is never marked ready"),
 ]
 MERGE_PHRASES = [
     ("Don't wait for CI of `main` between merges", "the rule not to wait for main CI between merges"),
@@ -305,6 +312,23 @@ MERGE_PHRASES = [
     ("Hold on the pull request", "the rule that a hold is a draft with a comment"),
     ("The lifter marks the pull request ready again", "the rule that the lifter marks it ready again"),
 ]
+
+
+def check_merger(briefs_path, err):
+    """When the merge-queue brief calls /dev-merger, the skill must exist and hold its rules."""
+    if not (Path(briefs_path).parent / "SKILL.md").exists():
+        return
+    brief_text = squash(Path(briefs_path).read_text())
+    if "Role merge-queue" not in brief_text or "/dev-merger" not in brief_text:
+        return
+    skill = Path(briefs_path).parent.parent / "dev-merger" / "SKILL.md"
+    if not skill.exists():
+        err("the merge-queue brief calls /dev-merger, but .claude/skills/dev-merger/SKILL.md is missing")
+        return
+    body = squash(skill.read_text())
+    for phrase, what in MERGER_PHRASES:
+        if phrase.lower() not in body.lower():
+            err(f"the skill dev-merger must hold {what}: {phrase!r}")
 
 
 def check_status(briefs_path, err):
@@ -379,9 +403,33 @@ def check_grants(room, err):
             err(f"`grants.{k}` needs `quote` (the user's own words) and `date`")
     if "juniors" in room and "juniors" not in grants:
         err("`juniors` is set, but `grants.juniors` holds no quote from the user; only the user starts extra sessions")
-    for s in room.get("sessions") or []:
-        if s.get("role") == "merge-queue" and "merge_queue" not in grants:
-            err("a merge-queue session needs `grants.merge_queue`: the user's own words that add the role")
+    if merger_enabled(room) and "merge_queue" not in grants:
+        err("`merger.enabled` is true, but `grants.merge_queue` holds no quote from the user; only the user adds the merge queue")
+
+
+def merger_enabled(room):
+    """The merger is off unless the room file sets `merger.enabled: true`."""
+    m = room.get("merger")
+    return isinstance(m, dict) and m.get("enabled") is True
+
+
+def check_merger_switch(room, err):
+    """`merger` is a map with one boolean field, `enabled`. A merge-queue session needs the switch on to start."""
+    if "merger" not in room:
+        return
+    m = room["merger"]
+    if not isinstance(m, dict):
+        err("`merger` must be a map with the field `enabled`")
+        return
+    for k, v in m.items():
+        if k != "enabled":
+            err(f"`merger` has an unknown field {k!r}; allowed: enabled")
+        elif not isinstance(v, bool):
+            err("`merger.enabled` must be true or false")
+    if m.get("enabled") is True and not any(
+        s.get("role") == "merge-queue" for s in room.get("sessions") or []
+    ):
+        err("`merger.enabled` is true, but the room has no session with `role: merge-queue` to start")
 
 
 def check(room, briefs_path):
@@ -392,6 +440,7 @@ def check(room, briefs_path):
 
     listed, used, sections = read_briefs(briefs_path)
     check_status(briefs_path, err)
+    check_merger(briefs_path, err)
     for p in sorted(used - listed):
         err(f"briefs.md uses {{{{{p}}}}}, which its Placeholders list does not define")
     for p in sorted(listed - used):
@@ -434,6 +483,7 @@ def check(room, briefs_path):
         derived("heavy_wrapper", room["heavy_wrapper"])
     check_text_fields(room, err)
     check_grants(room, err)
+    check_merger_switch(room, err)
     derived("main_checkout", room.get("main_checkout"))
 
     check_juniors(room, sections, err)
@@ -555,6 +605,8 @@ def dry_run(room, briefs_path, only, spike, no_patrol):
         why = None
         if no_patrol and s["role"] == "patrol":
             why = "skipped: --no-patrol"
+        elif s["role"] == "merge-queue" and not merger_enabled(room):
+            why = "skipped: the merger is off (set merger.enabled: true to start it)"
         elif only and key not in only:
             why = "skipped: not in --only"
         elif s["start"] == "on-request" and key != spike and key not in (only or []):

@@ -34,6 +34,12 @@ project_rules: |
 #     quote: "Merge a green pull request on its own live checks."
 #     date: 2026-01-01
 
+# The merger session (/dev-merger) lands the pull requests that pass every gate. It is off unless
+# you turn it on. To turn it on, set `enabled: true` and uncomment `grants.merge_queue` above with
+# the user's own words. `enabled: true` without that grant fails the check.
+merger:
+  enabled: false
+
 watch_interval: 10m                     # how often the clearinghouse polls each open pull request
 idle_limit: 15m                         # a session silent longer than this gets its next task
 # work_host: My Preset                  # a saved session preset where extra work sessions start
@@ -67,6 +73,18 @@ sessions:
     brief: lead
     notes: |
       Work: the open issues of Org/example.
+
+  # The merger runs the skill /dev-merger. It starts only when `merger.enabled` is true above.
+  - key: merger
+    role: merge-queue
+    title: "Example: merger (/dev-merger)"
+    cwd: <workspace>/example
+    use_worktree: false
+    context: fresh
+    start: always
+    brief: merge-queue
+    repos:
+      - Org/example
 
   - key: patrol
     role: patrol
