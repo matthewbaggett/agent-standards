@@ -30,6 +30,13 @@ names, never replaces a version, and reports old versions that need cleanup. The
 refuses a direct `curl` write to `/api/packages/` and names the script. The installer links
 both names.
 
+## 2026-11-15 - dev-session gets a heavy-job queue wrapper
+
+**Action: optional.** `skills/dev-session/heavy-job.sh` queues heavy jobs, such as a build or a
+test run, on one lock. It names the build folder after the repo and finds every worktree of it.
+It runs on Linux and macOS. A project with a small machine names it in `heavy_wrapper` and in
+`limits` of its room file. The room checker stays at `bin/check-dev-session.py`.
+
 ## 2026-11-11 - the patrol marks a pull request it heals
 
 **Action: run `.claude/agent-standards/bin/install.sh`.** `/pr-patrol` now puts a red
