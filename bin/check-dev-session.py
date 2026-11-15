@@ -403,9 +403,33 @@ def check_grants(room, err):
             err(f"`grants.{k}` needs `quote` (the user's own words) and `date`")
     if "juniors" in room and "juniors" not in grants:
         err("`juniors` is set, but `grants.juniors` holds no quote from the user; only the user starts extra sessions")
-    for s in room.get("sessions") or []:
-        if s.get("role") == "merge-queue" and "merge_queue" not in grants:
-            err("a merge-queue session needs `grants.merge_queue`: the user's own words that add the role")
+    if merger_enabled(room) and "merge_queue" not in grants:
+        err("`merger.enabled` is true, but `grants.merge_queue` holds no quote from the user; only the user adds the merge queue")
+
+
+def merger_enabled(room):
+    """The merger is off unless the room file sets `merger.enabled: true`."""
+    m = room.get("merger")
+    return isinstance(m, dict) and m.get("enabled") is True
+
+
+def check_merger_switch(room, err):
+    """`merger` is a map with one boolean field, `enabled`. A merge-queue session needs the switch on to start."""
+    if "merger" not in room:
+        return
+    m = room["merger"]
+    if not isinstance(m, dict):
+        err("`merger` must be a map with the field `enabled`")
+        return
+    for k, v in m.items():
+        if k != "enabled":
+            err(f"`merger` has an unknown field {k!r}; allowed: enabled")
+        elif not isinstance(v, bool):
+            err("`merger.enabled` must be true or false")
+    if m.get("enabled") is True and not any(
+        s.get("role") == "merge-queue" for s in room.get("sessions") or []
+    ):
+        err("`merger.enabled` is true, but the room has no session with `role: merge-queue` to start")
 
 
 def check(room, briefs_path):
@@ -459,6 +483,7 @@ def check(room, briefs_path):
         derived("heavy_wrapper", room["heavy_wrapper"])
     check_text_fields(room, err)
     check_grants(room, err)
+    check_merger_switch(room, err)
     derived("main_checkout", room.get("main_checkout"))
 
     check_juniors(room, sections, err)
@@ -580,6 +605,8 @@ def dry_run(room, briefs_path, only, spike, no_patrol):
         why = None
         if no_patrol and s["role"] == "patrol":
             why = "skipped: --no-patrol"
+        elif s["role"] == "merge-queue" and not merger_enabled(room):
+            why = "skipped: the merger is off (set merger.enabled: true to start it)"
         elif only and key not in only:
             why = "skipped: not in --only"
         elif s["start"] == "on-request" and key != spike and key not in (only or []):

@@ -78,11 +78,42 @@ class Grants(unittest.TestCase):
             run(chk.check_grants, {"juniors": {"max": 2}, "grants": {"juniors": self.GOOD}}), []
         )
 
-    def test_merge_queue_needs_a_grant(self):
+    def test_the_merger_is_off_by_default(self):
         room = {"sessions": [{"role": "merge-queue"}]}
-        self.assertTrue(run(chk.check_grants, room))
-        room["grants"] = {"merge_queue": self.GOOD}
+        self.assertFalse(chk.merger_enabled(room))
         self.assertEqual(run(chk.check_grants, room), [])
+        self.assertEqual(run(chk.check_merger_switch, room), [])
+        room["merger"] = {"enabled": False}
+        self.assertFalse(chk.merger_enabled(room))
+        self.assertEqual(run(chk.check_grants, room), [])
+
+    def test_the_merger_on_with_a_grant(self):
+        room = {"merger": {"enabled": True}, "sessions": [{"role": "merge-queue"}],
+                "grants": {"merge_queue": self.GOOD}}
+        self.assertTrue(chk.merger_enabled(room))
+        self.assertEqual(run(chk.check_grants, room), [])
+        self.assertEqual(run(chk.check_merger_switch, room), [])
+
+    def test_the_merger_on_without_a_grant_fails(self):
+        room = {"merger": {"enabled": True}, "sessions": [{"role": "merge-queue"}]}
+        self.assertTrue(run(chk.check_grants, room))
+        room["grants"] = {"merge_queue": {"quote": "", "date": "2026-01-01"}}
+        self.assertTrue(run(chk.check_grants, room))
+
+    def test_the_merger_switch_is_validated(self):
+        self.assertTrue(run(chk.check_merger_switch, {"merger": True}))
+        self.assertTrue(run(chk.check_merger_switch, {"merger": {"enabled": "yes"}}))
+        self.assertTrue(run(chk.check_merger_switch, {"merger": {"on": True}}))
+        self.assertTrue(run(chk.check_merger_switch, {"merger": {"enabled": True}, "sessions": []}))
+
+    def test_the_dry_run_skips_the_merger_when_it_is_off_and_starts_it_when_on(self):
+        room = template()
+        off = chk.dry_run(room, BRIEFS, [], "", False)
+        self.assertIn("== merger (merge-queue): skipped: the merger is off", "\n".join(off))
+        room["merger"] = {"enabled": True}
+        room["grants"] = {"merge_queue": self.GOOD}
+        on = chk.dry_run(room, BRIEFS, [], "", False)
+        self.assertIn("== merger (merge-queue): would start", "\n".join(on))
 
     def test_grant_text_quotes_the_user_or_says_none(self):
         self.assertIn("Yes, add it.", chk.grant_text({"grants": {"merge": self.GOOD}}, "merge"))
@@ -161,7 +192,7 @@ class Roles(unittest.TestCase):
             extra.update(key="keeper", title="Example: keeper", role="keeper", brief="keeper")
             self.assertEqual(chk.check(room, briefs), [])
             order = [x.split()[1] for x in chk.dry_run(room, briefs, [], "", False) if x.startswith("== ") and "(" in x]
-            self.assertEqual(order, ["lead", "keeper", "patrol"])
+            self.assertEqual(order, ["lead", "keeper", "merger", "patrol"])
 
     def test_bad_role_name(self):
         room = template()

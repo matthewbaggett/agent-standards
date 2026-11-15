@@ -28,6 +28,7 @@ commands for each, and `bin/check-dev-session.py`.
 | `gate` | The quality gate, as a command chain. A session reads its exit code |
 | `limits` | Free text for rule 7 of the common block: machine limits, a heavy-job wrapper, a lane rule |
 | `project_rules` | Free text for rule 14: any rule that only this project has |
+| `merger` | Optional. `enabled: true` starts the `merge-queue` session. The merger is off when the key is absent. It needs `grants.merge_queue` |
 | `grants` | The user's own words, with a date, for `juniors`, `merge_queue` and `merge` |
 | `watch_interval`, `idle_limit` | How often the tick runs, and how long a session may stay silent |
 | `work_host`, `places`, `juniors` | Optional. Where extra work sessions start, and how many juniors run |
@@ -91,8 +92,20 @@ failed.
 
 After each pass the merger reports a table of pull requests to the clearinghouse. Each row gives
 the gate it stopped at, or `merged <sha7>`, and what only the user decides. It sends `STATE`
-lines, schedules its own wake-up, and changes no code. The role needs `grants.merge_queue`. The
-template has a commented `merger` entry.
+lines, schedules its own wake-up, and changes no code.
+
+**The project turns the merger on.** The room file holds the switch:
+
+```yaml
+merger:
+  enabled: true
+```
+
+The switch is off when the key is absent, and the template ships it off. A `merge-queue` session
+entry stays in `sessions`, and `/dev-session` starts it only when the switch is on. The dry run of
+`bin/check-dev-session.py` shows the entry as skipped when the switch is off. `enabled: true`
+needs `grants.merge_queue`, with the user's own words. Without the grant, the check fails. It
+also fails when no `merge-queue` session exists to start.
 
 ## What the clearinghouse does
 

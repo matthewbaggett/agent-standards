@@ -10,8 +10,9 @@ After you bump the submodule, read each entry newer than your last bump. Then ru
 
 **Action: run `.claude/agent-standards/bin/install.sh`.** The installer links the new skill
 `dev-merger` and its command. The `merge-queue` role of `/dev-session` now runs `/dev-merger`.
-A room that has no merge queue changes nothing. To add one, uncomment the `merger` entry of
-`templates/dev-session.yaml` and record `grants.merge_queue` in the user's own words. A merge
+A room that has no merge queue changes nothing. The merger is off by default. A room that
+already has a `merge-queue` session must now set `merger.enabled: true` in the room file, or the
+session no longer starts. It also needs `grants.merge_queue` in the user's own words. A merge
 queue that ran before no longer merges while any workflow on `main` fails. See
 [Dev-Session.md](docs/Topics/Dev-Session.md#the-merger).
 
