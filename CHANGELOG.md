@@ -16,6 +16,13 @@ session no longer starts. It also needs `grants.merge_queue` in the user's own w
 queue that ran before no longer merges while any workflow on `main` fails. See
 [Dev-Session.md](docs/Topics/Dev-Session.md#the-merger).
 
+## 2026-11-14 - /dev-task routes a task
+
+**Action: run `.claude/agent-standards/bin/install.sh`.** The installer links the new skill
+`dev-task` and its command. `/dev-task <task>` is part of the `/dev-session` suite. It finds a
+session to take the task, or starts one. It finds or files the issue, links it to the owner, and
+reports. It needs the room file that `/dev-session` uses.
+
 ## 2026-11-14 - /dev-session runs a room of sessions
 
 **Action: run `.claude/agent-standards/bin/install.sh`, then write a room file.** The installer
