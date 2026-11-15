@@ -6,6 +6,22 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-11-14 - /dev-task routes a task
+
+**Action: run `.claude/agent-standards/bin/install.sh`.** The installer links the new skill
+`dev-task` and its command. `/dev-task <task>` is part of the `/dev-session` suite. It finds a
+session to take the task, or starts one. It finds or files the issue, links it to the owner, and
+reports. It needs the room file that `/dev-session` uses.
+
+## 2026-11-14 - /dev-session runs a room of sessions
+
+**Action: run `.claude/agent-standards/bin/install.sh`, then write a room file.** The installer
+links the skills `dev-session`, `dev-session-stop` and `status-of-the-room`, their commands, and
+`bin/check-dev-session.py`. The skill does nothing until a project copies
+`templates/dev-session.yaml` to `.claude/dev-session.yaml` and fills it in. Juniors and merging
+need a `grants` entry that holds the user's own words. See
+[Dev-Session.md](docs/Topics/Dev-Session.md).
+
 ## 2026-11-12 - a script uploads a package
 
 **Action: run `.claude/agent-standards/bin/install.sh`.** The new `vcs-package.sh` uploads a file
@@ -14,15 +30,12 @@ names, never replaces a version, and reports old versions that need cleanup. The
 refuses a direct `curl` write to `/api/packages/` and names the script. The installer links
 both names.
 
-## 2026-11-11 - dev-session joins the shared skills
+## 2026-11-15 - dev-session gets a heavy-job queue wrapper
 
-**Action: optional.** The `dev-session` skill (a clearinghouse that starts and runs a room of
-subsessions from `.claude/dev-session.yaml`) now lives here, with its brief file, its room-file
-checker and the `heavy-job.sh` queue wrapper. Run `.claude/agent-standards/bin/install.sh` to link
-`/dev-session`. A project that kept its own copy in `.claude/skills/dev-session/` deletes that
-directory first, keeps its room file, and runs the checker from
-`.claude/skills/dev-session/check-dev-session.py`. The shared brief has a new rule 11: sessions take
-the next open issue without asking, and ask only before a write to an external resource or repo.
+**Action: optional.** `skills/dev-session/heavy-job.sh` queues heavy jobs, such as a build or a
+test run, on one lock. It names the build folder after the repo and finds every worktree of it.
+It runs on Linux and macOS. A project with a small machine names it in `heavy_wrapper` and in
+`limits` of its room file. The room checker stays at `bin/check-dev-session.py`.
 
 ## 2026-11-11 - the patrol marks a pull request it heals
 

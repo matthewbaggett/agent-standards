@@ -99,6 +99,8 @@ jq -e '[.hooks.Stop[].hooks[].command] | any(test("check-green-claims"))' "$P/.c
 [ "$(readlink "$P/bin/ward-table.sh")" = "../.claude/agent-standards/bin/ward-table.sh" ]; expect "install links bin/ward-table.sh into the submodule" $?
 [ -x "$P/bin/ward-table.sh" ]; expect "the ward table link can run" $?
 [ "$(readlink "$P/bin/check-pipeline-docs.sh")" = "../.claude/agent-standards/scripts/check-pipeline-docs.sh" ] && [ -x "$P/bin/check-pipeline-docs.sh" ]; expect "install links bin/check-pipeline-docs.sh into the submodule" $?
+[ "$(readlink "$P/bin/check-dev-session.py")" = "../.claude/agent-standards/bin/check-dev-session.py" ] && [ -x "$P/bin/check-dev-session.py" ]; expect "install links bin/check-dev-session.py into the submodule" $?
+[ "$(readlink "$P/.claude/skills/dev-session")" = "../agent-standards/skills/dev-session" ] && [ -f "$P/.claude/skills/dev-session/briefs.md" ] && [ -f "$P/.claude/skills/status-of-the-room/SKILL.md" ] && [ -f "$P/.claude/skills/dev-session-stop/SKILL.md" ] && [ -f "$P/.claude/skills/dev-task/SKILL.md" ] && [ -e "$P/.claude/commands/dev-task.md" ]; expect "install links the dev-session skills" $?
 [ -f "$P/.claude/agent-standards/templates/ci-pipeline-doc.md" ] && [ -f "$P/.claude/skills/ci-pipeline-docs/SKILL.md" ]; expect "a consumer reaches the pipeline doc template and skill" $?
 
 [ "$(readlink "$P/bin/forgejo-statuses.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-statuses.sh" ]; expect "install links bin/forgejo-statuses.sh into the submodule" $?

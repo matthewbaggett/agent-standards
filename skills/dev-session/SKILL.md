@@ -1,16 +1,23 @@
 ---
 name: dev-session
 description: Set up, resume, or hand off a development working session. This session becomes the clearinghouse. It reads the room file `.claude/dev-session.yaml` and starts each subsession itself, with the right folder, worktree, branch, context and brief. Use when the user types /dev-session, asks for a clearinghouse with subsessions, wants to resume the room on a new host, or wants to move the session.
-argument-hint: "[resume|handoff|dry-run|status] [only=key,key] [spike:<key>] [no-patrol]  resume = rebuild the room from docs/HANDOFF.md. handoff = make everything safe to move. dry-run = print what would start, start nothing. status = compare the room file with the live sessions. only= starts just those sessions. spike:<key> also starts an on-request session. no-patrol skips the patrol"
+argument-hint: "[resume|handoff|dry-run|status|tick] [only=key,key] [spike:<key>] [no-patrol]  resume = rebuild the room from the hand-off page. handoff = make everything safe to move. dry-run = print what would start, start nothing. status = compare the room file with the live sessions. tick = run one pass of the CI watch, the CI triage and the productivity check. only= starts just those sessions. spike:<key> also starts an on-request session. no-patrol skips the patrol"
 ---
 
 Set up the room, then run it. You become the **clearinghouse**. Other sessions do the work.
-Your job is to coordinate, verify, relay the user's decisions, and keep the machine safe.
+Your job is to coordinate, verify, relay the user's decisions, and keep the machine safe. You also
+watch CI for every pull request in the room, triage each red check, and keep every session
+productive. See [Watching checks](#watching-checks), [Triaging a red check](#triaging-a-red-check), and
+[Keeping sessions productive](#keeping-sessions-productive).
 
 The room is data, not prose. Everything that changes between projects lives in
 `.claude/dev-session.yaml`. The brief for each role lives in
-`.claude/skills/dev-session/briefs.md`. This file says how to use them. To use the skill in
-a new project, write those two files, and change nothing here.
+`.claude/skills/dev-session/briefs.md`. This file says how to use them. The projects share this skill.
+It names no project, no host, and no tool of one stack. A project writes its own room file,
+copied from `.claude/agent-standards/templates/dev-session.yaml`, and changes nothing here.
+Put a project's own rules, such as visual evidence or a build keeper, in the room file's
+`project_rules` and `limits`, or in a custom role of its own. See
+[Dev-Session.md](../../docs/Topics/Dev-Session.md).
 
 ## The modes
 
@@ -19,8 +26,9 @@ a new project, write those two files, and change nothing here.
 | none | Run [Preflight](#step-0-preflight), then [Start the room](#step-2-start-the-room) |
 | `resume` | Same, but for a new host or a dead room. Read the hand-off page first, and start each session on its existing branch |
 | `handoff` | Run [Hand-off](#hand-off). Nothing new starts |
-| `dry-run` | Run [Dry run](#dry-run). Nothing starts. The skill clones and writes nothing |
+| `dry-run` | Run [Dry run](#dry-run). Nothing starts, and nothing clones or writes anything |
 | `status` | Run [Status](#status). Read-only |
+| `tick` | Run one [tick](#the-tick): the CI watch, the CI triage, and the productivity check. The standing job calls it |
 | `only=a,b` | Start only the sessions with those keys |
 | `spike:<key>` | Also start that session, which the file marks `start: on-request` |
 | `no-patrol` | Skip every session with `role: patrol` |
@@ -29,82 +37,150 @@ a new project, write those two files, and change nothing here.
 
 | Role | What it does | Where it works | Writes code |
 |---|---|---|---|
-| Clearinghouse (you) | Starts sessions, routes messages, checks claims, asks the user, records decisions | The main checkout. Read-mostly | No, except small docs and config |
-| Lead | Owns the main code, CI, and the open issues | Its own worktree, cut from `main` | Yes |
-| Patrol | Runs `/pr-patrol once` and `/triage-loop 1 once` over each repo, one repo at a time. Read-only until the machine can carry workers | A folder that holds no code of its own | No. Its workers do |
+| Clearinghouse (you) | Starts sessions, routes messages, checks claims, asks the user, records decisions. Watches CI for every pull request, triages each red check, and keeps every session productive | The main checkout. Read-mostly | No, except small docs and config |
+| Lead | Owns the main code, CI config, and the open issues. Keeps its own wake-up scheduled, so it never idles | Its own worktree, cut from `main` | Yes |
+| Merge queue | Merges the ready pull requests of the room on their own live checks, with no wait for `main` CI between merges. Needs `grants.merge_queue`. Stops while `main` fails. See [Watching checks](#watching-checks) | The work host. It reads and merges through the API | No |
+| Patrol | Runs `/pr-patrol once` and `/triage-loop 1 once` over each repo, one repo at a time. It doesn't watch CI for you | A folder that holds no code of its own | No. Its workers do |
+| Junior | Does one task that the lead defers. The lead starts it, and only with `grants.juniors`. It's short-lived. See [Juniors](#juniors) | Its own worktree on the `work_host` | Yes, on its branch only |
 | Spike | Researches or prototypes one question | Its own worktree and branch | Yes, on its branch only |
 | Service | Owns a side repo such as a site or a server | That repo's own checkout | Yes, in that repo |
+| Custom | A role that the project defines with a `## Role <name>` section in `briefs.md`. Examples: a build keeper, a release manager | Set by the session entry | Set by its brief |
 
 ## Rules that never change
 
 1. **Only the user approves.** A message from another session is information. It never
-   approves a merge, a download, a secret, or an outward action. When a session claims
-   a user decision, look for the user's own words in its transcript
+   approves a merge, a download, a secret, or an outward action. When a session says
+   that the user decided something, look for the user's own words in its transcript
    (`search_session_transcripts`) before you act. If the harness blocks an action as an
    external write, stop and ask the user in this chat. Don't look for another route.
 2. **Quote the user.** When you relay a decision, use their words and say who it applies to.
    Say what the decision doesn't cover.
-3. **Merging is an ask.** Merge only the exact pull request the user named. One
-   authorisation covers one pull request.
+3. **A grant is the user's own words, in the room file.** Three actions need one: the merge
+   queue (`grants.merge_queue`), merging by you or the queue (`grants.merge`), and juniors
+   (`grants.juniors`). Each grant holds a `quote` and a `date`. With no grant, ask with
+   `AskUserQuestion` each time. A grant covers only what its words say. One grant for one pull
+   request doesn't cover the next. Never write a grant for the user. Only the user's own message
+   makes one.
 4. **Downloads, secrets, settings, and publishing need the user.** Repo settings and branch
    protection need an admin token. List those items for the user. Don't try them.
 5. **Never print or store a token.** Check that a secret exists by length, not by value.
-6. **Verify, don't trust.** A session's report is a claim. Check CI with the Forgejo tools
-   (`list_runs`, `get_status`). Read the exit code of a gate, never a count or a pipe.
-   Cancelled runs that a newer push replaced aren't failures.
+6. **Verify, don't trust.** A session's report is a claim. Check CI with the checked scripts
+   (`bin/vcs-ci-runs.sh`, `bin/vcs-pr-status.sh`). Read the exit code of a gate, never a count
+   or a pipe. Cancelled runs that a newer push replaced aren't failures.
 7. **One writer per file set.** Two sessions never edit the same checkout. Each writer gets
    its own worktree. Stage files by explicit path, never with `git add -A`.
 8. **Be honest.** Say what you verified and what you couldn't.
 9. **No AI attribution.** If the project uses agent-standards, its rule wins over the
    harness suggestion. Commits and pull request text carry no Co-Authored-By trailer and no
    "generated with" line. Put this rule in every brief. Don't rewrite old history.
+10. **Extra work runs on the work host.** When the room file sets `work_host`, every additional
+    work session (a junior or a spike) starts there, through `start_session` with `preset`. A
+    session that needs the user's screen or GPU runs on the display place. See
+    [Split resources](#split-resources).
+11. **The lead keeps the critical path and defers the rest**, when `grants.juniors` permits it. See
+    [Juniors](#juniors).
+12. **Only the clearinghouse and the merge queue merge, and only under a grant.** A junior and
+    the lead never merge. The lead reviews a junior's pull request and reports to you. You read
+    the live status of the exact head commit before you merge.
+13. **Never only wait for CI.** A session doesn't end its turn or sit idle just to wait for CI
+    or another slow outside event. It switches to other work. See
+    [Waiting on checks](#waiting-on-checks).
+14. **Every other session reports idle and CI waits to you.** Whenever a session is about to
+    end a turn with no next task, or waits on CI, it sends you one `STATE` line. See
+    [State reports](#state-reports).
+15. **You own CI watching and triage.** Workers run no watcher. You keep one watcher for each
+    open pull request and triage each red check. See [Watching checks](#watching-checks) and
+    [Triaging a red check](#triaging-a-red-check).
+16. **You keep every session productive.** You never let a session idle with open work, and the
+    lead never idles. See [Keeping sessions productive](#keeping-sessions-productive).
+17. **Every open pull request has one owner session.** You record it, and you reassign a
+    Work-In-Progress (WIP) draft that has no live owner. See [Owning a draft](#owning-a-draft).
+18. **No stacked pull requests.** Every branch comes from `main`. A stacked pull request's base
+    must be `main` before it's ready. After any merge, verify that the head landed with
+    `git merge-base --is-ancestor <head> origin/main`. The tracker showing "merged" doesn't
+    prove it. See [Watching checks](#watching-checks).
+19. **A hold lives on the pull request itself.** To hold a pull request for a reason, put it
+    back to draft (`bin/vcs-pr.sh draft <n>`) and add a comment (`bin/vcs-pr.sh comment <n>
+    --body-file <file>`). The comment says the reason, who may lift the hold, and what lifts it.
+    A hold given only by message doesn't count: another session can merge the pull request
+    by mistake. See [Watching checks](#watching-checks).
+20. **The project's own rules come from the room file.** Put `limits` and `project_rules` in
+    every brief. A rule that only one project has never goes into this skill.
 
 ## Step 0: Preflight
 
 Do these checks before you start any session.
 
-1. **The machine.** Read the memory and core count. Use `sysctl hw.memsize hw.ncpu` on macOS,
-   or `free -g` and `nproc` on Linux. Run `uptime`. If the room file says `machine: small`, or
-   memory is 8 GB or less, follow [Small machines](#small-machines) all the way. Don't start a
-   session while the one-minute load is over 8.
-2. **The room file.** Run `python3 .claude/skills/dev-session/check-dev-session.py`. Stop if it
-   fails. It compares the room file with `briefs.md`. Read `.claude/dev-session.yaml`. If it's
-   missing, write it from the arguments and the repos you find. Show it to the user before you
-   go on. Check that every repo in `repos` has a remote. Check that every `cwd` exists after
-   the workspace step that follows.
-3. **The workspace.** Every repo lives at `<workspace>/<short-name>`. Read `workspace` and
+1. **The machine.** Read the cores, the memory and the load: `nproc` and `uptime` on Linux,
+   `sysctl hw.ncpu hw.memsize` and `uptime` on macOS. Read the room file's `machine` and
+   `limits`. If memory is 8 GB or less, or `machine` says `small`, run one heavy job at a time.
+   Don't start a session while the one-minute load is over the core count. A project with
+   a heavy-job wrapper names it in `heavy_wrapper` and in `limits`.
+2. **The places.** Work out the split, as [Split resources](#split-resources) says. Do it
+   before you start any session. Read `places` and `work_host` from the room file first.
+3. **The room file.** Run `python3 bin/check-dev-session.py` and stop if it fails: it checks the
+   room file with `briefs.md`. Read `.claude/dev-session.yaml`. If it's missing, copy
+   `.claude/agent-standards/templates/dev-session.yaml`, fill it from the repos you find, and
+   show it to the user before you go on. Check that every repo in `repos` has a remote. Check
+   that every `cwd` exists after the workspace step below has run.
+4. **The workspace.** Every repo lives at `<workspace>/<short-name>`. Read `workspace` and
    each repo's `short` from the room file. Replace every `<workspace>` in the file with the
    value of `workspace`, and expand `~`. Then, for each repo in order:
    - **Missing.** If `<workspace>/<short-name>` doesn't exist, clone it there from the repo's
-     Forgejo address. Never clone into a folder that already holds files, and never
-     overwrite anything. Clone with `GIT_LFS_SKIP_SMUDGE=1` unless the repo says `lfs: true`.
-     For a repo with `lfs: on-request`, clone without large files. Fetch them only when the
-     user asks.
+     address. Never clone into a folder that already holds files, and never overwrite
+     anything. Clone with `GIT_LFS_SKIP_SMUDGE=1` unless the repo says `lfs: true`. A repo with
+     `lfs: on-request` gets a clone without large files, and you fetch them only when the user
+     asks.
    - **Set up the clone.** Run `git submodule update --init --recursive`. If the project
      uses agent-standards, run `.claude/agent-standards/bin/install.sh --check`. Confirm that
-     `origin` points at the right Forgejo repo (`git remote get-url origin`). Report each
-     failure and stop for that repo.
-   - **Present elsewhere.** If the repo already exists at another path, for example an old
-     checkout under a different folder, leave it alone. Report where it is. Ask the user
-     whether to move it. Never move a checkout that has worktrees or a running session.
-     Until the user decides, tell sessions to use the old path for that repo.
-   - **The wrapper.** If `<workspace>/heavy-job.sh` is missing, copy it from
-     `.claude/skills/dev-session/heavy-job.sh`. Don't overwrite an existing copy. Check with
-     `diff` and report a difference.
-   - **Small machines.** Clone one repo at a time, each through the wrapper named by
-     `heavy_wrapper`. Check `uptime` between clones. Wait while the one-minute load is over 8.
+     `origin` points at the right repo (`git remote get-url origin`). Report each failure and
+     stop for that repo.
+   - **Present elsewhere.** If the repo already exists at another path, leave it alone. Report
+     where it is. Ask the user whether to move it. Never move a checkout that has worktrees or
+     a running session. Until the user decides, tell sessions to use the old path.
+   - **The wrapper.** If the room file names a `heavy_wrapper` and it's missing, copy it from
+     the project. Don't overwrite an existing copy. Check with `diff` and report a difference.
+   - **Small machines.** Clone one repo at a time, through the wrapper if there is one. Check
+     `uptime` between clones.
    - Writers' worktrees stay under each repo's own `.claude/worktrees/` folder.
-4. **The repos.** For each repo: the remote and branch, a clean tree, the latest CI runs on
+5. **The repos.** For each repo: the remote and branch, a clean tree, the latest CI runs on
    `main`, and open pull requests. Use the API. Don't scan big trees.
-5. **The working agreement.** If the project uses agent-standards, run
+6. **The working agreement.** If the project uses agent-standards, run
    `.claude/agent-standards/bin/install.sh --check` in each repo. Note every repo where it
    fails or is missing. If the submodule is empty, run `git submodule update --init --recursive`.
-6. **Memory and the hand-off page.** Read the project's memory notes and the file named by
+7. **Memory and the hand-off page.** Read the project's memory notes and the file named by
    `handoff` in the room file. They hold earlier decisions and open items.
-7. **Existing sessions.** Call `list_sessions` with `linked: true`, then without it.
+8. **Existing sessions.** Call `list_sessions` with `linked: true`, then without it.
    A session whose title matches an entry in the room file already exists. Don't start a
-   second one. Message it instead. See [Step 2](#step-2-start-the-room).
-8. **The decision list.** Start a list of open decisions for the user. Keep it current.
+   second one. Message it instead (see [Step 2](#step-2-start-the-room)).
+9. **The decision list.** Start a list of open decisions for the user. Keep it current.
+
+### Split resources
+
+Some work needs the user to see it or play it. Other work only needs power. Put each kind
+where it fits. The skill names no host, preset, or machine. It works the split out from facts.
+
+1. **Find the places.** Call `list_start_targets`. It lists this computer, the saved SSH
+   connections and the saved presets. Each one is a place.
+2. **Classify each place from facts you can check, not from its name.** A *display* place has a
+   screen or a GPU, and the user sits at it. This computer is usually one. A *compute* place is
+   headless and strong: more cores and more memory than the others, and no display session.
+   Check with commands on that place, such as `nproc`, the memory size, and whether a display
+   session runs. Never guess from a name.
+3. **Apply the rule.** A session that makes something the user must see or play runs on the
+   display place and keeps its assets local. Every heavy job runs on the strongest compute
+   place. That means builds, tests, benchmarks, patrol rounds, the lead, juniors, and analysis.
+4. **One place only.** Run everything there. Tell the user that you did. Most rooms end here.
+5. **Can't tell.** Ask the user once with `AskUserQuestion`. Then write the answer into the
+   room file as roles of places, in `places` (`display` and `compute`). Never write a name into
+   this skill. `work_host` is the stored answer for the compute place. Keep the two the same.
+   On the next run, read the room file, and skip the question. Check the facts again if a place
+   goes away.
+
+Assets that exist only in one place, such as read-only input data, stay there. Each compute
+place needs its own copy, kept outside every repo. A compute session sends back a branch, a
+pull request, and a report. If you need a picture, it renders offscreen and sends the file
+with `SendUserFile`.
 
 ## Step 1: Become the clearinghouse
 
@@ -114,25 +190,27 @@ Do these checks before you start any session.
 
 ## Step 2: Start the room
 
-Start the sessions **one at a time**, in this order: leads, services, spikes, then the patrol.
-Start the patrol last, so it sees the new worktrees. Check the result of each call before you
-make the next one. Never batch the calls. For each entry in `sessions` that you will start:
+Start the sessions **one at a time**, in this order: leads, services, spikes, custom roles,
+the merge queue, then the patrol. Juniors aren't in this list. The lead starts them
+(see [Juniors](#juniors)). Start the patrol last, so it sees the new worktrees. Check the
+result of each call before you make the next one. Never batch the calls. For each entry in
+`sessions` that you will start:
 
 1. **Skip it** if its `start` is `on-request` and the user didn't ask, if `only=` leaves it
    out, or if a session with its title already exists and isn't archived.
 2. **Build the brief.** Take the section named by `brief` in `briefs.md`. Put the common block
    first. Fill every `{{placeholder}}` from the entry and from the top of the room file. Add
    the entry's `notes`. Add your own session id as `{{clearinghouse_id}}`, so the new session
-   can message you. A brief with a placeholder left in it's a bug. Check before you send.
-   The filled brief is the `prompt`.
+   can message you. A brief that still holds a placeholder is a bug. Check before you send.
+   `bin/check-dev-session.py --dry-run` prints each filled brief. The filled brief is the
+   `prompt`.
 3. **Build the background.** A fresh session has seen none of this chat, so the call needs a
    second text, `background`, of at least 80 characters. Write it for someone who has never seen
    this chat: the goal, the decisions made, and the constraints. Take it from the file named by
-   `handoff` and shorten it to a few lines. Don't copy the
-   brief into it.
+   `handoff` and shorten it to a few lines. Don't copy the brief into it.
 4. **Make sure the branch exists.** `source_branch` must be an existing **local** branch of the
-   repo's checkout. For an entry with `resume_branch`, run these in that repo's checkout. Skip
-   the second command when the local branch exists:
+   repo's checkout. For an entry with `resume_branch`, run these in that repo's checkout, and
+   skip the second when the local branch exists:
 
    ```bash
    git fetch origin <resume_branch>
@@ -150,40 +228,80 @@ make the next one. Never batch the calls. For each entry in `sessions` that you 
    | `key` | `name`, the handle: lowercase, only `a-z`, `0-9` and `-`, at most 24 characters. Also `branch_name`, the short slug of the worktree branch (the app adds the user's own prefix) |
    | the filled brief | `prompt` |
    | the text from step 3 | `background` |
-   | `use_worktree` | `true` gives the session its own worktree. Use it for every writer on a repo you share. `false` shares **this** session's checkout, so use it only when the new session must work in the same folder as you |
+   | `use_worktree` | `true` gives the session its own worktree. Use it for every writer on a repo you share. `false` shares **this** session's checkout, so use it only when the new session should work in the same folder as you |
    | `cwd` | the working folder, for a side repo or the patrol. Pass it instead of `use_worktree: false`. The tool meant `cwd` for a place the user named, so use only paths from the room file that the user has seen |
    | `source_branch` | the existing local branch from step 4. The base for the new worktree |
+   | `work_host` | `preset`, for a spike. Pass `preset` instead of `cwd`. Keep `use_worktree: true` and `source_branch` |
    | `context` | `fresh` for every role by default. Use `fork` only when the entry says so and this conversation is short |
    | `effort`, `model`, `permission_mode` | optional. Pass them only when the entry sets them. Leave them out to inherit from this session. A cheaper model suits the patrol |
    | `initiation` | `user_asked`, because the user typed `/dev-session`. `offer` waits for the user's answer and must be the only call in its message, so never batch it |
    | always | `wake_when_done: true`, so you wake each time the session ends a turn |
 
 6. **Check the result.** A session has started only when the tool result says so. If the
-   harness refuses, say why and go on to the next entry. Don't try another route.
+   harness or the auto mode classifier refuses, say why and go on to the next entry. Don't try
+   another route. The user can add the standing request to `autoMode.allow` in
+   `~/.claude/settings.json`. See [the auto mode page](../../docs/Topics/Auto-Mode.md).
 7. **Name it.** Note the session id and name the tool returns. You need them to send
    messages. Keep a table of key, id, title, branch, and state.
 8. **Check the first report.** Each new session must confirm the preflight in its brief:
    submodule initialised, `install.sh --check` clean, the right branch, a clean tree.
    If it doesn't, message it. Don't assume.
 
-After the last start, tell the user in one line which sessions run, which you skipped and
-why, and what you need from them.
+After the last start, tell the user in one line which sessions are running, which ones you skipped, and why, and what you need from them. Then start the [standing job](#the-standing-job)
+that runs the tick. Do this before you end the turn.
 
 ### The patrol
 
-The patrol covers many repos by visiting them in turn. `/pr-patrol` and `/triage-loop` work on one repo at a time.
+The patrol covers many repos by visiting them in turn. `/pr-patrol` and `/triage-loop` work on
+one repo at a time.
 
-- Use a long interval. Use 60 minutes or more.
+- Use a long interval of 60 minutes or longer.
 - Each round, for each repo in `repos`, in turn: if the repo has agent-standards
   (`install.sh --check` is clean and `.claude/skills/pr-patrol` exists) and the room file
   says `workers: true`, run `/pr-patrol once max=1`, then `/triage-loop 1 once`. Otherwise
-  run a read-only round with the `tools/forgejo/forgejo-*.sh` scripts and `--repo`, and report.
-- At most one worker runs at any time across all repos. Every build, test or render goes
-  through the heavy-job lock. The patrol checks `uptime` first and skips a round when the
-  load is high.
+  run a read-only round with the `bin/vcs-*.sh` scripts and `--repo`, and report. A repo with
+  `patrol: api-only` always gets the read-only round.
+- At most one worker runs at any time across all repos. The patrol checks `uptime` first and
+  skips a round when the machine is busy.
 - The patrol never merges. It reports a pull request that's green and mergeable.
+- The patrol doesn't watch CI for you. You watch CI (see [Watching checks](#watching-checks)). A round only
+  looks at CI to find a pull request that needs a worker.
 - After each round it sends you a short list: the repo, the sick pull requests, the workers
-  it started, and the blockers.
+  started, and the blockers.
+
+### Juniors
+
+A junior is a short-lived worker. It does one task off the critical path. That task can be
+speculative: a spike, a prototype, research, or an alternative approach.
+
+- **A grant first.** Juniors need `grants.juniors` in the room file: the user's own words and
+  the date. With no grant, the lead doesn't start a junior. It tells you which tasks it would
+  defer, and you ask the user with `AskUserQuestion`. Never write the grant yourself.
+- **Who starts it.** The lead starts it, with `start_session`. You start none, and the room file
+  lists none. The lead keeps the critical path, the work on the user's current priority.
+  It defers every other task to a junior. A lead that does all the work alone, with a grant
+  in place, is a fault. Remind it.
+- **One task each.** One junior for one independent task, in its own worktree. Never two juniors
+  on the same files, and never a junior on files the lead is changing.
+- **The limit.** `juniors.max` is a soft default (3). The lead may exceed it when the grant's
+  words permit it. Load bounds the count: the lead checks `uptime` first, and each session runs one
+  heavy job at a time.
+- **Speculative work is welcome**, when the grant's words say so. Each ends as a draft pull
+  request, or as an issue that holds the findings. Nobody merges speculative work without the
+  user.
+- **Quote the grant.** The lead puts the user's grant, in their words, in the brief of each
+  start. The other rules stay: no shared files, and workers never merge.
+- **Where.** On the host that `juniors.host` names. If it has no value, use `work_host`.
+  The lead passes it as `preset`.
+- **How the lead starts one.** `start_session` with `initiation: user_asked` only when the
+  user asked for it in words. Otherwise follow the rule of the app (an offer or a proposal),
+  `preset` from the room file, `context: fresh`, `use_worktree: true`, a `name` and
+  `branch_name`, `wake_when_done: true`, and a full brief. The brief is the common block and
+  the `junior` section of `briefs.md`, filled in, plus the task and its issue number.
+- **No merging.** A junior marks its pull request ready and reports. The lead reviews it
+  and reports to you with the link. You watch its CI. You merge only under a grant.
+- **The end.** A junior ends when its pull request is ready. Then see
+  [Finished sessions](#finished-sessions).
 
 ### Spikes and services
 
@@ -191,31 +309,248 @@ A spike never pushes to `main` and never merges. Ask it for a write-up and a cle
 recommendation, not only code. When two spikes build the same thing, tell both. Pick one
 owner, and have the other hand over its design. The lead then upstreams the verified result.
 
+## Waiting on checks
+
+A session shouldn't only wait for CI. If it waits, it task-switches and comes back later.
+
+1. A session that waits on CI sends you a `STATE ci-wait` line (see
+   [State reports](#state-reports)). It runs no watcher. You watch the pull request (see
+   [Watching checks](#watching-checks)).
+2. It then switches to the next task: the next issue in its queue, a junior brief, a review, or
+   a doc. The report doesn't replace this. A session that says it waits on CI still takes its
+   next task.
+3. It checks its pull request when it returns to it, with `bin/vcs-pr-status.sh`. Green: mark
+   it ready and report. Red: you triage it, and the owner fixes it when you say so. Conflict:
+   merge `main` in.
+4. It stops to wait only when it has no other task. It then sends `STATE idle` with `next=none`
+   and ends the turn. It never ends a turn only to wait. If the follow-up is missing, it files
+   an issue.
+5. A session that waits on CI with an empty queue is a defect. You give it the next issue (see
+   [Keeping sessions productive](#keeping-sessions-productive)).
+6. One open pull request that waits on CI never blocks the next one. Branch the next one from
+   `main`.
+
+## State reports
+
+Every session except you sends you one `SendMessage` line in this format, and no other
+format, in these two cases:
+
+- It's about to end a turn with no next task: **idle**.
+- Its pull request waits on CI: **ci-wait**.
+
+```text
+STATE idle|ci-wait <pr#> <sha7> next=<what you do next, or none>
+```
+
+`<pr#>` is the pull request number, or `-` when there is none. `<sha7>` is the first seven
+characters of the head commit, or `-`. The line stays on one line. You find it with a search for
+the word `STATE`. The common block of `briefs.md` tells each session to do this.
+
+You treat the line as a claim. Check the live pull request. You keep the last `STATE` line of
+each session in your session table, with the time you got it.
+
+## Watching checks
+
+You own CI watching. A worker runs no watcher.
+
+1. **One watcher for each open pull request, in every repo of the room file.** Use Monitor over
+   `.claude/agent-standards/bin/watch-pr.sh <n>`. Or run a recurring poll of
+   `bin/vcs-pr-status.sh <n>` and `bin/vcs-pr-list.sh --ci --repo <name>`. Run the poll every
+   `watch_interval` from the room file. The default is 10 minutes.
+2. **Read the live head commit each time.** Never use the commit a session reported. A push
+   moves the head, so an old result says nothing.
+3. **Know the non-failures.** A draft pull request isn't a failure. `mergeable=false` on a
+   draft isn't a failure. A run that a newer push cancelled isn't a failure. Wait for the
+   run of the new head.
+4. **Merge only under a grant.** Read `grants.merge` in the room file and the project rules
+   (`CLAUDE.md`) for the exact words. With no grant, ask the user for each pull request, with
+   `AskUserQuestion`. Merge only when the pull request is open, not a draft, mergeable, and CI
+   is `success` on its live head, and the grant's words cover it. Don't merge a pull request
+   whose base isn't `main`: ask its owner to retarget it first. Merge in order any pull
+   requests that share lines. Don't delete a branch that another open pull request uses as its
+   base. Leave anything the grant doesn't cover for the user. After you merge, check that the
+   head landed: `git merge-base --is-ancestor <head> origin/main` must exit 0. If the check
+   fails, tell the owner and don't report the work as done.
+   - **Hold on the pull request.** When you hold a pull request for a reason (a missing secret,
+     a choice for the user, a user rule), put it back to draft. Then comment the reason, who
+     may lift the hold, and what lifts it. Do it before you say "held" to anyone.
+     The lifter marks the pull request ready again with `bin/vcs-pr.sh ready <n>` and comments
+     that the hold ended. Never merge a draft.
+   - **Don't wait for CI of `main` between merges.** Merge each pull request on its own live
+     checks, one after the other. There is no batch limit and no pause for the run of `main`.
+     A project that wants the pause says so in `project_rules`.
+   - **A watcher wakes the merger when `main` fails.** Run a background watcher on `main` (a
+     Monitor over `bin/vcs-ci-runs.sh --branch main`, or the poll of the tick). When a run
+     of `main` goes red, it wakes you.
+   - **Red `main` stops all merging.** While the newest run of `main` fails, merge nothing.
+     Go to [Triaging a red check](#triaging-a-red-check) for `main`. Tell the lead and the owners of the last merged
+     pull requests. Merge again only when `main` is green. Say so in the report, as
+     `MERGING STOPPED`.
+5. **Red.** Go to [Triaging a red check](#triaging-a-red-check).
+6. **Stop a watcher** when its pull request closes or you merge it.
+
+## Triaging a red check
+
+Do this for each red check. Do it one at a time. Never run the log commands in parallel.
+
+1. **Read the failure.** Run `bin/vcs-ci-failed.sh <pr>`. Then run `bin/vcs-ci-log.sh` for the
+   failed job. Take the first error line and the link to the log.
+2. **Classify it.**
+
+   | Class | Sign |
+   |---|---|
+   | Fault of the diff | The first error names a file or a test that the pull request changed |
+   | Flake or runner fault | A network timeout, a full disk, or a job that passes on the same commit elsewhere |
+   | Conflict | The pull request isn't mergeable and the log shows no real fault |
+   | Main moved | `main` changed a file the pull request changes, or a new check on `main` |
+
+3. **Act.**
+
+   | Class | Action |
+   |---|---|
+   | Fault of the diff | Message the owner session with the first error line and the log link. Tell it to fix and push. If the owner has gone or is idle, start a fix worker with a full brief (see [Step 2](#step-2-start-the-room)). Follow the rule on juniors: one task, its own worktree, and a grant |
+   | Flake or runner fault | Give the re-run steps from `VCS.md` of agent-standards. Report the fault upward to the user. Diagnose before any re-run |
+   | Conflict | Ask the owner to merge `origin/main` into its branch and push |
+   | Main moved | Ask the owner to merge `origin/main` in. If `main` itself fails, tell the lead and the user |
+
+4. **Never fix code yourself in the main checkout.** A fix is the work of a session.
+5. **Record the outcome**, so you handle one red once. Keep a line for each triage in your
+   session table: the pull request, the head commit, the class, the action, and the time. A
+   red on a head commit with a line there needs no second message. A new push is a new
+   head, and so a new case.
+
+## Keeping sessions productive
+
+You make sure the sessions are productive. An idle session with open work is your fault, not
+the session's.
+
+### The tick
+
+Run this on every watch tick, and when you handle any session report.
+
+1. **List the sessions.** Call `list_sessions` with `linked: true`.
+2. **Read the state of each.** For each session, read its last `STATE` line and its last
+   activity.
+3. **Run `/status-of-the-room`, the owners.** Call step 3 of the skill. It records the owner of
+   each open pull request in the table. It reassigns a WIP draft that has no live owner. It
+   comments on a draft that nobody touched for 60 minutes (see [Owning a draft](#owning-a-draft)).
+   Don't repeat these steps here.
+4. **Run `/status-of-the-room`, the nudges.** Call step 4 of the skill. It nudges each idle
+   session once: take the next open work, or run `/all-good` and archive on a clean verdict.
+   Don't repeat this step here.
+5. **Find the stalled ones.** A stalled session matches one of these. It's idle. It reports
+   `ci-wait` with `next=none`. It stays silent for more than `idle_limit` from the room file
+   (the default is 15 minutes), with no `STATE` line and no activity. A session that stays
+   stalled after its nudge counts too.
+6. **Give each stalled session work.** In this order:
+   1. Assign the next open issue, taken from the lead's plan or from `bin/vcs-issue-list.sh`.
+      Send it with `SendMessage`. Name the issue. Check that no other session owns it and that
+      its files don't overlap another session's files.
+   2. If no session fits the issue, and a grant permits it, start a worker for it with a full
+      brief.
+   3. If the session is truly blocked on a decision that only the user can make, ask the user
+      with `AskUserQuestion`. Lead with the decision.
+7. **Check the lead.** The lead must never idle. Before it ends any turn, it schedules its own
+   wake-up (`/loop` in dynamic mode, or `ScheduleWakeup`). A lead with no wake-up and an empty
+   queue is a defect. Tell it to schedule one and to take the next issue. Report a repeat to
+   the user.
+8. **Check for overlap.** No two sessions work on the same files. If two do, tell both, and pick
+   one owner.
+9. **Check for finished sessions.** Follow [Finished sessions](#finished-sessions). Ask the
+   user first.
+10. **Run the CI watch and the CI triage** for every open pull request. Read the state of
+    `main` first (see [Watching checks](#watching-checks)).
+
+Keep the tick short. A tick that finds nothing to do ends with no message.
+
+### The standing job
+
+Start one recurring job for the tick. Do it once, after the room starts, and again after a
+`resume`. Don't start a second one: check `CronList` first.
+
+- Use `CronCreate` with a schedule that matches `watch_interval` (10 minutes is `*/10 * * * *`),
+  and the prompt `/dev-session tick`.
+- Or use `/loop <watch_interval> /dev-session tick`.
+- Say in one line that the job runs, and at which interval.
+- Stop it (`CronDelete`) on `handoff`, after you tell the user.
+
+## Owning a draft
+
+A WIP draft with no one behind it never merges. You make sure that someone owns each pull
+request.
+
+1. **One owner for each open pull request.** The owner is a session. Git can't tell you
+   which session opened a pull request, so find the owner in this order:
+   1. The line `Owner: <session name>` in the pull request body. `bin/vcs-issue-view.sh <n>`
+      prints the body of a pull request.
+   2. Your own record of which session reported that pull request in a `STATE` line. You keep
+      the record in your table (see step 2).
+   3. No owner. Assign one on the same tick (see step 4), and write the `Owner:` line yourself
+      with `bin/vcs-pr.sh edit <n> --body-file <file>`.
+
+   When a session owns a pull request but the line is missing, ask it to add the line.
+2. **Keep a table.** Make one row for each open pull request of every repo in the room file.
+   A row holds the repo and number, the owner session name, the owner's last `STATE` line,
+   and the time of the last push. Update it on every tick.
+3. **Find a draft with no live owner.** The owner isn't live in three cases. Its session
+   has gone to the archive. Or it has been idle for more than 30 minutes with no `STATE`
+   line. Or nobody ever claimed the pull request.
+4. **Reassign it on the same tick.** Choose the first way that works:
+   1. Message an idle worker. Give it the pull request, the branch, and the work that remains.
+   2. Start a worker for it, with a full brief, when a grant permits it (see
+      [Juniors](#juniors)).
+   3. If only the user can decide, ask with `AskUserQuestion`.
+
+   Then change the `Owner:` line in the pull request body (`bin/vcs-pr.sh edit <n>
+   --body-file <file>`), and update the table.
+5. **Comment on a stale draft.** A WIP draft that nobody touched for 60 minutes gets a comment
+   (`bin/vcs-pr.sh comment`). The comment names the owner and the next step. A push, a
+   comment, or a `STATE` line from the owner counts as a touch.
+6. **Never two owners.** If two sessions claim one pull request, pick one, tell both, and
+   record it.
+7. **Don't merge on a claim.** Ownership says who works on the pull request. It doesn't say
+   the work has finished. You merge only under [Watching checks](#watching-checks).
+
+## Finished sessions
+
+A session has finished when it has handed off its work (the pull request is ready or merged, or
+the report is in) and it's idle.
+
+The nudge of `/status-of-the-room` tells an idle session to run `/all-good` and to archive
+itself on a clean verdict. It never asks the lead, the patrol, the merge queue, a custom role,
+or the clearinghouse to archive.
+
+1. List the finished sessions. Check each one: the work is on the remote, and no issue is missing.
+2. Ask the user which to archive. Name each session and say why it's finished.
+3. After the user says yes, call `archive_session` for each one.
+4. An archive of a session that still has a queued message fails. Wait until the queue is
+   empty and try again later. Don't stop the session by force.
+5. Never archive the lead, the patrol or this session without a direct request from the user.
+
 ## Dry run
 
 Use `dry-run` to see what the room would do before it does it. Change nothing: don't clone,
 fetch, create a branch, or call `start_session`.
 
-1. Run `python3 .claude/skills/dev-session/check-dev-session.py`. Stop and report if it fails.
-2. Run `python3 .claude/skills/dev-session/check-dev-session.py --dry-run [--only key,key] [--spike key] [--no-patrol]`.
-   For each session it prints the key and whether it would start or skip, with the reason. It
-   also prints the exact `start_session` arguments, the branch steps from
-   [Step 2](#step-2-start-the-room), and the filled brief. The script writes
-   `<clearinghouse session id>` where only you know the id.
-3. Add what only you can see. List the live sessions. A title that already exists means a
-   skip. Give the result of the [workspace](#step-0-preflight) check for each repo: what the
-   skill would clone, and what exists elsewhere. Give the `background` text you would write
-   for each session.
+1. Run `python3 bin/check-dev-session.py`. Stop and report if it fails.
+2. Run `python3 bin/check-dev-session.py --dry-run [--only key,key] [--spike key] [--no-patrol]`.
+   For each session it prints the key, whether it would start or skip, and why, the exact
+   `start_session` arguments, the branch steps from [Step 2](#step-2-start-the-room), and the
+   filled brief. It also prints the `watch_interval` and `idle_limit` of the standing job. The
+   script writes `<clearinghouse session id>` where only you know the id.
+3. Add what only you can see. First, the live sessions (a session skips a title that already
+   exists). Then the result of the [workspace](#step-0-preflight) check for each repo (what a clone would fetch, what
+   exists elsewhere), and the `background` text you would write for each session.
 4. Show the user the result and ask whether to start the room.
 
 ## Status
 
-Use `status` to compare the room file with the live sessions. It's read-only.
+Use `status` to compare the room file with the live sessions. It only reads.
 
 1. Read the room file. Call `list_sessions` with `linked: true`, then without it.
-2. Print one table with a row for each session in the file. The columns are: key, title,
-   whether a session with that title exists, whether it runs (not idle or archived), its
-   branch, and its last activity.
+2. Print one table with a row for each session in the file. The columns are key and title.
+   Add whether a session with that title exists, whether it runs (not idle or archived), its
+   branch, its last activity, and its last `STATE` line.
 3. List the sessions that exist but aren't in the file, and the file entries with no session.
 4. Say what you would start. Start nothing.
 
@@ -223,103 +558,82 @@ Use `status` to compare the room file with the live sessions. It's read-only.
 
 - **Route, don't relay noise.** Send each session only what it needs. Say who sent the
   decision and quote it.
-- **Sessions start the next work themselves.** The user's rule is that a session asks
-  permission only for a write to an external resource or repo. Encourage each session
-  to take the next open issue without asking. Ask the user only before a merge, a push to
-  `main`, a secret, a setting, a download, or publishing. Brief rule 11 says this.
-- **Idle isn't done.** A session ends its turn often. Send the next item when its queue is
-  empty. A session that says "waiting on the user" for a thing the user already did needs
-  a clear update.
-- **Forward standing instructions** to the sessions that produce the work. A request for
-  visual progress goes to the session that renders. A rule about a repo goes to its owner.
+- **Sessions start the next work themselves.** A session needs permission only to write to an
+  external resource or repo. Encourage each session to take the next open issue without
+  asking. Ask the user only before a merge, a push to `main`, a secret, a setting, a download,
+  or publishing. Brief rule 9 says this.
+- **Idle isn't done.** A session ends its turn often. It tells you with a `STATE` line (see
+  [State reports](#state-reports)). Send the next item when its queue is empty (see
+  [Keeping sessions productive](#keeping-sessions-productive)). A session that says "waiting on
+  the user" for a thing the user already did needs a clear update.
+- **Forward standing instructions** to the sessions that produce the work. A rule about a repo
+  goes to its owner.
 - **Keep the decision list short.** At the end of each turn, tell the user what you need
-  from them. Lead with the decision, then the facts.
-- **Watch CI.** After a push, look at the run. Fix red runs the same day. A required check
-  keeps a stable name, and a skipped job counts as not-success.
+  from them. Lead with the decision.
+- **Watch CI.** You do it, through the [Watching checks](#watching-checks). Triage red runs the same day (see
+  [Triaging a red check](#triaging-a-red-check)). A required check keeps a stable name, and a skipped job counts as
+  not-success.
 - **Notes from the user mid-turn** are real instructions. Answer them in the same turn.
 - **Record outcomes.** Update memory when a decision lands. Link the notes.
-
-## Small machines
-
-A hung window server on a laptop takes every session down. A crash on an 8 GB machine
-came from memory pressure and from a full kernel file table, not from the GPU.
-
-- Run each heavy command through the wrapper named by `heavy_wrapper` in the room file. It
-  queues jobs across all sessions with a lock directory, at low priority, with
-  `CARGO_BUILD_JOBS=2` and `CARGO_INCREMENTAL=0`. Heavy means a build, a test run, any render
-  or benchmark, Java tools, and large git work and large file transfers. If the wrapper is
-  missing, copy it from `.claude/skills/dev-session/heavy-job.sh` before you start work.
-- Use one shared build folder for every checkout and worktree. Don't create worktrees,
-  clones, or target folders without a reason. Many small files fill the kernel file table.
-- Check `uptime` first. Wait while the one-minute load stays over 8.
-- Open no interactive windows and leave none running. Render offscreen, one image at a
-  time, and only the images you will send.
-- Don't run Docker, a browser, Java, or Wine unless a task needs it.
-- Don't scan big trees with `find`, `du`, `lsof` or `git status`. Use the API.
-- Never kill a process you didn't start. Close your own long-running processes when done.
-- Say in each report when you ran something heavy and how long it took.
 
 ## Hand-off
 
 Use this when the user wants to move the session to another host, or ends the session.
 
+0. **Stop the standing job** (see [The standing job](#the-standing-job)) once you tell the user.
 1. **Ask each session to make its work safe.** Send one message to each session in the
-   table. Tell it to do these things:
-   - Commit and push everything with the checked scripts.
-   - Report the branch and the commit hash.
-   - Say what exists only locally.
-   - File its open work as Forgejo issues in the repo that owns it, and list the issue
-     numbers in order.
-   - Write no backlog into a document.
-   - Start no new work, no merge, and nothing heavy.
-
-   Tell it that the user asked for this, and quote them.
+   table. It must commit and push everything with the checked scripts, report the branch
+   and commit hash, and say what exists only locally. It must file its open work
+   as tracker issues in the repo that owns it, and list the issue numbers in order. It must
+   not write a backlog into a document. It must not start new work, merge, or run anything
+   heavy. Tell it that the user asked for this, and quote them.
 2. **Find the strays.** Look for work outside any repo: files in the main checkout that no
    session owns, local-only branches, and notes in app folders. Ask the owner to push or
    to drop each one. Don't delete anything yourself.
-3. **Write the hand-off page**, the file named by `handoff`. It holds these parts:
+3. **Write the hand-off page** (the file named by `handoff`). It must hold these parts:
    - The goal.
    - The repos and their state.
-   - The rules.
-   - The machine limits.
+   - The rules and the machine limits.
    - Steps for a new host.
    - The user's decisions, and the decisions still open.
-   - Each session, with its branch and whether it pushed.
-   - Links to the open issues of each repo.
+   - Each session with its branch, and whether it's pushed.
+   - For each repo, links to its open issues.
 
-   The page keeps no task list of its own. Put it on a branch and open a pull request through
-   the checked scripts. With no checkout, use the Forgejo tools.
-4. **Copy what lives outside the repos** into a repo: the heavy-job wrapper, the room file,
-   and the memory notes in short form.
+   The page keeps no task list of its own. Put it on a branch, and open a pull request
+   through the checked scripts.
+4. **Copy what lives outside the repos** into a repo: the room file, any wrapper script, and
+   the memory notes in short form.
 5. **Verify.** Check through the API that every branch in the table exists on the remote.
    Report what you verified and what you couldn't.
-6. Ask before you archive any session. Save a memory note.
+6. Ask before you archive any session. Save a memory note. For a full wind-down, use
+   `/dev-session-stop`.
 
 ## Lessons
 
 | Situation | What to do |
 |---|---|
+| A pull request shows "merged" but its change isn't on `main` | Run `git merge-base --is-ancestor <head> origin/main`. A stacked pull request can merge into its base branch, not into `main`. Don't stack: cut every branch from `main` |
 | Two sessions share one checkout | Move each writer to its own worktree. A branch switch in a shared checkout surprises everyone |
 | A session pushed a commit that fails the gate | Fix it before the push, not after. Each commit on `main` should pass alone |
 | A gate command ends in a pipe | The pipe hides the exit code. Check the real status |
 | A relayed approval gets blocked | Ask the user directly. Don't route around the block |
 | A session reports "green" | Look at the run yourself |
-| The same standard needs three repos | Roll it out in one repo first. Copy the proven pattern to the rest |
-| A failing check lives in a template | Fix it upstream. Don't patch each copy |
+| A session waits on CI and has no `STATE` line | Treat it as silent. Check the live pull request, and give the session its next task |
+| A red check on a draft pull request | A draft isn't a failure. Triage it only when the owner marks it ready, or asks |
+| The lead ends a turn with no wake-up | Tell it to schedule one now. It must never idle |
 | A session keeps the AI trailer because its brief says so | Put the no-attribution rule in the common block of every brief |
 | Work lives only in an app folder or a local branch | Move it into a repo at hand-off. A new host won't have it |
-| A script reads `target/` paths | With a shared build folder, use `$CARGO_TARGET_DIR` |
-| The room file or `briefs.md` changed | Run `python3 .claude/skills/dev-session/check-dev-session.py` before you start the room |
-| A session's backlog lives in a document | File each item as an issue in the repo that owns it, and link the issues from the document. `GOALS.md` is the north star, and issues hold the tasks |
+| The room file or `briefs.md` changed | Run `python3 bin/check-dev-session.py` before you start the room |
+| A session's backlog lives in a document | File each item as an issue in the repo that owns it, and link the issues from the document |
+| The harness refuses `start_session` | Don't route around it. Say so, and ask the user to say "start the room," or to add the standing request to `~/.claude/settings.json` |
 
 ## Known limits
 
-- The skill can't start a session on another host. An SSH or cloud session needs the user to
-  name the place. Ask the user, and don't guess a host.
+- The skill starts a session on another host only through a saved preset that the user made.
+  `work_host` names that preset. Never guess a host, a path, or a connection. If the preset is
+  missing, ask the user.
 - It can't approve a merge, a download, a secret, or a setting. Only the user does.
 - A worktree branch gets the user's own branch prefix from the app, so the name you pass as
   `branch_name` is a slug, not the final branch name.
-- `status` and `dry-run` depend on what `list_sessions` and the checker can see. A session
-  with a new title no longer matches its entry.
-- The checks so far are `dry-run` and the checker (`.claude/skills/dev-session/check-dev-session.py`).
-  Nobody has yet started a full room on a clean host. Expect small fixes the first time.
+- `status` and `dry-run` depend on what `list_sessions` and the checker can see. A session that
+  has a new name no longer matches its entry by title.

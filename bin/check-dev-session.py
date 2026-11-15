@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check the dev-session room file and its briefs, and print a dry run.
 
-Usage: .claude/skills/dev-session/check-dev-session.py [--room FILE] [--briefs FILE]
+Usage: bin/check-dev-session.py [--room FILE] [--briefs FILE]
                                     [--dry-run [--only a,b] [--spike key] [--no-patrol]]
 
 Exit 0 only when every check passes. Each failure prints on its own line.
@@ -17,7 +17,31 @@ import re
 import sys
 from pathlib import Path
 
-ROLES = ["lead", "service", "spike", "patrol"]  # also the start order
+# The core roles, in start order. A project may add its own role: give a session `role: <name>`
+# and write a `## Role <name>` section in briefs.md. A custom role starts after the spikes.
+ROLES = ["lead", "service", "spike", "(custom)", "merge-queue", "patrol"]
+CUSTOM_AT = ROLES.index("(custom)")
+
+
+def role_order(role):
+    return ROLES.index(role) if role in ROLES else CUSTOM_AT
+
+DEFAULT_JUNIORS_MAX = 3
+MAX_JUNIORS_LIMIT = 8
+DEFAULT_WATCH_INTERVAL = "10m"
+DEFAULT_IDLE_LIMIT = "15m"
+STATE_RE = re.compile(r"^STATE (idle|ci-wait) (\d+|-) ([0-9a-f]{7}|-) next=\S.*$")
+STATE_FORMAT = "STATE idle|ci-wait <pr#> <sha7> next=<what you do next, or none>"
+# The common block of briefs.md must name these duties, so every session sees them.
+COMMON_PHRASES = [
+    ("Owner: <session name>", "the pull request owner line"),
+    ("WIP", "the work-in-progress ownership duty"),
+    ("git merge-base --is-ancestor", "the no stacked pull requests rule and the check that a merge landed"),
+    ("{{project_rules}}", "the place for the project's own rules"),
+    ("{{limits}}", "the place for the machine limits"),
+]
+
+DURATION_RE = re.compile(r"^([1-9]\d{0,2})([mh])$")
 START = ("always", "on-request")
 NAME_RE = re.compile(r"^[a-z0-9-]{1,24}$")
 
@@ -185,6 +209,181 @@ def read_briefs(path):
 # ---- checks -------------------------------------------------------------------------------
 
 
+def check_juniors(room, sections, err):
+    """Check `work_host` and `juniors`. Both are optional. Juniors need a host and a brief."""
+    work_host = room.get("work_host")
+    if "work_host" in room and not (isinstance(work_host, str) and work_host.strip()):
+        err("`work_host` is empty; name the session preset, or leave it out")
+    if "places" in room:
+        pl = room["places"]
+        if not isinstance(pl, dict):
+            err("`places` must be a map with `display` and `compute`")
+        else:
+            for k, v in pl.items():
+                if k not in ("display", "compute"):
+                    err(f"`places` has an unknown field {k!r}; allowed: display, compute")
+                elif not (isinstance(v, str) and v.strip()):
+                    err(f"`places.{k}` is empty; name a preset or this-computer")
+            if pl.get("compute") and work_host and pl["compute"] != work_host:
+                err("`work_host` must equal `places.compute`; it is the stored answer for it")
+    if "juniors" not in room:
+        return
+    j = room["juniors"]
+    if not isinstance(j, dict):
+        err("`juniors` must be a map with `max` and an optional `host`")
+        return
+    for k in j:
+        if k not in ("max", "host"):
+            err(f"`juniors` has an unknown field {k!r}; allowed: max, host")
+    m = j.get("max", DEFAULT_JUNIORS_MAX)
+    if isinstance(m, bool) or not isinstance(m, int) or not 1 <= m <= MAX_JUNIORS_LIMIT:
+        err(f"`juniors.max` must be a whole number from 1 to {MAX_JUNIORS_LIMIT}")
+    if "host" in j and not (isinstance(j["host"], str) and j["host"].strip()):
+        err("`juniors.host` is empty; name the session preset, or leave it out")
+    if not (j.get("host") or work_host):
+        err("`juniors` needs a host: set `juniors.host` or `work_host`")
+    if "Role junior" not in sections:
+        err("`juniors` is set, but briefs.md has no '## Role junior' section")
+
+
+def minutes(value):
+    """Return a duration such as `10m` or `2h` as whole minutes, or None when it's not valid."""
+    m = DURATION_RE.match(value) if isinstance(value, str) else None
+    return int(m.group(1)) * (60 if m.group(2) == "h" else 1) if m else None
+
+
+def check_watch(room, err):
+    """Check `watch_interval` and `idle_limit`. Both are optional and have defaults."""
+    for field in ("watch_interval", "idle_limit"):
+        if field in room and minutes(room[field]) is None:
+            err(f"`{field}` must be a whole number and m or h, such as 10m or 2h; got {room[field]!r}")
+    watch = minutes(room.get("watch_interval", DEFAULT_WATCH_INTERVAL))
+    idle = minutes(room.get("idle_limit", DEFAULT_IDLE_LIMIT))
+    if watch and idle and idle < watch:
+        err("`idle_limit` must be at least `watch_interval`, or every tick flags every session")
+
+
+def watch_interval(room):
+    return room.get("watch_interval", DEFAULT_WATCH_INTERVAL)
+
+
+def idle_limit(room):
+    return room.get("idle_limit", DEFAULT_IDLE_LIMIT)
+
+
+def juniors_host(room):
+    j = room.get("juniors") or {}
+    return j.get("host") or room.get("work_host") or ""
+
+
+def squash(text):
+    """Collapse every run of white space, so a phrase may wrap across lines."""
+    return " ".join(text.split())
+
+
+# The skill /status-of-the-room must hold these sentences, and the tick of SKILL.md must call it.
+STATUS_PHRASES = [
+    ("If you have open work, take the next one now", "the nudge text"),
+    ("run /all-good", "the /all-good step of the nudge"),
+    ("never merges", "the rule that the skill never merges"),
+    ("MERGING STOPPED", "the red main flag"),
+    ("isn't nudged", "the rule against a second nudge"),
+]
+# The merge-queue brief must hold these sentences.
+MERGE_QUEUE_PHRASES = [
+    ("Don't wait for CI of `main` between merges", "the rule not to wait for main CI between merges"),
+    ("Red `main` stops all merging", "the rule that a red main stops merging"),
+    ("Never merge a stacked pull request", "the rule against stacked pull requests"),
+    ("{{merge_grant}}", "the place for the user's merge grant"),
+    ("exceptions", "the exceptions that stay with the user"),
+    ("A draft is never merged", "the rule that a draft is never merged"),
+    ("Report it to the clearinghouse", "the report of a held pull request that isn't a draft"),
+]
+MERGE_PHRASES = [
+    ("Don't wait for CI of `main` between merges", "the rule not to wait for main CI between merges"),
+    ("Red `main` stops all merging", "the rule that a red main stops merging"),
+    ("Hold on the pull request", "the rule that a hold is a draft with a comment"),
+    ("The lifter marks the pull request ready again", "the rule that the lifter marks it ready again"),
+]
+
+
+def check_status(briefs_path, err):
+    """When SKILL.md next to briefs.md calls /status-of-the-room, the skill and the merge rules must exist."""
+    skill_md = Path(briefs_path).parent / "SKILL.md"
+    if not skill_md.exists():
+        return
+    text = squash(skill_md.read_text())
+    if "/status-of-the-room" not in text:
+        return
+    status = Path(briefs_path).parent.parent / "status-of-the-room" / "SKILL.md"
+    if not status.exists():
+        err("SKILL.md calls /status-of-the-room, but .claude/skills/status-of-the-room/SKILL.md is missing")
+    else:
+        body = squash(status.read_text())
+        for phrase, what in STATUS_PHRASES:
+            if phrase not in body:
+                err(f"the skill status-of-the-room must hold {what}: {phrase!r}")
+    for phrase, what in MERGE_PHRASES:
+        if phrase not in text:
+            err(f"SKILL.md must hold {what}: {phrase!r}")
+
+
+DEFAULT_LIMITS = "None set. Check `uptime` before a heavy job, and run one heavy job at a time."
+DEFAULT_RULES = "None beyond the rules above."
+GRANT_KEYS = ("juniors", "merge", "merge_queue")
+
+
+def text_or(room, key, default):
+    value = room.get(key)
+    return value.strip() if isinstance(value, str) and value.strip() else default
+
+
+def read_first(room):
+    """The files a new session reads first: the `read_first` list, then the hand-off page and the rules."""
+    files = [f for f in room.get("read_first") or [] if isinstance(f, str)]
+    for f in (room.get("handoff"), room.get("rules_file")):
+        if f and f not in files:
+            files.append(f)
+    return ", ".join(f"`{f}`" for f in files)
+
+
+def grant_text(room, key):
+    """The user's own words for a grant, or the plain statement that the room has none."""
+    g = (room.get("grants") or {}).get(key)
+    if isinstance(g, dict) and g.get("quote"):
+        return f"The user's grant ({g.get('date', 'undated')}): \"{g['quote'].strip()}\""
+    return "No grant is recorded in the room file. Ask the user first."
+
+
+def check_text_fields(room, err):
+    """`limits` and `project_rules` are free text. `read_first` is a list of file names."""
+    for field in ("limits", "project_rules"):
+        if field in room and not (isinstance(room[field], str) and room[field].strip()):
+            err(f"`{field}` is empty; write the text, or leave it out")
+    rf = room.get("read_first")
+    if "read_first" in room and not (isinstance(rf, list) and rf and all(isinstance(f, str) and f for f in rf)):
+        err("`read_first` must be a list of file names")
+
+
+def check_grants(room, err):
+    """A grant holds the user's own words and the date. Only a grant lets a session act on its own."""
+    grants = room.get("grants")
+    if grants is not None and not isinstance(grants, dict):
+        err("`grants` must be a map")
+        grants = {}
+    grants = grants or {}
+    for k, g in grants.items():
+        if k not in GRANT_KEYS:
+            err(f"`grants` has an unknown field {k!r}; allowed: {', '.join(GRANT_KEYS)}")
+        elif not (isinstance(g, dict) and g.get("quote") and g.get("date")):
+            err(f"`grants.{k}` needs `quote` (the user's own words) and `date`")
+    if "juniors" in room and "juniors" not in grants:
+        err("`juniors` is set, but `grants.juniors` holds no quote from the user; only the user starts extra sessions")
+    for s in room.get("sessions") or []:
+        if s.get("role") == "merge-queue" and "merge_queue" not in grants:
+            err("a merge-queue session needs `grants.merge_queue`: the user's own words that add the role")
+
+
 def check(room, briefs_path):
     errors = []
 
@@ -192,19 +391,38 @@ def check(room, briefs_path):
         errors.append(msg)
 
     listed, used, sections = read_briefs(briefs_path)
+    check_status(briefs_path, err)
     for p in sorted(used - listed):
         err(f"briefs.md uses {{{{{p}}}}}, which its Placeholders list does not define")
     for p in sorted(listed - used):
         err(f"briefs.md lists {{{{{p}}}}} in Placeholders but never uses it")
     if "Common block" not in sections:
         err("briefs.md has no '## Common block' section")
-    brief_roles = {k[: -len(" role")].lower() for k in sections if k.endswith(" role")}
-
+    else:
+        common = sections["Common block"]
+        if STATE_FORMAT not in common:
+            err(f"the common block of briefs.md must hold the report format: {STATE_FORMAT}")
+        for phrase, what in COMMON_PHRASES:
+            if phrase not in squash(common):
+                err(f"the common block of briefs.md must name {what}: {phrase!r}")
+        examples = [x.strip() for x in common.split("\n") if x.strip().startswith("STATE ")]
+        examples = [x for x in examples if x != STATE_FORMAT]
+        if not examples:
+            err("the common block of briefs.md has no worked STATE example")
+        for x in examples:
+            if not STATE_RE.match(x):
+                err(f"the STATE example {x!r} in briefs.md does not match the report format")
+    brief_roles = {k[len("Role "):] for k in sections if k.startswith("Role ")}
+    if "Role merge-queue" in sections:
+        body = squash(sections["Role merge-queue"])
+        for phrase, what in MERGE_QUEUE_PHRASES:
+            if phrase not in body:
+                err(f"the merge-queue brief of briefs.md must hold {what}: {phrase!r}")
     workspace = room.get("workspace")
     if not isinstance(workspace, str) or not workspace:
         err("the room file has no `workspace`")
         workspace = None
-    for key in ("project", "gate", "handoff", "rules_file", "heavy_wrapper", "main_checkout"):
+    for key in ("project", "gate", "handoff", "rules_file", "main_checkout"):
         if not room.get(key):
             err(f"the room file has no `{key}`")
 
@@ -212,8 +430,14 @@ def check(room, briefs_path):
         if workspace and not (isinstance(path, str) and path.startswith("<workspace>/")):
             err(f"{label} is {path!r}; it must start with <workspace>/")
 
-    derived("heavy_wrapper", room.get("heavy_wrapper"))
+    if "heavy_wrapper" in room:
+        derived("heavy_wrapper", room["heavy_wrapper"])
+    check_text_fields(room, err)
+    check_grants(room, err)
     derived("main_checkout", room.get("main_checkout"))
+
+    check_juniors(room, sections, err)
+    check_watch(room, err)
 
     repos = room.get("repos") or []
     names = set()
@@ -247,11 +471,13 @@ def check(room, briefs_path):
             err(f"{where}: title {t!r} is not unique")
         seen_titles.add(t)
         role = s.get("role")
-        if role not in ROLES:
-            err(f"{where}: role {role!r} is not one of {', '.join(ROLES)}")
+        if not (isinstance(role, str) and NAME_RE.match(role)) or role == "(custom)":
+            err(f"{where}: role {role!r} must be a name of a-z, 0-9 and -")
+        elif role not in ROLES and f"Role {role}" not in sections:
+            err(f"{where}: the custom role {role!r} has no '## Role {role}' section in briefs.md")
         brief = s.get("brief")
         if brief not in brief_roles:
-            err(f"{where}: brief {brief!r} has no '## {brief.capitalize()} role' section in briefs.md")
+            err(f"{where}: brief {brief!r} has no '## Role {brief}' section in briefs.md")
         if s.get("start") not in START:
             err(f"{where}: start must be one of {', '.join(START)}")
         if s.get("repo") and s["repo"] not in names:
@@ -269,6 +495,11 @@ def check(room, briefs_path):
         for opt in ("effort", "model", "permission_mode"):
             if opt in s and not s[opt]:
                 err(f"{where}: {opt} is empty; leave it out to inherit")
+        if role == "merge-queue" and not s.get("repos"):
+            err(f"{where}: the merge queue has no `repos`")
+        for pr in (s.get("repos") or []) if role == "merge-queue" else []:
+            if pr not in names:
+                err(f"{where}: merge-queue repo {pr!r} is not declared in `repos`")
         if role == "patrol":
             for pr in s.get("repos") or []:
                 if pr not in names:
@@ -300,9 +531,25 @@ def dry_run(room, briefs_path, only, spike, no_patrol):
     _, _, sections = read_briefs(briefs_path)
     ws = room["workspace"]
     repos = {r["name"]: r for r in room.get("repos") or []}
-    order = {r: i for i, r in enumerate(ROLES)}
-    sessions = sorted(room["sessions"], key=lambda s: order[s["role"]])
+    sessions = sorted(room["sessions"], key=lambda s: role_order(s["role"]))
     out = []
+    out.append(
+        f"== standing job: the tick runs every {watch_interval(room)}; "
+        f"a session silent for more than {idle_limit(room)} is stalled"
+    )
+    if room.get("work_host") or room.get("juniors"):
+        j = room.get("juniors") or {}
+        out.append(f"== work host: {room.get('work_host', 'not set')}")
+        out.append(
+            f"== juniors: max {j.get('max', DEFAULT_JUNIORS_MAX)}, host {juniors_host(room) or 'not set'}"
+            if j
+            else "== juniors: not enabled"
+        )
+        if j:
+            out.append(
+                "   the lead starts each junior with start_session: preset "
+                f"{juniors_host(room)!r}, context fresh, use_worktree true, wake_when_done true"
+            )
     for s in sessions:
         key = s["key"]
         why = None
@@ -325,12 +572,21 @@ def dry_run(room, briefs_path, only, spike, no_patrol):
             "resume_branch": s.get("resume_branch", "none"),
             "repos": ", ".join(s.get("repos") or []),
             "gate": room["gate"].strip(),
-            "heavy_wrapper": resolve(room["heavy_wrapper"], ws),
             "handoff": room["handoff"],
             "rules_file": room["rules_file"],
             "interval": s.get("interval", ""),
             "notes": (s.get("notes") or "").strip(),
             "clearinghouse_id": "<clearinghouse session id>",
+            "work_host": juniors_host(room) or "not set",
+            "juniors_max": (room.get("juniors") or {}).get("max", DEFAULT_JUNIORS_MAX),
+            "idle_limit": idle_limit(room),
+            "read_first": read_first(room),
+            "limits": text_or(room, "limits", DEFAULT_LIMITS),
+            "project_rules": text_or(room, "project_rules", DEFAULT_RULES),
+            "juniors_grant": grant_text(room, "juniors"),
+            "merge_grant": grant_text(room, "merge"),
+            "api_only_repos": ", ".join(r["name"] for r in repos.values() if r.get("patrol") == "api-only")
+            or "none",
         }
         out.append(f"== {key} ({s['role']}): {'would start' if why is None else why}")
         if why:
@@ -343,7 +599,15 @@ def dry_run(room, briefs_path, only, spike, no_patrol):
             ("context", s.get("context", "fresh")),
             ("wake_when_done", "true"),
         ]
-        if s.get("use_worktree"):
+        if s["role"] == "merge-queue" and room.get("work_host"):
+            # It reads and merges through the API on the work host: a place, not a worktree.
+            args.append(("preset", room["work_host"]))
+            args.append(("cwd", resolve(s["cwd"], ws)))
+        elif s["role"] == "spike" and room.get("work_host"):
+            args.append(("preset", room["work_host"]))
+            args.append(("use_worktree", "true"))
+            args.append(("source_branch", branch or "main"))
+        elif s.get("use_worktree"):
             args.append(("use_worktree", "true"))
             args.append(("source_branch", branch or "main"))
         else:
@@ -358,12 +622,12 @@ def dry_run(room, briefs_path, only, spike, no_patrol):
             out.append(f"before it, in {rp}:")
             out.append(f"  git fetch origin {s['resume_branch']}")
             out.append(f"  git branch {s['resume_branch']} origin/{s['resume_branch']}  (skip if it exists)")
-        brief = fill(sections["Common block"] + "\n\n" + sections[s["brief"].capitalize() + " role"], values)
+        brief = fill(sections["Common block"] + "\n\n" + sections["Role " + s["brief"]], values)
         left = re.findall(r"\{\{(\w+)\}\}", brief)
         if left:
             out.append(f"ERROR: placeholders left in the brief: {sorted(set(left))}")
         out.append("prompt: the brief below, " + str(len(brief)) + " characters")
-        out.append("background: write 3 to 6 lines from docs/HANDOFF.md sections 1, 3 and 6")
+        out.append(f"background: write 3 to 6 lines about the goal, the decisions and the limits, from {room['handoff']}")
         out.append("--- brief ---")
         out.append(brief)
         out.append("--- end brief ---")

@@ -1,0 +1,234 @@
+#!/usr/bin/env python3
+"""Tests for bin/check-dev-session.py. Run: bin/check-dev-session.test.sh (or this file)."""
+import copy
+import importlib.util
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parent
+spec = importlib.util.spec_from_file_location("chk", HERE / "check-dev-session.py")
+chk = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(chk)
+
+BRIEFS = ROOT / "skills" / "dev-session" / "briefs.md"
+TEMPLATE = ROOT / "templates" / "dev-session.yaml"
+
+
+def template():
+    return chk.parse_yaml(TEMPLATE.read_text())
+
+
+def run(fn, *args):
+    out = []
+    fn(*args, out.append)
+    return out
+
+
+class Template(unittest.TestCase):
+    def test_template_is_valid(self):
+        self.assertEqual(chk.check(template(), BRIEFS), [])
+
+    def test_dry_run_fills_every_placeholder(self):
+        lines = chk.dry_run(template(), BRIEFS, [], "", False)
+        self.assertFalse([x for x in lines if x.startswith("ERROR:")])
+        self.assertNotIn("{{", "\n".join(lines))
+
+    def test_dry_run_skips_on_request_and_patrol_flags(self):
+        room = template()
+        room["sessions"][0]["start"] = "on-request"
+        lines = "\n".join(chk.dry_run(room, BRIEFS, [], "", True))
+        self.assertIn("skipped: start is on-request", lines)
+        self.assertIn("skipped: --no-patrol", lines)
+
+    def test_missing_required_key_fails(self):
+        for key in ("project", "gate", "handoff", "rules_file", "main_checkout", "workspace"):
+            room = template()
+            del room[key]
+            self.assertTrue(chk.check(room, BRIEFS), key)
+
+    def test_heavy_wrapper_is_optional_but_must_derive_from_workspace(self):
+        room = template()
+        room["heavy_wrapper"] = "/abs/heavy.sh"
+        self.assertTrue(chk.check(room, BRIEFS))
+        room["heavy_wrapper"] = "<workspace>/heavy.sh"
+        self.assertEqual(chk.check(room, BRIEFS), [])
+
+
+class Grants(unittest.TestCase):
+    GOOD = {"quote": "Yes, add it.", "date": "2026-01-01"}
+
+    def test_absent_is_fine(self):
+        self.assertEqual(run(chk.check_grants, {}), [])
+
+    def test_valid(self):
+        self.assertEqual(run(chk.check_grants, {"grants": {"merge": self.GOOD}}), [])
+
+    def test_needs_quote_and_date(self):
+        self.assertTrue(run(chk.check_grants, {"grants": {"merge": {"quote": "x"}}}))
+        self.assertTrue(run(chk.check_grants, {"grants": {"merge": {"date": "2026-01-01"}}}))
+
+    def test_unknown_grant(self):
+        self.assertTrue(run(chk.check_grants, {"grants": {"deploy": self.GOOD}}))
+
+    def test_juniors_need_a_grant(self):
+        self.assertTrue(run(chk.check_grants, {"juniors": {"max": 2}}))
+        self.assertEqual(
+            run(chk.check_grants, {"juniors": {"max": 2}, "grants": {"juniors": self.GOOD}}), []
+        )
+
+    def test_merge_queue_needs_a_grant(self):
+        room = {"sessions": [{"role": "merge-queue"}]}
+        self.assertTrue(run(chk.check_grants, room))
+        room["grants"] = {"merge_queue": self.GOOD}
+        self.assertEqual(run(chk.check_grants, room), [])
+
+    def test_grant_text_quotes_the_user_or_says_none(self):
+        self.assertIn("Yes, add it.", chk.grant_text({"grants": {"merge": self.GOOD}}, "merge"))
+        self.assertIn("Ask the user first", chk.grant_text({}, "merge"))
+
+
+class TextFields(unittest.TestCase):
+    def test_empty_free_text_fails(self):
+        self.assertTrue(run(chk.check_text_fields, {"limits": " "}))
+        self.assertTrue(run(chk.check_text_fields, {"project_rules": ""}))
+
+    def test_read_first_is_a_list_of_names(self):
+        self.assertEqual(run(chk.check_text_fields, {"read_first": ["a.md"]}), [])
+        self.assertTrue(run(chk.check_text_fields, {"read_first": "a.md"}))
+        self.assertTrue(run(chk.check_text_fields, {"read_first": []}))
+
+    def test_read_first_adds_handoff_and_rules_once(self):
+        room = {"read_first": ["README.md", "CLAUDE.md"], "handoff": "H.md", "rules_file": "CLAUDE.md"}
+        self.assertEqual(chk.read_first(room), "`README.md`, `CLAUDE.md`, `H.md`")
+
+
+class Juniors(unittest.TestCase):
+    SECTIONS = {"Role junior": "x"}
+
+    def errors(self, room, sections=None):
+        return run(chk.check_juniors, room, sections if sections is not None else self.SECTIONS)
+
+    def test_absent_is_fine(self):
+        self.assertEqual(self.errors({}), [])
+
+    def test_valid(self):
+        self.assertEqual(self.errors({"work_host": "H", "juniors": {"max": 3}}), [])
+
+    def test_no_host(self):
+        self.assertTrue(self.errors({"juniors": {"max": 2}}))
+
+    def test_bad_max(self):
+        for bad in (0, 9, True, "3"):
+            self.assertTrue(self.errors({"work_host": "H", "juniors": {"max": bad}}), bad)
+
+    def test_missing_brief(self):
+        self.assertTrue(self.errors({"work_host": "H", "juniors": {"max": 3}}, {}))
+
+    def test_places(self):
+        self.assertEqual(self.errors({"work_host": "H", "places": {"display": "this-computer", "compute": "H"}}), [])
+        self.assertTrue(self.errors({"work_host": "H", "places": {"compute": "G"}}))
+        self.assertTrue(self.errors({"places": {"gpu": "x"}}))
+
+
+class Watch(unittest.TestCase):
+    def test_minutes(self):
+        self.assertEqual(chk.minutes("10m"), 10)
+        self.assertEqual(chk.minutes("2h"), 120)
+        for bad in ("0m", "10", "m", 10, None):
+            self.assertIsNone(chk.minutes(bad), bad)
+
+    def test_idle_limit_below_interval_fails(self):
+        self.assertTrue(run(chk.check_watch, {"watch_interval": "30m", "idle_limit": "15m"}))
+        self.assertTrue(run(chk.check_watch, {"watch_interval": "30m"}))
+        self.assertEqual(run(chk.check_watch, {}), [])
+
+
+class Roles(unittest.TestCase):
+    def test_custom_role_needs_its_brief(self):
+        room = template()
+        room["sessions"][0]["role"] = "keeper"
+        self.assertTrue(chk.check(room, BRIEFS))
+
+    def test_custom_role_with_a_brief_starts_after_spikes(self):
+        with tempfile.TemporaryDirectory() as d:
+            briefs = Path(d) / "briefs.md"
+            briefs.write_text(BRIEFS.read_text() + "\n## Role keeper\n\nYou keep the {{project}} build.\n")
+            room = template()
+            room["sessions"].append(copy.deepcopy(room["sessions"][0]))
+            extra = room["sessions"][-1]
+            extra.update(key="keeper", title="Example: keeper", role="keeper", brief="keeper")
+            self.assertEqual(chk.check(room, briefs), [])
+            order = [x.split()[1] for x in chk.dry_run(room, briefs, [], "", False) if x.startswith("== ") and "(" in x]
+            self.assertEqual(order, ["lead", "keeper", "patrol"])
+
+    def test_bad_role_name(self):
+        room = template()
+        room["sessions"][0]["role"] = "Bad Role"
+        self.assertTrue(chk.check(room, BRIEFS))
+
+
+class Briefs(unittest.TestCase):
+    def sections(self):
+        return chk.read_briefs(BRIEFS)[2]
+
+    def test_state_examples_match_the_format(self):
+        examples = [x.strip() for x in self.sections()["Common block"].split("\n") if x.strip().startswith("STATE ")]
+        examples = [x for x in examples if x != chk.STATE_FORMAT]
+        self.assertTrue(examples)
+        for x in examples:
+            self.assertRegex(x, chk.STATE_RE)
+
+    def test_state_regex_rejects_bad_lines(self):
+        for bad in ("STATE idle", "STATE done 1 abcdef1 next=x", "STATE idle 1 xyz next=x", "STATE idle - - next="):
+            self.assertIsNone(chk.STATE_RE.match(bad), bad)
+
+    def test_a_brief_without_the_format_fails(self):
+        with tempfile.TemporaryDirectory() as d:
+            briefs = Path(d) / "briefs.md"
+            briefs.write_text(BRIEFS.read_text().replace(chk.STATE_FORMAT, "STATE whatever"))
+            self.assertTrue(chk.check(template(), briefs))
+
+    def test_a_common_block_without_each_phrase_fails(self):
+        for phrase, _ in chk.COMMON_PHRASES:
+            with tempfile.TemporaryDirectory() as d:
+                briefs = Path(d) / "briefs.md"
+                briefs.write_text(BRIEFS.read_text().replace(phrase, "REMOVED", 1))
+                self.assertTrue(chk.check(template(), briefs), phrase)
+
+    def test_merge_queue_brief_holds_its_rules(self):
+        body = chk.squash(self.sections()["Role merge-queue"])
+        for phrase, _ in chk.MERGE_QUEUE_PHRASES:
+            self.assertIn(phrase, body)
+
+    def test_the_skills_hold_the_merge_and_status_rules(self):
+        skill = chk.squash((ROOT / "skills" / "dev-session" / "SKILL.md").read_text())
+        for phrase, _ in chk.MERGE_PHRASES:
+            self.assertIn(phrase, skill)
+        status = chk.squash((ROOT / "skills" / "status-of-the-room" / "SKILL.md").read_text())
+        for phrase, _ in chk.STATUS_PHRASES:
+            self.assertIn(phrase, status)
+
+    def test_no_project_specific_words_leak_into_the_shared_files(self):
+        for path in (BRIEFS, ROOT / "skills" / "dev-session" / "SKILL.md",
+                     ROOT / "skills" / "dev-session-stop" / "SKILL.md",
+                     ROOT / "skills" / "status-of-the-room" / "SKILL.md"):
+            text = path.read_text().lower()
+            for word in ("rustlancer", "cargo", "retail", "game-data", "playtest", "relioncross"):
+                self.assertNotIn(word, text, f"{word} in {path.name}")
+
+
+class YamlSubset(unittest.TestCase):
+    def test_parses_maps_lists_and_literals(self):
+        doc = chk.parse_yaml("a: 1\nb:\n  - x\n  - k: v\nc: |\n  line1\n  line2\nd: true # note\n")
+        self.assertEqual(doc, {"a": 1, "b": ["x", {"k": "v"}], "c": "line1\nline2\n", "d": True})
+
+    def test_rejects_flow_style_and_duplicates(self):
+        for bad in ("a: [1, 2]\n", "a: 1\na: 2\n", "- a\n"):
+            with self.assertRaises(chk.YamlError):
+                chk.parse_yaml(bad)
+
+
+if __name__ == "__main__":
+    unittest.main()
