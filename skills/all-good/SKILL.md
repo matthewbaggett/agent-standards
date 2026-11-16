@@ -1,6 +1,6 @@
 ---
 name: all-good
-description: Sweep the current checkout for anything uncommitted, such as staged or unstaged edits, untracked files, gitignored-but-present secrets or config, and stray stashes. Say whether to salvage each finding into a PR, discard it, or back it up somewhere durable before the checkout disappears. It prints a plain "All good" or a list worth reading. It's read-only, with one exception. In a worktree, it copies a secret-shaped file that the main checkout lacks into the main checkout. It reports everything else and never acts. On a clean verdict, the calling session archives itself, unless it's the triage nurse.
+description: Sweep the current checkout for anything uncommitted, such as staged or unstaged edits, untracked files, gitignored-but-present secrets or config, and stray stashes. Say whether to salvage each finding into a PR, discard it, or back it up somewhere durable before the checkout disappears. It prints a plain "All good" or a list worth reading. It's read-only, with one exception. In a worktree, it copies a secret-shaped file that the main checkout lacks into the main checkout. It reports everything else and never acts. On a clean verdict, the calling session archives itself. A subsession does this too. The triage nurse, the clearinghouse, and a standing role of a room don't.
 argument-hint: "(no arguments. Checks the current checkout: cd first to point it elsewhere)"
 allowed-tools: Bash(git *), Bash(find *), Bash(ls *), Bash(stat *), Bash(du *), Bash(readlink *), Bash(cmp *), Bash(cp *), Bash(mkdir *), Read
 ---
@@ -180,10 +180,28 @@ step. Nothing archives the nurse. It keeps the bed table and the timer. The `/tr
 has the rule for a nurse that archives another session. See [Archiving a finished
 session](../triage-loop/SKILL.md#archiving-a-finished-session).
 
+### Subsessions: Archive on a clean verdict
+
+A subsession is a session that another session started with `start_session`. The clearinghouse
+of a `/dev-session` room and the triage nurse start them. A subsession ends at a clean
+verdict, so it archives itself. It asks no one, and it doesn't wait for its parent.
+
+- Tell a subsession by its brief. The first message came from a parent session, not from the
+  user. When you can't tell, `mcp__ccd_session_mgmt__get_session` with `session_id: "self"`
+  shows the parent link.
+- The test is the same: `All good`, no waiting question, nothing to save. A finding keeps the
+  subsession open. It fixes the finding, or reports it to its parent.
+- A standing role never archives itself: the lead, the patrol, the merge queue, or a custom role
+  of the room file. Its work doesn't end. See [the dev-session skill](../dev-session/SKILL.md).
+- The parent never archives a subsession on the child's behalf at a clean verdict. The child
+  does it, once, as its last step.
+
 | Session | On a clean verdict |
 |---|---|
 | A treating session, interactive | Archives itself, with no question, after the other tests in the triage-loop skill hold |
+| A subsession, started by another session | Archives itself, with no question. See [Subsessions](#subsessions-archive-on-a-clean-verdict) |
 | A plain session that ran `/all-good` | Archives itself, with no question |
+| The clearinghouse of a `/dev-session` room | Skips the step. It never archives itself |
 | The triage nurse | Skips the step. It never archives itself |
 | A background worker | Has no session to archive. It ends when it returns |
 
