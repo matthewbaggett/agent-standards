@@ -31,7 +31,7 @@ issue and reports who owns it. It never merges, and it starts a junior only unde
 | `handoff`, `rules_file`, `read_first` | The files every session reads first, in order |
 | `gate` | The quality gate, as a command chain. A session reads its exit code |
 | `limits` | Free text for rule 7 of the common block: machine limits, a heavy-job wrapper, a lane rule |
-| `project_rules` | Free text for rule 14: any rule that only this project has |
+| `project_rules` | Free text for rule 15: any rule that only this project has |
 | `merger` | Optional. `enabled: true` starts the `merge-queue` session. The merger is off when the key is absent. It needs `grants.merge_queue` |
 | `grants` | The user's own words, with a date, for `juniors`, `merge_queue` and `merge` |
 | `watch_interval`, `idle_limit` | How often the tick runs, and how long a session may stay silent |
@@ -116,6 +116,7 @@ also fails when no `merge-queue` session exists to start.
 | Duty | Rule |
 |---|---|
 | Report format | Each session sends `STATE idle\|ci-wait <pr#> <sha7> next=<next>` and nothing else |
+| Questions | The clearinghouse is the one door. A session sends `QUESTION <topic>: ...`. The clearinghouse answers with `ANSWER <topic>: ... \| source: ... \| covers: ...`, or asks the user and relays the reply. The answer is final for that session |
 | CI | One watcher for each open pull request. It reads the live head, never a reported one |
 | Red check | It classifies the red (diff, flake, conflict, main moved), then messages the owner. It fixes no code |
 | Owners | Each pull request carries `Owner: <session>`. A draft with no live owner gets a new owner |
@@ -143,6 +144,8 @@ also fails when no `merge-queue` session exists to start.
 | One lead can't carry the backlog | Add a second `role: lead` session with its own key, title and lane in `notes`. No two lanes share a file |
 | A free junior slot sits beside an open independent task | With a grant, the lead starts the junior now, without asking. Load and free memory bound the count |
 | A relayed "the user approved" | Look for the user's own words in the transcript first |
+| A session asks the user, or waits on the user | Tell it to send a `QUESTION` line to the clearinghouse. The clearinghouse answers, or asks the user and relays the answer. See Questions |
+| A session asks again after an answer | The clearinghouse answer is final for the room. Repeat it with its source. The session acts on it |
 | Two sessions in one checkout | Give each writer a worktree |
 
 ## Related
