@@ -2,7 +2,7 @@
 name: dev-land-it
 description: Draw a roadmap of the steps that still stand between the topics of this thread and landed. Read the live state first, then draw a diagram of each topic, each step, each blocker, and who owns the next move. Run it when the user asks how to land the work, or at a hand-off.
 argument-hint: "(no arguments. It reads the current thread, and the live state of each PR and issue the thread names)"
-allowed-tools: Bash(git *), Bash(bin/vcs-pr-status.sh *), Bash(bin/vcs-ci-runs.sh *), Bash(bin/vcs-issue-view.sh *), Read, mcp__visualize__read_me, mcp__visualize__show_widget
+allowed-tools: Bash(git *), Bash(bin/vcs-pr-status.sh *), Bash(bin/vcs-ci-runs.sh *), Bash(bin/vcs-issue-view.sh *), Read, mcp__ccd_session_mgmt__list_sessions, mcp__visualize__read_me, mcp__visualize__show_widget
 ---
 
 This skill draws one picture: what stands between this thread and landed. It reads state and never writes. It reports, and it never merges,
@@ -30,6 +30,20 @@ Never draw from memory. For each topic, read the state now:
 | A local branch | `git status`, `git log origin/<branch>..HEAD` |
 
 CI that says `pending` is pending. Never draw it green. A draft pull request isn't ready.
+
+## 2b. Find who is on each pending step
+
+For each orange step, and each topic with no orange or gold step, find the session that works
+it. Read two sources:
+
+| Source | What it tells you |
+|---|---|
+| `mcp__ccd_session_mgmt__list_sessions` with `{"linked": true}` | Each linked session, its title, and its state: working, idle, or needs the user |
+| The `⏳in-progress` label and the claim comment on the PR or issue (`bin/vcs-issue-view.sh <n>`) | The session that claimed the index, and its host and session id |
+
+Match a session to a step by the PR or issue number in its title or branch. A session in the
+`working` state on the step is **on it**. An `idle` session, a session of another topic, or no match means
+**nobody is on it**. The current session counts as on it when it watches the step.
 
 ## 3. Find the steps and the blockers
 
@@ -66,6 +80,9 @@ Keep it plain:
   `c-amber` rect with `stroke="#D4A017"` and `stroke-width="2"`.
 - Put one swim lane for each topic. Put the steps left to right. End each lane at one box:
   `landed`.
+- Under each orange box, add one small tag. When a session is on it, write its short name and
+  working. When nobody is on it, write no session in the amber ramp's dark text, and draw a
+  dashed outline round the box. That outline is the prompt to start a session for it.
 - Open with the counts: the count of steps that finished, the count that wait, and the count that a step blocks.
 - Name the date and time of the state in a corner.
 
@@ -77,10 +94,12 @@ After the picture, write at most five short lines:
 
 1. Each gold step, with the exact yes or no question or action for it. Put these first. When
    no step is gold, say so in one line, and name the orange steps that go gold next.
-2. The one other step that unblocks the most.
-3. Each step that waits on CI, with the run address.
-4. Any topic that you skipped, and why.
-5. A last line that asks if the session should take the next step.
+2. Each orange step with no session on it, with the one line that starts it, for example
+   "No session on PR 504 CI. Start one to read the red job and fix it?"
+3. The one other step that unblocks the most.
+4. Each step that waits on CI, with the run address.
+5. Any topic that you skipped, and why.
+6. A last line that asks if the session should take the next step.
 
 ## What this skill never does
 
