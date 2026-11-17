@@ -233,11 +233,15 @@ vcs_message_file() {
   printf '%s\n' "$out"
 }
 
-# vcs_check_wiring: run check-wiring.sh --ci when the project has one. Set
+# vcs_wiring_run: run check-wiring.sh --ci when the project has one. It sets VCS_WIRING_OUT to
+# the output and VCS_WIRING_TOP to the project folder. It returns 0 when the wiring holds, 1 when
+# it fails, and 2 when the check is off or the project has none. Set
 # AGENT_STANDARDS_WIRING_GUARD=off to skip it on purpose, as the guard hook allows.
-vcs_check_wiring() {
-  local top w out
-  if [ "${AGENT_STANDARDS_WIRING_GUARD:-on}" = off ]; then vcs_check_skip "wiring" "AGENT_STANDARDS_WIRING_GUARD=off"; return 0; fi
+vcs_wiring_run() {
+  local top w
+  VCS_WIRING_OUT=""
+  VCS_WIRING_TOP=""
+  if [ "${AGENT_STANDARDS_WIRING_GUARD:-on}" = off ]; then VCS_WIRING_OUT="AGENT_STANDARDS_WIRING_GUARD=off"; return 2; fi
   top="$(vcs_top || true)"
   w=""
   if [ -n "$top" ]; then
@@ -247,12 +251,24 @@ vcs_check_wiring() {
       w="$top/hooks/check-wiring.sh"
     fi
   fi
-  if [ -z "$w" ]; then vcs_check_skip "wiring" "no check-wiring.sh"; return 0; fi
-  if ! out="$(cd "$top" && CLAUDE_PROJECT_DIR="$top" bash "$w" --ci 2>&1)"; then
-    printf '%s\n' "$out" >&2
-    vcs_die "$VCS_EX_FAIL" "check wiring failed in $top. Fix the wiring first. README.md § Session-start wiring check."
-  fi
-  vcs_check_ok "wiring"
+  if [ -z "$w" ]; then VCS_WIRING_OUT="no check-wiring.sh"; return 2; fi
+  VCS_WIRING_TOP="$top"
+  if ! VCS_WIRING_OUT="$(cd "$top" && CLAUDE_PROJECT_DIR="$top" bash "$w" --ci 2>&1)"; then return 1; fi
+  return 0
+}
+
+# vcs_check_wiring: run vcs_wiring_run, and stop the script when the wiring fails.
+vcs_check_wiring() {
+  local rc=0
+  vcs_wiring_run || rc=$?
+  case "$rc" in
+    2) vcs_check_skip "wiring" "$VCS_WIRING_OUT" ;;
+    1)
+      printf '%s\n' "$VCS_WIRING_OUT" >&2
+      vcs_die "$VCS_EX_FAIL" "check wiring failed in $VCS_WIRING_TOP. Fix the wiring first. README.md § Session-start wiring check."
+      ;;
+    *) vcs_check_ok "wiring" ;;
+  esac
 }
 
 # vcs_check_project <phase>: run the project's own checks. The project names them in an

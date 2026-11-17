@@ -6,6 +6,14 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-11-17 - The merge script can run a merge that fixes the wiring
+
+**No action.** `vcs-merge.sh` used to refuse a merge of main when the wiring check failed. The
+branch could lack the skill links that main had just gained, so the script refused the merge
+that adds them. Now, when the check fails and the tree is clean, the script runs the merge, then runs the
+check on the result. It keeps the merge only when the check passes. Otherwise it puts the branch
+back. `--continue` now runs the wiring check. The refusal of `--no-verify` is the same.
+
 ## 2026-11-15 - /dev-merger is the merge queue
 
 **Action: run `.claude/agent-standards/bin/install.sh`.** The installer links the new skill

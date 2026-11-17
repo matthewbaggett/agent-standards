@@ -22,6 +22,8 @@ trap 'rm -rf "$TMP"' EXIT
 
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+# No editor opens for a merge commit: CI has no terminal and no EDITOR.
+export GIT_EDITOR=true GIT_MERGE_AUTOEDIT=no
 
 TREE="$TMP/tree"
 mkdir -p "$TREE/tools/forgejo" "$TREE/tools/vale" "$TMP/stubbin"
@@ -55,7 +57,18 @@ printf '%s' "$1" | grep -Eq '^(feat|fix|docs)/[a-z0-9]+(-[a-z0-9]+)*$' && exit 0
 echo "branch-name: '$1' is not <type>/<short-description>."
 exit 1
 EOF
-  printf '#!/usr/bin/env bash\n[ -f "$CLAUDE_PROJECT_DIR/WIRING_BAD" ] && { echo "wiring is broken"; exit 1; }\nexit 0\n' >"$d/hooks/check-wiring.sh"
+  # The stub fails on a WIRING_BAD file. It also fails for each path that wiring.need names and the tree lacks.
+  cat >"$d/hooks/check-wiring.sh" <<'EOF'
+#!/usr/bin/env bash
+[ -f "$CLAUDE_PROJECT_DIR/WIRING_BAD" ] && { echo "wiring is broken"; exit 1; }
+if [ -f "$CLAUDE_PROJECT_DIR/wiring.need" ]; then
+  while read -r p; do
+    [ -e "$CLAUDE_PROJECT_DIR/$p" ] || { echo "  - $p is missing"; bad=1; }
+  done <"$CLAUDE_PROJECT_DIR/wiring.need"
+  [ -z "${bad:-}" ] || exit 1
+fi
+exit 0
+EOF
   : >"$d/bin/install.sh"
   chmod +x "$d/scripts/lint-branch-name.sh"
   : >"$d/.vale.ini"
@@ -287,6 +300,91 @@ touch "$FG/WIRING_BAD"
 run "$FG" vcs-merge.sh --abort
 want_rc "merge --abort skips the checks" 0
 rm -f "$FG/WIRING_BAD"
+
+# The wiring check fails because the branch lacks links that main has gained. The merge of main
+# is the fix, so the script runs it, then checks the wiring on the result.
+heal_repo() {  # <name>: a repo whose branch needs links/a and links/b, with links/a only
+  local d
+  d="$(new_repo "$1" https://git.grey.ooo/Grey.ooo/widgets.git)"
+  git -C "$d" switch -q -c feat/needs-links
+  mkdir -p "$d/links"
+  printf 'links/a\nlinks/b\n' >"$d/wiring.need"
+  : >"$d/links/a"
+  git -C "$d" add -A
+  git -C "$d" -c core.hooksPath=/dev/null commit -q -m "Need two links"
+  printf '%s\n' "$d"
+}
+mainmove() {  # <dir> <path>...: add the paths on main, as a new commit of origin/main
+  local d="$1"
+  shift
+  git -C "$d" switch -q main
+  for f in "$@"; do mkdir -p "$d/$(dirname "$f")"; : >"$d/$f"; done
+  git -C "$d" add -A
+  git -C "$d" -c core.hooksPath=/dev/null commit -q -m "Main moves"
+  git -C "$d" update-ref refs/remotes/origin/main main
+  git -C "$d" switch -q feat/needs-links
+}
+
+# Main adds the missing link: the check fails before the merge and passes after it.
+HL="$(heal_repo heal)"
+mainmove "$HL" links/b
+before="$(head_of "$HL")"
+run "$HL" vcs-merge.sh -m "Merge main into the branch" origin/main
+want_rc "merge heals the wiring" 0
+want_out "merge heals the wiring" "check wiring (after the merge): ok"
+[ -e "$HL/links/b" ] && [ "$(head_of "$HL")" != "$before" ] && ok || bad "merge heals the wiring: the merge did not land"
+run "$HL" vcs-merge.sh -m "Merge main again" origin/main
+want_rc "merge after the wiring holds" 0
+want_out "merge after the wiring holds" "check wiring: ok"
+
+# Main lacks the link too: the merge runs, the check still fails, and the branch goes back.
+HN="$(heal_repo heal-no)"
+printf 'links/c\n' >>"$HN/wiring.need"
+git -C "$HN" -c core.hooksPath=/dev/null commit -q -am "Need a third link"
+mainmove "$HN" links/b
+before="$(head_of "$HN")"
+run "$HN" vcs-merge.sh -m "Merge main into the branch" origin/main
+want_rc "merge refused when main lacks the links too" 1
+want_out "merge refused when main lacks the links too" "links/c is missing"
+want_out "merge refused when main lacks the links too" "still fails after the merge"
+[ "$(head_of "$HN")" = "$before" ] && [ ! -e "$HN/links/b" ] && ok || bad "merge refused when main lacks the links too: the branch moved"
+
+# A dirty tree gives no room to try the merge, so the original refusal stands.
+HD="$(heal_repo heal-dirty)"
+mainmove "$HD" links/b
+printf 'edit\n' >>"$HD/links/a"
+run "$HD" vcs-merge.sh -m "Merge main into the branch" origin/main
+want_rc "merge refused on a dirty tree" 1
+want_out "merge refused on a dirty tree" "links/b is missing"
+want_out "merge refused on a dirty tree" "cannot try the merge"
+[ ! -e "$HD/links/b" ] && ok || bad "merge refused on a dirty tree: the merge ran"
+
+# A conflict while the wiring fails: the merge stops, --continue refuses a failing result, and
+# --continue passes once the tree holds every link.
+HC="$(heal_repo heal-clash)"
+printf 'right\n' >"$HC/clash.txt"
+git -C "$HC" add -A
+git -C "$HC" -c core.hooksPath=/dev/null commit -q -m "Add right"
+git -C "$HC" switch -q main
+printf 'left\n' >"$HC/clash.txt"
+mkdir -p "$HC/links"
+: >"$HC/links/b"
+git -C "$HC" add -A
+git -C "$HC" -c core.hooksPath=/dev/null commit -q -m "Add left and a link"
+git -C "$HC" update-ref refs/remotes/origin/main main
+git -C "$HC" switch -q feat/needs-links
+run "$HC" vcs-merge.sh -m "Merge main into the branch" origin/main
+want_rc "merge with a conflict and a failing wiring" 1
+want_out "merge with a conflict and a failing wiring" "CONFLICT"
+printf 'both\n' >"$HC/clash.txt"
+git -C "$HC" add clash.txt
+rm -f "$HC/links/b"
+run "$HC" vcs-merge.sh --continue
+want_rc "--continue refuses a failing wiring" 1
+want_out "--continue refuses a failing wiring" "links/b is missing"
+: >"$HC/links/b"
+run "$HC" vcs-merge.sh --continue
+want_rc "--continue with the wiring holding" 0
 
 # --- vcs-rebase.sh -----------------------------------------------------------
 run "$GH" vcs-branch.sh create feat/rebase-me main
