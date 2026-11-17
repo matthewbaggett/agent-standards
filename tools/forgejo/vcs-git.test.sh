@@ -22,6 +22,8 @@ trap 'rm -rf "$TMP"' EXIT
 
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.com GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.com
 export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
+# No editor opens for a merge commit: CI has no terminal and no EDITOR.
+export GIT_EDITOR=true GIT_MERGE_AUTOEDIT=no
 
 TREE="$TMP/tree"
 mkdir -p "$TREE/tools/forgejo" "$TREE/tools/vale" "$TMP/stubbin"
