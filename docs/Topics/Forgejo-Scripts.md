@@ -50,6 +50,7 @@ See [Controlled-Scripts.md](Controlled-Scripts.md) for them and for the full lis
 | List the labels of the repo with their ids and colours. Make a label. Rename a label | `forgejo-label.sh` |
 | List the Actions secrets of the repo by name. Set or delete one. The value never goes on a command line | `forgejo-secret.sh` |
 | Upload a file to the generic package registry of the repo's owner. List its versions and the old ones. Delete one version | `forgejo-package.sh` |
+| Attach one image, moving image, or video to a pull request or an issue. Get the link to paste in text | `forgejo-attach.sh` |
 | List the milestones of the repo with their progress. View one. Make a milestone | `forgejo-milestone.sh` |
 | Start a manual run of a workflow that has a `workflow_dispatch` trigger | `forgejo-workflow.sh` |
 | Log time on an issue. List the time entries. Total the time of an issue, or your own time | `forgejo-time.sh` |
@@ -344,6 +345,47 @@ no login. The guard refuses a direct `curl` write to `/api/packages/` and names 
 
 **Use it when:** A build needs a file that its source won't serve to a script. Also use it to
 publish or remove a build input in the registry of the forge.
+
+### `forgejo-attach.sh`
+
+**Answers:** How a session puts a screenshot or a recording on a pull request or an issue. A
+screenshot attaches to the tracker. It never goes in a commit.
+
+**Call:**
+
+```bash
+forgejo-attach.sh <file> --pr N | --issue N [--repo owner/name] [--max-bytes N]
+```
+
+**Output:** One row, tab-separated, no header.
+
+| Column | Value |
+|---|---|
+| 1 `name` | The name of the attachment |
+| 2 `url` | The `browser_download_url` of the attachment |
+| 3 `markdown` | `![name](url)` for an image or a moving image. `[name](url)` for a video |
+
+Paste column 3 in a comment or a description. Forgejo shows an image in the text. A video shows
+as a link.
+
+**Scope:** The script refuses a file before it sends anything. A refusal exits 64 and says why.
+
+| Rule | Value |
+|---|---|
+| Type | An image, a moving image (`gif`), or a video. The extension decides: `png`, `jpg`, `jpeg`, `gif`, `webp`, `avif`, `bmp`, `mp4`, `m4v`, `webm`, `mov`, `ogv` |
+| Size | At most `--max-bytes`. The default is 5242880 (5 MiB) |
+| File | A plain file. Not a link, and not empty |
+| Name | Letters, digits, space, `.`, `_`, `+`, and `-` only. Rename a copy when it has other characters |
+| Number | `--pr` and `--issue` take the same index, because Forgejo stores a pull request as an issue. Give one of them |
+
+**Tools:** The call is `POST /repos/{owner}/{repo}/issues/{index}/assets` with one multipart
+field, `attachment`. `fj` and `tea api` can't send a file, so the script uses `curl --netrc`
+only. The login is `~/.netrc`, with a token that has the `write:issue` scope. The token never
+goes on a command line. When `curl` or `~/.netrc` is missing, the script exits 69 before it
+sends anything. A write makes one attempt and never falls back.
+
+**Use it when:** A pull request needs a screenshot, or an issue needs a recording. Don't commit
+the file. Don't write a `curl` line for the assets endpoint.
 
 ### `forgejo-comment.sh`
 

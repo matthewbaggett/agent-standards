@@ -128,7 +128,7 @@ BINS=(bin/ward-table.sh bin/find-triage-loop.sh scripts/check-pipeline-docs.sh b
     tools/forgejo/forgejo-ci-log.sh tools/forgejo/forgejo-ci-failed.sh tools/forgejo/forgejo-pr-bind.sh
     tools/forgejo/forgejo-stopwatch.sh tools/forgejo/forgejo-protection.sh tools/forgejo/forgejo-runners.sh
     tools/forgejo/forgejo-issue-new.sh tools/forgejo/forgejo-workflow.sh tools/forgejo/forgejo-board.sh
-    tools/forgejo/forgejo-session.sh)
+    tools/forgejo/forgejo-session.sh tools/forgejo/forgejo-attach.sh)
 FRAGMENTS=(
     "$SUB/templates/vcs-guard.settings.json" "$SUB/templates/wiring.settings.json"
     "$SUB/templates/session.settings.json" "$SUB/templates/triage-loop.settings.json"
