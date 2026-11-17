@@ -91,7 +91,7 @@ const check = (name, ok) => { if (!ok) { fail += 1; console.log(`FAIL ${name}`);
   check('waveless: To Do card is listed', r.result.waveless.some((m) => m.number === 1));
   check('waveless: Backlog card is not listed', !r.result.waveless.some((m) => m.number === 5));
 
-  // Waveless with a working list: the In Progress card is reported as waveless, not moved.
+  // Waveless with a working list: the In Progress card shows under waveless and doesn't move.
   r = await run(waveless, { apply: false, working: [] });
   check('waveless+working: In Progress card stays', !r.result.misplaced.some((m) => m.number === 2));
   check('waveless+working: In Progress card in waveless', r.result.waveless.some((m) => m.number === 2));
