@@ -1481,7 +1481,7 @@ forgejo-issue.sh comment <idx> --body-file <file>
   prefix and every claim draws a flag. See [README.md](../../README.md#which-comments-the-tracker-check-skips-and-which-flags-it-clears).
 - **`host` is `hostname -s`, not the pretty name.** `scutil --get ComputerName` returns
   `Matthew’s MacBook Neo`: spaces and a curly apostrophe, in a field that gets split on
-  whitespace.
+  spaces.
 - **`session` and `pid` come from the environment, not from a guess.** Every session's
   shell exports `$CLAUDE_CODE_SESSION_ID` and `$CLAUDE_PID`. They're what make the claim
   checkable. A claim line carrying `session=?` is a claim nobody can verify, so it falls
