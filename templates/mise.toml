@@ -1,7 +1,7 @@
 # Merge these entries into the project's mise.toml. See
 # .claude/agent-standards/docs/Topics/Git-Hooks-hk.md.
 [tools]
-hk = "2.12.0"
+hk = "2.13.0"
 pkl = "0.33.0"
 shellcheck = "latest"
 markdownlint-cli2 = "latest"
