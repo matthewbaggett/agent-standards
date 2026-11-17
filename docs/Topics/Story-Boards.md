@@ -159,7 +159,7 @@ Don't put `await` in front of the file. Then the tool waits for the whole check,
 | `unboarded` | Put each issue on the story it serves. Ask the human when none fits |
 | `misplaced` | Run it again with `apply: true` |
 | `inProgressUnproved` | Confirm a worker has it. Pass the ward's beds as `working` to settle it |
-| `waveless` | The repo has no "Wave <n>" milestone, so the check left these cards where they are. Place each one by hand, or add a wave milestone |
+| `waveless` | The repo has no `Wave <n>` milestone, so the check left these cards where they are. Place each one by hand, or add a wave milestone |
 | `noNextChunk` | Pick the next chunk, and move it to To Do |
 | `exemptButBoarded`, `exemptClosed` | Fix the exempt list in `docs/story-boards.md` |
 | `boardsNotInTable`, `tableRowsNoBoard` | Fix the story table in `docs/story-boards.md` |
