@@ -92,7 +92,7 @@ that container.
 | `markdownlint` | Markdown structure | `php8.5-tools` | Runs `npx --yes markdownlint-cli2` |
 | `shell-lint` | ShellCheck | `php8.5-tools` | Runs `shellcheck` on each tracked shell script |
 | `vcs-guard` | Guard test table | None | Runs `hooks/vcs-guard.test.sh` with a cached Vale |
-| `installer` | Installer | None | Runs the install, hook, and script test tables, and the test of the dev-session room checker. Ends with `bin/install.sh --check` |
+| `installer` | Installer | None | Runs the install, hook, and script test tables (the hook tables include the design-shown stop hook), and the test of the dev-session room checker. Ends with `bin/install.sh --check` |
 | `agent-tools` | agent-tools (Go) | None | Runs `gofmt`, `go vet`, `go build`, and `go test` in `tools`, with Vale as the oracle |
 | `actionlint` | actionlint | `php8.5-tools` | Lints `.github/workflows` and `templates/workflows` |
 | `frontmatter` | Skill/command frontmatter | None | Runs `scripts/check-frontmatter.sh` |

@@ -320,6 +320,12 @@ only when asked:
   design choices. Don't commit a swatch or open a PR for it until the user agrees. See
   [Swatches.md](docs/Topics/Swatches.md).
 
+- **Show the design in chat before you ask for approval.** A turn that asks the user to approve,
+  review, or sign off on a design shows the design in that turn. Show the structure as a picture
+  or a table, then each open decision with its options and your recommendation. Then ask. A pull
+  request, a design document, or a link isn't the design. A Stop hook enforces this. See
+  [Design-Shown.md](docs/Topics/Design-Shown.md).
+
 The first three rules cover proof of one change. The state of a whole system is a different job.
 See [Showing state](#showing-state-a-picture-not-only-words).
 
