@@ -17,7 +17,7 @@ wrong. The tablet also overheated and crashed more than once. The rules below st
 |---|---|
 | Purpose | The device is for rendering and testing. Builds run on a stronger host, such as Limiting Factor or Cargo Cult |
 | Lock | Take `/run/laptop.lock` with `flock` for every run. Hold it only as long as the run needs. Another session may hold it. Wait for it |
-| Heat | Keep runs short. Read `/sys/class/thermal` during a run. Stop at 70 C. Never pass 75 C |
+| Heat | Keep runs short. Read `/sys/class/thermal` during a run. Each device has two thresholds, set by its owner. The tablet has 85 C and 95 C. At the first, pause new work. At the second, stop all work. Act on three readings in a row, because a login start can spike the sensor for a few seconds |
 | Screen | Keep the screen on during a test. A blank screen can hide a fault or break a capture |
 | Sound and light | Leave the sound muted and the backlight low when the run ends |
 | Temporary files | Use the session's own scratchpad. Never use the shared `/tmp` |
@@ -47,7 +47,7 @@ Only the owner does these things:
 |---|---|---|
 | Start | The session starts by itself. The start sound calls the user | Unmute the sound before the start. Start the login as its own unit, not from an `ssh` shell, so the login manager makes a seat session |
 | Guide | Text on the screen guides each step. The owner strikes a step through when it can detect the step. A switch takes each answer that the owner can't detect. A button ends the exercise | Put the text where it doesn't cover what the step tests. Keep it small, and make it 90% opaque. Never end the recording on a timer. End it on the button |
-| End | The logout sound plays, and the screen fades | End the session with the same call as the Log Off button. Don't use `kill` |
+| End | The logout sound plays. The screen fades to black. The greeter replaces it with no flash of terminal text, then fades in | End the session with the same call as the Log Off button. Don't use `kill`. Record the logout and attach the clip to the pull request, so a flash of terminal text shows |
 | Greeter | The greeter shows what runs next and what needs attention, with progress | While a build runs, write the progress to a status file on the device every 15 seconds. Give how far the build has come and how long it has left |
 
 ### Clean up
