@@ -113,6 +113,13 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
     that needs a decision sends the question to you. It never asks the user. You answer it.
     The session trusts your answer, acts on it, and doesn't ask the user again. See
     [Questions](#questions).
+22. **One session owns what a shared screen shows.** When the room uses a shared device with a
+    screen, start one session with `role: screen-owner`. The project writes its brief in a
+    `## Role screen-owner` section of `briefs.md`. Every other session asks the owner for the
+    screen. It never switches the console, starts a login, or changes the sound or the
+    backlight by itself. The owner runs each exercise as a cycle. The session starts with a
+    sound. Text on the screen guides the user. The session ends with a sound and a fade. The
+    greeter then shows what runs next. See [Shared-Test-Device.md](../../docs/Topics/Shared-Test-Device.md#one-owner-for-the-screen).
 
 ## Step 0: Preflight
 
