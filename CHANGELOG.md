@@ -6,6 +6,13 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-11-18 - A project can own a copy of a shared file
+
+**No action.** A project that must change one shared skill, command, hook, or bin script can
+now keep a real copy. It lists the path and a reason in `.claude/own-copies`. `bin/install.sh`
+never links or overwrites a listed path, and the wiring check passes for it. A real file that
+the list doesn't name still fails. See the README, *A project can own a copy*.
+
 ## 2026-11-17 - The merge script can run a merge that fixes the wiring
 
 **No action.** `vcs-merge.sh` used to refuse a merge of main when the wiring check failed. The
