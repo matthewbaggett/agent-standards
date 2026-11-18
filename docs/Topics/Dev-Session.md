@@ -14,7 +14,7 @@ project moved into the room file.
 | File | Holds |
 |---|---|
 | `.claude/dev-session.yaml` | The room: repos, sessions, gate, limits, grants. Copy [templates/dev-session.yaml](../../templates/dev-session.yaml) |
-| `.claude/skills/dev-session/briefs.md` | The brief for each role. The installer links the shared one. A project may replace the link with its own copy, to add a custom role |
+| `.claude/skills/dev-session/briefs.md` | The brief for each role. The installer links the shared one. A project may replace the link with its own copy, to add a custom role. It then lists the copy in `.claude/own-copies`, see the README, *A project can own a copy* |
 
 The installer links the skills `dev-session`, `dev-session-stop`, `status-of-the-room`,
 `dev-task` and `dev-merger`, the commands for each, and `bin/check-dev-session.py`.
