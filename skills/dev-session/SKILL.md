@@ -118,7 +118,7 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
     `## Role screen-owner` section of `briefs.md`. Every other session asks the owner for the
     screen. It never switches the console, starts a login, or changes the sound or the
     backlight by itself. The owner runs each exercise as a cycle. The session starts with a
-    sound. Text on the screen guides the user. The session ends with a sound and a fade. The
+    sound. Clippy guides the user with a task list. The session ends with a sound and a fade. The
     greeter then shows what runs next. See [Shared-Test-Device.md](../../docs/Topics/Shared-Test-Device.md#one-owner-for-the-screen).
 
 ## Step 0: Preflight
