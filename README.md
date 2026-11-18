@@ -547,6 +547,28 @@ The script also runs `bin/install.sh --check`. That finds a stale copy of itself
 symlink or settings entry, and a submodule bump with no install run since. See [Install and
 update](#install-and-update).
 
+**A project can own a copy.** The wiring check fails on a real file where a symlink into
+`.claude/agent-standards` belongs. A project that must change one shared skill, command, hook,
+or bin script lists that path in `.claude/own-copies`. One entry on each line: the path from the
+project root, then a reason. The check skips a line that starts with `#`, and it skips a blank line.
+
+```text
+# Copies this project owns.
+.claude/skills/dev-session          The room needs a custom role
+.claude/commands/dev-session.md     The command names that role
+```
+
+`bin/install.sh` reads the list. It never links and never overwrites a listed path. The check
+still fails in these cases:
+
+- a real file or directory that the list doesn't name
+- a listed symlink, or a listed path with no file behind it
+- a listed entry with no reason
+- a listed path that the installer doesn't link (a typo)
+
+The list covers `.claude/skills/<name>`, `.claude/commands/<name>.md`, `.claude/hooks/<name>`,
+and `bin/<name>`. A copy gets no updates from the submodule. The project keeps it current by hand.
+
 **A fault blocks the commit.** `hooks/vcs-guard.sh` runs `check-wiring.sh --ci` before each
 `git commit` and `git push`. It refuses the command and prints the fault when that check fails.
 A warning at session start is easy to read past. A refusal isn't. The guard checks the tree

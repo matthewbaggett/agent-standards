@@ -202,6 +202,62 @@ grep -q 'echo mine' "$P/.claude/hooks/vcs-guard.sh"; expect "conflict: the file 
 [ ! -e "$P/.claude/agent-standards.stamp" ]; expect "conflict: no stamp is written" $?
 printf '%s' "$out" | grep -q 'not a symlink'; expect "conflict: the report names it" $?
 
+# --- A project can own a copy, listed in .claude/own-copies --------------------
+P=$(new_project own)
+install "$P" >/dev/null
+rm "$P/.claude/skills/dev-session" "$P/.claude/commands/dev-session.md" "$P/.claude/hooks/vcs-guard.sh"
+mkdir "$P/.claude/skills/dev-session"
+printf 'mine\n' >"$P/.claude/skills/dev-session/SKILL.md"
+printf 'mine\n' >"$P/.claude/commands/dev-session.md"
+printf '#!/bin/sh\necho mine\n' >"$P/.claude/hooks/vcs-guard.sh"
+out=$(check "$P"); rc=$?
+expect "own: real copies with no list fail the check" $((rc == 1 ? 0 : 1))
+printf '%s' "$out" | grep -q 'dev-session is not a symlink'; expect "own: the report names the unlisted copy" $?
+cat >"$P/.claude/own-copies" <<'LIST'
+# Copies this project owns.
+.claude/skills/dev-session   The room needs a custom role
+./.claude/commands/dev-session.md/   Same reason, trailing slash and dot are fine
+
+.claude/hooks/vcs-guard.sh	A tab separates this reason
+LIST
+check "$P" >/dev/null; expect "own: listed copies pass the check" $?
+install "$P" >/dev/null; expect "own: install exits 0" $?
+[ -d "$P/.claude/skills/dev-session" ] && [ ! -L "$P/.claude/skills/dev-session" ]; expect "own: install keeps the skill copy" $?
+grep -q 'echo mine' "$P/.claude/hooks/vcs-guard.sh"; expect "own: install keeps the hook copy" $?
+grep -qx mine "$P/.claude/commands/dev-session.md"; expect "own: install keeps the command copy" $?
+CLAUDE_PROJECT_DIR="$P" bash "$P/.claude/check-wiring.sh" --ci 2>/dev/null; expect "own: check-wiring --ci passes" $?
+out=$(wiring "$P"); [ -z "$out" ]; expect "own: the session check is silent" $?
+# An unlisted real file still fails, even with a list.
+printf 'mine\n' >"$P/.claude/commands/other-own.md"
+rm "$P/.claude/commands/whats-next.md"; printf 'mine\n' >"$P/.claude/commands/whats-next.md"
+out=$(check "$P"); rc=$?
+expect "own: a real file off the list still fails" $((rc == 1 ? 0 : 1))
+printf '%s' "$out" | grep -q 'whats-next.md is not a symlink'; expect "own: the report names the unlisted file" $?
+rm "$P/.claude/commands/whats-next.md" "$P/.claude/commands/other-own.md"
+ln -s ../agent-standards/commands/whats-next.md "$P/.claude/commands/whats-next.md"
+check "$P" >/dev/null; expect "own: back to clean" $?
+# A listed path that is still a symlink fails, and the installer leaves it alone.
+printf '.claude/commands/whats-next.md  Listed by mistake\n' >>"$P/.claude/own-copies"
+out=$(check "$P"); rc=$?
+expect "own: a listed symlink fails" $((rc == 1 ? 0 : 1))
+printf '%s' "$out" | grep -q 'whats-next.md is listed in .claude/own-copies but is a symlink'; expect "own: the report names the listed symlink" $?
+install "$P" >/dev/null; rc=$?
+expect "own: install blocks on a listed symlink" $((rc == 1 ? 0 : 1))
+[ -L "$P/.claude/commands/whats-next.md" ]; expect "own: install leaves the listed symlink" $?
+CLAUDE_PROJECT_DIR="$P" bash "$P/.claude/check-wiring.sh" --ci 2>/dev/null; rc=$?
+expect "own: check-wiring --ci fails on a listed symlink" $((rc == 1 ? 0 : 1))
+# A listed path that does not exist, a path with no reason, and a path nothing manages.
+printf '.claude/skills/dev-session  The room needs a custom role\n.claude/skills/hourly-qc  Gone\n' >"$P/.claude/own-copies"
+rm "$P/.claude/skills/hourly-qc"
+out=$(check "$P")
+printf '%s' "$out" | grep -q 'hourly-qc is listed in .claude/own-copies but does not exist'; expect "own: a missing listed path is reported" $?
+printf '.claude/skills/dev-session\n' >"$P/.claude/own-copies"
+out=$(check "$P")
+printf '%s' "$out" | grep -q 'lists .claude/skills/dev-session with no reason'; expect "own: a path with no reason is reported" $?
+printf '.claude/skills/dev-sesion  A typo\n' >"$P/.claude/own-copies"
+out=$(check "$P")
+printf '%s' "$out" | grep -q 'lists .claude/skills/dev-sesion, which the installer does not link'; expect "own: a path nothing manages is reported" $?
+
 # --- A submodule bump shows up, with the changed files ------------------------
 P=$(new_project bump)
 install "$P" >/dev/null

@@ -57,6 +57,15 @@
 # It never overwrites a file it doesn't own. A real file where a symlink belongs is reported and
 # left alone. It never removes a key from settings.json, and it never duplicates one.
 #
+# OWN COPIES. A project may own a copy of one shared hook, bin script, skill, or command. It
+# lists the path in .claude/own-copies, one entry per line: the path from the project root, then
+# a reason. A line that starts with # and a blank line are ignored.
+#   .claude/skills/dev-session  The room needs a custom role, see docs/room.md
+# A listed path must be a real file or directory. The installer never links it and never
+# overwrites it. A listed path that is a symlink or is missing, a listed path with no reason, and
+# a listed path the installer doesn't manage are differences that block. A real file that the list
+# doesn't name stays a difference, as before.
+#
 # Usage: .claude/agent-standards/bin/install.sh [--check] [target-repo-root]
 # Exit:  0 when installed (or, without --check, when it made everything match)
 #        1 when --check found a difference, or when a file blocks the install
@@ -141,12 +150,58 @@ BLOCKED=0   # set when a difference needs a person, not the installer
 drift() { DRIFT+=("$1"); }
 did() { [ "$MODE" = install ] && printf 'install: %s\n' "$1"; }
 
+# --- 0. The own-copies list --------------------------------------------------
+# OWN_PATHS holds each listed path. MANAGED_SEEN holds each path the loops below manage, so a
+# listed path that nothing manages can be reported as a typo.
+OWN_FILE="$ROOT/.claude/own-copies"
+OWN_PATHS=()
+MANAGED_SEEN=()
+if [ -f "$OWN_FILE" ]; then
+    while IFS= read -r line || [ -n "$line" ]; do
+        line=${line%$'\r'}
+        case $line in '' | '#'* | [[:space:]]*'#'*) continue ;; esac
+        read -r opath oreason <<<"$line"
+        [ -n "$opath" ] || continue
+        opath=${opath#./}
+        opath=${opath%/}
+        OWN_PATHS+=("$opath")
+        if [ -z "$oreason" ]; then
+            drift ".claude/own-copies lists $opath with no reason. Add the reason after the path."
+            BLOCKED=1
+        fi
+    done <"$OWN_FILE"
+fi
+# own_copy <path>: succeeds when the path is listed. It records the path as managed.
+own_copy() {
+    local p=$1 o
+    MANAGED_SEEN+=("$p")
+    for o in ${OWN_PATHS[@]+"${OWN_PATHS[@]}"}; do
+        [ "$o" = "$p" ] && return 0
+    done
+    return 1
+}
+# own_copy_ok <path>: a listed path must be a real file or directory. Reports it when it is not.
+own_copy_ok() {
+    local p=$1
+    if [ -L "$ROOT/$p" ]; then
+        drift "$p is listed in .claude/own-copies but is a symlink. Replace it with a real copy, or take it off the list."
+        BLOCKED=1
+    elif [ ! -e "$ROOT/$p" ]; then
+        drift "$p is listed in .claude/own-copies but does not exist. Add the copy, or take it off the list."
+        BLOCKED=1
+    fi
+}
+
 # --- 1. Hook symlinks ------------------------------------------------------
 for entry in "${HOOKS[@]}"; do
     h=${entry##*/}
     link="$ROOT/.claude/hooks/$h"
     want="../agent-standards/$entry"
     [ "$SELF" -eq 1 ] && want="../../$entry"
+    if own_copy ".claude/hooks/$h"; then
+        own_copy_ok ".claude/hooks/$h"
+        continue
+    fi
     if [ -L "$link" ] && [ "$(readlink "$link")" = "$want" ]; then
         continue
     elif [ -e "$link" ] || [ -L "$link" ]; then
@@ -167,6 +222,10 @@ if [ "$SELF" -eq 0 ]; then
         b=${entry##*/}
         link="$ROOT/bin/$b"
         want="../.claude/agent-standards/$entry"
+        if own_copy "bin/$b"; then
+            own_copy_ok "bin/$b"
+            continue
+        fi
         if [ -L "$link" ] && [ "$(readlink "$link")" = "$want" ]; then
             continue
         elif [ -e "$link" ] || [ -L "$link" ]; then
@@ -192,6 +251,10 @@ if [ "$SELF" -eq 0 ]; then
             [ "$n" = port-to-sw-agents ] && continue
             link="$ROOT/.claude/$kind/$n"
             want="../agent-standards/$kind/$n"
+            if own_copy ".claude/$kind/$n"; then
+                own_copy_ok ".claude/$kind/$n"
+                continue
+            fi
             if [ -L "$link" ] && [ "$(readlink "$link")" = "$want" ]; then
                 continue
             elif [ -e "$link" ] || [ -L "$link" ]; then
@@ -206,6 +269,18 @@ if [ "$SELF" -eq 0 ]; then
         done
     done
 fi
+
+# A listed path that no loop manages is a typo, or a path that the installer never links.
+for o in ${OWN_PATHS[@]+"${OWN_PATHS[@]}"}; do
+    seen=0
+    for m in ${MANAGED_SEEN[@]+"${MANAGED_SEEN[@]}"}; do
+        [ "$m" = "$o" ] && { seen=1; break; }
+    done
+    if [ "$seen" -eq 0 ]; then
+        drift ".claude/own-copies lists $o, which the installer does not link. Check the path."
+        BLOCKED=1
+    fi
+done
 
 # --- 2. The copy of check-wiring.sh ---------------------------------------
 src="$SUB/hooks/check-wiring.sh"
