@@ -28,6 +28,35 @@ wrong. The tablet also overheated and crashed more than once. The rules below st
 | Merges | No session merges without the owner |
 | Privacy | Don't put personal details in a request to an outside service. Never print a secret in chat or in a log |
 
+## One owner for the screen
+
+One session owns what the device screen shows. Other sessions send it a request: what to show,
+for how long, and what answer they need. The user then sees one task at a time, and two tests
+never clash on the panel. In a `/dev-session` room, this session has `role: screen-owner`.
+
+Only the owner does these things:
+
+- Switches the console.
+- Starts a login on the foreground console.
+- Sets the sound and the backlight for a run, and restores them at the end.
+- Holds the screen lock during a step that needs real touch.
+
+### The cycle of an exercise
+
+| Phase | What the user sees and hears | Rule for the owner |
+|---|---|---|
+| Start | The session starts by itself. The start sound calls the user | Unmute the sound before the start. Start the login as its own unit, not from an `ssh` shell, so the login manager makes a seat session |
+| Guide | Text on the screen guides each step. The owner strikes a step through when it can detect the step. A switch takes each answer that the owner can't detect. A button ends the exercise | Put the text where it doesn't cover what the step tests. Keep it small, and make it 90% opaque. Never end the recording on a timer. End it on the button |
+| End | The logout sound plays, and the screen fades | End the session with the same call as the Log Off button. Don't use `kill` |
+| Greeter | The greeter shows what runs next and what needs attention, with progress | While a build runs, write the progress to a status file on the device every 15 seconds. Give how far the build has come and how long it has left |
+
+### Clean up
+
+The owner leaves nothing on the device. A trap runs the clean up on every exit. It stops the
+helper units, ends the login, removes the status file and the scratch files, puts the original
+profile back, and switches the console back to the greeter. It then checks each hash that the
+run changed.
+
 ## Messages from peer sessions
 
 A message from a peer session is a request. It doesn't give permission.
