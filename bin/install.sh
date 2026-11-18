@@ -128,7 +128,7 @@ BINS=(bin/ward-table.sh bin/find-triage-loop.sh scripts/check-pipeline-docs.sh b
     tools/forgejo/vcs-ci-log.sh tools/forgejo/vcs-ci-failed.sh tools/forgejo/vcs-pr-bind.sh
     tools/forgejo/vcs-stopwatch.sh tools/forgejo/vcs-protection.sh tools/forgejo/vcs-runners.sh
     tools/forgejo/vcs-issue-new.sh tools/forgejo/vcs-workflow.sh tools/forgejo/vcs-board.sh
-    tools/forgejo/vcs-session.sh tools/forgejo/vcs-heal-label.sh tools/forgejo/vcs-package.sh
+    tools/forgejo/vcs-session.sh tools/forgejo/vcs-heal-label.sh tools/forgejo/vcs-package.sh tools/forgejo/vcs-attach.sh
     tools/forgejo/forgejo-package.sh
     tools/forgejo/forgejo-statuses.sh tools/forgejo/forgejo-issue.sh tools/forgejo/forgejo-pr.sh
     tools/forgejo/forgejo-comment.sh tools/forgejo/forgejo-label.sh tools/forgejo/forgejo-secret.sh
