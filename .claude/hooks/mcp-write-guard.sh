@@ -1,0 +1,1 @@
+../../hooks/mcp-write-guard.sh

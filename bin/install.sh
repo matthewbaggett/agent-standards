@@ -8,6 +8,7 @@
 #   | Piece                                   | Install does                      |
 #   |-----------------------------------------|-----------------------------------|
 #   | .claude/hooks/vcs-guard.sh              | Symlinks it into the submodule    |
+#   | .claude/hooks/mcp-write-guard.sh        | Symlinks it into the submodule    |
 #   | .claude/hooks/check-local-credentials.sh| Symlinks it into the submodule    |
 #   | .claude/hooks/check-workroot-branch.sh  | Symlinks it into the submodule    |
 #   | .claude/hooks/triage-loop-stop.sh       | Symlinks it, and registers it as  |
@@ -94,7 +95,7 @@ SETTINGS="$ROOT/.claude/settings.json"
 STAMP="$ROOT/.claude/agent-standards.stamp"
 # Each entry is the source path in agent-standards. The link takes the file's base name.
 HOOKS=(
-    hooks/vcs-guard.sh hooks/check-local-credentials.sh hooks/check-workroot-branch.sh
+    hooks/vcs-guard.sh hooks/mcp-write-guard.sh hooks/check-local-credentials.sh hooks/check-workroot-branch.sh
     hooks/triage-loop-stop.sh hooks/check-green-claims.sh
     hooks/check-named-work.sh hooks/parallel-skills.sh hooks/check-start-folder.sh
     bin/heal-main.sh bin/refresh-main.sh bin/reap-stacks.sh bin/headroom.sh bin/stop-stack.sh
