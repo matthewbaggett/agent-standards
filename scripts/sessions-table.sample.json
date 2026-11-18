@@ -1,0 +1,98 @@
+{
+  "now": "2026-11-18T10:00:00Z",
+  "load": {
+    "one_minute": 31.0,
+    "cores": 10
+  },
+  "sessions": [
+    {
+      "id": "local_aaaa0001",
+      "title": "Greeter: passwordless",
+      "name": "greeter-passwordless",
+      "state": "running",
+      "doing": "Builds the greeter image on the build host",
+      "last_activity": "2026-11-18T09:58:00Z",
+      "cause": "none"
+    },
+    {
+      "id": "local_aaaa0002",
+      "title": "Diagonal wipe design",
+      "name": "diagonal-wipe-design",
+      "state": "needs-user",
+      "doing": "Waits for the design approval",
+      "last_activity": "2026-11-18T08:40:00Z",
+      "cause": "you",
+      "detail": "design approval",
+      "question": "Approve the diagonal wipe design, yes or no?"
+    },
+    {
+      "id": "local_aaaa0003",
+      "title": "Webcam app",
+      "name": "webcam-app",
+      "state": "idle",
+      "doing": "Draft PR open, push denied",
+      "last_activity": "2026-11-18T09:20:00Z",
+      "cause": "classifier",
+      "detail": "git push was denied by the auto-mode check",
+      "script_offered": true
+    },
+    {
+      "id": "local_aaaa0004",
+      "title": "ISO Alpine",
+      "name": "iso-alpine",
+      "state": "waiting",
+      "doing": "Emulated UTM install runs slowly",
+      "last_activity": "2026-11-18T09:50:00Z",
+      "cause": "host load",
+      "detail": "emulated install slow"
+    },
+    {
+      "id": "local_aaaa0005",
+      "title": "Terminal app",
+      "name": "terminal-app",
+      "state": "waiting",
+      "doing": "Waits for the check run of its PR",
+      "last_activity": "2026-11-18T09:45:00Z",
+      "cause": "CI",
+      "detail": "lint job pending",
+      "pr": {
+        "number": 21,
+        "head": "3f9a1c2",
+        "ci": "pending"
+      }
+    },
+    {
+      "id": "local_aaaa0006",
+      "title": "Clipboard app",
+      "name": "clipboard-app",
+      "state": "waiting",
+      "doing": "PR is green and ready",
+      "last_activity": "2026-11-18T09:10:00Z",
+      "cause": "PR",
+      "detail": "waits for the user's merge words",
+      "pr": {
+        "number": 22,
+        "head": "b7d0e41",
+        "ci": "success"
+      }
+    },
+    {
+      "id": "local_aaaa0007",
+      "title": "OSK UI",
+      "name": "osk-ui",
+      "state": "idle",
+      "doing": "Finished the key layout PR",
+      "last_activity": "2026-11-18T07:00:00Z",
+      "cause": "none"
+    },
+    {
+      "id": "local_aaaa0008",
+      "title": "Old session",
+      "name": "old",
+      "state": "archived",
+      "doing": "",
+      "last_activity": "2026-11-17T07:00:00Z",
+      "cause": "none"
+    }
+  ]
+}
