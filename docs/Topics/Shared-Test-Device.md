@@ -52,10 +52,24 @@ Only the owner does these things:
 
 ### Clean up
 
-The owner leaves nothing on the device. A trap runs the clean up on every exit. It stops the
-helper units, ends the login, removes the status file and the scratch files, puts the original
-profile back, and switches the console back to the greeter. It then checks each hash that the
-run changed.
+The owner leaves nothing on the device. A trap runs the clean up on every exit. The first step
+of the trap is a last screenshot of the screen. Then it stops the helper units, ends the login,
+removes the status file and the scratch files, puts the original profile back, and switches the
+console back to the greeter. It then checks each hash that the run changed.
+
+**Every tablet script takes the last screenshot by itself.** The step is part of the script, not
+a thing that the owner remembers. The user watches the screen and says what it shows. An
+example is a keyboard that looks cramped in landscape. Without a last screenshot, the owner
+can't see what the user saw. The
+owner saves the file in the scratchpad and names its path in the report.
+
+| Screen | Command for the last screenshot |
+|---|---|
+| An X11 session | `import -window root <file>`, run as the session user with the session display |
+| The greeter (Weston) | `weston-screenshooter` as the greeter user, run in `/tmp` with the greeter runtime folder and `wayland-1` |
+
+A shared helper holds both commands and the trap. A script sources it and calls
+`tablet_snap_before_close <label>` in its trap, before it ends the session.
 
 ## Messages from peer sessions
 
