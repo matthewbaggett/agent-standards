@@ -68,8 +68,11 @@ owner saves the file in the scratchpad and names its path in the report.
 | An X11 session | `import -window root <file>`, run as the session user with the session display |
 | The greeter (Weston) | `weston-screenshooter` as the greeter user, run in `/tmp` with the greeter runtime folder and `wayland-1` |
 
-A shared helper holds both commands and the trap. A script sources it and calls
-`tablet_snap_before_close <label>` in its trap, before it ends the session.
+A shared helper holds both commands. A script sources it and calls
+`tablet_snap_before_close <label>` just before the logout call, while the session still runs.
+The same call in the trap is a fallback only. A trap runs after the logout, and by then the
+screenshot fails. This happened on 2026-11-18: the trap ran after the logout and the helper
+printed `SNAP FAILED`.
 
 ## Messages from peer sessions
 
