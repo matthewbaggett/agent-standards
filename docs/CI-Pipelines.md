@@ -99,7 +99,7 @@ that container.
 | `svg` | SVG files are valid images | None | Tests the SVG lint, then lints each tracked SVG |
 | `prose-baseline` | Prose lint baseline | `php8.5-tools` | Runs the test table of the prose baseline, and the test table of the full-hash skip |
 | `watch-pr` | Pull request watcher | None | Runs `tools/forgejo/watch-pr.test.sh` |
-| `forgejo-scripts` | Forgejo script pack | None | Runs the test table of each script in `tools/forgejo/`, the checked git scripts (`vcs-git.test.sh`) and the package script (`vcs-package.test.sh`) included |
+| `forgejo-scripts` | Forgejo script pack | None | Runs the test table of each script in `tools/forgejo/`, the checked git scripts (`vcs-git.test.sh`) the package script (`vcs-package.test.sh`), and the attach script (`vcs-attach.test.sh`) included |
 | `notify-on-failure` | Failure issue reporter | None | Runs `tools/forgejo/notify-on-failure.test.sh` |
 | `tracker-prose` | Tracker prose scripts | None | Runs `scripts/tracker-prose.test.sh` |
 | `doc-paths` | Doc link targets resolve | None | Runs `scripts/check-doc-paths.sh`. This is the doc link check |
