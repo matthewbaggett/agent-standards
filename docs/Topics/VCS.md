@@ -1196,7 +1196,7 @@ Expectations:
        storage.
     2. **Upload it as a pull request attachment** via the Forgejo API
        (`POST /repos/{owner}/{repo}/issues/{index}/assets`. `tea` has no attachment
-       command, no script covers it, and it needs an API token) when the media isn't worth keeping in the
+       command. Use `vcs-attach.sh <index> <file>... --comment`) when the media isn't worth keeping in the
        repo long-term. Still durable (it's part of the pull request's permanent record
        on Forgejo), just not version-controlled.
   - **Before calling a visual task done, check this list:**

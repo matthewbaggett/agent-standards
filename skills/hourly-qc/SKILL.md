@@ -23,7 +23,7 @@ project, the path is `.claude/agent-standards/bin/hourly-qc.sh`.
 bin/hourly-qc.sh
 ```
 
-It checks four things, with no test run:
+It checks five things, with no test run:
 
 | Check | A finding is |
 |---|---|
@@ -31,6 +31,7 @@ It checks four things, with no test run:
 | Each open pull request | A red CI, or a merge conflict |
 | The CI runners | No runner is active or idle |
 | The lock keys of the state file | A lock that ran out and stays, which means a run crashed |
+| Each consumer in the registry (`agent-standards` only) | No restamp workflow, no `submodules: true` checkout, or no `check-wiring.sh --ci` step |
 
 Exit 0 means every check passed. The output is the line `hourly-qc: ok`. Exit 1 prints one line
 for each finding. Carry each line into Phase 3.

@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # The shared part of the hourly checklist. It reads state and runs no test suite.
 #
-# It checks four things:
+# It checks five things:
 #   1. The newest CI run on main did not fail.
 #   2. No open pull request has a red CI or a merge conflict.
 #   3. At least one CI runner is active or idle.
 #   4. No checklist lock stays in the state file after its time ran out. That is a crashed run.
+#   5. agent-standards only: each consumer in docs/consumers/registry.tsv has the restamp
+#      workflow and the wiring check in CI. consumers-sweep.sh --ci-gaps reads the API. A project
+#      with no registry skips this check.
 #
 # Usage:  bin/hourly-qc.sh [--repo owner/name]
 # stdout: "hourly-qc: ok" when all four checks pass. Otherwise one line for each finding, each
@@ -13,6 +16,8 @@
 # Exit:   0 when no check found a problem. 1 when one did. 2 on a usage error.
 # env:    HOURLY_QC_TOOLS  the folder with the forgejo-*.sh scripts. Default: tools/forgejo of this
 #                          checkout, else the folder of this script (a consuming project's bin/).
+#         HOURLY_QC_SWEEP  the sweep script for check 5. Default: tools/consumers/consumers-sweep.sh
+#                          of this checkout. A missing file skips the check.
 #         FORGEJO_TOOL     passed through to the scripts. A cron runner sets it to curl.
 #
 # The script files no issue and writes no state. The caller does that. The hourly cron workflow
@@ -86,6 +91,23 @@ if [ -x "$state_sh" ]; then
         t=$(to_epoch "$val" || true)
         [ -z "$t" ] || [ "$t" -gt "$now" ] || note "the lock $key ran out at $val and stays. A checklist run crashed"
     done < <("$state_sh" list 2>/dev/null)
+fi
+
+# 5. Consumers without the restamp job. Only the agent-standards checkout has the registry.
+sweep=${HOURLY_QC_SWEEP:-$HERE/../tools/consumers/consumers-sweep.sh}
+registry=$HERE/../docs/consumers/registry.tsv
+if [ -x "$sweep" ] && [ -f "$registry" ]; then
+    rc=0
+    rows=$("$sweep" --registry "$registry" --ci-gaps 2>/dev/null) || rc=$?
+    gaps=$(printf '%s\n' "$rows" | tail -n +2)
+    if [ -n "$gaps" ]; then
+        while IFS=$'\t' read -r repo _ _ _ _ _ restamp ci _; do
+            [ -n "$repo" ] || continue
+            note "consumer $repo lacks the restamp job (restamp=$restamp, ci=$ci). Plan: tools/consumers/consumers-restamp-pr.sh --repo $repo"
+        done <<<"$gaps"
+    elif [ "$rc" -ne 0 ]; then
+        note "could not sweep the consumers for the restamp job"
+    fi
 fi
 
 if [ "${#findings[@]}" -eq 0 ]; then

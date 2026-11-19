@@ -1,6 +1,6 @@
 [tools]
 hk = "2.13.0"
-pkl = "0.33.0"
+pkl = "0.33.1"
 shellcheck = "latest"
 markdownlint-cli2 = "latest"
 vale = "latest"

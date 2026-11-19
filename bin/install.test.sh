@@ -192,6 +192,23 @@ printf '%s' "$out" | grep -q 'restamp-agent-standards.yml is a stale copy'; expe
 install "$P" >/dev/null
 check "$P" >/dev/null; expect "restamp: install repairs a stale workflow" $?
 
+# --- The wiring check in CI --------------------------------------------------
+P=$(new_project ciwiring)
+mkdir -p "$P/.github/workflows"
+printf 'name: ci\njobs:\n  t:\n    steps:\n      - uses: actions/checkout@v7\n' >"$P/.github/workflows/ci.yml"
+install "$P" >/dev/null
+out=$(check "$P"); rc=$?
+[ "$rc" -eq 0 ]; expect "wiring ci: install adds the template, then --check is clean" $?
+cmp -s "$P/.github/workflows/check-agent-standards-wiring.yml" "$REPO/templates/workflows/check-agent-standards-wiring.yml"; expect "wiring ci: the copy matches the template" $?
+printf '\n# old\n' >>"$P/.github/workflows/check-agent-standards-wiring.yml"
+out=$(check "$P"); printf '%s' "$out" | grep -q 'check-agent-standards-wiring.yml is a stale copy'; expect "wiring ci: --check names a stale copy" $?
+
+P=$(new_project ciwired)
+mkdir -p "$P/.github/workflows"
+printf 'jobs:\n  t:\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          submodules: true\n      - run: .claude/agent-standards/hooks/check-wiring.sh --ci\n' >"$P/.github/workflows/ci.yml"
+install "$P" >/dev/null
+[ ! -e "$P/.github/workflows/check-agent-standards-wiring.yml" ]; expect "wiring ci: a project that runs the check gets no template" $?
+
 # --- A real file where a symlink belongs is never overwritten ----------------
 P=$(new_project conflict)
 mkdir -p "$P/.claude/hooks"
@@ -201,6 +218,34 @@ expect "conflict: install exits 1" $((rc == 1 ? 0 : 1))
 grep -q 'echo mine' "$P/.claude/hooks/vcs-guard.sh"; expect "conflict: the file is untouched" $?
 [ ! -e "$P/.claude/agent-standards.stamp" ]; expect "conflict: no stamp is written" $?
 printf '%s' "$out" | grep -q 'not a symlink'; expect "conflict: the report names it" $?
+
+printf '%s' "$out" | grep -q 'differs from the canonical file'; expect "conflict: the report says the file differs" $?
+printf '%s' "$out" | grep -q 'diff -r'; expect "conflict: the report gives a diff hint" $?
+
+# --- A real copy that matches the canonical file becomes a symlink -------------
+P=$(new_project samecopy)
+install "$P" >/dev/null
+rm "$P/.claude/commands/whats-next.md" "$P/.claude/hooks/vcs-guard.sh" "$P/.claude/skills/hourly-qc"
+cp "$P/.claude/agent-standards/commands/whats-next.md" "$P/.claude/commands/whats-next.md"
+cp "$P/.claude/agent-standards/hooks/vcs-guard.sh" "$P/.claude/hooks/vcs-guard.sh"
+cp -R "$P/.claude/agent-standards/skills/hourly-qc" "$P/.claude/skills/hourly-qc"
+out=$(check "$P"); rc=$?
+expect "samecopy: --check exits 1" $((rc == 1 ? 0 : 1))
+printf '%s' "$out" | grep -q 'whats-next.md is a real copy of the canonical file'; expect "samecopy: --check names the copy" $?
+[ ! -L "$P/.claude/commands/whats-next.md" ]; expect "samecopy: --check changes nothing" $?
+install "$P" >/dev/null; expect "samecopy: install exits 0" $?
+[ "$(readlink "$P/.claude/commands/whats-next.md")" = ../agent-standards/commands/whats-next.md ]; expect "samecopy: the command is a symlink" $?
+[ "$(readlink "$P/.claude/hooks/vcs-guard.sh")" = ../agent-standards/hooks/vcs-guard.sh ]; expect "samecopy: the hook is a symlink" $?
+[ "$(readlink "$P/.claude/skills/hourly-qc")" = ../agent-standards/skills/hourly-qc ]; expect "samecopy: the skill directory is a symlink" $?
+check "$P" >/dev/null; expect "samecopy: --check is clean after install" $?
+CLAUDE_PROJECT_DIR="$P" bash "$P/.claude/check-wiring.sh" --ci 2>/dev/null; expect "samecopy: check-wiring --ci passes" $?
+# One differing file still blocks, and the identical one beside it is not touched.
+rm "$P/.claude/commands/whats-next.md" "$P/.claude/commands/dev-session.md"
+cp "$P/.claude/agent-standards/commands/dev-session.md" "$P/.claude/commands/dev-session.md"
+printf 'changed\n' >"$P/.claude/commands/whats-next.md"
+install "$P" >/dev/null; rc=$?
+expect "samecopy: a differing file blocks the install" $((rc == 1 ? 0 : 1))
+grep -qx changed "$P/.claude/commands/whats-next.md"; expect "samecopy: the differing file is untouched" $?
 
 # --- A project can own a copy, listed in .claude/own-copies --------------------
 P=$(new_project own)

@@ -92,14 +92,15 @@ that container.
 | `markdownlint` | Markdown structure | `php8.5-tools` | Runs `npx --yes markdownlint-cli2` |
 | `shell-lint` | ShellCheck | `php8.5-tools` | Runs `shellcheck` on each tracked shell script |
 | `vcs-guard` | Guard test table | None | Runs `hooks/vcs-guard.test.sh` with a cached Vale |
-| `installer` | Installer | None | Runs the install, hook, and script test tables, and the test of the dev-session room checker. Ends with `bin/install.sh --check` |
+| `installer` | Installer | None | Runs the install, hook, and script test tables (the hook tables include the design-shown stop hook), and the test of the dev-session room checker. Ends with `bin/install.sh --check` |
 | `agent-tools` | agent-tools (Go) | None | Runs `gofmt`, `go vet`, `go build`, and `go test` in `tools`, with Vale as the oracle |
 | `actionlint` | actionlint | `php8.5-tools` | Lints `.github/workflows` and `templates/workflows` |
 | `frontmatter` | Skill/command frontmatter | None | Runs `scripts/check-frontmatter.sh` |
 | `svg` | SVG files are valid images | None | Tests the SVG lint, then lints each tracked SVG |
 | `prose-baseline` | Prose lint baseline | `php8.5-tools` | Runs the test table of the prose baseline, and the test table of the full-hash skip |
 | `watch-pr` | Pull request watcher | None | Runs `tools/forgejo/watch-pr.test.sh` |
-| `forgejo-scripts` | Forgejo script pack | None | Runs the test table of each script in `tools/forgejo/`, the checked git scripts (`vcs-git.test.sh`) and the package script (`vcs-package.test.sh`) included |
+| `forgejo-scripts` | Forgejo script pack | None | Runs the test table of each script in `tools/forgejo/`, the checked git scripts (`vcs-git.test.sh`) the package script (`vcs-package.test.sh`), and the attach script (`vcs-attach.test.sh`) included |
+| `consumer-canary` | Consumer canary | None | Tests `tools/consumers/consumers-canary.sh`. Then installs the commit into three active consumers and runs both wiring checks. Needs the `GREYOOO_WRITE_PAT` secret to read private consumers |
 | `notify-on-failure` | Failure issue reporter | None | Runs `tools/forgejo/notify-on-failure.test.sh` |
 | `tracker-prose` | Tracker prose scripts | None | Runs `scripts/tracker-prose.test.sh` |
 | `doc-paths` | Doc link targets resolve | None | Runs `scripts/check-doc-paths.sh`. This is the doc link check |

@@ -1,6 +1,6 @@
 ---
 name: status-of-the-room
-description: Report the state of a /dev-session room in one pass. Show uptime, main CI, and every open pull request with its live status. List each linked session, then nudge each idle session to take more work or to archive itself after /all-good. Use when the user types /status-of-the-room, or when the clearinghouse tick calls it.
+description: Report the state of a /dev-session room in one pass. Show uptime, main CI, and every open pull request with its live status. Print a table of the open sessions, what each does and what blocks it, then nudge each idle session to take more work or to archive itself after /all-good. Use when the user types /status-of-the-room, or when the clearinghouse tick calls it.
 argument-hint: "[report-only]   report-only = do steps 1 and 2 and the report, send no nudge"
 ---
 
@@ -49,6 +49,66 @@ Flag these rows under the table, one line each:
 Then list the linked sessions: `list_sessions` with `linked: true`. For each session, say its
 state (working, idle, archived), its last activity, its last `STATE` line, and the pull requests
 that it owns.
+
+## Step 2b: The sessions table
+
+Print one table with a row for each open session. Open means not archived. Take the sessions
+of the room, its linked family, and the other open sessions: call `list_sessions` with
+`linked: true`, then without it, and join them by id.
+
+The reads stay cheap. Take the metadata from `list_sessions`. Read at most two transcript lines
+for each session (`list_events` with `limit: 2`), and quote at most one line. A session that
+owns a pull request gets its "Doing" line from that pull request, when the transcript says
+nothing.
+
+A live run showed that the last two lines are often a tool call or `done (success)`, with no
+text. Then write the title as the doing line, or `no report`. Never read more lines to fill the
+cell. A pending `AskUserQuestion` call shows no question text in two lines. Name the call as the
+detail, and read the question only for the sessions that block on `you`.
+
+1. **Read each session.** Write down its id, title, name, state, last activity, its last
+   `STATE` or `QUESTION` line, and its pull request, if it owns one.
+2. **Pick the cause.** Choose one cause from this fixed list, and verify it with the check in
+   the second column. A report is a claim. Never take a cause from a report alone.
+
+   | Cause | Use it when | Check before you write it |
+   |---|---|---|
+   | `you` | The session waits for a decision or an answer of the owner | Find the `QUESTION` line, or the question in the last two transcript lines. Write the exact question |
+   | `classifier` | The auto mode check denied a git, push, pull request, or archive call in that session | Find the denial in the last two lines. Name the call. Only the user can approve it in that session |
+   | `tablet` | The session waits for the slot of the tablet owner | Read rule 22 of `/dev-session`. Name the owner of the shared screen |
+   | `host load` | The Mac or a build host is too busy | Run `uptime` on that host. The one-minute load must be greater than its core count. Write the load |
+   | `CI` | A check of the session's pull request is pending or red | Run `bin/vcs-pr-status.sh <n>`. Write the number and the head sha |
+   | `PR` | The pull request waits for a merge or a review | Run `bin/vcs-pr-status.sh <n>`. Write the number and the head sha |
+   | `another session` | It waits for the work of one named session | Name that session |
+   | `none` | Nothing blocks it | |
+
+3. **Read the live pull request for each `CI` or `PR` cause.** Run `bin/vcs-pr-status.sh <n>`
+   for each one, and read the head sha and the CI word from its output. Never take them from a
+   report. For a green claim, print the head sha beside it. The stop hook flags a green claim
+   that the live head doesn't confirm. If the live head differs from the head in the report,
+   the live head wins. Say that the report was old.
+4. **Mark the script.** Set `script_offered` to true when the session gave the user a script for its
+   blocked git or permission step. Search its last lines for a bash code block. Default `no`.
+5. **Pick the state.** `running` when the session works now. `idle` when it ended its turn.
+   `needs-user` when the cause is `you`. `waiting` when it waits on a pull request or CI. The
+   state of an archived session is `archived`. The script drops that row.
+6. **Format the table.** Write one JSON file in the scratchpad, as the header of
+   `.claude/agent-standards/scripts/sessions-table.py` describes. Run `python3 .claude/agent-standards/scripts/sessions-table.py <file>`. Show
+   its output. The script checks the input. It fails on an unknown cause, a missing
+   detail, or a green claim without a head sha. It also fails on a `host load` claim that the
+   load doesn't support. Fix the input and run it again. Don't write the table by hand.
+
+   `.claude/agent-standards/scripts/sessions-table.sample.json` and `.claude/agent-standards/scripts/sessions-table.sample.txt` hold an example
+   of the input and the output. `python3 .claude/agent-standards/scripts/test-sessions-table.py` tests the script.
+
+The columns are Session (the title as a link to its id, and its name), State, and Doing (one
+line). Then Blocked by (one cause, with its detail), and Script offered (`yes` or `no`). Then Since
+(the time since the last activity), and Next. For a session blocked by `you`, Next reads
+`ask the user:` and the exact question, so the tick prints it.
+The script sorts the rows: `you` first, then `classifier`, then the other causes, then running
+sessions, then idle sessions. Inside a group, the quietest session comes first. A line over the
+table counts the rows for each cause. A list under the table gives each question for the owner,
+word for word.
 
 ## Step 3: The owners
 

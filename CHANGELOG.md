@@ -6,6 +6,14 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-11-18 - /dev-session names one owner for a shared screen
+
+**Action: a room that uses a shared device with a screen adds a session with
+`role: screen-owner`.** Write its brief in a `## Role screen-owner` section of `briefs.md`.
+`/dev-session` has a new rule 22. Other sessions ask the owner before they switch the console,
+start a login, or change the sound or the backlight. The cycle of an exercise is in
+`docs/Topics/Shared-Test-Device.md`. A room with no shared screen does nothing.
+
 ## 2026-11-18 - A project can own a copy of a shared file
 
 **No action.** A project that must change one shared skill, command, hook, or bin script can

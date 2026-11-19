@@ -1,0 +1,14 @@
+7 open: you 1, classifier 1, host load 1, CI 1, PR 1, none 2
+
+| Session | State | Doing | Blocked by | Script offered | Since | Next |
+|---|---|---|---|---|---|---|
+| [Diagonal wipe design](#local_aaaa0002) (diagonal-wipe-design) | needs-user | Waits for the design approval | you: design approval | no | 80m | ask the user: Approve the diagonal wipe design, yes or no? |
+| [Webcam app](#local_aaaa0003) (webcam-app) | idle | Draft PR open, push denied | classifier: git push was denied by the auto-mode check | yes | 40m | report to the user, no nudge, no retry |
+| [Clipboard app](#local_aaaa0006) (clipboard-app) | waiting | PR is green and ready | PR #22 (green, head b7d0e41): waits for the user's merge words | no | 50m | leave, watch the cause |
+| [Terminal app](#local_aaaa0005) (terminal-app) | waiting | Waits for the check run of its PR | CI #21 (pending, head 3f9a1c2): lint job pending | no | 15m | leave, watch the cause |
+| [ISO Alpine](#local_aaaa0004) (iso-alpine) | waiting | Emulated UTM install runs slowly | host load (31 on 10 cores): emulated install slow | no | 10m | leave, watch the cause |
+| [Greeter: passwordless](#local_aaaa0001) (greeter-passwordless) | running | Builds the greeter image on the build host | none | no | 2m | leave |
+| [OSK UI](#local_aaaa0007) (osk-ui) | idle | Finished the key layout PR | none | no | 3h00m | nudge: take work or /all-good |
+
+Questions for you:
+- [Diagonal wipe design](#local_aaaa0002): Approve the diagonal wipe design, yes or no?

@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     # The image has Node. It has markdownlint-cli, not markdownlint-cli2, and this repo's
     # config is for cli2, so npx still gets cli2.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:8a2a87a1e8a3f74f717ab84f35c3f142913971aa3fbc8c69592ef9d1dba9383a
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:8a080dd9ae55ab5ee89390921a5d04f005457ae8ca4b3a294c6b59ca925cff6a
     steps:
       - uses: actions/checkout@v7
       - run: npx --yes markdownlint-cli2
@@ -32,7 +32,7 @@ jobs:
   shell-lint:
     name: ShellCheck
     runs-on: ubuntu-latest
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:8a2a87a1e8a3f74f717ab84f35c3f142913971aa3fbc8c69592ef9d1dba9383a
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:8a080dd9ae55ab5ee89390921a5d04f005457ae8ca4b3a294c6b59ca925cff6a
     steps:
       - uses: actions/checkout@v7
       - run: shellcheck --version
@@ -97,6 +97,8 @@ jobs:
         run: hooks/check-green-claims.test.sh
       - name: Named-work stop hook
         run: hooks/check-named-work.test.sh
+      - name: Design-shown stop hook
+        run: hooks/check-design-shown.test.sh
       - name: Parallel-skills start hook
         run: hooks/parallel-skills.test.sh
       - name: Workteam skill wiring
@@ -147,7 +149,7 @@ jobs:
     name: actionlint
     runs-on: ubuntu-latest
     # The image has actionlint and shellcheck. actionlint uses shellcheck to lint `run:` blocks.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:8a2a87a1e8a3f74f717ab84f35c3f142913971aa3fbc8c69592ef9d1dba9383a
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:8a080dd9ae55ab5ee89390921a5d04f005457ae8ca4b3a294c6b59ca925cff6a
     steps:
       - uses: actions/checkout@v7
       - run: actionlint -version
@@ -176,7 +178,7 @@ jobs:
     name: Prose lint baseline
     runs-on: ubuntu-latest
     # The same image as the Vale job in lint-prose.yml. It has PHP, Vale and git.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:8a2a87a1e8a3f74f717ab84f35c3f142913971aa3fbc8c69592ef9d1dba9383a
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:8a080dd9ae55ab5ee89390921a5d04f005457ae8ca4b3a294c6b59ca925cff6a
     env:
       ALEX_ROOT: /opt/alex
     steps:
@@ -214,6 +216,7 @@ jobs:
       - run: ./tools/forgejo/vcs-label.test.sh
       - run: ./tools/forgejo/vcs-secret.test.sh
       - run: ./tools/forgejo/vcs-package.test.sh
+      - run: ./tools/forgejo/vcs-attach.test.sh
       - run: ./tools/forgejo/vcs-milestone.test.sh
       - run: ./tools/forgejo/vcs-time.test.sh
       - run: ./tools/forgejo/vcs-pr-status.test.sh
@@ -232,6 +235,24 @@ jobs:
       - run: ./tools/forgejo/vcs-issue-new.test.sh
       - run: ./tools/forgejo/vcs-workflow.test.sh
       - run: ./tools/forgejo/vcs-board.test.sh
+
+  consumer-canary:
+    name: Consumer canary
+    runs-on: ubuntu-latest
+    # Would this commit break a consumer? The job installs the commit into a few consumers and
+    # runs both wiring checks. See docs/Topics/Consumers.md. A fork PR gets no token, so each
+    # clone fails and the job skips the consumer.
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: jq --version
+      - name: Canary script test
+        run: ./tools/consumers/consumers-canary.test.sh
+      - name: Test three consumers at this commit
+        env:
+          CONSUMER_TOKEN: ${{ secrets.GREYOOO_WRITE_PAT }}
+        run: ./tools/consumers/consumers-canary.sh --count 3
 
   notify-on-failure:
     name: Failure issue reporter

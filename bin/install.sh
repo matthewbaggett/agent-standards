@@ -107,6 +107,7 @@ HOOKS=(
     hooks/vcs-guard.sh hooks/mcp-write-guard.sh hooks/check-local-credentials.sh hooks/check-workroot-branch.sh
     hooks/triage-loop-stop.sh hooks/check-green-claims.sh
     hooks/check-named-work.sh hooks/parallel-skills.sh hooks/check-start-folder.sh
+    hooks/check-design-shown.sh
     bin/heal-main.sh bin/refresh-main.sh bin/reap-stacks.sh bin/headroom.sh bin/stop-stack.sh
     bin/worktree-create.sh bin/worktree-remove.sh bin/worktree-fleet.sh bin/worktree-common.sh
     bin/project-state.sh hooks/run-late-checklists.sh
@@ -128,7 +129,7 @@ BINS=(bin/ward-table.sh bin/find-triage-loop.sh scripts/check-pipeline-docs.sh b
     tools/forgejo/vcs-ci-log.sh tools/forgejo/vcs-ci-failed.sh tools/forgejo/vcs-pr-bind.sh
     tools/forgejo/vcs-stopwatch.sh tools/forgejo/vcs-protection.sh tools/forgejo/vcs-runners.sh
     tools/forgejo/vcs-issue-new.sh tools/forgejo/vcs-workflow.sh tools/forgejo/vcs-board.sh
-    tools/forgejo/vcs-session.sh tools/forgejo/vcs-heal-label.sh tools/forgejo/vcs-package.sh
+    tools/forgejo/vcs-session.sh tools/forgejo/vcs-heal-label.sh tools/forgejo/vcs-package.sh tools/forgejo/vcs-attach.sh
     tools/forgejo/forgejo-package.sh
     tools/forgejo/forgejo-statuses.sh tools/forgejo/forgejo-issue.sh tools/forgejo/forgejo-pr.sh
     tools/forgejo/forgejo-comment.sh tools/forgejo/forgejo-label.sh tools/forgejo/forgejo-secret.sh
@@ -149,6 +150,32 @@ DRIFT=()    # each entry is one difference
 BLOCKED=0   # set when a difference needs a person, not the installer
 drift() { DRIFT+=("$1"); }
 did() { [ "$MODE" = install ] && printf 'install: %s\n' "$1"; }
+
+# identical <path> <canonical>: succeeds when a real file or directory has the same bytes as the
+# canonical one. A symlink never counts.
+identical() {
+    [ -L "$1" ] && return 1
+    if [ -d "$2" ]; then
+        [ -d "$1" ] && diff -rq "$1" "$2" >/dev/null 2>&1
+    else
+        [ -f "$1" ] && cmp -s "$1" "$2"
+    fi
+}
+# real_conflict <rel> <want> <canonical>: something other than the right symlink sits at <rel>.
+# A real copy with the canonical bytes is safe to replace, so install replaces it with the
+# symlink. Anything else needs a person: the installer leaves it alone and names the diff.
+real_conflict() {
+    local rel=$1 want=$2 canon=$3 link="$ROOT/$1"
+    if identical "$link" "$canon"; then
+        drift "$rel is a real copy of the canonical file. The installer replaces it with a symlink to $want."
+        if [ "$MODE" = install ]; then
+            rm -rf "$link" && ln -s "$want" "$link" && did "replaced the copy $rel with a symlink"
+        fi
+    else
+        drift "$rel is not a symlink to $want, and it differs from the canonical file. Replace it by hand, or list it in .claude/own-copies. The installer leaves it alone. To see the difference: diff -r $link $canon"
+        BLOCKED=1
+    fi
+}
 
 # --- 0. The own-copies list --------------------------------------------------
 # OWN_PATHS holds each listed path. MANAGED_SEEN holds each path the loops below manage, so a
@@ -205,8 +232,7 @@ for entry in "${HOOKS[@]}"; do
     if [ -L "$link" ] && [ "$(readlink "$link")" = "$want" ]; then
         continue
     elif [ -e "$link" ] || [ -L "$link" ]; then
-        drift ".claude/hooks/$h is not a symlink to $want. Replace it by hand. The installer leaves it alone."
-        BLOCKED=1
+        real_conflict ".claude/hooks/$h" "$want" "$SUB/$entry"
     else
         drift ".claude/hooks/$h is missing"
         if [ "$MODE" = install ]; then
@@ -229,8 +255,7 @@ if [ "$SELF" -eq 0 ]; then
         if [ -L "$link" ] && [ "$(readlink "$link")" = "$want" ]; then
             continue
         elif [ -e "$link" ] || [ -L "$link" ]; then
-            drift "bin/$b is not a symlink to $want. Replace it by hand. The installer leaves it alone."
-            BLOCKED=1
+            real_conflict "bin/$b" "$want" "$SUB/$entry"
         else
             drift "bin/$b is missing"
             if [ "$MODE" = install ]; then
@@ -258,8 +283,7 @@ if [ "$SELF" -eq 0 ]; then
             if [ -L "$link" ] && [ "$(readlink "$link")" = "$want" ]; then
                 continue
             elif [ -e "$link" ] || [ -L "$link" ]; then
-                drift ".claude/$kind/$n is not a symlink to $want. Replace it by hand. The installer leaves it alone."
-                BLOCKED=1
+                real_conflict ".claude/$kind/$n" "$want" "$SUB/$kind/$n"
             else
                 drift ".claude/$kind/$n is missing"
                 if [ "$MODE" = install ]; then
@@ -308,6 +332,31 @@ if [ "$SELF" -eq 0 ] && [ -d "$ROOT/.github/workflows" ] && [ -f "$wsrc" ]; then
     fi
     if [ "$MODE" = install ] && { [ ! -f "$wdst" ] || ! cmp -s "$wsrc" "$wdst"; }; then
         cp "$wsrc" "$wdst" && did "copied templates/workflows/restamp-agent-standards.yml to .github/workflows/"
+    fi
+
+    # --- 2c. The wiring check in CI ---
+    # Some workflow of the project must check out the submodule (`submodules: true`) and run
+    # `check-wiring.sh --ci`. A project with only the restamp workflow has no CI of its own. It
+    # needs neither. When a workflow exists and none runs the check, the installer copies the
+    # wiring template. consumers-sweep.sh tests the same two strings through the API.
+    other=0 has_sub=0 has_step=0
+    for wf in "$ROOT"/.github/workflows/*.yml "$ROOT"/.github/workflows/*.yaml; do
+        [ -f "$wf" ] || continue
+        [ "$(basename "$wf")" = restamp-agent-standards.yml ] && continue
+        other=1
+        grep -Eq 'submodules:[[:space:]]*(true|recursive)' "$wf" && has_sub=1
+        grep -q 'check-wiring\.sh --ci' "$wf" && has_step=1
+    done
+    gsrc="$SUB/templates/workflows/check-agent-standards-wiring.yml"
+    gdst="$ROOT/.github/workflows/check-agent-standards-wiring.yml"
+    if [ "$other" -eq 1 ] && [ -f "$gsrc" ]; then
+        if [ -f "$gdst" ] && ! cmp -s "$gsrc" "$gdst"; then
+            drift ".github/workflows/check-agent-standards-wiring.yml is a stale copy of templates/workflows/check-agent-standards-wiring.yml"
+            [ "$MODE" = install ] && cp "$gsrc" "$gdst" && did "refreshed .github/workflows/check-agent-standards-wiring.yml"
+        elif [ ! -f "$gdst" ] && { [ "$has_sub" -eq 0 ] || [ "$has_step" -eq 0 ]; }; then
+            drift "no workflow checks out the submodule with submodules: true and runs check-wiring.sh --ci, so a stale stamp passes CI"
+            [ "$MODE" = install ] && cp "$gsrc" "$gdst" && did "copied templates/workflows/check-agent-standards-wiring.yml to .github/workflows/"
+        fi
     fi
 fi
 

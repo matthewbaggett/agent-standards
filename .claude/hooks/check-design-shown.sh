@@ -1,0 +1,1 @@
+../../hooks/check-design-shown.sh
