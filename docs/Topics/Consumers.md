@@ -58,7 +58,7 @@ the `settings.json` keys. The hook list in the sweep mirrors the table at the to
 
 Pin lag isn't always drift. See `/self-check` for the full wiring check of one consumer.
 
-## What the CI wiring check fails on
+## What the pipeline wiring check fails on
 
 A consumer runs `.claude/agent-standards/hooks/check-wiring.sh --ci` in its pipeline. The check
 fails the job on a real fault only. A new standards release must not turn every consumer red.
