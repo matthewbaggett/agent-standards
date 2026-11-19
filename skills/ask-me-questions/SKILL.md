@@ -2,7 +2,7 @@
 name: ask-me-questions
 description: Harvest the open decisions out of the Forgejo tracker and the codebase, put them to the user as multiple-choice questions, and write the answers back so the issues become buildable
 argument-hint: "[scope]  optional: an issue/PR index, label, or milestone to search instead of the whole tracker"
-allowed-tools: AskUserQuestion, Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(date *), Read, Grep, Glob, Edit, Write, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message
+allowed-tools: AskUserQuestion, Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(date *), Read, Grep, Glob, Edit, Write, mcp__visualize__read_me, mcp__visualize__show_widget, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message
 ---
 
 Find the decisions nobody has made yet and get them made. The tracker is full of work that
@@ -74,6 +74,7 @@ answers, or writes to code it has no permission to touch.
 - [ ] **Skip an issue that already carries `⏳in-progress`, and leave its body untouched.**
       Someone is editing it right now.
 - [ ] **Every question goes through `AskUserQuestion`, never as open-ended prose in chat.**
+- [ ] **Every visual comparison is shown inline in the chat, immediately above the popup that asks about it.**
 - [ ] **Every question is on its issue as a `❓ Question:` comment before its popup opens.**
 - [ ] **The claim/ledger rule is clear.** A sweep of the whole tracker takes neither. `$1`
       narrowed to one index takes both, before the first edit.
@@ -179,8 +180,28 @@ worked out to the point of options**, where the user's job is to pick, not to de
 | Per call | **1 to 4 questions**, each with **2 to 4 options**. Batch what belongs to one decision area so the user answers a topic in one sitting |
 | `header` | **≤ 12 chars**, a noun, such as `Zero balance`, `Retention`, or `Debit period` |
 | `multiSelect` | Use it for "pick all that apply" only, and phrase the question to match |
-| `preview` | Use it when the choice is easier seen than described: the two competing issue-body rewrites, the two `Done when` lists, two shapes of a config block |
+| `preview` | Optional extra inside the popup. It is not where a visual comparison lives. Show the comparison inline first (see *Show visual comparisons inline*), then keep `preview` for a short text version of the same thing |
 | Pass cap | **~3 calls, ~12 questions.** Ask the highest-impact questions first. The rest become the Phase 6 chip. A pass that empties the backlog of unknowns in one sitting has stopped being a conversation |
+
+### Show visual comparisons inline, above the popup
+
+A choice that is easier seen than described gets a picture in the chat. This covers two
+layouts, two issue-body rewrites, two `Done when` lists, two config shapes, two diagrams, or
+two before/after states. Never put the comparison only in a popup `preview`. The popup can
+hide the chat, and a preview is small and text-only.
+
+- **Render it inline in the session**, with `mcp__visualize__show_widget` (call
+  `mcp__visualize__read_me` first, once per session, without narrating it). Show the options
+  side by side. Label each one with the same letter and name as its popup option.
+- **Put it immediately above the questions.** The visual is the last thing in the chat before
+  the `AskUserQuestion` call. Send it in the same turn, directly before the call, with no
+  other tool call or prose between them. If a batch holds several comparisons, show all of
+  them, in question order, then ask.
+- **Keep it to the comparison.** One line of context at most. The question text and option
+  descriptions in the popup still carry the evidence and the consequence.
+- **No widget tool?** Put a fenced text or table comparison in the message directly above the
+  call. Do not skip the comparison.
+- **A comparison that fits in one line** needs no visual. Describe it in the option.
 
 ### Post the question first
 
