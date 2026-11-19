@@ -74,7 +74,7 @@ answers, or writes to code it has no permission to touch.
 - [ ] **Skip an issue that already carries `⏳in-progress`, and leave its body untouched.**
       Someone is editing it right now.
 - [ ] **Every question goes through `AskUserQuestion`, never as open-ended prose in chat.**
-- [ ] **Every visual comparison is shown inline in the chat, immediately above the popup that asks about it.**
+- [ ] **Show every visual comparison inline in the chat, immediately above the popup that asks about it.**
 - [ ] **Every question is on its issue as a `❓ Question:` comment before its popup opens.**
 - [ ] **The claim/ledger rule is clear.** A sweep of the whole tracker takes neither. `$1`
       narrowed to one index takes both, before the first edit.
