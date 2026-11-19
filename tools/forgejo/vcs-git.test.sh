@@ -27,7 +27,7 @@ export GIT_EDITOR=true GIT_MERGE_AUTOEDIT=no
 
 TREE="$TMP/tree"
 mkdir -p "$TREE/tools/forgejo" "$TREE/tools/vale" "$TMP/stubbin"
-cp "$HERE"/vcs-host.sh "$HERE"/vcs-commit.sh "$HERE"/vcs-push.sh "$HERE"/vcs-branch.sh "$HERE"/vcs-merge.sh "$HERE"/vcs-rebase.sh "$TREE/tools/forgejo/"
+cp "$HERE"/forgejo-lib.sh "$HERE"/vcs-host.sh "$HERE"/vcs-commit.sh "$HERE"/vcs-push.sh "$HERE"/vcs-branch.sh "$HERE"/vcs-merge.sh "$HERE"/vcs-rebase.sh "$TREE/tools/forgejo/"
 # The linter stub fails on the word Utilize and passes every other text.
 cat >"$TREE/tools/vale/lint-prose.sh" <<'EOF'
 #!/usr/bin/env bash
@@ -35,7 +35,29 @@ if grep -q Utilize "$1"; then echo "line 1: Utilize"; exit 1; fi
 exit 0
 EOF
 printf '#!/usr/bin/env bash\nexit 0\n' >"$TMP/stubbin/vale"
-chmod +x "$TREE/tools/vale/lint-prose.sh" "$TMP/stubbin/vale"
+# The tea stub lists one login. It answers the branch rename call by renaming the branch in the
+# bare repo of the forgejo test repo, and it logs each call.
+cat >"$TMP/stubbin/tea" <<'EOF'
+#!/usr/bin/env bash
+case "$*" in
+  *"login list"*) echo "forgejo-mcp https://git.grey.ooo git.grey.ooo robot"; exit 0 ;;
+esac
+printf '%s\n' "$*" >>"$TEA_LOG"
+path="" data=""
+while [ $# -gt 0 ]; do
+  case "$1" in
+    repos/*) path="$1" ;;
+    -d) data="${2#@}"; shift ;;
+  esac
+  shift
+done
+old="${path##*/branches/}"; old="${old//%2F//}"
+new="$(sed -E 's/.*"name":"([^"]*)".*/\1/' "$data")"
+git -C "$TEA_BARE" branch -m "$old" "$new" || exit 1
+printf '{"name":"%s"}\n' "$new"
+EOF
+chmod +x "$TREE/tools/vale/lint-prose.sh" "$TMP/stubbin/vale" "$TMP/stubbin/tea"
+export TEA_LOG="$TMP/tea.log" TEA_BARE="$TMP/fg.bare"
 S="$TREE/tools/forgejo"
 
 pass=0 fail=0
@@ -165,6 +187,18 @@ want_rc "branch rename --remote" 0
 want_out "branch rename --remote warns about the pull request" "pull request"
 git -C "$TMP/gh.bare" rev-parse --verify -q refs/heads/feat/remote-new >/dev/null && ok || bad "rename --remote: the new branch is not on origin"
 git -C "$TMP/gh.bare" rev-parse --verify -q refs/heads/feat/remote-old >/dev/null && bad "rename --remote: the old branch is still on origin" || ok
+# On a forgejo host, --remote uses the rename call, so the pull request keeps its head.
+run "$FG" vcs-branch.sh create feat/api-old main
+git -C "$FG" push -q origin feat/api-old
+run "$FG" vcs-branch.sh rename --remote feat/api-old feat/api-new
+want_rc "branch rename --remote on forgejo" 0
+want_out "branch rename --remote on forgejo keeps the pull request" "keeps its number"
+grep -q 'branches/feat%2Fapi-old' "$TEA_LOG" && ok || bad "rename --remote on forgejo: no rename call was made" "$(cat "$TEA_LOG" 2>/dev/null)"
+git -C "$TMP/fg.bare" rev-parse --verify -q refs/heads/feat/api-new >/dev/null && ok || bad "rename --remote on forgejo: the new branch is not on origin"
+git -C "$TMP/fg.bare" rev-parse --verify -q refs/heads/feat/api-old >/dev/null && bad "rename --remote on forgejo: the old branch is still on origin" || ok
+[ "$(git -C "$FG" symbolic-ref --short HEAD)" = feat/api-new ] && ok || bad "rename --remote on forgejo: not on the new branch"
+run "$FG" vcs-branch.sh switch main
+run "$FG" vcs-branch.sh delete feat/api-new
 run "$GH" vcs-branch.sh switch main
 want_rc "branch switch" 0
 run "$GH" vcs-branch.sh delete feat/remote-new

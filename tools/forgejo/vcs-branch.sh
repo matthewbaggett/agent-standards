@@ -11,9 +11,10 @@
 # `create` checks the name against scripts/lint-branch-name.sh, when the project has it, then
 # runs `git switch -c <name> <start-point>`. With no start point it uses origin/<default
 # branch>, or HEAD when origin has none. `rename` checks the new name the same way, refuses a
-# dash name, and refuses the default branch as old or new. `rename --remote` then pushes the new
-# name to origin and deletes the old name there. The host closes a pull request whose head was
-# the old name, so open a new one. `delete`
+# dash name, and refuses the default branch as old or new. `rename --remote` also renames the
+# branch on origin. On a Forgejo host it uses the branch rename call, so an open pull request
+# keeps its number and moves to the new name. On another host it pushes the new name and deletes
+# the old name, and the host closes a pull request on the old name. `delete`
 # refuses the current branch and the default branch. It runs `git branch -d`, which refuses an
 # unmerged branch. `--force` runs `git branch -D`. `--remote` also runs `git push origin
 # --delete <name>`. `list` runs `git branch -vv`. It prints the whole result of the git command
@@ -89,15 +90,48 @@ case "$verb" in
     done
     git show-ref --verify --quiet "refs/heads/$old" || vcs_die "$VCS_EX_FAIL" "no local branch $old"
     name_ok "$new"
+    api_done=0
+    if [ "$remote" -eq 1 ] && [ "$(vcs_host)" = forgejo ] && [ -f "$here/forgejo-lib.sh" ] &&
+      { git show-ref --verify --quiet "refs/remotes/origin/$old" ||
+        git ls-remote --exit-code --heads origin "$old" >/dev/null 2>&1; }; then
+      # The Forgejo rename call renames the branch on the server and moves the head of each open
+      # pull request to the new name, so the pull request stays open.
+      # shellcheck source=tools/forgejo/forgejo-lib.sh
+      . "$here/forgejo-lib.sh"
+      forgejo_resolve_repo
+      forgejo_pick tea curl
+      body="$(mktemp)"
+      printf '{"name":"%s"}\n' "$new" >"$body"
+      # The branch name sits in the path. Encode each slash.
+      if forgejo_write "$FORGEJO_PICKED" PATCH "repos/$FORGEJO_REPO/branches/${old//\//%2F}" "$body"; then
+        api_done=1
+        vcs_note "origin renamed $old to $new. An open pull request keeps its number."
+      else
+        rm -f "$body"
+        vcs_die "$VCS_EX_FAIL" "the host refused to rename $old on origin. Nothing changed locally."
+      fi
+      rm -f "$body"
+    fi
     vcs_run branch -m "$old" "$new" || rc=$?
     if [ "$rc" -eq 0 ] && [ "$remote" -eq 1 ]; then
-      # Push the new name first, so the commits are never off the remote. Then drop the old name.
-      vcs_run push -u origin "$new" || rc=$?
-      if [ "$rc" -eq 0 ] && { git show-ref --verify --quiet "refs/remotes/origin/$old" ||
-        git ls-remote --exit-code --heads origin "$old" >/dev/null 2>&1; }; then
-        vcs_run push origin --delete "$old" || rc=$?
-        if [ "$rc" -eq 0 ]; then
-          vcs_note "origin no longer has $old. A pull request that used $old as its head is closed. Open one for $new with vcs-pr.sh create."
+      if [ "$api_done" -eq 1 ]; then
+        # The rename on origin is done. A fetch that fails leaves the upstream unset, not the
+        # rename undone, so it warns and does not fail.
+        if git fetch origin; then
+          vcs_run branch --set-upstream-to="origin/$new" "$new" || rc=$?
+        else
+          vcs_note "git fetch origin failed. Run it, then: git branch --set-upstream-to=origin/$new $new"
+        fi
+      else
+        # No rename call: push the new name first, so the commits are never off the remote. Then
+        # drop the old name.
+        vcs_run push -u origin "$new" || rc=$?
+        if [ "$rc" -eq 0 ] && { git show-ref --verify --quiet "refs/remotes/origin/$old" ||
+          git ls-remote --exit-code --heads origin "$old" >/dev/null 2>&1; }; then
+          vcs_run push origin --delete "$old" || rc=$?
+          if [ "$rc" -eq 0 ]; then
+            vcs_note "origin no longer has $old. A pull request that used $old as its head is closed. Open one for $new with vcs-pr.sh create."
+          fi
         fi
       fi
     fi ;;
