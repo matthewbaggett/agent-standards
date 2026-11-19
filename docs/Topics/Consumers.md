@@ -37,9 +37,12 @@ consumer through the API. It clones nothing and changes nothing.
 | `stamp` | `ok` when `.claude/agent-standards.stamp` equals the pin. Else `stale` or `missing` |
 | `hooks` | The count of expected `.claude/hooks` entries that aren't a symlink |
 | `wiring` | `ok` when `.claude/check-wiring.sh` and `.claude/settings.json` both exist |
-| `verdict` | `ok`, `behind`, or `incomplete`. `incomplete` wins over `behind` |
+| `restamp` | `ok` when `.github/workflows/restamp-agent-standards.yml` equals the template. Else `missing` or `stale`. `n/a` when the consumer has no workflow folder |
+| `ci` | `ok` when a workflow checks out with `submodules: true` and runs `check-wiring.sh --ci`. Else `no-submodules`, `no-step`, or `none`. `n/a` when the consumer has no workflow besides the restamp one |
+| `verdict` | `ok`, `behind`, or `incomplete`. `incomplete` wins over `behind`. A `restamp` or `ci` fault is `incomplete` |
 
-The script exits 1 when any consumer isn't `ok`.
+The script exits 1 when any consumer isn't `ok`. The flag `--ci-gaps` prints only the rows with a
+`restamp` or `ci` fault, and exits 1 only for those. The hourly checklist uses it.
 
 ```bash
 TEA_LOGIN=<login> tools/consumers/consumers-sweep.sh
@@ -51,6 +54,18 @@ TEA_LOGIN=<login> tools/consumers/consumers-sweep.sh
 |---|---|
 | `behind` | Bump the submodule to the latest commit. Run `.claude/agent-standards/bin/install.sh`. Commit the bump with the stamp. |
 | `incomplete` | Run `.claude/agent-standards/bin/install.sh --check`. It names each difference. Run it without `--check` to fix them. |
+
+### Give a consumer the restamp job
+
+A pin bump leaves the stamp behind, and a consumer with no restamp job fails CI after each bump.
+`tools/consumers/consumers-restamp-pr.sh --repo owner/name` reads the sweep row of one consumer.
+It prints the plan for one pull request that adds the missing parts. It only plans: it clones
+nothing and opens nothing. Run the printed steps only after the owner agrees. The steps run
+`bin/install.sh` in the consumer. The installer copies
+`templates/workflows/restamp-agent-standards.yml` and
+`templates/workflows/check-agent-standards-wiring.yml` when the consumer lacks them. The secret
+`RESTAMP_TOKEN` is an org-level secret, so the consumer needs no setup. See
+[Session-Scripts.md](Session-Scripts.md#a-pin-bump-with-a-stale-stamp).
 
 The sweep is the cheap, remote half. `bin/install.sh --check` is the exact test, and it also reads
 the `settings.json` keys. The hook list in the sweep mirrors the table at the top of

@@ -333,6 +333,31 @@ if [ "$SELF" -eq 0 ] && [ -d "$ROOT/.github/workflows" ] && [ -f "$wsrc" ]; then
     if [ "$MODE" = install ] && { [ ! -f "$wdst" ] || ! cmp -s "$wsrc" "$wdst"; }; then
         cp "$wsrc" "$wdst" && did "copied templates/workflows/restamp-agent-standards.yml to .github/workflows/"
     fi
+
+    # --- 2c. The wiring check in CI ---
+    # Some workflow of the project must check out the submodule (`submodules: true`) and run
+    # `check-wiring.sh --ci`. A project with only the restamp workflow has no CI of its own. It
+    # needs neither. When a workflow exists and none runs the check, the installer copies the
+    # wiring template. consumers-sweep.sh tests the same two strings through the API.
+    other=0 has_sub=0 has_step=0
+    for wf in "$ROOT"/.github/workflows/*.yml "$ROOT"/.github/workflows/*.yaml; do
+        [ -f "$wf" ] || continue
+        [ "$(basename "$wf")" = restamp-agent-standards.yml ] && continue
+        other=1
+        grep -Eq 'submodules:[[:space:]]*(true|recursive)' "$wf" && has_sub=1
+        grep -q 'check-wiring\.sh --ci' "$wf" && has_step=1
+    done
+    gsrc="$SUB/templates/workflows/check-agent-standards-wiring.yml"
+    gdst="$ROOT/.github/workflows/check-agent-standards-wiring.yml"
+    if [ "$other" -eq 1 ] && [ -f "$gsrc" ]; then
+        if [ -f "$gdst" ] && ! cmp -s "$gsrc" "$gdst"; then
+            drift ".github/workflows/check-agent-standards-wiring.yml is a stale copy of templates/workflows/check-agent-standards-wiring.yml"
+            [ "$MODE" = install ] && cp "$gsrc" "$gdst" && did "refreshed .github/workflows/check-agent-standards-wiring.yml"
+        elif [ ! -f "$gdst" ] && { [ "$has_sub" -eq 0 ] || [ "$has_step" -eq 0 ]; }; then
+            drift "no workflow checks out the submodule with submodules: true and runs check-wiring.sh --ci, so a stale stamp passes CI"
+            [ "$MODE" = install ] && cp "$gsrc" "$gdst" && did "copied templates/workflows/check-agent-standards-wiring.yml to .github/workflows/"
+        fi
+    fi
 fi
 
 # --- 3. Merge the settings fragments --------------------------------------
