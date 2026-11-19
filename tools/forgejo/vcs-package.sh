@@ -125,7 +125,7 @@ if [ "$verb" = upload ]; then
   file_name="$(basename -- "$file")"
   file_ok "$file_name" \
     || forgejo_die "$FORGEJO_EX_USAGE" "the file name '$file_name' is not allowed. Use letters, digits, '.', '_', '+' and '-', and no '..'. Rename a copy"
-  size="$(stat -c %s -- "$file")"
+  size="$(wc -c <"$file" | tr -d ' ')"
   [ "$size" -gt 0 ] || forgejo_die "$FORGEJO_EX_USAGE" "the file is empty: $file"
   [ "$size" -le $((max_mib * 1024 * 1024)) ] \
     || forgejo_die "$FORGEJO_EX_USAGE" "the file is $((size / 1024 / 1024)) MiB, over the limit of $max_mib MiB. Raise it with --max-mib on purpose"
