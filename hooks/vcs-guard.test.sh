@@ -18,6 +18,8 @@
 # to expand, so the single quotes around $(...) are on purpose.
 # shellcheck disable=SC2016
 set -uo pipefail
+# A pipeline run of check-wiring.sh --ci only warns on drift. These cases test the local mode.
+unset GITHUB_ACTIONS GITHUB_BASE_REF CI
 
 for tool in jq perl git vale; do
     command -v "$tool" >/dev/null 2>&1 || { echo "vcs-guard.test: $tool is not installed" >&2; exit 2; }

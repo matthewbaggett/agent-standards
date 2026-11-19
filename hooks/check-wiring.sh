@@ -48,7 +48,8 @@
 # fault, for a consuming project's own pipeline. A real fault is an empty agent-standards
 # submodule, a dangling symlink, a missing CLAUDE.md import, or a missing quality-gate table. A
 # stale stamp, a stale copy of this script, and the rest of the installer's drift list are
-# warnings on stderr. They fail the job only when the pull request moves the
+# warnings on stderr in a pipeline run (GITHUB_ACTIONS=true). A local run, such as the commit
+# guard, still fails on them. A pipeline job fails on them only when the pull request moves the
 # .claude/agent-standards pin itself. A pin bump then owes the install. A job on main, or on a
 # pull request that leaves the pin alone, stays green, so a new standards release never turns
 # every consumer red. The base of the pull request comes from GITHUB_BASE_REF, or from the first
@@ -399,13 +400,16 @@ if [ "$ci" -eq 1 ]; then
     # submodule empty on purpose, and the wiring doesn't need it. The agent-standards submodule
     # is the one the wiring needs. Its absence is a fault, and `problems` already holds it.
     [ -n "$subnote" ] && echo "agent-standards wiring check warning: $subnote" >&2
-    [ -n "$unguarded" ] && echo "agent-standards wiring check warning: $unguarded" >&2
-    if [ -n "$drift" ]; then
-        if pin_moved; then
-            problems="${problems:+$problems; }$drift"
-        else
-            echo "agent-standards wiring check warning: $drift" >&2
-        fi
+    # Drift (a stale stamp, a stale copy) fails a local run, such as the commit guard. A
+    # pipeline run (GITHUB_ACTIONS=true) only warns, unless the change moves the pin.
+    lenient=0
+    [ "${GITHUB_ACTIONS:-}" = "true" ] && lenient=1
+    if [ "$lenient" -eq 1 ] && ! pin_moved; then
+        [ -n "$unguarded" ] && echo "agent-standards wiring check warning: $unguarded" >&2
+        [ -n "$drift" ] && echo "agent-standards wiring check warning: $drift" >&2
+    else
+        [ -n "$unguarded" ] && problems="${problems:+$problems; }$unguarded"
+        [ -n "$drift" ] && problems="${problems:+$problems; }$drift"
     fi
     [ -z "$problems" ] && exit 0
     echo "agent-standards wiring check failed: $problems" >&2

@@ -72,6 +72,9 @@ fails the job on a real fault only. A new standards release must not turn every 
 | A stale stamp, a stale copy of `check-wiring.sh`, or other installer drift | Warns on stderr |
 | The same drift, and the change moves the submodule pin | Fails |
 
+The warn-only rows apply to a pipeline run, where `GITHUB_ACTIONS` is `true`. A local run of
+`--ci`, such as the commit guard, still fails on drift.
+
 The check finds the base of a pull request from `GITHUB_BASE_REF`. With no such variable, it uses
 the first parent of a merge commit. With neither, the pin counts as unmoved. A pull request that
 bumps the pin owes the install: run `.claude/agent-standards/bin/install.sh`, then commit `.claude/`

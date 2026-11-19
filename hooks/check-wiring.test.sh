@@ -8,6 +8,8 @@
 # Each `expect` reads the $? of the test line just before it, on purpose.
 # shellcheck disable=SC2319
 set -uo pipefail
+# A pipeline sets these. The cases below set them on purpose, so a run in CI reads the same.
+unset GITHUB_ACTIONS GITHUB_BASE_REF CI
 
 for tool in jq git tar; do
     command -v "$tool" >/dev/null 2>&1 || { echo "check-wiring.test: $tool is not installed" >&2; exit 2; }
@@ -282,7 +284,7 @@ has 'out of date'; expect "with jq: the drift warning prints" $?
 
 # --- --ci fails on real faults only (issue 530) -----------------------------------------
 # A stale stamp or a stale copied script is a warning. It fails only when the change moves the pin.
-ci_run() { out=$(GITHUB_BASE_REF="${2:-}" wiring "$1" --ci); rc=$?; }
+ci_run() { out=$(GITHUB_ACTIONS=true GITHUB_BASE_REF="${2:-}" wiring "$1" --ci); rc=$?; }
 
 P=$(new_project ci-stale-main "")
 upstream_commit stale-a
