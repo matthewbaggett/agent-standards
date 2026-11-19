@@ -89,6 +89,14 @@ row "merged PR is no open claim" pass "#14 is green."
 row "unknown number is skipped" pass "#999 is green."
 row "no claim at all passes" pass "I fixed the bug and ran the tests."
 
+# The block names the tool that watches the run.
+n=$((n + 1))
+out=$(GREEN_CLAIMS_TOOLS="$TMP/tools" GREEN_CLAIMS_REPO="$R" GREEN_CLAIMS_BASE=main \
+    bash "$HOOK" <<<"$(jq -cn '{stop_hook_active:false,last_assistant_message:"#12 is green."}')")
+if printf '%s' "$out" | jq -r '.reason' | grep -q 'watch-pr.sh 12'; then pass=$((pass + 1)); else
+    fail=$((fail + 1)); echo "FAIL row $n: a red or pending PR called green must name watch-pr.sh"
+fi
+
 # Mergeable claims
 row "clean merge passes" pass "#11 is mergeable."
 row "conflicting merge blocks" block "#13 is mergeable."
