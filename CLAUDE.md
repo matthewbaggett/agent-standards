@@ -276,7 +276,7 @@ These habits catch a change reported as done before it actually is:
   start the watcher again. Don't wait for a person to point at the red. Stop only on exit 0,
   or when the PR closes. See [VCS.md](docs/Topics/VCS.md#watch-it-with-the-script).
   **The desktop app can't do this for a Forgejo pull request.** Its PR monitor rejects the
-  `/pulls/` address, so `bind_pr` fails. Its rule against polling CI means `gh` and the app's own
+  `/pulls/` address, so `bind_pr` fails. Its rule on polling CI means `gh` and the app's own
   loop, not this script. Run `watch-pr.sh` under `Monitor`. Don't report "PR opened, CI pending" as the end,
   and don't call the PR green before the script exits 0. The Stop hook
   ([Green-Claims.md](docs/Topics/Green-Claims.md)) blocks that claim.
