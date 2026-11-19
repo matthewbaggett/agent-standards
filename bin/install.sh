@@ -151,6 +151,32 @@ BLOCKED=0   # set when a difference needs a person, not the installer
 drift() { DRIFT+=("$1"); }
 did() { [ "$MODE" = install ] && printf 'install: %s\n' "$1"; }
 
+# identical <path> <canonical>: succeeds when a real file or directory has the same bytes as the
+# canonical one. A symlink never counts.
+identical() {
+    [ -L "$1" ] && return 1
+    if [ -d "$2" ]; then
+        [ -d "$1" ] && diff -rq "$1" "$2" >/dev/null 2>&1
+    else
+        [ -f "$1" ] && cmp -s "$1" "$2"
+    fi
+}
+# real_conflict <rel> <want> <canonical>: something other than the right symlink sits at <rel>.
+# A real copy with the canonical bytes is safe to replace, so install replaces it with the
+# symlink. Anything else needs a person: the installer leaves it alone and names the diff.
+real_conflict() {
+    local rel=$1 want=$2 canon=$3 link="$ROOT/$1"
+    if identical "$link" "$canon"; then
+        drift "$rel is a real copy of the canonical file. The installer replaces it with a symlink to $want."
+        if [ "$MODE" = install ]; then
+            rm -rf "$link" && ln -s "$want" "$link" && did "replaced the copy $rel with a symlink"
+        fi
+    else
+        drift "$rel is not a symlink to $want, and it differs from the canonical file. Replace it by hand, or list it in .claude/own-copies. The installer leaves it alone. To see the difference: diff -r $link $canon"
+        BLOCKED=1
+    fi
+}
+
 # --- 0. The own-copies list --------------------------------------------------
 # OWN_PATHS holds each listed path. MANAGED_SEEN holds each path the loops below manage, so a
 # listed path that nothing manages can be reported as a typo.
@@ -206,8 +232,7 @@ for entry in "${HOOKS[@]}"; do
     if [ -L "$link" ] && [ "$(readlink "$link")" = "$want" ]; then
         continue
     elif [ -e "$link" ] || [ -L "$link" ]; then
-        drift ".claude/hooks/$h is not a symlink to $want. Replace it by hand. The installer leaves it alone."
-        BLOCKED=1
+        real_conflict ".claude/hooks/$h" "$want" "$SUB/$entry"
     else
         drift ".claude/hooks/$h is missing"
         if [ "$MODE" = install ]; then
@@ -230,8 +255,7 @@ if [ "$SELF" -eq 0 ]; then
         if [ -L "$link" ] && [ "$(readlink "$link")" = "$want" ]; then
             continue
         elif [ -e "$link" ] || [ -L "$link" ]; then
-            drift "bin/$b is not a symlink to $want. Replace it by hand. The installer leaves it alone."
-            BLOCKED=1
+            real_conflict "bin/$b" "$want" "$SUB/$entry"
         else
             drift "bin/$b is missing"
             if [ "$MODE" = install ]; then
@@ -259,8 +283,7 @@ if [ "$SELF" -eq 0 ]; then
             if [ -L "$link" ] && [ "$(readlink "$link")" = "$want" ]; then
                 continue
             elif [ -e "$link" ] || [ -L "$link" ]; then
-                drift ".claude/$kind/$n is not a symlink to $want. Replace it by hand. The installer leaves it alone."
-                BLOCKED=1
+                real_conflict ".claude/$kind/$n" "$want" "$SUB/$kind/$n"
             else
                 drift ".claude/$kind/$n is missing"
                 if [ "$MODE" = install ]; then
