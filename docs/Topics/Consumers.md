@@ -48,6 +48,44 @@ The script exits 1 when any consumer isn't `ok`. The flag `--ci-gaps` prints onl
 TEA_LOGIN=<login> tools/consumers/consumers-sweep.sh
 ```
 
+## The canary
+
+`tools/consumers/consumers-canary.sh` checks if a commit breaks a consumer.
+The `consumer-canary` job of `ci.yml` runs it on each pull request and each push to `main`. It
+tests three active consumers, so a wiring fault shows in this repo's own pipeline. Before this
+job, each consumer pipeline found the fault after a release.
+
+For each picked consumer, the script does these steps:
+
+1. It clones the consumer. It reads the consumer's gitlink to find the current pin.
+2. It runs both checks at the current pin. This is the baseline.
+3. It puts the commit under test at `.claude/agent-standards` as the new pin.
+4. It runs `bin/install.sh`, as a real bump does.
+5. It runs `hooks/check-wiring.sh --ci` and `bin/install.sh --check`.
+
+The script reads the exit status and the stderr of each check. A non-zero exit is a failure. An
+exit 0 with stderr output is a warning. The script names both.
+
+| Verdict | Meaning | Fails the job |
+|---|---|---|
+| `ok` | Both checks pass, with no output on stderr | No |
+| `warn` | Both checks pass, and one wrote to stderr | No |
+| `breaks` | A check fails at the new pin, and passed at the current pin | Yes |
+| `broken` | A check fails at both pins. The change isn't to blame | No |
+| `unknown` | A check fails, and the script couldn't test the current pin | Yes |
+| `skipped` | The clone failed, for example on a fork PR with no token | No |
+
+The commit hash sets the first row of the pick. Each commit tests different consumers, so the
+script covers the whole registry over time. Run it by hand:
+
+```bash
+CONSUMER_TOKEN=<token> tools/consumers/consumers-canary.sh --count 3
+CONSUMER_TOKEN=<token> tools/consumers/consumers-canary.sh --only Grey.ooo/Collar
+```
+
+The job needs the `GREYOOO_WRITE_PAT` secret to read private consumers. Without a token, a
+private clone fails and the verdict is `skipped`.
+
 ## Fix a row
 
 | Verdict | Fix, inside the consumer |

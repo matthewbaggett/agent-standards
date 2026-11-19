@@ -236,6 +236,24 @@ jobs:
       - run: ./tools/forgejo/vcs-workflow.test.sh
       - run: ./tools/forgejo/vcs-board.test.sh
 
+  consumer-canary:
+    name: Consumer canary
+    runs-on: ubuntu-latest
+    # Would this commit break a consumer? The job installs the commit into a few consumers and
+    # runs both wiring checks. See docs/Topics/Consumers.md. A fork PR gets no token, so each
+    # clone fails and the job skips the consumer.
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - run: jq --version
+      - name: Canary script test
+        run: ./tools/consumers/consumers-canary.test.sh
+      - name: Test three consumers at this commit
+        env:
+          CONSUMER_TOKEN: ${{ secrets.GREYOOO_WRITE_PAT }}
+        run: ./tools/consumers/consumers-canary.sh --count 3
+
   notify-on-failure:
     name: Failure issue reporter
     runs-on: ubuntu-latest
