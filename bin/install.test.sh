@@ -202,6 +202,34 @@ grep -q 'echo mine' "$P/.claude/hooks/vcs-guard.sh"; expect "conflict: the file 
 [ ! -e "$P/.claude/agent-standards.stamp" ]; expect "conflict: no stamp is written" $?
 printf '%s' "$out" | grep -q 'not a symlink'; expect "conflict: the report names it" $?
 
+printf '%s' "$out" | grep -q 'differs from the canonical file'; expect "conflict: the report says the file differs" $?
+printf '%s' "$out" | grep -q 'diff -r'; expect "conflict: the report gives a diff hint" $?
+
+# --- A real copy that matches the canonical file becomes a symlink -------------
+P=$(new_project samecopy)
+install "$P" >/dev/null
+rm "$P/.claude/commands/whats-next.md" "$P/.claude/hooks/vcs-guard.sh" "$P/.claude/skills/hourly-qc"
+cp "$P/.claude/agent-standards/commands/whats-next.md" "$P/.claude/commands/whats-next.md"
+cp "$P/.claude/agent-standards/hooks/vcs-guard.sh" "$P/.claude/hooks/vcs-guard.sh"
+cp -R "$P/.claude/agent-standards/skills/hourly-qc" "$P/.claude/skills/hourly-qc"
+out=$(check "$P"); rc=$?
+expect "samecopy: --check exits 1" $((rc == 1 ? 0 : 1))
+printf '%s' "$out" | grep -q 'whats-next.md is a real copy of the canonical file'; expect "samecopy: --check names the copy" $?
+[ ! -L "$P/.claude/commands/whats-next.md" ]; expect "samecopy: --check changes nothing" $?
+install "$P" >/dev/null; expect "samecopy: install exits 0" $?
+[ "$(readlink "$P/.claude/commands/whats-next.md")" = ../agent-standards/commands/whats-next.md ]; expect "samecopy: the command is a symlink" $?
+[ "$(readlink "$P/.claude/hooks/vcs-guard.sh")" = ../agent-standards/hooks/vcs-guard.sh ]; expect "samecopy: the hook is a symlink" $?
+[ "$(readlink "$P/.claude/skills/hourly-qc")" = ../agent-standards/skills/hourly-qc ]; expect "samecopy: the skill directory is a symlink" $?
+check "$P" >/dev/null; expect "samecopy: --check is clean after install" $?
+CLAUDE_PROJECT_DIR="$P" bash "$P/.claude/check-wiring.sh" --ci 2>/dev/null; expect "samecopy: check-wiring --ci passes" $?
+# One differing file still blocks, and the identical one beside it is not touched.
+rm "$P/.claude/commands/whats-next.md" "$P/.claude/commands/dev-session.md"
+cp "$P/.claude/agent-standards/commands/dev-session.md" "$P/.claude/commands/dev-session.md"
+printf 'changed\n' >"$P/.claude/commands/whats-next.md"
+install "$P" >/dev/null; rc=$?
+expect "samecopy: a differing file blocks the install" $((rc == 1 ? 0 : 1))
+grep -qx changed "$P/.claude/commands/whats-next.md"; expect "samecopy: the differing file is untouched" $?
+
 # --- A project can own a copy, listed in .claude/own-copies --------------------
 P=$(new_project own)
 install "$P" >/dev/null
