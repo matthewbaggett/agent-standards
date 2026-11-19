@@ -145,8 +145,30 @@ run "$GH" vcs-branch.sh rename feat/first-change Bad_Name
 want_rc "branch rename checks the new name" 1
 run "$GH" vcs-branch.sh rename feat/first-change feat/renamed-change
 want_rc "branch rename" 0
+run "$GH" vcs-branch.sh rename feat/renamed-change -x
+want_rc "branch rename refuses a dash name" 64
+run "$GH" vcs-branch.sh rename main feat/from-main
+want_rc "branch rename refuses the default branch as old" 1
+run "$GH" vcs-branch.sh rename feat/renamed-change main
+want_rc "branch rename refuses the default branch as new" 1
+run "$GH" vcs-branch.sh rename feat/missing-branch feat/other-name
+want_rc "branch rename refuses a missing branch" 1
+want_out "branch rename names the missing branch" "no local branch"
+# --remote: push the new name, delete the old name on origin.
+run "$GH" vcs-branch.sh create feat/remote-old main
+git -C "$GH" push -q origin feat/remote-old
+run "$GH" vcs-branch.sh rename --remote feat/remote-old Bad_Name
+want_rc "branch rename --remote checks the new name" 1
+git -C "$TMP/gh.bare" rev-parse --verify -q refs/heads/feat/remote-old >/dev/null && ok || bad "rename --remote with a bad name: the old remote branch is gone"
+run "$GH" vcs-branch.sh rename --remote feat/remote-old feat/remote-new
+want_rc "branch rename --remote" 0
+want_out "branch rename --remote warns about the pull request" "pull request"
+git -C "$TMP/gh.bare" rev-parse --verify -q refs/heads/feat/remote-new >/dev/null && ok || bad "rename --remote: the new branch is not on origin"
+git -C "$TMP/gh.bare" rev-parse --verify -q refs/heads/feat/remote-old >/dev/null && bad "rename --remote: the old branch is still on origin" || ok
 run "$GH" vcs-branch.sh switch main
 want_rc "branch switch" 0
+run "$GH" vcs-branch.sh delete feat/remote-new
+want_rc "branch delete of the renamed branch" 0
 run "$GH" vcs-branch.sh delete feat/renamed-change
 want_rc "branch delete of a merged branch" 0
 run "$GH" vcs-branch.sh create feat/second-change main
