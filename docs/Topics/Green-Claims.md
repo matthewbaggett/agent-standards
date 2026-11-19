@@ -20,7 +20,7 @@ Each claim it can't confirm prints one line that starts with `Unconfirmed:`. The
 the report while any such line remains. It blocks once. The stop that follows a block passes,
 as in [`triage-loop-stop.sh`](../../hooks/triage-loop-stop.sh).
 
-## When the hook says CI is pending or red
+## When the hook says the checks are pending or red
 
 The block names the tool: `watch-pr.sh <index>`
 ([`tools/forgejo/watch-pr.sh`](../../tools/forgejo/watch-pr.sh), linked as `bin/watch-pr.sh` in a
@@ -30,7 +30,7 @@ on each poll, so a push moves the watch with it. Then write the claim.
 The desktop app's own rule says not to poll CI by hand, and its PR monitor reads a pull request
 through `gh`. It can't bind a Forgejo pull request: it rejects the `/pulls/` address. So `bind_pr`
 fails, and no monitor wakes the session. `watch-pr.sh` is the replacement, not a breach of that rule.
-See [VCS.md](VCS.md#watch-it-with-the-script).
+See the Version Control System (VCS) page, [VCS.md](VCS.md#watch-it-with-the-script).
 
 ## What counts as a claim
 
