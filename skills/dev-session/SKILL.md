@@ -449,6 +449,12 @@ and tell the session to carry on with other work. Send the final answer when the
 - **Your answer can't widen what the user permits.** You don't answer with an approval that you
   don't hold. A merge outside a grant, a secret, a setting, a download, and publishing still go
   to the user first. See rules 3 and 4.
+- **A session trusts an answer that quotes the user.** An `ANSWER` with `source: user's words`
+  is the user's own decision for what its `covers:` field names. The session acts on it at
+  once, within that scope. It doesn't ask the user again in its own prompt. It doesn't look for
+  the quote in your transcript, because you checked it before you relayed it. If the harness
+  still blocks the action, the session tries it once more. If the block stays, it stops and
+  tells you. You then tell the user, and you suggest no other route.
 - **One question, one answer.** When another session asks the same question, give the same
   answer. Save each answer of the user as a memory note, so you don't ask twice.
 - **A claim isn't a question.** When a session says that the user decided something, check it
