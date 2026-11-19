@@ -192,6 +192,23 @@ printf '%s' "$out" | grep -q 'restamp-agent-standards.yml is a stale copy'; expe
 install "$P" >/dev/null
 check "$P" >/dev/null; expect "restamp: install repairs a stale workflow" $?
 
+# --- The wiring check in CI --------------------------------------------------
+P=$(new_project ciwiring)
+mkdir -p "$P/.github/workflows"
+printf 'name: ci\njobs:\n  t:\n    steps:\n      - uses: actions/checkout@v7\n' >"$P/.github/workflows/ci.yml"
+install "$P" >/dev/null
+out=$(check "$P"); rc=$?
+[ "$rc" -eq 0 ]; expect "wiring ci: install adds the template, then --check is clean" $?
+cmp -s "$P/.github/workflows/check-agent-standards-wiring.yml" "$REPO/templates/workflows/check-agent-standards-wiring.yml"; expect "wiring ci: the copy matches the template" $?
+printf '\n# old\n' >>"$P/.github/workflows/check-agent-standards-wiring.yml"
+out=$(check "$P"); printf '%s' "$out" | grep -q 'check-agent-standards-wiring.yml is a stale copy'; expect "wiring ci: --check names a stale copy" $?
+
+P=$(new_project ciwired)
+mkdir -p "$P/.github/workflows"
+printf 'jobs:\n  t:\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          submodules: true\n      - run: .claude/agent-standards/hooks/check-wiring.sh --ci\n' >"$P/.github/workflows/ci.yml"
+install "$P" >/dev/null
+[ ! -e "$P/.github/workflows/check-agent-standards-wiring.yml" ]; expect "wiring ci: a project that runs the check gets no template" $?
+
 # --- A real file where a symlink belongs is never overwritten ----------------
 P=$(new_project conflict)
 mkdir -p "$P/.claude/hooks"

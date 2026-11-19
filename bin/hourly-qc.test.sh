@@ -14,6 +14,8 @@ export AGENT_STANDARDS_STATE_FILE=$TMP/state.yml
 export HOURLY_QC_TOOLS=$TMP/tools
 mkdir -p "$HOURLY_QC_TOOLS"
 
+export HOURLY_QC_SWEEP=$TMP/no-sweep   # a missing file skips check 5
+
 pass=0 fail=0
 ok() { pass=$((pass + 1)); }
 bad() { fail=$((fail + 1)); echo "FAIL $1"; }
@@ -67,6 +69,19 @@ out=$("$Q"); rc=$?
 [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'checklist.daily.lock_until ran out'; expect "locks: an expired lock that stays is a finding" $?
 "$REPO/bin/project-state.sh" claim checklist.daily.lock_until 600
 "$Q" >/dev/null; expect "locks: a live lock is not a finding" $?
+
+# Check 5: a consumer without the restamp job.
+green
+printf '#!/usr/bin/env bash\nprintf "repo\\n"\nprintf "o/app\\ta\\t0\\tok\\t0\\tok\\tmissing\\tnone\\tincomplete\\n"\nexit 1\n' >"$TMP/sweep-gap"
+chmod +x "$TMP/sweep-gap"
+out=$(HOURLY_QC_SWEEP="$TMP/sweep-gap" "$Q"); rc=$?
+[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'consumer o/app lacks the restamp job (restamp=missing, ci=none)'; expect "consumers: a gap is a finding" $?
+printf '#!/usr/bin/env bash\nprintf "repo\\n"\nexit 0\n' >"$TMP/sweep-ok"
+chmod +x "$TMP/sweep-ok"
+HOURLY_QC_SWEEP="$TMP/sweep-ok" "$Q" >/dev/null; expect "consumers: no gap is no finding" $?
+printf '#!/usr/bin/env bash\nexit 1\n' >"$TMP/sweep-fail"
+chmod +x "$TMP/sweep-fail"
+out=$(HOURLY_QC_SWEEP="$TMP/sweep-fail" "$Q"); printf '%s' "$out" | grep -q 'could not sweep the consumers'; expect "consumers: a failed sweep is a finding" $?
 
 "$Q" --bad 2>/dev/null; [ $? -eq 2 ]; expect "usage: a bad flag exits 2" $?
 
