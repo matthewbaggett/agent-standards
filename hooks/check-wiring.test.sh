@@ -280,5 +280,56 @@ printf '%s' "$out" | grep -q 'jq is not installed. Run: brew install jq'; expect
 out=$(wiring "$P")
 has 'out of date'; expect "with jq: the drift warning prints" $?
 
+# --- --ci fails on real faults only (issue 530) -----------------------------------------
+# A stale stamp or a stale copied script is a warning. It fails only when the change moves the pin.
+ci_run() { out=$(GITHUB_BASE_REF="${2:-}" wiring "$1" --ci); rc=$?; }
+
+P=$(new_project ci-stale-main "")
+upstream_commit stale-a
+git -C "$P/.claude/agent-standards" pull -q
+"${GIT[@]}" -C "$P" add -A 2>/dev/null
+"${GIT[@]}" -C "$P" commit -q -m "Bump the pin"
+printf '\n# old\n' >>"$P/.claude/check-wiring.sh"
+"${GIT[@]}" -C "$P" commit -q -am "Stale copy"
+ci_run "$P" ""
+[ "$rc" -eq 0 ]; expect "stale, no base: --ci exits 0" $?
+has 'warning:'; expect "stale, no base: --ci warns about the drift" $?
+has 'stale copy'; expect "stale, no base: the warning names the stale copy" $?
+has 'moved from'; expect "stale, no base: the warning names the stale stamp" $?
+! has 'check failed'; expect "stale, no base: no failure line" $?
+"${GIT[@]}" -C "$P" branch -q pr-same
+ci_run "$P" "pr-same"
+[ "$rc" -eq 0 ]; expect "stale, pin unchanged against the base: --ci exits 0" $?
+
+P=$(new_project ci-pin-moved "")
+"${GIT[@]}" -C "$P" branch -q base-ref
+upstream_commit stale-b
+git -C "$P/.claude/agent-standards" pull -q
+"${GIT[@]}" -C "$P" add -A 2>/dev/null
+"${GIT[@]}" -C "$P" commit -q -m "Bump the pin only"
+ci_run "$P" "base-ref"
+[ "$rc" -eq 1 ]; expect "pin moved, stamp stale: --ci exits 1" $?
+has 'moved from'; expect "pin moved, stamp stale: the failure names the stale stamp" $?
+bash "$P/.claude/agent-standards/bin/install.sh" "$P" >/dev/null
+"${GIT[@]}" -C "$P" add -A 2>/dev/null
+"${GIT[@]}" -C "$P" commit -q -m "Install"
+ci_run "$P" "base-ref"
+[ "$rc" -eq 0 ]; expect "pin moved, install done: --ci exits 0" $?
+
+P=$(new_project ci-dangling "")
+ln -s "$P/.claude/agent-standards/no-such-skill" "$P/.claude/skills/ghost"
+ci_run "$P" ""
+[ "$rc" -eq 1 ]; expect "dangling symlink: --ci exits 1" $?
+has 'symlinks dangle'; expect "dangling symlink: the failure names it" $?
+
+P=$(new_project ci-nogate "")
+printf '# Project\n\n@.claude/agent-standards/CLAUDE.md\n' >"$P/CLAUDE.md"
+ci_run "$P" ""
+[ "$rc" -eq 1 ]; expect "no quality gate: --ci exits 1" $?
+has 'Quality gate'; expect "no quality gate: the failure names it" $?
+printf '# Project\n\n@.claude/agent-standards/CLAUDE.md\n\n## Quality gate\n' >"$P/CLAUDE.md"
+ci_run "$P" ""
+[ "$rc" -eq 0 ]; expect "quality gate present: --ci exits 0" $?
+
 echo "check-wiring.test: $pass passed, $fail failed"
 [ "$fail" -eq 0 ]

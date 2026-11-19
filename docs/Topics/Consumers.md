@@ -57,3 +57,22 @@ the `settings.json` keys. The hook list in the sweep mirrors the table at the to
 `bin/install.sh`. Update both when the installer gains a hook.
 
 Pin lag isn't always drift. See `/self-check` for the full wiring check of one consumer.
+
+## What the CI wiring check fails on
+
+A consumer runs `.claude/agent-standards/hooks/check-wiring.sh --ci` in its pipeline. The check
+fails the job on a real fault only. A new standards release must not turn every consumer red.
+
+| Finding | In `--ci` |
+|---|---|
+| The `.claude/agent-standards` submodule is empty | Fails |
+| A symlink under `.claude/{commands,hooks,skills}` dangles | Fails |
+| `CLAUDE.md` has no `@.claude/agent-standards/CLAUDE.md` import | Fails |
+| `CLAUDE.md` has no quality-gate table | Fails |
+| A stale stamp, a stale copy of `check-wiring.sh`, or other installer drift | Warns on stderr |
+| The same drift, and the change moves the submodule pin | Fails |
+
+The check finds the base of a pull request from `GITHUB_BASE_REF`. With no such variable, it uses
+the first parent of a merge commit. With neither, the pin counts as unmoved. A pull request that
+bumps the pin owes the install: run `.claude/agent-standards/bin/install.sh`, then commit `.claude/`
+with the bump. `bin/install.sh --check` outside CI still exits 1 on any drift.

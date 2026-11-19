@@ -44,8 +44,15 @@
 # failed recovery (offline, no local object cache, dangling symlink pointing past what the
 # pinned commit contains) surfaces as a warning.
 #
-# `--ci` mode is the exception to "always exits 0": it prints to stderr and exits 1 on any
-# problem, for a consuming project's own pipeline. It also checks the two facts
+# `--ci` mode is the exception to "always exits 0": it prints to stderr and exits 1 on a real
+# fault, for a consuming project's own pipeline. A real fault is an empty agent-standards
+# submodule, a dangling symlink, a missing CLAUDE.md import, or a missing quality-gate table. A
+# stale stamp, a stale copy of this script, and the rest of the installer's drift list are
+# warnings on stderr. They fail the job only when the pull request moves the
+# .claude/agent-standards pin itself. A pin bump then owes the install. A job on main, or on a
+# pull request that leaves the pin alone, stays green, so a new standards release never turns
+# every consumer red. The base of the pull request comes from GITHUB_BASE_REF, or from the first
+# parent of a merge commit. The mode also checks the two facts
 # `skills/self-check` otherwise verifies by hand -- the CLAUDE.md import line and a documented
 # quality gate -- since both are plain greps, not judgement calls, and CI should not have to
 # wait for someone to run `/self-check` or start a fresh session to catch that kind of drift.
@@ -367,13 +374,39 @@ if [ -n "$emptysubs" ]; then
     subnote="these submodules are empty and the automatic init failed: $emptysubs. Run 'git submodule update --init --recursive' in $root"
 fi
 
+# pin_moved: succeeds when this change moves the .claude/agent-standards pin. The base is the
+# target branch of a pull request (GITHUB_BASE_REF), else the first parent of a merge commit.
+# With no base, the answer is no, so a plain push never fails on drift.
+pin_moved() {
+    local sub=.claude/agent-standards base="" b cur old
+    [ "$self" -eq 0 ] || return 1
+    if [ -n "${GITHUB_BASE_REF:-}" ]; then
+        for b in "origin/$GITHUB_BASE_REF" "$GITHUB_BASE_REF"; do
+            git rev-parse -q --verify "$b^{commit}" >/dev/null 2>&1 && { base=$b; break; }
+        done
+    fi
+    if [ -z "$base" ] && git rev-parse -q --verify 'HEAD^2' >/dev/null 2>&1; then
+        base='HEAD^1'
+    fi
+    [ -n "$base" ] || return 1
+    cur=$(git rev-parse -q --verify "HEAD:$sub" 2>/dev/null) || return 1
+    old=$(git rev-parse -q --verify "$base:$sub" 2>/dev/null) || return 0
+    [ "$cur" != "$old" ]
+}
+
 if [ "$ci" -eq 1 ]; then
     # An empty submodule is a warning here, not a fault. A consumer's CI checkout may leave a
     # submodule empty on purpose, and the wiring doesn't need it. The agent-standards submodule
     # is the one the wiring needs. Its absence is a fault, and `problems` already holds it.
     [ -n "$subnote" ] && echo "agent-standards wiring check warning: $subnote" >&2
-    [ -n "$unguarded" ] && problems="${problems:+$problems; }$unguarded"
-    [ -n "$drift" ] && problems="${problems:+$problems; }$drift"
+    [ -n "$unguarded" ] && echo "agent-standards wiring check warning: $unguarded" >&2
+    if [ -n "$drift" ]; then
+        if pin_moved; then
+            problems="${problems:+$problems; }$drift"
+        else
+            echo "agent-standards wiring check warning: $drift" >&2
+        fi
+    fi
     [ -z "$problems" ] && exit 0
     echo "agent-standards wiring check failed: $problems" >&2
     exit 1
