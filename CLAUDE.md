@@ -275,6 +275,11 @@ These habits catch a change reported as done before it actually is:
   Don't end the turn while it runs. When a check goes red, read the log, fix it, push, and
   start the watcher again. Don't wait for a person to point at the red. Stop only on exit 0,
   or when the PR closes. See [VCS.md](docs/Topics/VCS.md#watch-it-with-the-script).
+  **The desktop app can't do this for a Forgejo pull request.** Its PR monitor rejects the
+  `/pulls/` address, so `bind_pr` fails. Its rule on polling CI means `gh` and the app's own
+  loop, not this script. Run `watch-pr.sh` under `Monitor`. Don't report "PR opened, CI pending" as the end,
+  and don't call the PR green before the script exits 0. The Stop hook
+  ([Green-Claims.md](docs/Topics/Green-Claims.md)) blocks that claim.
 - **Green CI isn't the same as mergeable.** Whenever you watch a PR for a check to resolve,
   watch its merge state at the same time (`forgejo-pr-status.sh <index>`, or the
   PR page for conflicts, required review, or protection status). `main` can move underneath the

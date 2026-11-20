@@ -122,7 +122,7 @@ check_pr() {  # $1 = PR number, $2 = the report line, $3 = green|mergeable
         if [ -n "$cited" ] && ! same_commit "$cited" "$head"; then
             flag "#${n} is called green at ${cited}, but the live head is ${head:0:9}."
         elif [ "$ci" != "success" ]; then
-            flag "#${n} is called green, but CI on the live head ${head:0:9} says ${ci}."
+            flag "#${n} is called green, but CI on the live head ${head:0:9} says ${ci}. Watch the run with \`watch-pr.sh ${n}\` (tools/forgejo/watch-pr.sh, or bin/watch-pr.sh) under Monitor, until it exits 0. Don't poll by hand, and don't write the claim before it exits 0."
         fi
     else
         git -C "$REPO" fetch -q origin "refs/pull/${n}/head" >/dev/null 2>&1 || true
