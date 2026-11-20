@@ -40,6 +40,7 @@ consumer through the API. It clones nothing and changes nothing.
 | `restamp` | `ok` when `.github/workflows/restamp-agent-standards.yml` equals the template. Else `missing` or `stale`. `n/a` when the consumer has no workflow folder |
 | `ci` | `ok` when a workflow checks out with `submodules: true` and runs `check-wiring.sh --ci`. Else `no-submodules`, `no-step`, or `none`. `n/a` when the consumer has no workflow besides the restamp one |
 | `verdict` | `ok`, `behind`, or `incomplete`. `incomplete` wins over `behind`. A `restamp` or `ci` fault is `incomplete` |
+| `own` | The count of paths that `.claude/own-copies` lists. `0` when the file is absent. It never changes the `verdict` |
 
 The script exits 1 when any consumer isn't `ok`. The flag `--ci-gaps` prints only the rows with a
 `restamp` or `ci` fault, and exits 1 only for those. The hourly checklist uses it.
@@ -47,6 +48,26 @@ The script exits 1 when any consumer isn't `ok`. The flag `--ci-gaps` prints onl
 ```bash
 TEA_LOGIN=<login> tools/consumers/consumers-sweep.sh
 ```
+
+### Review the own copies
+
+An own copy is a path that a consumer lists in `.claude/own-copies`. The installer leaves it alone.
+A consumer with an own copy no longer follows the shared file, so a person reviews it. The sweep
+reads the list through the API, as it reads each other file. Only active, unarchived consumers
+count. The `own` column shows the count. The flag `--own-copies` adds a second table after the
+first, with the header `repo`, `path`, and `reason`. It has one row for each listed path.
+
+```bash
+TEA_LOGIN=<login> tools/consumers/consumers-sweep.sh --own-copies
+```
+
+For each row, decide one of these:
+
+| Decision | Action |
+|---|---|
+| The reason still holds | Keep the entry |
+| The shared file now does the job | Replace the copy with the symlink. Take the path off the list |
+| The change helps every consumer | Move it into agent-standards through a pull request |
 
 ## The canary
 

@@ -21,6 +21,9 @@
 #             consumer has no workflow besides the restamp one.
 #   verdict   ok, behind, or incomplete. incomplete beats behind. A restamp or ci fault is
 #             incomplete.
+#   own       how many paths .claude/own-copies lists. 0 when the file is absent. An own copy is
+#             a path the installer leaves alone, so the owner reviews it. It never changes the
+#             verdict.
 # The last stderr line is a count: `consumers: N ok, N behind, N incomplete`.
 #
 # The hook list below mirrors the symlink table in the header of bin/install.sh. The exact test is
@@ -30,8 +33,11 @@
 # Tool: `tea api` with the login named by TEA_LOGIN, then `curl --netrc`. The script prints
 # `consumers: tool=<x>` on stderr.
 #
-# Usage: consumers-sweep.sh [--registry <file>] [--repo owner/name] [--ci-gaps]
-#   --ci-gaps  print only the rows with a restamp or ci fault. The hourly checklist uses it.
+# Usage: consumers-sweep.sh [--registry <file>] [--repo owner/name] [--ci-gaps] [--own-copies]
+#   --ci-gaps     print only the rows with a restamp or ci fault. The hourly checklist uses it.
+#   --own-copies  after the table, print a blank line, then a second table with the header
+#                 `repo path reason` and one row for each listed own copy. The first table
+#                 keeps all its rows.
 # Exit 0  = every consumer is ok.
 # Exit 1  = at least one consumer is behind or incomplete, or a call failed. With --ci-gaps, only
 #           a restamp or ci fault counts.
@@ -45,6 +51,8 @@ SELF_REPO=${AGENT_STANDARDS_REPO:-Grey.ooo/agent-standards}
 REGISTRY="$(dirname "${BASH_SOURCE[0]}")/../../docs/consumers/registry.tsv"
 ONLY=""
 GAPS=0
+OWNS=0
+OWN_ROWS=""
 TEMPLATE="$(dirname "${BASH_SOURCE[0]}")/../../templates/workflows/restamp-agent-standards.yml"
 
 # The recommended baseline from bin/install.sh. Each one is a symlink in .claude/hooks/.
@@ -57,6 +65,7 @@ while [ $# -gt 0 ]; do
   case $1 in
     --registry) REGISTRY=${2:?--registry needs a file}; shift 2 ;;
     --ci-gaps) GAPS=1; shift ;;
+    --own-copies) OWNS=1; shift ;;
     --repo) ONLY=${2:?--repo needs owner/name}; shift 2 ;;
     -h | --help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
     *) echo "consumers-sweep: unknown argument: $1" >&2; exit 64 ;;
@@ -95,7 +104,7 @@ self_branch=$(api "/repos/$SELF_REPO" | jq -r .default_branch)
 latest=$(api "/repos/$SELF_REPO/branches/$self_branch" | jq -r .commit.id)
 [ -n "$latest" ] && [ "$latest" != null ] || { echo "consumers-sweep: can't read $SELF_REPO" >&2; exit 1; }
 
-printf 'repo\tpin\tbehind\tstamp\thooks\twiring\trestamp\tci\tverdict\n'
+printf 'repo\tpin\tbehind\tstamp\thooks\twiring\trestamp\tci\tverdict\town\n'
 
 ok=0 behind_n=0 bad=0 gap_n=0
 while IFS=$'\t' read -r repo branch archived path _ status; do
@@ -136,6 +145,20 @@ while IFS=$'\t' read -r repo branch archived path _ status; do
   api "/repos/$repo/raw/.claude/check-wiring.sh?ref=$branch" >/dev/null || wiring=missing
   api "/repos/$repo/raw/.claude/settings.json?ref=$branch" >/dev/null || wiring=missing
 
+  # The own copies: one `path reason` entry on each line. Blank lines and # lines are ignored. This
+  # reads the list the way bin/install.sh does.
+  own=0
+  if list=$(api "/repos/$repo/raw/.claude/own-copies?ref=$branch"); then
+    while IFS= read -r line || [ -n "$line" ]; do
+      line=${line%$'\r'}
+      case $line in '' | '#'* | [[:space:]]*'#'*) continue ;; esac
+      read -r opath oreason <<<"$line"
+      [ -n "$opath" ] || continue
+      own=$((own + 1))
+      OWN_ROWS+=$(printf '%s\t%s\t%s' "$repo" "$opath" "${oreason:--}")$'\n'
+    done <<<"$list"
+  fi
+
   # The restamp job and the wiring check in CI. See bin/install.sh, section 2b and 2c.
   restamp=n/a ci=n/a
   if wfs=$(api "/repos/$repo/contents/.github/workflows?ref=$branch"); then
@@ -174,9 +197,14 @@ while IFS=$'\t' read -r repo branch archived path _ status; do
   fi
   [ "$ci_fault" -eq 0 ] || gap_n=$((gap_n + 1))
   if [ "$GAPS" -eq 0 ] || [ "$ci_fault" -eq 1 ]; then
-    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$repo" "${pin:0:9}" "$behind" "$stamp" "$missing" "$wiring" "$restamp" "$ci" "$verdict"
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$repo" "${pin:0:9}" "$behind" "$stamp" "$missing" "$wiring" "$restamp" "$ci" "$verdict" "$own"
   fi
 done < <(tail -n +2 "$REGISTRY")
+
+if [ "$OWNS" -eq 1 ]; then
+  printf '\nrepo\tpath\treason\n'
+  printf '%s' "$OWN_ROWS"
+fi
 
 echo "consumers: $ok ok, $behind_n behind, $bad incomplete" >&2
 if [ "$GAPS" -eq 1 ]; then [ "$gap_n" -eq 0 ]; else [ $((behind_n + bad)) -eq 0 ]; fi

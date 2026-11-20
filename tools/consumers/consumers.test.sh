@@ -177,6 +177,25 @@ rc=0; out=$("$HERE/consumers-sweep.sh" --registry "$REG" --ci-gaps 2>/dev/null) 
 eq "sweep --ci-gaps prints no row when clean" "$(tail -n +2 <<<"$out" | wc -l | tr -d ' ')" "0"
 eq "sweep --ci-gaps exits 0 when clean" "$rc" "0"
 
+# Own copies. The list comes through the API. A comment, a blank line, and a CRLF end are handled.
+out=$("$HERE/consumers-sweep.sh" --registry "$REG" 2>/dev/null) || true
+eq "sweep: no own-copies file counts 0" "$(tail -n 1 <<<"$out" | cut -f10)" "0"
+CR=$'\r'
+fix '/repos/o/app/raw/.claude/own-copies?ref=main' "# the list
+.claude/skills/dev-session  The room needs a custom role
+
+.claude/commands/whats-next.md	Local wording${CR}
+"
+out=$("$HERE/consumers-sweep.sh" --registry "$REG" 2>/dev/null) || true
+eq "sweep: own counts the listed paths" "$(tail -n 1 <<<"$out" | cut -f10)" "2"
+eq "sweep: own never changes the verdict" "$(tail -n 1 <<<"$out" | cut -f9)" "ok"
+eq "sweep: no flag prints no detail" "$(grep -c 'dev-session' <<<"$out" || true)" "0"
+out=$("$HERE/consumers-sweep.sh" --registry "$REG" --own-copies 2>/dev/null) || true
+eq "sweep --own-copies prints the detail header" "$(grep -c '^repo	path	reason$' <<<"$out")" "1"
+eq "sweep --own-copies prints a path and its reason" "$(grep '^o/app	.claude/skills/dev-session	' <<<"$out" | cut -f3)" "The room needs a custom role"
+eq "sweep --own-copies handles a tab and a CRLF" "$(grep 'whats-next' <<<"$out" | cut -f3 | tr -d '\r')" "Local wording"
+rm "$WORK/fix/$(printf '%s' '/repos/o/app/raw/.claude/own-copies?ref=main' | sed 's/[^A-Za-z0-9][^A-Za-z0-9]*/_/g')"
+
 # The restamp plan. A stub sweep stands in for the API.
 cat >"$WORK/sweep-gap" <<'SW'
 #!/usr/bin/env bash
