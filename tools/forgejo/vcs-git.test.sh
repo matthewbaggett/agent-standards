@@ -14,6 +14,8 @@
 # text is the body of a stub script, so it must not expand here.
 # shellcheck disable=SC2015,SC2016
 set -uo pipefail
+# A pipeline run of check-wiring.sh --ci only warns on drift. These cases test the local mode.
+unset GITHUB_ACTIONS GITHUB_BASE_REF CI
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_PREFIX GIT_COMMON_DIR
