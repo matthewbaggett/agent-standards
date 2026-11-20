@@ -70,6 +70,12 @@ has a workflow and none checks out with `submodules: true` and runs `check-wirin
 `tools/consumers/consumers-sweep.sh` reports a consumer that lacks either file. See
 [Consumers.md](Consumers.md#give-a-consumer-the-restamp-job).
 
+A consumer with a private submodule needs no edit of the copied wiring workflow. The copy must
+stay byte-identical to the template. Add the repo variable `PRIVATE_SUBMODULE_URL` (the address
+of the private repo, with no scheme, for example `git.grey.ooo/Grey.ooo/image-studio`) and the repo
+secret `PRIVATE_SUBMODULE_TOKEN` (a token that can read it). The checkout step then rewrites
+that address with the token. With the variable unset, the step does nothing extra.
+
 ## Rules every script follows
 
 - It reads the hook JSON from stdin and writes nothing to stdout. `heal-main.sh` is the one

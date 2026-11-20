@@ -4,6 +4,12 @@
 #
 # The job checks out the submodule, then runs the wiring check in CI mode. A broken submodule, a
 # dangling symlink, or a stale stamp then fails the pull request, not the next session.
+#
+# A project with a private submodule sets two values, not an edit of this copy:
+#   variable PRIVATE_SUBMODULE_URL    the address of the private repo, with no scheme, for
+#                                     example git.grey.ooo/Grey.ooo/image-studio
+#   secret   PRIVATE_SUBMODULE_TOKEN  a token that can read that repo
+# With the variable unset, the count is 0 and git ignores the config pair.
 name: Check agent-standards wiring
 
 on:
@@ -18,6 +24,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        env:
+          GIT_CONFIG_COUNT: ${{ vars.PRIVATE_SUBMODULE_URL && '1' || '0' }}
+          GIT_CONFIG_KEY_0: url.https://oauth2:${{ secrets.PRIVATE_SUBMODULE_TOKEN }}@${{ vars.PRIVATE_SUBMODULE_URL }}.insteadOf
+          GIT_CONFIG_VALUE_0: https://${{ vars.PRIVATE_SUBMODULE_URL }}
         with:
           submodules: true
       - name: Check the wiring
