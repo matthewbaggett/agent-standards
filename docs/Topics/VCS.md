@@ -670,8 +670,11 @@ branch with a name that doesn't conform, like `claude/<slug>`. That name doesn't
 for being machine-generated. Rename it before doing anything else:
 
 ```bash
-git branch -m <type>/<short-description>
+tools/forgejo/vcs-branch.sh rename <type>/<short-description>
 ```
+
+The script checks the new name with `scripts/lint-branch-name.sh`, then renames the current
+branch. A bare `git branch -m` stays refused by the hook. A refused commit prints this command.
 
 To create a branch yourself:
 
@@ -1675,7 +1678,7 @@ this section.
 | Task                                   | Command                                    |
 |----------------------------------------|--------------------------------------------|
 | New branch off main                    | `git switch -c fix/thing main`             |
-| Rename a non-conforming branch         | `git branch -m fix/thing`                  |
+| Rename a non-conforming branch         | `vcs-branch.sh rename fix/thing`           |
 | Title a session                        | Always `#<issue>` or `PR#<idx>`, then the branch. See [Session titles](#session-titles-mirror-the-branch) |
 | Stage a file                           | `git add path/to/file`                     |
 | Review staged diff                     | `git diff --staged`                        |

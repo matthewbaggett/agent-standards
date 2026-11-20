@@ -4,7 +4,7 @@
 #
 # Usage: vcs-branch.sh [-C <dir>] create <name> [<start-point>]
 #        vcs-branch.sh [-C <dir>] switch <name>
-#        vcs-branch.sh [-C <dir>] rename [--remote] <old> <new>
+#        vcs-branch.sh [-C <dir>] rename [--remote] [<old>] <new>
 #        vcs-branch.sh [-C <dir>] delete <name> [--remote] [--force]
 #        vcs-branch.sh [-C <dir>] list
 #
@@ -79,7 +79,13 @@ case "$verb" in
   rename)
     remote=0
     if [ "${1:-}" = "--remote" ]; then remote=1; shift; fi
-    [ $# -eq 2 ] || usage
+    [ $# -ge 1 ] && [ $# -le 2 ] || usage
+    # One argument renames the current branch.
+    if [ $# -eq 1 ]; then
+      cur="$(vcs_branch)"
+      [ -n "$cur" ] || vcs_die "$VCS_EX_FAIL" "detached head: name the branch to rename"
+      set -- "$cur" "$1"
+    fi
     old="$1" new="$2"
     case "$new" in -*) vcs_die "$VCS_EX_USAGE" "a branch name can't start with a dash: $new" ;; esac
     d="$(vcs_default_branch)"

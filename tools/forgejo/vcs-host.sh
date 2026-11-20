@@ -163,7 +163,7 @@ vcs_check_branch_name() {
     local out
     if ! out="$("$top/scripts/lint-branch-name.sh" "$b" 2>&1)"; then
       printf '%s\n' "$out" >&2
-      vcs_die "$VCS_EX_FAIL" "check branch-name failed for '$b'"
+      vcs_die "$VCS_EX_FAIL" "check branch-name failed for '$b'. Rename it: vcs-branch.sh rename <type>/<short-description>. The script checks the new name, then renames."
     fi
     vcs_check_ok "branch-name"
   else
