@@ -202,7 +202,9 @@ out=$(check "$P"); rc=$?
 cmp -s "$P/.github/workflows/check-agent-standards-wiring.yml" "$REPO/templates/workflows/check-agent-standards-wiring.yml"; expect "wiring ci: the copy matches the template" $?
 T="$REPO/templates/workflows/check-agent-standards-wiring.yml"
 grep -q 'submodules: true' "$T"; expect "wiring ci: the template still checks out submodules" $?
-grep -q 'vars.PRIVATE_SUBMODULE_URL' "$T" && grep -q 'secrets.PRIVATE_SUBMODULE_TOKEN' "$T" && grep -q 'GIT_CONFIG_COUNT' "$T"; expect "wiring ci: the template takes a private submodule token from a variable and a secret" $?
+# shellcheck disable=SC2016
+grep -qF 'token: ${{ secrets.PRIVATE_SUBMODULE_TOKEN || github.token }}' "$T"; expect "wiring ci: the template takes an optional private submodule token" $?
+! grep -q 'GIT_CONFIG' "$T"; expect "wiring ci: the template sets no insteadOf rewrite, which the checkout header beats" $?
 printf '\n# old\n' >>"$P/.github/workflows/check-agent-standards-wiring.yml"
 out=$(check "$P"); printf '%s' "$out" | grep -q 'check-agent-standards-wiring.yml is a stale copy'; expect "wiring ci: --check names a stale copy" $?
 
