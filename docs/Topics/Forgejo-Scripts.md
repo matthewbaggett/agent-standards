@@ -50,6 +50,7 @@ See [Controlled-Scripts.md](Controlled-Scripts.md) for them and for the full lis
 | List the labels of the repo with their ids and colours. Make a label. Rename a label | `forgejo-label.sh` |
 | List the Actions secrets of the repo by name. Set or delete one. The value never goes on a command line | `forgejo-secret.sh` |
 | Upload a file to the generic package registry of the repo's owner. List its versions and the old ones. Delete one version | `forgejo-package.sh` |
+| Attach files, such as screenshots, to an issue or a pull request. Post one comment that shows the images | `vcs-attach.sh` |
 | List the milestones of the repo with their progress. View one. Make a milestone | `forgejo-milestone.sh` |
 | Start a manual run of a workflow that has a `workflow_dispatch` trigger | `forgejo-workflow.sh` |
 | Log time on an issue. List the time entries. Total the time of an issue, or your own time | `forgejo-time.sh` |
@@ -344,6 +345,31 @@ no login. The guard refuses a direct `curl` write to `/api/packages/` and names 
 
 **Use it when:** A build needs a file that its source won't serve to a script. Also use it to
 publish or remove a build input in the registry of the forge.
+
+### `vcs-attach.sh`
+
+**Answers:** How a session puts a screenshot or a log on an issue or a pull request, so a
+reviewer sees it without the Actions page. `tea` and `fj` can't upload a file.
+
+**Call:**
+
+```bash
+vcs-attach.sh <index> <file>... [--repo owner/name] [--comment] [--title <text>]
+```
+
+**Output:** Tab-separated, no header. One row for each file: the name and the download address.
+With `--comment`, a last line, `comment posted`. The comment holds the title and one image link
+for each file, so it has no prose to lint.
+
+**Login:** The token of the `tea` login in `FORGEJO_TEA_LOGIN` (default `forgejo-mcp`, the
+`robot` user), or the first line of the file in `FORGEJO_TOKEN_FILE`. The token goes to `curl`
+in a private config file. It never goes in an argument, and it never prints. With no token, the
+script exits 69 before it sends anything. The web page of a comment takes five attachments at
+most. The API has no such limit.
+
+**Use it when:** A pull request changes anything visual. Attach the screenshots with
+`--comment`. The attachments are part of the record on Forgejo, and the repo stays free of
+images.
 
 ### `forgejo-comment.sh`
 

@@ -108,7 +108,7 @@ fix '/repos/o/app/raw/.claude/settings.json?ref=main' '{}'
 row() { "$HERE/consumers-sweep.sh" --registry "$REG" 2>/dev/null | tail -n +2 | cut -f"$1"; }
 
 rc=0; out=$("$HERE/consumers-sweep.sh" --registry "$REG" 2>/dev/null) || rc=$?
-eq "sweep: a current full install is ok" "$(cut -f7 <<<"$out" | tail -n 1)" "ok"
+eq "sweep: a current full install is ok" "$(cut -f9 <<<"$out" | tail -n 1)" "ok"
 eq "sweep: ok exits 0" "$rc" "0"
 eq "sweep skips archived and gone rows" "$(tail -n +2 <<<"$out" | wc -l | tr -d ' ')" "1"
 
@@ -117,14 +117,14 @@ fix '/repos/o/app/contents/.claude/agent-standards?ref=main' "{\"type\":\"submod
 fix '/repos/o/app/raw/.claude/agent-standards.stamp?ref=main' "$OLD"
 fix "/repos/$SELF/compare/$OLD...$LATEST" '{"total_commits":3}'
 rc=0; out=$("$HERE/consumers-sweep.sh" --registry "$REG" 2>/dev/null) || rc=$?
-eq "sweep: a lagging pin is behind" "$(tail -n 1 <<<"$out" | cut -f7)" "behind"
+eq "sweep: a lagging pin is behind" "$(tail -n 1 <<<"$out" | cut -f9)" "behind"
 eq "sweep: behind counts the commits" "$(tail -n 1 <<<"$out" | cut -f3)" "3"
 eq "sweep: behind exits 1" "$rc" "1"
 
 # Incomplete: a stamp that differs from the pin.
 fix '/repos/o/app/raw/.claude/agent-standards.stamp?ref=main' "$LATEST"
 out=$("$HERE/consumers-sweep.sh" --registry "$REG" 2>/dev/null) || true
-eq "sweep: a stale stamp is incomplete" "$(tail -n 1 <<<"$out" | cut -f4,7 | tr '\t' ' ')" "stale incomplete"
+eq "sweep: a stale stamp is incomplete" "$(tail -n 1 <<<"$out" | cut -f4,9 | tr '\t' ' ')" "stale incomplete"
 
 # Incomplete: a missing stamp file, a missing hook, and a missing settings file.
 rm "$WORK/fix/$(printf '%s' '/repos/o/app/raw/.claude/agent-standards.stamp?ref=main' | sed 's/[^A-Za-z0-9][^A-Za-z0-9]*/_/g')"
@@ -134,6 +134,66 @@ out=$("$HERE/consumers-sweep.sh" --registry "$REG" 2>/dev/null) || true
 eq "sweep: a missing stamp reads missing" "$(tail -n 1 <<<"$out" | cut -f4)" "missing"
 eq "sweep: a real file is not a symlink" "$(tail -n 1 <<<"$out" | cut -f5)" "15"
 eq "sweep: a missing settings file" "$(tail -n 1 <<<"$out" | cut -f6)" "missing"
+
+# The restamp job and the wiring check in CI. Reset to a current full install first.
+fix '/repos/o/app/contents/.claude/agent-standards?ref=main' "{\"type\":\"submodule\",\"sha\":\"$LATEST\"}"
+fix '/repos/o/app/raw/.claude/agent-standards.stamp?ref=main' "$LATEST"
+fix '/repos/o/app/contents/.claude/hooks?ref=main' "$listing"
+fix '/repos/o/app/raw/.claude/settings.json?ref=main' '{}'
+TPL="$HERE/../../templates/workflows/restamp-agent-standards.yml"
+fix '/repos/o/app/contents/.github/workflows?ref=main' '[{"name":"ci.yml","type":"file"}]'
+fix '/repos/o/app/raw/.github/workflows/ci.yml?ref=main' 'steps: [checkout]'
+out=$("$HERE/consumers-sweep.sh" --registry "$REG" 2>/dev/null) || true
+eq "sweep: no restamp workflow is missing" "$(tail -n 1 <<<"$out" | cut -f7,8,9 | tr '\t' ' ')" "missing none incomplete"
+
+fix '/repos/o/app/contents/.github/workflows?ref=main' '[{"name":"ci.yml","type":"file"},{"name":"restamp-agent-standards.yml","type":"file"}]'
+fix '/repos/o/app/raw/.github/workflows/restamp-agent-standards.yml?ref=main' "$(cat "$TPL")"
+fix '/repos/o/app/raw/.github/workflows/ci.yml?ref=main' 'with:
+  submodules: true'
+out=$("$HERE/consumers-sweep.sh" --registry "$REG" 2>/dev/null) || true
+eq "sweep: submodules without the wiring step" "$(tail -n 1 <<<"$out" | cut -f7,8,9 | tr '\t' ' ')" "ok no-step incomplete"
+
+fix '/repos/o/app/raw/.github/workflows/ci.yml?ref=main' '- run: .claude/agent-standards/hooks/check-wiring.sh --ci'
+out=$("$HERE/consumers-sweep.sh" --registry "$REG" 2>/dev/null) || true
+eq "sweep: the wiring step without submodules" "$(tail -n 1 <<<"$out" | cut -f8)" "no-submodules"
+
+fix '/repos/o/app/raw/.github/workflows/ci.yml?ref=main' 'with:
+  submodules: true
+run: .claude/agent-standards/hooks/check-wiring.sh --ci'
+rc=0; out=$("$HERE/consumers-sweep.sh" --registry "$REG" 2>/dev/null) || rc=$?
+eq "sweep: a restamp workflow and a wired ci is ok" "$(tail -n 1 <<<"$out" | cut -f7,8,9 | tr '\t' ' ')" "ok ok ok"
+eq "sweep: that exits 0" "$rc" "0"
+
+fix '/repos/o/app/raw/.github/workflows/restamp-agent-standards.yml?ref=main' "$(cat "$TPL")
+# old"
+out=$("$HERE/consumers-sweep.sh" --registry "$REG" 2>/dev/null) || true
+eq "sweep: a stale restamp workflow" "$(tail -n 1 <<<"$out" | cut -f7)" "stale"
+
+rc=0; out=$("$HERE/consumers-sweep.sh" --registry "$REG" --ci-gaps 2>/dev/null) || rc=$?
+eq "sweep --ci-gaps prints the faulty row" "$(tail -n +2 <<<"$out" | cut -f1)" "o/app"
+eq "sweep --ci-gaps exits 1 on a gap" "$rc" "1"
+fix '/repos/o/app/raw/.github/workflows/restamp-agent-standards.yml?ref=main' "$(cat "$TPL")"
+rc=0; out=$("$HERE/consumers-sweep.sh" --registry "$REG" --ci-gaps 2>/dev/null) || rc=$?
+eq "sweep --ci-gaps prints no row when clean" "$(tail -n +2 <<<"$out" | wc -l | tr -d ' ')" "0"
+eq "sweep --ci-gaps exits 0 when clean" "$rc" "0"
+
+# The restamp plan. A stub sweep stands in for the API.
+cat >"$WORK/sweep-gap" <<'SW'
+#!/usr/bin/env bash
+printf 'repo\tpin\tbehind\tstamp\thooks\twiring\trestamp\tci\tverdict\n'
+printf 'o/app\taaaaaaaaa\t0\tok\t0\tok\tmissing\tnone\tincomplete\n'
+exit 1
+SW
+printf '#!/usr/bin/env bash\nprintf "repo\\n"\nexit 0\n' >"$WORK/sweep-clean"
+chmod +x "$WORK/sweep-gap" "$WORK/sweep-clean"
+out=$(CONSUMERS_SWEEP="$WORK/sweep-gap" "$HERE/consumers-restamp-pr.sh" --repo o/app 2>/dev/null); rc=$?
+eq "plan: exits 0" "$rc" "0"
+eq "plan: names the restamp workflow" "$(grep -c 'add .github/workflows/restamp-agent-standards.yml' <<<"$out")" "1"
+eq "plan: names the wiring workflow" "$(grep -c 'check-agent-standards-wiring.yml' <<<"$out")" "1"
+out=$(CONSUMERS_SWEEP="$WORK/sweep-clean" "$HERE/consumers-restamp-pr.sh" --repo o/app 2>/dev/null)
+eq "plan: a consumer that lacks nothing prints nothing" "$out" ""
+rc=0; "$HERE/consumers-restamp-pr.sh" >/dev/null 2>&1 || rc=$?
+eq "plan: no --repo exits 64" "$rc" "64"
 
 # A missing registry is a usage error.
 rc=0; "$HERE/consumers-sweep.sh" --registry "$WORK/none.tsv" >/dev/null 2>&1 || rc=$?

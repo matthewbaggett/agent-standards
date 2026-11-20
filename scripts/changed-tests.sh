@@ -56,6 +56,8 @@ for f in "$@"; do
             add git-hooks/pre-push.test.sh
             add scripts/tracker-prose.test.sh ;;
         bin/worktree-*.sh | tools/worktree-fleet/*) add bin/worktree-scripts.test.sh ;;
+        skills/issue-triage/story-board-check.js | scripts/story-board-check.test.js)
+            add scripts/story-board-check.test.sh ;;
         skills/workteam/* | commands/workteam.md | docs/Topics/Meta-Project-Workteam.md)
             add scripts/workteam.test.sh ;;
         bin/heal-main.sh | bin/refresh-main.sh | bin/reap-stacks.sh | bin/headroom.sh | bin/stop-stack.sh)

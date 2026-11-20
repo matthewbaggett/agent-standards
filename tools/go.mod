@@ -6,7 +6,7 @@ require (
 	github.com/dlclark/regexp2/v2 v2.13.0
 	github.com/jdkato/prose/v3 v3.3.1
 	github.com/yuin/goldmark/v2 v2.1.16
-	golang.org/x/net v0.62.0
+	golang.org/x/net v0.63.0
 	gopkg.in/yaml.v3 v3.0.1
 )
 

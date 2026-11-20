@@ -37,7 +37,7 @@ done
 case "$url" in
   */api/packages/*)
     [ "${STUB_UPLOAD_FAIL:-}" != 1 ] || exit 22
-    echo "UPLOAD $method ${url#https://*/} $(basename "$upload") $(stat -c %s "$upload")" >>"$FT_WORK/calls.log"
+    echo "UPLOAD $method ${url#https://*/} $(basename "$upload") $(wc -c <"$upload" | tr -d ' ')" >>"$FT_WORK/calls.log"
     exit 0 ;;
 esac
 path="$(printf '%s' "$url" | sed -E 's#^https://[^/]+/api/v1/##')"
@@ -60,7 +60,8 @@ mkdir -p "$HOME"
 printf 'machine git.grey.ooo login u password t\n' >"$HOME/.netrc"
 
 export FORGEJO_NOW
-FORGEJO_NOW="$(date -u -d 2026-11-12T12:00:00Z +%s)"
+# Fixed epoch of 2026-11-12T12:00:00Z. GNU `date -d` and BSD `date` disagree, so use no date tool.
+FORGEJO_NOW=1794484800
 
 # The registry of owner `o`. `bedrock` has three versions: 0 days, 11 days, and 103 days old.
 # `bedrock-extra` is another package whose name holds `bedrock`, and a `container` package has

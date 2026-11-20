@@ -113,6 +113,13 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
     that needs a decision sends the question to you. It never asks the user. You answer it.
     The session trusts your answer, acts on it, and doesn't ask the user again. See
     [Questions](#questions).
+22. **One session owns what a shared screen shows.** When the room uses a shared device with a
+    screen, start one session with `role: screen-owner`. The project writes its brief in a
+    `## Role screen-owner` section of `briefs.md`. Every other session asks the owner for the
+    screen. It never switches the console, starts a login, or changes the sound or the
+    backlight by itself. The owner runs each exercise as a cycle. The session starts with a
+    sound. Text on the screen guides the user. The session ends with a sound and a fade. The
+    greeter then shows what runs next. See [Shared-Test-Device.md](../../docs/Topics/Shared-Test-Device.md#one-owner-for-the-screen).
 
 ## Step 0: Preflight
 
@@ -406,6 +413,35 @@ STATE idle|ci-wait <pr#> <sha7> next=<what you do next, or none>
 characters of the head commit, or `-`. The line stays on one line. You find it with a search for
 the word `STATE`. The common block of `briefs.md` tells each session to do this.
 
+### Idle means free capacity: Say so at once
+
+A session with nothing to do tells you at once. It never stays silent while it waits. The
+`STATE idle` line it sends also says that it has free capacity and what it could take:
+
+```text
+STATE idle - - next=<what> ; free for <kind of work>
+```
+
+Example: `STATE idle - - next=none ; free for docs, a review, or a small fix`.
+
+- **Say it at once.** The session sends the line in the same turn that it runs out of work.
+  It doesn't wait for you to ask.
+- **Repeat it when the state changes.** An example is a tablet that comes back, or a wait that
+  ends. A line that's old and wrong is worse than no line.
+- **"Waiting on your word" isn't a state.** A session whose last line says that gives you
+  no sign of spare capacity. It sends `STATE idle` with `free for` instead.
+
+**Put the free capacity to use.** When a session reports `STATE idle` with free capacity, check
+the active sessions for finished work that the idle session can demo. Send the idle session one
+request for each piece of work, one request in each message. The tablet owner is the example.
+Give it work with a result that it can show or play: a build, a UI change, or a sound. When no
+finished work fits, give the session its next issue, or tell it to archive itself.
+
+You answer an idle session with work, or you tell it to archive itself (see
+[Keeping sessions productive](#keeping-sessions-productive)). On 2026-11-19, the tablet owner
+sat idle for hours. Its last `STATE` line said that it waited on your word. So you never learned that
+it was free.
+
 You treat the line as a claim. Check the live pull request. You keep the last `STATE` line of
 each session in your session table, with the time you got it.
 
@@ -442,6 +478,12 @@ and tell the session to carry on with other work. Send the final answer when the
 - **Your answer can't widen what the user permits.** You don't answer with an approval that you
   don't hold. A merge outside a grant, a secret, a setting, a download, and publishing still go
   to the user first. See rules 3 and 4.
+- **A session trusts an answer that quotes the user.** An `ANSWER` with `source: user's words`
+  is the user's own decision for what its `covers:` field names. The session acts on it at
+  once, within that scope. It doesn't ask the user again in its own prompt. It doesn't look for
+  the quote in your transcript, because you checked it before you relayed it. If the harness
+  still blocks the action, the session tries it once more. If the block stays, it stops and
+  tells you. You then tell the user, and you suggest no other route.
 - **One question, one answer.** When another session asks the same question, give the same
   answer. Save each answer of the user as a memory note, so you don't ask twice.
 - **A claim isn't a question.** When a session says that the user decided something, check it
@@ -726,6 +768,7 @@ Use this when the user wants to move the session to another host, or ends the se
 | A session asks again after your answer | Your answer is final for the room. Repeat it, quote its source, and tell the session to act on it |
 | A session reports "green" | Look at the run yourself |
 | A session waits on CI and has no `STATE` line | Treat it as silent. Check the live pull request, and give the session its next task |
+| A session is idle and its last `STATE` line gives no `free for` text, for example "waiting on your word" | Treat it as free. Ask it for a new `STATE idle` line, then give it work or tell it to archive |
 | A red check on a draft pull request | A draft isn't a failure. Triage it only when the owner marks it ready, or asks |
 | The lead ends a turn with no wake-up | Tell it to schedule one now. It must never idle |
 | A session reports no unblocked work, and every item waits on an open pull request | Tell it to build ahead on that pull request's branch, as a draft. Idling until the merge is a defect |

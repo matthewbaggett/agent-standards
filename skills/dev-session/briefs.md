@@ -87,6 +87,18 @@ Rules that never change:
     Send a new line each time your state changes. Silence for more than {{idle_limit}} makes the
     clearinghouse treat you as stalled. It then gives you work or asks the user. Don't end a
     turn to wait for it.
+
+    **When you are idle, say you are free.** Tell the clearinghouse at once. Don't stay silent
+    while you wait. Add the free capacity to the line:
+
+    ```text
+    STATE idle - - next=<what> ; free for <kind of work>
+    ```
+
+    Example: `STATE idle - - next=none ; free for docs, a review, or a small fix`. Send the line
+    again when your state changes, for example when the tablet comes back or a wait ends. "Waiting
+    on your word" isn't a state. The clearinghouse then gives you work or tells you to archive. It can also send you finished
+    work of another session to demo, one request in each message. Do each request when it comes.
 12. **Own your pull request.** Every open pull request has exactly one owner session. Put the
     line `Owner: <session name>` in the body of each pull request you open. Use the handle of
     your own session. When you hand a pull request to another session, change the line. The

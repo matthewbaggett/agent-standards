@@ -59,8 +59,22 @@ then runs `bin/install.sh --check`. The stamp lands in the same pull request as 
 The job clones only the `.claude/agent-standards` submodule. A project's other submodules stay
 unfetched, because the job token can fail to read them.
 
-Add the secret `RESTAMP_TOKEN`, a token that can push to the branch. A push with the job token
-doesn't start CI, so without the secret the healed commit has no checks.
+Set `RESTAMP_TOKEN` as an **org-level secret** of the `Grey.ooo` organisation. Its value is a
+token that can push to the branch. A push with the job token doesn't start CI, so without the
+secret the healed commit has no checks. An org-level secret reaches each consumer at once, so a
+consumer needs no setup of its own. Share it with the consumers' repos in the org's Actions
+secret settings. A consumer outside the org sets a repo-level secret of the same name.
+
+The installer also copies `templates/workflows/check-agent-standards-wiring.yml` when the project
+has a workflow and none checks out with `submodules: true` and runs `check-wiring.sh --ci`.
+`tools/consumers/consumers-sweep.sh` reports a consumer that lacks either file. See
+[Consumers.md](Consumers.md#give-a-consumer-the-restamp-job).
+
+A consumer with a private submodule needs no edit of the copied wiring workflow. The copy must
+stay byte-identical to the template. Add the repo secret `PRIVATE_SUBMODULE_TOKEN`. Its token
+must read the project and the private repo. The checkout step uses it as its `token:` input. With
+no secret, the job token applies. A rewrite of the address with `insteadOf` doesn't work: the
+checkout adds its own Authorization header, and that header wins.
 
 ## Rules every script follows
 

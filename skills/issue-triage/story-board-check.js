@@ -28,7 +28,9 @@
 //                "unknown": an open card in In Progress with no other signal stays there,
 //                and shows in inProgressUnproved. An array makes that list a move instead.
 //   currentWave  the milestone title of the wave now running. null (default) takes the open
-//                milestone "Wave <n>..." with the lowest <n>.
+//                milestone "Wave <n>..." with the lowest <n>. A repo with no such milestone
+//                (its milestones are story names, say) has no wave. The check then skips the
+//                wave rule and the Backlog fallback, and leaves each card where it is.
 //   exempt       issue numbers exempt from boards. null (default) reads the consuming repo's
 //                docs/story-boards.md: every #N in its "## Exempt" section.
 //   chunked      board ids worked one chunk at a time. null (default) reads the Mode
@@ -45,11 +47,16 @@
 //                in Backlog or To Do where it sits, and reports noNextChunk when none is in To Do.
 //   Backlog      anything else.
 //
+// With no current wave, the last two rules don't apply. A card that no signal puts in Done or
+// In Progress stays in its column. The check never moves it, and lists it in `waveless`.
+//
 // The result:
 //   unboarded            open issues on no board, minus the exempt list. Place each one.
 //   misplaced            cards in the wrong column: { board, number, from, to, why }.
 //   moved                the moves this run made (apply only).
 //   inProgressUnproved   open cards in In Progress with no signal. Confirm a worker has them.
+//   waveless             with no current wave: open cards in To Do or In Progress that no
+//                        signal explains. The check left each one where it is.
 //   noNextChunk          chunked boards with To Do-ready cards but none in To Do.
 //   exemptButBoarded     exempt issues a board holds anyway. Fix the list or the board.
 //   exemptClosed         exempt issues with the state `closed`. Drop them from the list.
@@ -183,6 +190,7 @@ window.__sb = { done: false, started: new Date().toISOString() };
     throw new Error('No board found. Check the login, or start the first story board.');
   }
 
+  // Returns [column, why], or null when no rule applies. Only the missing wave gives null.
   const want = (issue) => {
     const labels = (issue.labels || []).map((l) => l.name);
     if (issue.state === 'closed') {
@@ -197,7 +205,10 @@ window.__sb = { done: false, started: new Date().toISOString() };
     if (closedByPr.has(issue.number)) {
       return ['In Progress', `PR #${closedByPr.get(issue.number)} closes it`];
     }
-    const ready = currentWave && issue.milestone && issue.milestone.title === currentWave
+    if (!currentWave) {
+      return null;
+    }
+    const ready = issue.milestone && issue.milestone.title === currentWave
       && !labels.some((l) => LABELS_NOT_READY.includes(l));
     return ready ? ['To Do', `in ${currentWave}`] : ['Backlog', 'not in the current wave, or not ready'];
   };
@@ -214,6 +225,7 @@ window.__sb = { done: false, started: new Date().toISOString() };
     misplaced: [],
     moved: [],
     inProgressUnproved: [],
+    waveless: [],
     noNextChunk: [],
     exemptButBoarded: [],
     exemptClosed: [],
@@ -260,7 +272,16 @@ window.__sb = { done: false, started: new Date().toISOString() };
         if (!issue) {
           continue;
         }
-        let [to, why] = want(issue);
+        const rule = want(issue);
+        if (!rule) {
+          if (from === 'In Progress' && !working) {
+            result.inProgressUnproved.push({ board: board.id, number: issue.number, title: issue.title });
+          } else if (from !== 'Backlog') {
+            result.waveless.push({ board: board.id, number: issue.number, title: issue.title, column: from });
+          }
+          continue;
+        }
+        let [to, why] = rule;
         if (from === 'In Progress' && to !== 'In Progress' && to !== 'Done' && !working) {
           result.inProgressUnproved.push({ board: board.id, number: issue.number, title: issue.title });
           to = 'In Progress';

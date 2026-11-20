@@ -6,6 +6,29 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-11-18 - /dev-session names one owner for a shared screen
+
+**Action: a room that uses a shared device with a screen adds a session with
+`role: screen-owner`.** Write its brief in a `## Role screen-owner` section of `briefs.md`.
+`/dev-session` has a new rule 22. Other sessions ask the owner before they switch the console,
+start a login, or change the sound or the backlight. The cycle of an exercise is in
+`docs/Topics/Shared-Test-Device.md`. A room with no shared screen does nothing.
+
+## 2026-11-18 - A project can own a copy of a shared file
+
+**No action.** A project that must change one shared skill, command, hook, or bin script can
+now keep a real copy. It lists the path and a reason in `.claude/own-copies`. `bin/install.sh`
+never links or overwrites a listed path, and the wiring check passes for it. A real file that
+the list doesn't name still fails. See the README, *A project can own a copy*.
+
+## 2026-11-17 - The merge script can run a merge that fixes the wiring
+
+**No action.** `vcs-merge.sh` used to refuse a merge of main when the wiring check failed. The
+branch could lack the skill links that main had just gained, so the script refused the merge
+that adds them. Now, when the check fails and the tree is clean, the script runs the merge, then runs the
+check on the result. It keeps the merge only when the check passes. Otherwise it puts the branch
+back. `--continue` now runs the wiring check. The refusal of `--no-verify` is the same.
+
 ## 2026-11-15 - /dev-merger is the merge queue
 
 **Action: run `.claude/agent-standards/bin/install.sh`.** The installer links the new skill

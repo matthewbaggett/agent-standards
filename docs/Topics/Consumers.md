@@ -37,13 +37,54 @@ consumer through the API. It clones nothing and changes nothing.
 | `stamp` | `ok` when `.claude/agent-standards.stamp` equals the pin. Else `stale` or `missing` |
 | `hooks` | The count of expected `.claude/hooks` entries that aren't a symlink |
 | `wiring` | `ok` when `.claude/check-wiring.sh` and `.claude/settings.json` both exist |
-| `verdict` | `ok`, `behind`, or `incomplete`. `incomplete` wins over `behind` |
+| `restamp` | `ok` when `.github/workflows/restamp-agent-standards.yml` equals the template. Else `missing` or `stale`. `n/a` when the consumer has no workflow folder |
+| `ci` | `ok` when a workflow checks out with `submodules: true` and runs `check-wiring.sh --ci`. Else `no-submodules`, `no-step`, or `none`. `n/a` when the consumer has no workflow besides the restamp one |
+| `verdict` | `ok`, `behind`, or `incomplete`. `incomplete` wins over `behind`. A `restamp` or `ci` fault is `incomplete` |
 
-The script exits 1 when any consumer isn't `ok`.
+The script exits 1 when any consumer isn't `ok`. The flag `--ci-gaps` prints only the rows with a
+`restamp` or `ci` fault, and exits 1 only for those. The hourly checklist uses it.
 
 ```bash
 TEA_LOGIN=<login> tools/consumers/consumers-sweep.sh
 ```
+
+## The canary
+
+`tools/consumers/consumers-canary.sh` checks if a commit breaks a consumer.
+The `consumer-canary` job of `ci.yml` runs it on each pull request and each push to `main`. It
+tests three active consumers, so a wiring fault shows in this repo's own pipeline. Before this
+job, each consumer pipeline found the fault after a release.
+
+For each picked consumer, the script does these steps:
+
+1. It clones the consumer. It reads the consumer's gitlink to find the current pin.
+2. It runs both checks at the current pin. This is the baseline.
+3. It puts the commit under test at `.claude/agent-standards` as the new pin.
+4. It runs `bin/install.sh`, as a real bump does.
+5. It runs `hooks/check-wiring.sh --ci` and `bin/install.sh --check`.
+
+The script reads the exit status and the stderr of each check. A non-zero exit is a failure. An
+exit 0 with stderr output is a warning. The script names both.
+
+| Verdict | Meaning | Fails the job |
+|---|---|---|
+| `ok` | Both checks pass, with no output on stderr | No |
+| `warn` | Both checks pass, and one wrote to stderr | No |
+| `breaks` | A check fails at the new pin, and passed at the current pin | Yes |
+| `broken` | A check fails at both pins. The change isn't to blame | No |
+| `unknown` | A check fails, and the script couldn't test the current pin | Yes |
+| `skipped` | The clone failed, for example on a fork PR with no token | No |
+
+The commit hash sets the first row of the pick. Each commit tests different consumers, so the
+script covers the whole registry over time. Run it by hand:
+
+```bash
+CONSUMER_TOKEN=<token> tools/consumers/consumers-canary.sh --count 3
+CONSUMER_TOKEN=<token> tools/consumers/consumers-canary.sh --only Grey.ooo/Collar
+```
+
+The job needs the `GREYOOO_WRITE_PAT` secret to read private consumers. Without a token, a
+private clone fails and the verdict is `skipped`.
 
 ## Fix a row
 
@@ -52,8 +93,42 @@ TEA_LOGIN=<login> tools/consumers/consumers-sweep.sh
 | `behind` | Bump the submodule to the latest commit. Run `.claude/agent-standards/bin/install.sh`. Commit the bump with the stamp. |
 | `incomplete` | Run `.claude/agent-standards/bin/install.sh --check`. It names each difference. Run it without `--check` to fix them. |
 
+### Give a consumer the restamp job
+
+A pin bump leaves the stamp behind, and a consumer with no restamp job fails CI after each bump.
+`tools/consumers/consumers-restamp-pr.sh --repo owner/name` reads the sweep row of one consumer.
+It prints the plan for one pull request that adds the missing parts. It only plans: it clones
+nothing and opens nothing. Run the printed steps only after the owner agrees. The steps run
+`bin/install.sh` in the consumer. The installer copies
+`templates/workflows/restamp-agent-standards.yml` and
+`templates/workflows/check-agent-standards-wiring.yml` when the consumer lacks them. The secret
+`RESTAMP_TOKEN` is an org-level secret, so the consumer needs no setup. See
+[Session-Scripts.md](Session-Scripts.md#a-pin-bump-with-a-stale-stamp).
+
 The sweep is the cheap, remote half. `bin/install.sh --check` is the exact test, and it also reads
 the `settings.json` keys. The hook list in the sweep mirrors the table at the top of
 `bin/install.sh`. Update both when the installer gains a hook.
 
 Pin lag isn't always drift. See `/self-check` for the full wiring check of one consumer.
+
+## What the pipeline wiring check fails on
+
+A consumer runs `.claude/agent-standards/hooks/check-wiring.sh --ci` in its pipeline. The check
+fails the job on a real fault only. A new standards release must not turn every consumer red.
+
+| Finding | In `--ci` |
+|---|---|
+| The `.claude/agent-standards` submodule is empty | Fails |
+| A symlink under `.claude/{commands,hooks,skills}` dangles | Fails |
+| `CLAUDE.md` has no `@.claude/agent-standards/CLAUDE.md` import | Fails |
+| `CLAUDE.md` has no quality-gate table | Fails |
+| A stale stamp, a stale copy of `check-wiring.sh`, or other installer drift | Warns on stderr |
+| The same drift, and the change moves the submodule pin | Fails |
+
+The warn-only rows apply to a pipeline run, where `GITHUB_ACTIONS` is `true`. A local run of
+`--ci`, such as the commit guard, still fails on drift.
+
+The check finds the base of a pull request from `GITHUB_BASE_REF`. With no such variable, it uses
+the first parent of a merge commit. With neither, the pin counts as unmoved. A pull request that
+bumps the pin owes the install: run `.claude/agent-standards/bin/install.sh`, then commit `.claude/`
+with the bump. `bin/install.sh --check` outside CI still exits 1 on any drift.

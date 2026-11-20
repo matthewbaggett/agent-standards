@@ -67,7 +67,8 @@ across **two or more repos**. A single project's quirk belongs in that project's
 | `git-hooks/` | Advisory real git hooks. `pre-commit` checks for conflict markers, a branch-discipline reminder, and a large-file nudge. `pre-push` runs the prose lint, markdownlint, ShellCheck, and the attribution check on the exact range it's pushing, plus a branch-naming reminder. `pre-pr` prompts for a PR title and body and lints both with `bin/lint-prose.sh`. Git has no PR event, so a person or a session runs `pre-pr` by hand. Installing them is opt-in for the user: run `git-hooks/install.sh` once. A session never installs them, but it must run `pre-push` and `pre-pr` by hand. It does this with the hooks off, too. See [VCS.md, *Suggested git hooks*](docs/Topics/VCS.md#suggested-git-hooks-opt-in). |
 | `hooks/vcs-guard.sh`, `hooks/vcs-guard.test.sh` | `PreToolUse` hook for `Bash`: refuses `gh`, a force-push, `--no-verify`, a commit on `main` or a nonconforming branch, an AI-attribution line, and ASD-STE100 faults in commit, `tea`, and `fj` text. It also refuses a direct `tea` or `fj` write to an issue or a pull request. Each refusal names the script to use. It lints the text of each call to a `forgejo-*.sh` write script, and skips that lint for a comment of one exact claim line. It also refuses a `git commit` or `git push` while `check-wiring.sh --ci` finds a fault. It refuses a `git commit` that shares a Bash command with another step. It refuses a bare `git commit`, `git push`, `git merge`, `git rebase`, or `git branch` write, and names the `vcs-*.sh` script to use. `AGENT_STANDARDS_BARE_GIT=allow` turns that last refusal off. Symlink it. The second file is its test table. See [Version control guard hook](#version-control-guard-hook-recommended). Needs `jq` and `perl`. |
 | `hooks/check-local-credentials.sh` | `SessionStart` hook: warns when a worktree's `.claude/settings.local.json` holds a credential. It names the file and never prints the value. Symlink it. See [Session-start credential check](#session-start-credential-check-recommended). |
-| `templates/vcs-guard.settings.json` | The `permissions.deny` list and the hook registrations for the two hooks in the earlier rows. Merge it into a project's `.claude/settings.json`. |
+| `hooks/mcp-write-guard.sh`, `hooks/mcp-write-guard.test.sh` | `PreToolUse` hook for the tools of a Forgejo or Gitea server that speaks the Model Context Protocol (MCP), on the `mcp__.*` matcher. `vcs-guard.sh` reads only `Bash`, so an MCP write never reached it. This hook refuses an AI-attribution line in any string of the call. It also refuses an MCP write to an issue, a pull request, a comment, a label, a milestone, or a time entry, and names the `forgejo-*.sh` script to use. A read passes. Symlink it. The second file is its test table. Needs `jq`. |
+| `templates/vcs-guard.settings.json` | The `permissions.deny` list and the hook registrations for the guard hooks in the earlier rows. Merge it into a project's `.claude/settings.json`. |
 | `docs/Topics/CI-Pipelines.md` | The style guide for a CI pipeline doc. Each project keeps one doc for each pipeline, with a flow diagram and a job graph in Mermaid. [docs/CI-Pipelines.md](docs/CI-Pipelines.md) is this repo's own, as the worked example. |
 | `templates/ci-pipeline-doc.md` | The copy-ready template for a CI pipeline doc. The `/ci-pipeline-docs` skill fills it from the workflow files. |
 | `scripts/check-pipeline-docs.sh`, `scripts/check-pipeline-docs.test.sh` | The pipeline doc check. `diff` fails a change that touches a workflow and no doc for it. `drift` lists each workflow whose doc is missing or wrong. The installer links it into a project as `bin/check-pipeline-docs.sh`. The second file is its test. |
@@ -75,8 +76,9 @@ across **two or more repos**. A single project's quirk belongs in that project's
 | `docs/Topics/Story-Boards.md` | Project boards on a Forgejo host. A milestone is the wave (when). A board is the story (what). It gives the column rules, who moves cards, the web routes (Forgejo has no projects API), and the `docs/story-boards.md` file each project keeps. `skills/issue-triage/story-board-check.js` is its check. |
 | `docs/Topics/Parallel-Skills.md` | A project lists skills in `.claude/parallel-skills.conf`. The default is `triage-loop` and `pr-patrol`. A fresh session starts each one that has no live session, as its own session. A `SessionStart` hook gives the instruction, and Claude starts the sessions and stamps each start. |
 | `docs/Topics/Meta-Project-Workteam.md` | How one meta session coordinates many repos. It holds the roles, the admission and merge-gate rules, the build host pin, and a failure log from the run of 2026-10-26. The `workteam` skill is its working procedure. Test: `scripts/workteam.test.sh`. |
+| `docs/Topics/Shared-Test-Device.md` | Rules for a real device that sessions share over `ssh`. They cover a lock, a heat limit, the screen on, and a scratchpad for files. They also cover a baseline from the package, with a sha256 check before and after each run, and a red label on dev builds. **Optional.** It matters only if the project has such a device. |
 | `docs/Topics/Dev-Session.md` | The room file, the roles, the grants, and the duties of the clearinghouse. It compares two projects that use it. Test: `bin/check-dev-session.test.sh`. |
-| `commands/dev-session.md`, `commands/dev-session-stop.md`, `commands/status-of-the-room.md`, `commands/dev-task.md`, `commands/dev-merger.md` | Thin pointers to the five skills, for the same reason as `/workteam`. |
+| `commands/dev-session.md`, `commands/dev-session-stop.md`, `commands/status-of-the-room.md`, `commands/dev-task.md`, `commands/dev-merger.md`, `commands/dev-land-it.md` | Thin pointers to the six skills, for the same reason as `/workteam`. |
 | `commands/workteam.md` | `/workteam`: a thin pointer to the `workteam` skill, for the same reason as `/file-an-issue`. |
 | `docs/Topics/Triage-Loop-Stalls.md` | Fifteen stalls that `/triage-loop auto` runs hit on 2026-10-04 and 2026-10-19. A stale install blocked every worker commit. A guard read the wrong tree. A nurse polled a PR instead of the worker. A nurse skipped idle PRs and asked about a stale claim. The page says what the sources prove, what only the run showed, and what the skill does now. |
 | `commands/dead-code.md` | `/dead-code`: a thin pointer to the `dead-code` skill, for the same reason as `/file-an-issue`. |
@@ -103,6 +105,7 @@ the "Needs" column before symlinking:
 | `dev-session-stop` | Ends the room in order. Winds down every session, settles every PR, files the leftover work as issues, archives the sessions, stops the tick, and reports what only the user can do. | A room that `dev-session` started. |
 | `status-of-the-room` | Reports the state of the room in one pass: load, `main` CI, every open PR with its live status and owner, every linked session. Then nudges each idle session once. The tick of `dev-session` calls it. | `dev-session`. Also works alone. |
 | `dev-task` | Routes one freetext task. Finds a linked session that can take it, or starts one the way `dev-session` does. Finds the matching issue, or files one with the method of `file-an-issue`. Links the issue to the owner with an `Owner:` line, and reports who owns it. Never merges. Run it as `/dev-task <task>`. | `dev-session` and its room file. `file-an-issue` for the issue method. |
+| `dev-land-it` | Draws a roadmap from the topics of a thread to landed. It reads the live state of each PR and issue first. Gold marks a step with nothing in its way. Orange marks a step that waits on a running check. Gray marks a step that waits on an earlier step. Teal marks a finished step. | The Forgejo scripts and the visual tool. |
 | `dev-merger` | The skill of the `merge-queue` role. It evaluates each open PR of the room in number order and lands the ready ones, one at a time. Each PR passes seven gates: candidate, `main`, green on the live head, reviewed diff, order, merge, and `main` again. A red workflow on `main` stops all merging. | A room that `dev-session` started, with `grants.merge_queue`. Also works alone. |
 | `workteam` | Run from a **meta session that has no repo**. It runs one effort across many repos. It admits issues by a table. It starts one worker per task inside the target repo and relays results. It merges only verified green PRs, under a user grant. It pins the shared build host and reports each tick. Run it as `/loop 5m /workteam`. See [Meta-Project-Workteam.md](docs/Topics/Meta-Project-Workteam.md). | `pr-patrol` for sick PRs, `start_session`, and a user merge grant. A project supplies its own `cc-pin` helper if it has a build host that suspends. |
 | `whats-next` | Answers "what's next?" It reads the TODO files, the memory, the tracker, and the session transcripts. It collates the open work. That covers a red PR and a merge conflict. It keeps a git-excluded report in `.whats-next/` to compare on the next run. It asks short blocker questions for each task. It then offers tasks to start in parallel, with a session count sized to the free CPU, memory, and disk. Run it as `/whats-next`. | The universal baseline. It skips any source the project lacks and says so in the report. `ask-me-questions` writes any answer back to the tracker. |
@@ -543,6 +546,28 @@ loads, so a line there is the backstop:
 The script also runs `bin/install.sh --check`. That finds a stale copy of itself, a missing
 symlink or settings entry, and a submodule bump with no install run since. See [Install and
 update](#install-and-update).
+
+**A project can own a copy.** The wiring check fails on a real file where a symlink into
+`.claude/agent-standards` belongs. A project that must change one shared skill, command, hook,
+or bin script lists that path in `.claude/own-copies`. One entry on each line: the path from the
+project root, then a reason. The check skips a line that starts with `#`, and it skips a blank line.
+
+```text
+# Copies this project owns.
+.claude/skills/dev-session          The room needs a custom role
+.claude/commands/dev-session.md     The command names that role
+```
+
+`bin/install.sh` reads the list. It never links and never overwrites a listed path. The check
+still fails in these cases:
+
+- a real file or directory that the list doesn't name
+- a listed symlink, or a listed path with no file behind it
+- a listed entry with no reason
+- a listed path that the installer doesn't link (a typo)
+
+The list covers `.claude/skills/<name>`, `.claude/commands/<name>.md`, `.claude/hooks/<name>`,
+and `bin/<name>`. A copy gets no updates from the submodule. The project keeps it current by hand.
 
 **A fault blocks the commit.** `hooks/vcs-guard.sh` runs `check-wiring.sh --ci` before each
 `git commit` and `git push`. It refuses the command and prints the fault when that check fails.

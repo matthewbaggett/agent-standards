@@ -8,6 +8,8 @@
 # Each `expect` reads the $? of the test line just before it, on purpose.
 # shellcheck disable=SC2319
 set -uo pipefail
+# A pipeline run of check-wiring.sh --ci only warns on drift. These cases test the local mode.
+unset GITHUB_ACTIONS GITHUB_BASE_REF CI
 
 for tool in jq git tar; do
     command -v "$tool" >/dev/null 2>&1 || { echo "install.test: $tool is not installed" >&2; exit 2; }
@@ -192,6 +194,28 @@ printf '%s' "$out" | grep -q 'restamp-agent-standards.yml is a stale copy'; expe
 install "$P" >/dev/null
 check "$P" >/dev/null; expect "restamp: install repairs a stale workflow" $?
 
+# --- The wiring check in CI --------------------------------------------------
+P=$(new_project ciwiring)
+mkdir -p "$P/.github/workflows"
+printf 'name: ci\njobs:\n  t:\n    steps:\n      - uses: actions/checkout@v7\n' >"$P/.github/workflows/ci.yml"
+install "$P" >/dev/null
+out=$(check "$P"); rc=$?
+[ "$rc" -eq 0 ]; expect "wiring ci: install adds the template, then --check is clean" $?
+cmp -s "$P/.github/workflows/check-agent-standards-wiring.yml" "$REPO/templates/workflows/check-agent-standards-wiring.yml"; expect "wiring ci: the copy matches the template" $?
+T="$REPO/templates/workflows/check-agent-standards-wiring.yml"
+grep -q 'submodules: true' "$T"; expect "wiring ci: the template still checks out submodules" $?
+# shellcheck disable=SC2016
+grep -qF 'token: ${{ secrets.PRIVATE_SUBMODULE_TOKEN || github.token }}' "$T"; expect "wiring ci: the template takes an optional private submodule token" $?
+! grep -q 'GIT_CONFIG' "$T"; expect "wiring ci: the template sets no insteadOf rewrite, which the checkout header beats" $?
+printf '\n# old\n' >>"$P/.github/workflows/check-agent-standards-wiring.yml"
+out=$(check "$P"); printf '%s' "$out" | grep -q 'check-agent-standards-wiring.yml is a stale copy'; expect "wiring ci: --check names a stale copy" $?
+
+P=$(new_project ciwired)
+mkdir -p "$P/.github/workflows"
+printf 'jobs:\n  t:\n    steps:\n      - uses: actions/checkout@v7\n        with:\n          submodules: true\n      - run: .claude/agent-standards/hooks/check-wiring.sh --ci\n' >"$P/.github/workflows/ci.yml"
+install "$P" >/dev/null
+[ ! -e "$P/.github/workflows/check-agent-standards-wiring.yml" ]; expect "wiring ci: a project that runs the check gets no template" $?
+
 # --- A real file where a symlink belongs is never overwritten ----------------
 P=$(new_project conflict)
 mkdir -p "$P/.claude/hooks"
@@ -201,6 +225,90 @@ expect "conflict: install exits 1" $((rc == 1 ? 0 : 1))
 grep -q 'echo mine' "$P/.claude/hooks/vcs-guard.sh"; expect "conflict: the file is untouched" $?
 [ ! -e "$P/.claude/agent-standards.stamp" ]; expect "conflict: no stamp is written" $?
 printf '%s' "$out" | grep -q 'not a symlink'; expect "conflict: the report names it" $?
+
+printf '%s' "$out" | grep -q 'differs from the canonical file'; expect "conflict: the report says the file differs" $?
+printf '%s' "$out" | grep -q 'diff -r'; expect "conflict: the report gives a diff hint" $?
+
+# --- A real copy that matches the canonical file becomes a symlink -------------
+P=$(new_project samecopy)
+install "$P" >/dev/null
+rm "$P/.claude/commands/whats-next.md" "$P/.claude/hooks/vcs-guard.sh" "$P/.claude/skills/hourly-qc"
+cp "$P/.claude/agent-standards/commands/whats-next.md" "$P/.claude/commands/whats-next.md"
+cp "$P/.claude/agent-standards/hooks/vcs-guard.sh" "$P/.claude/hooks/vcs-guard.sh"
+cp -R "$P/.claude/agent-standards/skills/hourly-qc" "$P/.claude/skills/hourly-qc"
+out=$(check "$P"); rc=$?
+expect "samecopy: --check exits 1" $((rc == 1 ? 0 : 1))
+printf '%s' "$out" | grep -q 'whats-next.md is a real copy of the canonical file'; expect "samecopy: --check names the copy" $?
+[ ! -L "$P/.claude/commands/whats-next.md" ]; expect "samecopy: --check changes nothing" $?
+install "$P" >/dev/null; expect "samecopy: install exits 0" $?
+[ "$(readlink "$P/.claude/commands/whats-next.md")" = ../agent-standards/commands/whats-next.md ]; expect "samecopy: the command is a symlink" $?
+[ "$(readlink "$P/.claude/hooks/vcs-guard.sh")" = ../agent-standards/hooks/vcs-guard.sh ]; expect "samecopy: the hook is a symlink" $?
+[ "$(readlink "$P/.claude/skills/hourly-qc")" = ../agent-standards/skills/hourly-qc ]; expect "samecopy: the skill directory is a symlink" $?
+check "$P" >/dev/null; expect "samecopy: --check is clean after install" $?
+CLAUDE_PROJECT_DIR="$P" bash "$P/.claude/check-wiring.sh" --ci 2>/dev/null; expect "samecopy: check-wiring --ci passes" $?
+# One differing file still blocks, and the identical one beside it is not touched.
+rm "$P/.claude/commands/whats-next.md" "$P/.claude/commands/dev-session.md"
+cp "$P/.claude/agent-standards/commands/dev-session.md" "$P/.claude/commands/dev-session.md"
+printf 'changed\n' >"$P/.claude/commands/whats-next.md"
+install "$P" >/dev/null; rc=$?
+expect "samecopy: a differing file blocks the install" $((rc == 1 ? 0 : 1))
+grep -qx changed "$P/.claude/commands/whats-next.md"; expect "samecopy: the differing file is untouched" $?
+
+# --- A project can own a copy, listed in .claude/own-copies --------------------
+P=$(new_project own)
+install "$P" >/dev/null
+rm "$P/.claude/skills/dev-session" "$P/.claude/commands/dev-session.md" "$P/.claude/hooks/vcs-guard.sh"
+mkdir "$P/.claude/skills/dev-session"
+printf 'mine\n' >"$P/.claude/skills/dev-session/SKILL.md"
+printf 'mine\n' >"$P/.claude/commands/dev-session.md"
+printf '#!/bin/sh\necho mine\n' >"$P/.claude/hooks/vcs-guard.sh"
+out=$(check "$P"); rc=$?
+expect "own: real copies with no list fail the check" $((rc == 1 ? 0 : 1))
+printf '%s' "$out" | grep -q 'dev-session is not a symlink'; expect "own: the report names the unlisted copy" $?
+cat >"$P/.claude/own-copies" <<'LIST'
+# Copies this project owns.
+.claude/skills/dev-session   The room needs a custom role
+./.claude/commands/dev-session.md/   Same reason, trailing slash and dot are fine
+
+.claude/hooks/vcs-guard.sh	A tab separates this reason
+LIST
+check "$P" >/dev/null; expect "own: listed copies pass the check" $?
+install "$P" >/dev/null; expect "own: install exits 0" $?
+[ -d "$P/.claude/skills/dev-session" ] && [ ! -L "$P/.claude/skills/dev-session" ]; expect "own: install keeps the skill copy" $?
+grep -q 'echo mine' "$P/.claude/hooks/vcs-guard.sh"; expect "own: install keeps the hook copy" $?
+grep -qx mine "$P/.claude/commands/dev-session.md"; expect "own: install keeps the command copy" $?
+CLAUDE_PROJECT_DIR="$P" bash "$P/.claude/check-wiring.sh" --ci 2>/dev/null; expect "own: check-wiring --ci passes" $?
+out=$(wiring "$P"); [ -z "$out" ]; expect "own: the session check is silent" $?
+# An unlisted real file still fails, even with a list.
+printf 'mine\n' >"$P/.claude/commands/other-own.md"
+rm "$P/.claude/commands/whats-next.md"; printf 'mine\n' >"$P/.claude/commands/whats-next.md"
+out=$(check "$P"); rc=$?
+expect "own: a real file off the list still fails" $((rc == 1 ? 0 : 1))
+printf '%s' "$out" | grep -q 'whats-next.md is not a symlink'; expect "own: the report names the unlisted file" $?
+rm "$P/.claude/commands/whats-next.md" "$P/.claude/commands/other-own.md"
+ln -s ../agent-standards/commands/whats-next.md "$P/.claude/commands/whats-next.md"
+check "$P" >/dev/null; expect "own: back to clean" $?
+# A listed path that is still a symlink fails, and the installer leaves it alone.
+printf '.claude/commands/whats-next.md  Listed by mistake\n' >>"$P/.claude/own-copies"
+out=$(check "$P"); rc=$?
+expect "own: a listed symlink fails" $((rc == 1 ? 0 : 1))
+printf '%s' "$out" | grep -q 'whats-next.md is listed in .claude/own-copies but is a symlink'; expect "own: the report names the listed symlink" $?
+install "$P" >/dev/null; rc=$?
+expect "own: install blocks on a listed symlink" $((rc == 1 ? 0 : 1))
+[ -L "$P/.claude/commands/whats-next.md" ]; expect "own: install leaves the listed symlink" $?
+CLAUDE_PROJECT_DIR="$P" bash "$P/.claude/check-wiring.sh" --ci 2>/dev/null; rc=$?
+expect "own: check-wiring --ci fails on a listed symlink" $((rc == 1 ? 0 : 1))
+# A listed path that does not exist, a path with no reason, and a path nothing manages.
+printf '.claude/skills/dev-session  The room needs a custom role\n.claude/skills/hourly-qc  Gone\n' >"$P/.claude/own-copies"
+rm "$P/.claude/skills/hourly-qc"
+out=$(check "$P")
+printf '%s' "$out" | grep -q 'hourly-qc is listed in .claude/own-copies but does not exist'; expect "own: a missing listed path is reported" $?
+printf '.claude/skills/dev-session\n' >"$P/.claude/own-copies"
+out=$(check "$P")
+printf '%s' "$out" | grep -q 'lists .claude/skills/dev-session with no reason'; expect "own: a path with no reason is reported" $?
+printf '.claude/skills/dev-sesion  A typo\n' >"$P/.claude/own-copies"
+out=$(check "$P")
+printf '%s' "$out" | grep -q 'lists .claude/skills/dev-sesion, which the installer does not link'; expect "own: a path nothing manages is reported" $?
 
 # --- A submodule bump shows up, with the changed files ------------------------
 P=$(new_project bump)

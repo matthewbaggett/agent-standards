@@ -14,7 +14,13 @@
 #             missing when the file is absent.
 #   hooks     how many expected .claude/hooks entries are not a symlink. 0 is a full set.
 #   wiring    ok when .claude/check-wiring.sh and .claude/settings.json both exist. Else missing.
-#   verdict   ok, behind, or incomplete. incomplete beats behind.
+#   restamp   ok when .github/workflows/restamp-agent-standards.yml equals the template. missing
+#             or stale otherwise. n/a when the consumer has no .github/workflows folder.
+#   ci        ok when a workflow checks out with `submodules: true` and runs
+#             `check-wiring.sh --ci`. Else no-submodules, no-step, or none (neither). n/a when the
+#             consumer has no workflow besides the restamp one.
+#   verdict   ok, behind, or incomplete. incomplete beats behind. A restamp or ci fault is
+#             incomplete.
 # The last stderr line is a count: `consumers: N ok, N behind, N incomplete`.
 #
 # The hook list below mirrors the symlink table in the header of bin/install.sh. The exact test is
@@ -24,9 +30,11 @@
 # Tool: `tea api` with the login named by TEA_LOGIN, then `curl --netrc`. The script prints
 # `consumers: tool=<x>` on stderr.
 #
-# Usage: consumers-sweep.sh [--registry <file>] [--repo owner/name]
+# Usage: consumers-sweep.sh [--registry <file>] [--repo owner/name] [--ci-gaps]
+#   --ci-gaps  print only the rows with a restamp or ci fault. The hourly checklist uses it.
 # Exit 0  = every consumer is ok.
-# Exit 1  = at least one consumer is behind or incomplete, or a call failed.
+# Exit 1  = at least one consumer is behind or incomplete, or a call failed. With --ci-gaps, only
+#           a restamp or ci fault counts.
 # Exit 64 = usage error.
 # Exit 69 = no usable tool.
 
@@ -36,6 +44,8 @@ HOST=${FORGEJO_HOST:-https://git.grey.ooo}
 SELF_REPO=${AGENT_STANDARDS_REPO:-Grey.ooo/agent-standards}
 REGISTRY="$(dirname "${BASH_SOURCE[0]}")/../../docs/consumers/registry.tsv"
 ONLY=""
+GAPS=0
+TEMPLATE="$(dirname "${BASH_SOURCE[0]}")/../../templates/workflows/restamp-agent-standards.yml"
 
 # The recommended baseline from bin/install.sh. Each one is a symlink in .claude/hooks/.
 EXPECTED_HOOKS="vcs-guard.sh check-local-credentials.sh check-workroot-branch.sh triage-loop-stop.sh
@@ -46,6 +56,7 @@ run-late-checklists.sh"
 while [ $# -gt 0 ]; do
   case $1 in
     --registry) REGISTRY=${2:?--registry needs a file}; shift 2 ;;
+    --ci-gaps) GAPS=1; shift ;;
     --repo) ONLY=${2:?--repo needs owner/name}; shift 2 ;;
     -h | --help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
     *) echo "consumers-sweep: unknown argument: $1" >&2; exit 64 ;;
@@ -84,9 +95,9 @@ self_branch=$(api "/repos/$SELF_REPO" | jq -r .default_branch)
 latest=$(api "/repos/$SELF_REPO/branches/$self_branch" | jq -r .commit.id)
 [ -n "$latest" ] && [ "$latest" != null ] || { echo "consumers-sweep: can't read $SELF_REPO" >&2; exit 1; }
 
-printf 'repo\tpin\tbehind\tstamp\thooks\twiring\tverdict\n'
+printf 'repo\tpin\tbehind\tstamp\thooks\twiring\trestamp\tci\tverdict\n'
 
-ok=0 behind_n=0 bad=0
+ok=0 behind_n=0 bad=0 gap_n=0
 while IFS=$'\t' read -r repo branch archived path _ status; do
   [ "$status" = active ] && [ "$archived" = false ] || continue
   [ -z "$ONLY" ] || [ "$repo" = "$ONLY" ] || continue
@@ -125,7 +136,33 @@ while IFS=$'\t' read -r repo branch archived path _ status; do
   api "/repos/$repo/raw/.claude/check-wiring.sh?ref=$branch" >/dev/null || wiring=missing
   api "/repos/$repo/raw/.claude/settings.json?ref=$branch" >/dev/null || wiring=missing
 
-  if [ "$pin" = none ] || [ "$stamp" != ok ] || [ "$missing" -gt 0 ] || [ "$wiring" != ok ]; then
+  # The restamp job and the wiring check in CI. See bin/install.sh, section 2b and 2c.
+  restamp=n/a ci=n/a
+  if wfs=$(api "/repos/$repo/contents/.github/workflows?ref=$branch"); then
+    restamp=missing
+    other=0 has_sub=0 has_step=0
+    for f in $(jq -r '.[] | select(.type == "file") | .name | select(test("\\.ya?ml$"))' <<<"$wfs"); do
+      body=$(api "/repos/$repo/raw/.github/workflows/$f?ref=$branch") || continue
+      if [ "$f" = restamp-agent-standards.yml ]; then
+        if [ "$body" = "$(cat "$TEMPLATE")" ]; then restamp=ok; else restamp=stale; fi
+        continue
+      fi
+      other=1
+      grep -Eq 'submodules:[[:space:]]*(true|recursive)' <<<"$body" && has_sub=1
+      grep -q 'check-wiring\.sh --ci' <<<"$body" && has_step=1
+    done
+    if [ "$other" -eq 1 ]; then
+      if [ "$has_sub" -eq 1 ] && [ "$has_step" -eq 1 ]; then ci=ok
+      elif [ "$has_sub" -eq 1 ]; then ci=no-step
+      elif [ "$has_step" -eq 1 ]; then ci=no-submodules
+      else ci=none; fi
+    fi
+  fi
+  ci_fault=0
+  case $restamp in missing | stale) ci_fault=1 ;; esac
+  case $ci in ok | n/a) ;; *) ci_fault=1 ;; esac
+
+  if [ "$pin" = none ] || [ "$stamp" != ok ] || [ "$missing" -gt 0 ] || [ "$wiring" != ok ] || [ "$ci_fault" -eq 1 ]; then
     verdict=incomplete
     bad=$((bad + 1))
   elif [ "$behind" != 0 ]; then
@@ -135,8 +172,11 @@ while IFS=$'\t' read -r repo branch archived path _ status; do
     verdict=ok
     ok=$((ok + 1))
   fi
-  printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$repo" "${pin:0:9}" "$behind" "$stamp" "$missing" "$wiring" "$verdict"
+  [ "$ci_fault" -eq 0 ] || gap_n=$((gap_n + 1))
+  if [ "$GAPS" -eq 0 ] || [ "$ci_fault" -eq 1 ]; then
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$repo" "${pin:0:9}" "$behind" "$stamp" "$missing" "$wiring" "$restamp" "$ci" "$verdict"
+  fi
 done < <(tail -n +2 "$REGISTRY")
 
 echo "consumers: $ok ok, $behind_n behind, $bad incomplete" >&2
-[ $((behind_n + bad)) -eq 0 ]
+if [ "$GAPS" -eq 1 ]; then [ "$gap_n" -eq 0 ]; else [ $((behind_n + bad)) -eq 0 ]; fi

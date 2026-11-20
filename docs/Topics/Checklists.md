@@ -9,7 +9,7 @@ the consuming project.
 
 | Cadence | Limit | Shared skill | The project's own tasks | What it covers |
 |---|---|---|---|---|
-| Hourly | 1 hour | [`hourly-qc`](../../skills/hourly-qc/SKILL.md) | `docs/hourly-qc.md` | State only. No test run. Main is green, no red or conflicted PR, a runner is up, no crashed run |
+| Hourly | 1 hour | [`hourly-qc`](../../skills/hourly-qc/SKILL.md) | `docs/hourly-qc.md` | State only. No test run. Main is green, no red or conflicted PR, a runner is up, no crashed run, and in `agent-standards` no consumer lacks the restamp job |
 | Daily | 1 day | [`daily-qc`](../../skills/daily-qc/SKILL.md) | `docs/daily-qc.md` | The hourly checks, then a light pass: no PR stalled for days, the state file matches the repo, the install matches the submodule |
 | Weekly | 7 days | [`weekly-qc`](../../skills/weekly-qc/SKILL.md) | `docs/weekly-qc.md` | The full suite on main, a docs audit, a dependency scan, flaky tests, dead code, a security review |
 | Monthly | 30 days | [`monthly-qc`](../../skills/monthly-qc/SKILL.md) | `docs/monthly-qc.md` | A deep audit: standards drift, pinned tool versions, label and milestone rules, README tables |
@@ -120,6 +120,12 @@ A session can start days apart. A quiet repo then gets no hourly check. The work
 only. A finding fails the run. The `notify-on-failure` action then opens one issue for the
 outage. See [Workflow-Failure-Issues.md](Workflow-Failure-Issues.md). A passing run files
 nothing.
+
+In `agent-standards`, the script also runs `tools/consumers/consumers-sweep.sh --ci-gaps`. Each
+consumer in `docs/consumers/registry.tsv` that lacks the restamp workflow, the
+`submodules: true` checkout, or the `check-wiring.sh --ci` step is a finding. The finding names
+`tools/consumers/consumers-restamp-pr.sh`, which prints the plan for the fix. See
+[Consumers.md](Consumers.md#give-a-consumer-the-restamp-job).
 
 A consuming project that wants the same trigger adds its own workflow that calls
 `.claude/agent-standards/bin/hourly-qc.sh`.
