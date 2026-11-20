@@ -715,7 +715,8 @@ if mentions git && has "${GIT}commit([[:space:]]|$)"; then
     fi
     if [ -n "$BRANCH" ] && [ -x "$PROJECT/scripts/lint-branch-name.sh" ]; then
         if ! out=$("$PROJECT/scripts/lint-branch-name.sh" "$BRANCH" 2>&1); then
-            deny "$out"
+            deny "$out
+Rename the branch first: tools/forgejo/vcs-branch.sh rename <type>/<short-description>. It checks the new name, then renames. VCS.md § Branching."
         fi
     fi
     collect '-m|--message' '-F|--file'

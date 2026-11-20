@@ -132,6 +132,12 @@ run "$GH" vcs-branch.sh rename feat/first-change Bad_Name
 want_rc "branch rename checks the new name" 1
 run "$GH" vcs-branch.sh rename feat/first-change feat/renamed-change
 want_rc "branch rename" 0
+run "$GH" vcs-branch.sh rename feat/one-arg-rename
+want_rc "branch rename with one argument renames the current branch" 0
+run "$GH" vcs-branch.sh rename feat/renamed-change
+want_rc "branch rename back, one argument" 0
+run "$GH" vcs-branch.sh rename -bad
+want_rc "branch rename refuses a name with a leading dash" 64
 run "$GH" vcs-branch.sh switch main
 want_rc "branch switch" 0
 run "$GH" vcs-branch.sh delete feat/renamed-change
