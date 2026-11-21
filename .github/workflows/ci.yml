@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     # The image has Node. It has markdownlint-cli, not markdownlint-cli2, and this repo's
     # config is for cli2, so npx still gets cli2.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:a26914772626067f1622eb38a8cdaa39974a6d0ade5d5284093289cfc495c7c9
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:514106bf6ca73272feffcb814a8586ee3be2cfbc19c09584ee29bda2e34ff003
     steps:
       - uses: actions/checkout@v7
       - run: npx --yes markdownlint-cli2
@@ -32,7 +32,7 @@ jobs:
   shell-lint:
     name: ShellCheck
     runs-on: ubuntu-latest
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:a26914772626067f1622eb38a8cdaa39974a6d0ade5d5284093289cfc495c7c9
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:514106bf6ca73272feffcb814a8586ee3be2cfbc19c09584ee29bda2e34ff003
     steps:
       - uses: actions/checkout@v7
       - run: shellcheck --version
@@ -149,7 +149,7 @@ jobs:
     name: actionlint
     runs-on: ubuntu-latest
     # The image has actionlint and shellcheck. actionlint uses shellcheck to lint `run:` blocks.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:a26914772626067f1622eb38a8cdaa39974a6d0ade5d5284093289cfc495c7c9
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:514106bf6ca73272feffcb814a8586ee3be2cfbc19c09584ee29bda2e34ff003
     steps:
       - uses: actions/checkout@v7
       - run: actionlint -version
@@ -178,7 +178,7 @@ jobs:
     name: Prose lint baseline
     runs-on: ubuntu-latest
     # The same image as the Vale job in lint-prose.yml. It has PHP, Vale and git.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:a26914772626067f1622eb38a8cdaa39974a6d0ade5d5284093289cfc495c7c9
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:514106bf6ca73272feffcb814a8586ee3be2cfbc19c09584ee29bda2e34ff003
     env:
       ALEX_ROOT: /opt/alex
     steps:
