@@ -57,6 +57,7 @@ See [Controlled-Scripts.md](Controlled-Scripts.md) for them and for the full lis
 | Read one pull request: state, draft, mergeable, conflicted files, CI word, head sha, and web address | `forgejo-pr-status.sh` |
 | Wait on one pull request until its checks and its merge state settle | `watch-pr.sh` |
 | List pull requests with head, base, mergeable, labels, and milestone. Filter them | `forgejo-pr-list.sh` |
+| Merge each green pull request of the repo, with no model in the loop. Print one line for each one that needs attention | `forgejo-tick-merge.sh` |
 | List or search issues by state, label, milestone, or text | `forgejo-issue-list.sh` |
 | List the issues newer than one index. Read the highest issue or pull request index | `forgejo-issue-new.sh` |
 | Read one issue: header row with id and web address, then the body | `forgejo-issue-view.sh` |
@@ -629,6 +630,49 @@ reads every page. A repeated `--label` keeps the pull requests that carry every 
 keeps the newest rows after the filter.
 
 **Use it when:** You list the open pull requests, or find the pull requests with a label.
+
+### `forgejo-tick-merge.sh`
+
+**Answers:** Which open pull requests merge now, and which need a person or a model. The script
+runs with no model, so a poll loop spends no tokens on a quiet repo.
+
+**Call:**
+
+```bash
+forgejo-tick-merge.sh [--dry-run] [--repo owner/name]
+```
+
+The script runs in the git checkout of the current directory. It reads the repo from the
+`origin` remote. It doesn't `cd`. It lists the open pull requests once with `forgejo-pr-list.sh`.
+For each one, it reads the live state with `forgejo-pr-status.sh`. It merges, with
+`forgejo-pr.sh merge`, each pull request that's open, not a draft, mergeable, based on `main`,
+and has the CI word `success` on its head commit. After each merge it runs `git fetch origin main`
+and `git merge-base --is-ancestor <head> origin/main`.
+
+**Output:** One line for each pull request that needs attention, as `<WORD> <n> <head-sha>`. When
+nothing needs attention, the one line `QUIET`.
+
+| Word | Meaning |
+|---|---|
+| `MERGED` | Merged, and the head commit is on `origin/main` |
+| `MERGED-BUT-NOT-LANDED` | The merge call worked, but the head commit isn't on `origin/main` |
+| `MERGE-FAILED` | The merge call failed, and the head commit isn't on `origin/main` |
+| `RED` | Not a draft, and CI is `failure` |
+| `NOT-MERGEABLE` | Not a draft, CI isn't `failure`, and the server says the pull request can't merge. The line ends with `ci=<word>` |
+| `DRAFT-GREEN` | A draft with CI `success` |
+| `DRAFT-RED` | A draft with CI `failure` |
+| `WOULD-MERGE` | With `--dry-run` only. The pull request would merge. Nothing merged |
+
+A pull request with CI `pending`, or with a base other than `main`, prints nothing. The exit code
+is 0 even when a merge fails. The line says what happened. Exit 1 means the script couldn't read
+the list of pull requests.
+
+**Merge grant:** A merge is a write. The merge grant of the consuming repo covers it, as
+[VCS.md](VCS.md#working-agreement-mode) sets. A repo with no merge grant must not run the script
+without `--dry-run`. With `--dry-run`, the script merges nothing and prints `WOULD-MERGE <n> <sha>`.
+
+**Use it when:** A tick or a loop merges the green pull requests, and a model needs to look only at
+the lines that aren't `QUIET`.
 
 ### `forgejo-issue-list.sh`
 

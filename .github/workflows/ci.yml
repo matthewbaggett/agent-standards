@@ -221,6 +221,7 @@ jobs:
       - run: ./tools/forgejo/vcs-time.test.sh
       - run: ./tools/forgejo/vcs-pr-status.test.sh
       - run: ./tools/forgejo/vcs-pr-list.test.sh
+      - run: ./tools/forgejo/vcs-tick-merge.test.sh
       - run: ./tools/forgejo/vcs-issue-list.test.sh
       - run: ./tools/forgejo/vcs-issue-view.test.sh
       - run: ./tools/forgejo/vcs-issue-timeline.test.sh
