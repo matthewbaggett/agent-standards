@@ -535,7 +535,7 @@ forgejo-pr-status.sh <n> [--pushed] [--repo owner/name]
 | 8 `pushed` | With `--pushed` only. The commit time of the head commit, in Coordinated Universal Time (UTC). A comment or a label change never moves it, so it measures idle time. It costs one more request |
 
 `conflicted_files` is `null` for a real conflict too, on this Forgejo. An empty column 4 doesn't
-prove the merge is clean. Test it with `git merge-tree`, as [VCS.md](VCS.md) says.
+prove the merge is clean. Test it with `git merge-tree`, as [the version control page](VCS.md) says.
 
 The `ci` word comes from the commit statuses of the head sha, not from the combined view,
 because a one-call view can drop a row. The script keeps the newest row for each context, then
@@ -548,7 +548,7 @@ one pull request, call `watch-pr.sh <n>`.
 ### `watch-pr.sh`
 
 **Answers:** The point when the checks of a pull request end, and whether it still merges. The
-script polls until it knows both, or until the timeout. See [VCS.md](VCS.md) for when to start it.
+script polls until it knows both, or until the timeout. See [the version control page](VCS.md) for when to start it.
 
 **Call:**
 
@@ -668,7 +668,7 @@ is 0 even when a merge fails. The line says what happened. Exit 1 means the scri
 the list of pull requests.
 
 **Merge grant:** A merge is a write. The merge grant of the consuming repo covers it, as
-[VCS.md](VCS.md#working-agreement-mode) sets. A repo with no merge grant must not run the script
+[the version control page](VCS.md#working-agreement-mode) sets. A repo with no merge grant must not run the script
 without `--dry-run`. With `--dry-run`, the script merges nothing and prints `WOULD-MERGE <n> <sha>`.
 
 **Use it when:** A tick or a loop merges the green pull requests, and a model needs to look only at
