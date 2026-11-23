@@ -35,6 +35,11 @@ row "named checkable work blocks" block "Speed is not measured. The scoped token
 row "a decision item passes" pass "Which backend to use needs a decision from you, and it is not measured yet."
 row "the second stop passes with one line" notice "Speed is not measured." true
 
+# A coordinator opts out (issue 552).
+n=$((n + 1))
+got=$(AGENT_STANDARDS_COORDINATOR=1 bash "$HOOK" <<<'{"stop_hook_active":false,"last_assistant_message":"Speed is not measured."}')
+if [ -z "$got" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL row $n: coordinator opt-out (want pass)"; fi
+
 # More phrases that block.
 row "not checked blocks" block "Edge cases are not checked."
 row "a follow-up blocks" block "The cache path is a follow-up."
