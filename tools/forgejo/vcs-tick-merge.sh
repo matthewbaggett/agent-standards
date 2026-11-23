@@ -36,6 +36,14 @@ set -euo pipefail
 
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 
+# The `vcs` binary does this job: `vcs pr tick`. Use it when it is on the PATH (or $VCS_BIN names
+# it) and $VCS_TOKEN is set, because the binary reads its token only from that variable. Without
+# either, the Bash body below runs, with the same output and exit codes.
+vcs_bin="${VCS_BIN:-$(command -v vcs 2>/dev/null || true)}"
+if [ -n "$vcs_bin" ] && [ -n "${VCS_TOKEN:-}" ]; then
+  exec "$vcs_bin" pr tick "$@"
+fi
+
 usage() {
   sed -n 's/^# Usage: /usage: /p' "${BASH_SOURCE[0]}" >&2
   exit 64
