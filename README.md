@@ -275,16 +275,17 @@ commands) local:
 @.claude/agent-standards/CLAUDE.md
 ```
 
-**VCS doc:** point the project's VCS import straight at the shared copy instead of keeping a
-local `docs/Topics/VCS.md`:
+**VCS doc:** don't `@`-import `VCS.md`. It's 111 KB, about 28,000 tokens, and an import loads
+on every turn of every session. Import the digest instead (about 6 KB), and read the full
+section of `VCS.md` at the point of action. See `docs/Topics/Token-Savings.md`:
 
 ```markdown
-@.claude/agent-standards/docs/Topics/VCS.md
+@.claude/agent-standards/docs/Topics/VCS-Digest.md
 ```
 
-**Tooling doc:** the same pattern applies. `CLAUDE.md`'s tooling callout links to
-`docs/Topics/Tooling.md` by relative path, so a consuming project needs that path to resolve
-too:
+**Tooling doc:** don't import it either. `CLAUDE.md`'s tooling callout links to
+`docs/Topics/Tooling.md` by relative path, so a consuming project needs that path to resolve.
+Read it when you need a one-off tool:
 
 ```markdown
 @.claude/agent-standards/docs/Topics/Tooling.md
