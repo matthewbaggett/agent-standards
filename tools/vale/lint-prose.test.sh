@@ -52,5 +52,20 @@ check "fault beside a hash still blocks" 1 "semicolon" "$lint" "Park at $hash no
 # A hex string of any other length is not a full hash.
 check "41-character hex string still blocks" 1 "finding(s)" "$lint" "Park at ${hash}0 now."
 
+# A finding ends with a fix hint for its kind, so the writer knows the next edit.
+check "hint block opens" 1 "To fix:" "$lint" "We ship it."
+check "hint for first person" 1 "Person: name the actor" "$lint" "We ship it."
+check "hint for passive voice" 1 "Passive voice: say who does the action" "$lint" "The disk is mounted by the host."
+check "hint for a word to avoid" 1 "Word choice: swap each flagged word" "$lint" "Utilize the disk."
+check "hint for a semicolon" 1 "Semicolon: end the sentence there" "$lint" "Park it; wait."
+check "hint points at the primer" 1 "docs/Topics/Prose-Primer.md" "$lint" "We ship it."
+# A clean text gets no hint block.
+if "$lint" "The host mounts the disk." 2>&1 | grep -qF "To fix:"; then
+    fail=$((fail + 1))
+    printf 'FAIL a clean text printed a hint block\n'
+else
+    pass=$((pass + 1))
+fi
+
 printf '%s pass, %s fail\n' "$pass" "$fail"
 [ "$fail" = 0 ]

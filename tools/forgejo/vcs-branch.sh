@@ -51,7 +51,7 @@ name_ok() {
   if [ -n "$top" ] && [ -x "$top/scripts/lint-branch-name.sh" ]; then
     if ! out="$("$top/scripts/lint-branch-name.sh" "$1" 2>&1)"; then
       printf '%s\n' "$out" >&2
-      vcs_die "$VCS_EX_FAIL" "check branch-name failed for '$1'"
+      vcs_die "$VCS_EX_FAIL" "check branch-name failed for '$1'. Use <type>/<short-description>, for example feature/add-lint-hints. Then run: vcs-branch.sh $verb <type>/<short-description>"
     fi
     vcs_check_ok "branch-name"
   else

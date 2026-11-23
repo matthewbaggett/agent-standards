@@ -103,7 +103,7 @@ elif ! alex_findings="$(echo "$alex_report" | jq --slurpfile f "$here/../alex/fi
     [(.[0].messages // [])[]
      | select((.source as $s | $f[0].droppedSources | index($s) | not)
               and (.ruleId as $r | $f[0].droppedRuleIds | index($r) | not))
-     | {Line: .line, Message: .reason, Match: .actual}]' 2>/dev/null)"; then
+     | {Line: .line, Message: .reason, Match: .actual, Check: ("alex." + (.ruleId // "unknown"))}]' 2>/dev/null)"; then
     echo "lint-prose: alex did not return valid JSON. Skipping the inclusive-language check" >&2
     alex_findings='[]'
 fi
@@ -117,6 +117,30 @@ if [ "$total" = "0" ]; then
 fi
 
 echo "$findings" | jq -r '.[] | "line \(.Line): \(.Message)\n  > \(.Match)\n"'
+
+# One fix hint for each kind of finding that fired, so the writer knows the next edit and not
+# only the rule. The Check field is `Style.Rule` for Vale and `alex.<rule>` for alex. A kind
+# with no entry gets the last hint. The list is sorted and has no repeats.
+hints="$(echo "$findings" | jq -r '
+    def hint:
+        (.Check // "") as $c
+        | if   ($c | startswith("Readability.")) then "Readability: split long sentences. Use short words. Put one fact in each sentence."
+          elif $c == "Microsoft.We" or $c == "Microsoft.FirstPerson" then "Person: name the actor. Write \"this change\" or \"the script\", not \"we\" or \"I\"."
+          elif $c == "Microsoft.Passive" then "Passive voice: say who does the action. Write \"the host mounts the disk\", not \"the disk is mounted\"."
+          elif $c == "Microsoft.Acronyms" then "Acronym: define it once in the same text, as in \"Preboot Execution Environment (PXE)\". Or put the name in a code span."
+          elif $c == "ASD-STE100.NoSemicolons" or $c == "Microsoft.Semicolon" then "Semicolon: end the sentence there and start a new one."
+          elif $c == "ASD-STE100.However" then "However: write \"but\"."
+          elif $c == "Microsoft.Dashes" then "Dash: remove the spaced dash. Use a comma, a colon, or a new sentence."
+          elif ($c | startswith("alex.")) then "Inclusive language: use the neutral word that the finding names."
+          elif $c == "ASD-STE100.WordsToAvoid" or ($c | test("^Microsoft\\.(Vocab|Avoid|Wordiness|Jargon|Adverbs|Negative)$")) then "Word choice: swap each flagged word for the word that the finding names."
+          else "Rewrite the text that the finding quotes, as its message says." end;
+    [.[] | hint] | unique | .[] | "  - " + .')"
+if [ -n "$hints" ]; then
+    echo "To fix:" >&2
+    echo "$hints" >&2
+    echo "The common swaps are in docs/Topics/Prose-Primer.md. From a consuming project, that" >&2
+    echo "path is .claude/agent-standards/docs/Topics/Prose-Primer.md." >&2
+fi
 
 echo "lint-prose: $total finding(s) above — every one blocks. Fix each one before posting, or" >&2
 echo "have a specific, statable reason it's a deliberate house-style choice." >&2

@@ -59,6 +59,7 @@ forgejo_field() {
 # sends <dest>, so a change to <src> after this call can't reach the tracker. Exits 64 when <src>
 # can't be read or holds no text.
 forgejo_stage_body() {
+  FORGEJO_LINT_SRC="$1"
   cat -- "$1" >"$2" 2>/dev/null || forgejo_die "$FORGEJO_EX_USAGE" "cannot read a body from $1"
   [ -s "$2" ] || forgejo_die "$FORGEJO_EX_USAGE" "cannot read a body from $1"
 }
@@ -70,28 +71,49 @@ forgejo_stage_body() {
 # agent-standards repo and in a consuming project's submodule alike.
 # Every script that sends text calls this on every title, body, and comment, before any tool call.
 forgejo_lint_file() {
-  local file="$1" kind="${2:-text}" linter="$FORGEJO_LIB_DIR/../vale/lint-prose.sh" out rc=0
+  local file="$1" kind="${2:-text}" linter="$FORGEJO_LIB_DIR/../vale/lint-prose.sh" out rc=0 src="${FORGEJO_LINT_SRC:-}" shown edit
+  # The file the caller named, when it is a real file. A title, or text on stdin, has none: the
+  # hints then say to rewrite the text and check it inline.
+  case "$src" in - | /dev/* | "") src="" ;; esac
   # An AI-attribution line is refused here, at send time. The hook can only read a body file that
   # exists when it runs. A body that the same command writes, or that arrives on stdin, skips it.
   # Keep the pattern the same as TRAILER_RE in hooks/vcs-guard.sh.
   if grep -Eiq -- 'Co-Authored-By:.*(Claude|Anthropic)|noreply@anthropic\.com|Generated with \[?Claude|🤖' "$file" 2>/dev/null; then
-    forgejo_die "$FORGEJO_EX_LINT" "the $kind carries an AI-attribution line (Co-Authored-By: Claude, Generated with Claude Code, or similar). The project rules forbid it. Remove it. Nothing was sent"
+    forgejo_die "$FORGEJO_EX_LINT" "the $kind carries an AI-attribution line (Co-Authored-By: Claude, Generated with Claude Code, or similar). The project rules forbid it, and they beat the platform default that asks for one. Delete that line from ${src:-the $kind}, then run the command again. Nothing was sent"
   fi
   if [ ! -f "$linter" ] || [ ! -x "$linter" ]; then
-    forgejo_die "$FORGEJO_EX_NOTOOL" "the prose linter is missing or not executable: $linter. Nothing was sent"
+    forgejo_die "$FORGEJO_EX_NOTOOL" "the prose linter is missing or not executable: $linter. It comes from the agent-standards checkout. In a consuming project, run: git submodule update --init .claude/agent-standards. In agent-standards itself, run: git checkout -- tools/vale/lint-prose.sh. Then run the command again. Nothing was sent"
   fi
   out="$("$linter" "$file" 2>&1)" || rc=$?
   case "$rc" in
     0) return 0 ;;
     1)
       printf 'In the %s:\n%s\n' "$kind" "$out" >&2
-      forgejo_die "$FORGEJO_EX_LINT" "the prose lint found problems in the $kind. Nothing was sent"
+      shown="$(forgejo_rel_path "$linter")"
+      if [ -n "$src" ]; then
+        edit="Edit $src"
+        printf 'forgejo: %s, then check it alone: %s %s\n' "$edit" "$shown" "$src" >&2
+      else
+        printf 'forgejo: Rewrite the %s, then check it alone: %s "<the new %s>"\n' "$kind" "$shown" "$kind" >&2
+      fi
+      forgejo_die "$FORGEJO_EX_LINT" "the prose lint found problems in the $kind. Apply the fixes above, check the text with the command above, then run this command again. Nothing was sent"
       ;;
     *)
       printf '%s\n' "$out" >&2
-      forgejo_die "$FORGEJO_EX_NOTOOL" "the prose linter could not run (exit $rc). Nothing was sent"
+      forgejo_die "$FORGEJO_EX_NOTOOL" "the prose linter could not run (exit $rc). Install what the line above names (mise install), then run the command again. Nothing was sent"
       ;;
   esac
+}
+
+# forgejo_rel_path <path>: print <path> relative to the repository root when it sits under the root,
+# and unchanged when it does not. A fix hint names a command that the reader can copy.
+forgejo_rel_path() {
+  local p top
+  p="$(cd "$(dirname "$1")" 2>/dev/null && pwd -P)/$(basename "$1")"
+  top="$(git rev-parse --show-toplevel 2>/dev/null && true)"
+  [ -z "$top" ] || top="$(cd "$top" && pwd -P)"
+  case "$p" in "$top"/*) p="${p#"$top"/}" ;; esac
+  printf '%s\n' "$p"
 }
 
 # forgejo_is_claim_line <file>: succeeds when the whole file is one claim line and nothing else.
@@ -180,6 +202,7 @@ forgejo_lint_title() {
     kind=title
   fi
   printf '%s\n' "$text" >"$1/title.txt"
+  FORGEJO_LINT_SRC=""
   forgejo_lint_file "$1/title.txt" "$kind"
 }
 

@@ -46,7 +46,7 @@ for a in "$@"; do
     --*) continue ;;
     -?*) cl="${a#-}"; pre="${cl%%[mFCcS]*}"
          case "$pre" in
-           *n*) vcs_die "$VCS_EX_USAGE" "-n skips the git hooks, as --no-verify does. Fix what the hook reports. VCS.md § Before you commit." ;;
+           *n*) vcs_die "$VCS_EX_USAGE" "-n skips the git hooks, as --no-verify does. Drop the flag and run the script again. If a hook fails, read what it reports and fix that. To run one hook alone: git hook run pre-commit. VCS.md § Before you commit." ;;
          esac ;;
   esac
 done

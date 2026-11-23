@@ -224,19 +224,25 @@ before="$(head_of "$GH")"
 run "$GH" vcs-commit.sh -m "Utilize the file"
 want_rc "commit prose finding" 65
 want_out "commit prose finding" "breaks the prose lint"
+want_out "commit prose finding names a re-check" 'lint-prose.sh "<the new commit message>"'
 [ "$(head_of "$GH")" = "$before" ] && ok || bad "commit prose finding: a commit happened"
 run "$GH" vcs-commit.sh -m "Add a line" -m "Co-Authored-By: Claude <noreply@anthropic.com>"
 want_rc "commit attribution" 65
+want_out "commit attribution says what to delete" "Delete that line from the commit message"
 run "$GH" vcs-commit.sh --no-verify -m "Add a line"
 want_rc "commit --no-verify" 64
+want_out "commit --no-verify says how to run a hook" "git hook run pre-commit"
 run "$GH" vcs-commit.sh -nm "Add a line"
 want_rc "commit -nm" 64
 run "$GH" vcs-commit.sh -n -m "Add a line"
 want_rc "commit -n" 64
+want_out "commit -n says how to run a hook" "git hook run pre-commit"
 touch "$GH/WIRING_BAD"
 run "$GH" vcs-commit.sh -m "Add a line"
 want_rc "commit with broken wiring" 1
 want_out "commit with broken wiring" "wiring is broken"
+want_out "commit with broken wiring names the installer" "bin/install.sh"
+want_out "commit with broken wiring names the check" "hooks/check-wiring.sh --ci"
 [ "$(head_of "$GH")" = "$before" ] && ok || bad "commit with broken wiring: a commit happened"
 rm -f "$GH/WIRING_BAD"
 printf '#!/usr/bin/env bash\necho "project check $1 runs"\n[ -f "$PWD/PROJECT_BAD" ] && { echo "project finding"; exit 1; }\nexit 0\n' >"$GH/scripts/vcs-checks.sh"
@@ -245,6 +251,7 @@ touch "$GH/PROJECT_BAD"
 run "$GH" vcs-commit.sh -m "Add a line"
 want_rc "commit with a failing project check" 1
 want_out "commit with a failing project check" "project finding"
+want_out "commit with a failing project check names the re-run" "./scripts/vcs-checks.sh commit"
 [ "$(head_of "$GH")" = "$before" ] && ok || bad "commit with a failing project check: a commit happened"
 rm -f "$GH/PROJECT_BAD"
 run "$GH" vcs-commit.sh -m "Add a line"
