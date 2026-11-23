@@ -328,8 +328,11 @@ lint_blocked comment 7 --body-file "$LB"
 ft_has "findings reach stderr" "$FT_ERR" "stub finding"
 lint_blocked edit 7 --title "T"
 ft_has "a title finding names the title" "$FT_ERR" "In the title:"
+ft_has "a title finding says how to check new wording" "$FT_ERR" 'lint-prose.sh "<the new title>"'
 lint_blocked edit 7 --body-file "$LB"
 ft_has "a body finding names the body" "$FT_ERR" "In the body:"
+ft_has "a body finding names the file to edit" "$FT_ERR" "Edit $LB, then check it alone:"
+ft_has "a body finding says to apply the fixes" "$FT_ERR" "Apply the fixes above"
 lint_blocked comment 7 --body-file "$LB"
 ft_has "a comment finding names the comment" "$FT_ERR" "In the comment:"
 unset STUB_LINT
@@ -345,6 +348,7 @@ for footer in '🤖 Generated with [Claude Code](https://claude.com/claude-code)
   lint_blocked edit 7 --body-file "$AB"
   lint_blocked comment 7 --body-file "$AB"
   ft_has "an attribution refusal names the body" "$FT_ERR" "AI-attribution"
+  ft_has "an attribution refusal says what to delete" "$FT_ERR" "Delete that line from"
   ft_eq "the prose linter never ran for: $footer" "$(wc -c <"$FT_WORK/linted.log" | tr -d ' ')" 0
 done
 lint_blocked edit 7 --title "Add x 🤖"
@@ -372,9 +376,11 @@ lint_unavailable() {
 export STUB_LINT=broken
 lint_unavailable comment 7 --body-file "$LB"
 lint_unavailable create "T" --body-file "$LB" --head h
+ft_has "a broken linter says to install its tools" "$FT_ERR" "mise install"
 unset STUB_LINT
 ft_linter missing
 lint_unavailable comment 7 --body-file "$LB"
+ft_has "a missing linter says how to restore it" "$FT_ERR" "git submodule update --init .claude/agent-standards"
 lint_unavailable edit 7 --title "T"
 ft_linter noexec
 lint_unavailable comment 7 --body-file "$LB"

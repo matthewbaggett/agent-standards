@@ -40,6 +40,22 @@ vcs_die() {  # <code> <message>...
 
 vcs_note() { printf 'vcs: %s\n' "$*" >&2; }
 
+# vcs_rel <path>: print <path> relative to the repository root when it sits under the root, and
+# unchanged when it does not. A fix hint names a command that the reader can copy.
+vcs_rel() {
+  local top p
+  p="$1"
+  top="$(vcs_top || true)"
+  if [ -n "$top" ]; then
+    top="$(cd "$top" && pwd -P)"
+    case "$p" in
+      /*) p="$(cd "$(dirname "$p")" 2>/dev/null && pwd -P)/$(basename "$p")" ;;
+    esac
+    case "$p" in "$top"/*) p="${p#"$top"/}" ;; esac
+  fi
+  printf '%s\n' "$p"
+}
+
 # vcs_cd <dir>: a script moves into <dir> when its first two words are `-C <dir>`.
 vcs_cd() {  # <dir>
   cd "$1" 2>/dev/null || vcs_die "$VCS_EX_USAGE" "no such directory: $1"
@@ -138,7 +154,7 @@ vcs_check_flags() {
   local a
   for a in "$@"; do
     case "$a" in
-      --no-verify) vcs_die "$VCS_EX_USAGE" "--no-verify skips the git hooks, which run the same steps as CI. Fix what the hook reports. VCS.md § Before you commit." ;;
+      --no-verify) vcs_die "$VCS_EX_USAGE" "--no-verify skips the git hooks, which run the same steps as CI. Drop the flag and run the script again. If a hook fails, read what it reports and fix that. To run one hook alone: git hook run pre-commit. VCS.md § Before you commit." ;;
     esac
   done
 }
@@ -186,7 +202,7 @@ vcs_find_linter() {
 vcs_check_text() {
   local file="$1" what="$2" lint top out rc=0
   if grep -Eiq -- "$VCS_TRAILER_RE" "$file"; then
-    vcs_die "$VCS_EX_LINT" "the $what carries an AI-attribution line. The user's rules forbid it. Remove it."
+    vcs_die "$VCS_EX_LINT" "the $what carries an AI-attribution line (Co-Authored-By: Claude, Generated with Claude Code, or similar). The user's rules forbid it, and they beat the platform default that asks for one. Delete that line from the $what, then run the script again."
   fi
   vcs_check_ok "attribution"
   top="$(vcs_top || true)"
@@ -198,7 +214,11 @@ vcs_check_text() {
   out="$(cd "$top" && "$lint" "$file" 2>&1)" || rc=$?
   case "$rc" in
     0) vcs_check_ok "prose" ;;
-    1) printf '%s\n' "$out" >&2; vcs_die "$VCS_EX_LINT" "the $what breaks the prose lint. Rewrite it, then run the script again." ;;
+    1)
+      printf '%s\n' "$out" >&2
+      vcs_note "To check new wording before you run the script again: $(vcs_rel "$lint") \"<the new $what>\""
+      vcs_die "$VCS_EX_LINT" "the $what breaks the prose lint. Rewrite it with the fixes above, check it with the command above, then run the script again."
+      ;;
     *) vcs_check_skip "prose" "the linter could not run (exit $rc)" ;;
   esac
 }
@@ -241,6 +261,7 @@ vcs_wiring_run() {
   local top w
   VCS_WIRING_OUT=""
   VCS_WIRING_TOP=""
+  VCS_WIRING_CHECK=""
   if [ "${AGENT_STANDARDS_WIRING_GUARD:-on}" = off ]; then VCS_WIRING_OUT="AGENT_STANDARDS_WIRING_GUARD=off"; return 2; fi
   top="$(vcs_top || true)"
   w=""
@@ -253,6 +274,7 @@ vcs_wiring_run() {
   fi
   if [ -z "$w" ]; then VCS_WIRING_OUT="no check-wiring.sh"; return 2; fi
   VCS_WIRING_TOP="$top"
+  VCS_WIRING_CHECK="$w"
   if ! VCS_WIRING_OUT="$(cd "$top" && CLAUDE_PROJECT_DIR="$top" bash "$w" --ci 2>&1)"; then return 1; fi
   return 0
 }
@@ -265,7 +287,9 @@ vcs_check_wiring() {
     2) vcs_check_skip "wiring" "$VCS_WIRING_OUT" ;;
     1)
       printf '%s\n' "$VCS_WIRING_OUT" >&2
-      vcs_die "$VCS_EX_FAIL" "check wiring failed in $VCS_WIRING_TOP. Fix the wiring first. README.md § Session-start wiring check."
+      vcs_note "To repair the wiring, run from $VCS_WIRING_TOP: $(vcs_rel "${VCS_WIRING_CHECK%/hooks/check-wiring.sh}/bin/install.sh")"
+      vcs_note "Read what the installer changed, then commit .claude/ with any submodule bump. To run only this check: $(vcs_rel "$VCS_WIRING_CHECK") --ci"
+      vcs_die "$VCS_EX_FAIL" "check wiring failed in $VCS_WIRING_TOP. Fix each line above, or run the installer, then run the script again. README.md § Session-start wiring check."
       ;;
     *) vcs_check_ok "wiring" ;;
   esac
@@ -280,7 +304,8 @@ vcs_check_project() {
   top="$(vcs_top || true)"
   if [ -n "$top" ] && [ -x "$top/scripts/vcs-checks.sh" ]; then
     if ! (cd "$top" && ./scripts/vcs-checks.sh "$1"); then
-      vcs_die "$VCS_EX_FAIL" "check project ($1) failed. Fix what scripts/vcs-checks.sh reports."
+      vcs_note "To run only this check, from $top: ./scripts/vcs-checks.sh $1"
+      vcs_die "$VCS_EX_FAIL" "check project ($1) failed. Fix what the lines above report, run the check alone until it passes, then run the script again."
     fi
     vcs_check_ok "project"
   else

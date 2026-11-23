@@ -16,6 +16,27 @@ Forgejo remote and on a GitHub remote. The tracker scripts still talk to Forgejo
 The old `forgejo-` name of each pack script stays as a link to the `vcs-` name for one release.
 A skill or a project that names `forgejo-pr.sh` still runs. New text names `vcs-pr.sh`.
 
+## What a failure tells you
+
+Each script that stops on a failed check also names the next step. A stop is never a bare
+refusal. The text ends with the command that repairs the cause, or the command that re-runs the
+check alone.
+
+| Failure | The text names |
+|---|---|
+| The prose lint finds a problem | One fix hint for each kind of finding, the word swaps page, and a command that checks new wording alone, with no commit and no send |
+| A body, a title, or a comment fails the lint | The body file to edit, and the command that lints that file alone. The script sends nothing until the lint passes |
+| An AI-attribution line | The line to delete, and a note that the project rule beats the platform default |
+| A skipped hook (`--no-verify`, `-n`) | `git hook run pre-commit`, to run the hook alone |
+| The wiring check fails | The installer that repairs it, and the check command that re-runs it alone |
+| The project check fails | `./scripts/vcs-checks.sh <phase>`, to re-run only that check |
+| The branch name is wrong | The `<type>/<short-description>` shape, with an example |
+| The linter is missing | The command that restores it from the agent-standards checkout |
+
+The fix hints of the prose lint come from `tools/vale/lint-prose.sh`, so a commit, a merge, a
+pull request, an issue, and a comment all print the same ones. A new kind of failure in a
+script adds its next step in the same change.
+
 ## How the scripts find the host
 
 The git scripts read the address of the `origin` remote. A `github.com` address means GitHub.
