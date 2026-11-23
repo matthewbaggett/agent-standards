@@ -11,6 +11,7 @@ set -euo pipefail
 . "$(dirname "${BASH_SOURCE[0]}")/forgejo-test-lib.sh"
 ft_init
 ft_tools
+unset VCS_TOKEN VCS_BIN
 
 S=forgejo-tick-merge.sh
 T="$FT_TREE/tools/forgejo"
@@ -124,5 +125,22 @@ ft_eq "line" "$FT_OUT" "QUIET"
 
 ft_run "bad flag" "$S" --nope
 ft_eq "usage exit" "$FT_RC" 64
+
+# === the binary does the job ====================================================
+# With `vcs` and $VCS_TOKEN present, the script hands the call to `vcs pr tick`. A stub stands in.
+cat >"$FT_WORK/vcs-stub" <<'STUB'
+#!/usr/bin/env bash
+echo "stub: $*"
+exit 3
+STUB
+chmod +x "$FT_WORK/vcs-stub"
+export VCS_BIN="$FT_WORK/vcs-stub" VCS_TOKEN=stub-token
+ft_run "binary takes the call" "$S" --dry-run
+ft_eq "stub exit passes through" "$FT_RC" 3
+ft_has "args reach the binary" "$FT_OUT" "stub: pr tick --dry-run"
+unset VCS_TOKEN
+ft_run "no token falls back to the Bash body" "$S" --dry-run
+ft_lacks "stub not called" "$FT_OUT" "stub:"
+unset VCS_BIN
 
 ft_summary
