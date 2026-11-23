@@ -229,8 +229,7 @@ vcs-heal-label.sh sweep --live <n,n,...|none> [--repo owner/name]
 (`sweep --live <the pull requests a live worker owns>`). `$VCS_HEAL_LABEL` changes the label
 name. `$VCS_HEAL_COLOR` changes the colour. The test table is `vcs-heal-label.test.sh`.
 
-**The binary:** When the `vcs` binary is on the `PATH` (or `$VCS_BIN` names it) and `$VCS_TOKEN` holds a value, the script runs `vcs pr heal` with the same arguments. The binary reads its token only from
-`$VCS_TOKEN`. Without both, the Bash body runs.
+**The binary:** The script runs `vcs pr heal` with the same arguments. The binary must be on the `PATH`, or `$VCS_BIN` names it. The binary reads `$VCS_TOKEN`, then the tea login of the host. Without the binary, the script exits 69.
 
 ### `forgejo-label.sh`
 
@@ -652,8 +651,7 @@ For each one, it reads the live state with `forgejo-pr-status.sh`. It merges, wi
 and has the CI word `success` on its head commit. After each merge it runs `git fetch origin main`
 and `git merge-base --is-ancestor <head> origin/main`.
 
-**The binary:** When the `vcs` binary is on the `PATH` (or `$VCS_BIN` names it) and `$VCS_TOKEN` holds a value, the script runs `vcs pr tick` with the same arguments. The binary reads its token only from
-`$VCS_TOKEN`. Without both, the Bash body runs.
+**The binary:** The script runs `vcs pr tick` with the same arguments. The binary must be on the `PATH`, or `$VCS_BIN` names it. The binary reads `$VCS_TOKEN`, then the tea login of the host. Without the binary, the script exits 69.
 
 **Output:** One line for each pull request that needs attention, as `<WORD> <n> <head-sha>`. When
 nothing needs attention, the one line `QUIET`.
