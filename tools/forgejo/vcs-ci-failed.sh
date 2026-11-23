@@ -30,113 +30,18 @@
 #
 # <target> is a pull request index (1 to 6 digits) or a commit sha (7 to 40 hex characters).
 #
-# Tools: `fj` has no raw API. So the order is `tea api`, then `curl --netrc`. FORGEJO_TOOL=tea|curl
-# forces one. The script prints `forgejo: tool=<x>` on stderr.
+# The script runs `vcs ci failed` of the vcs binary. It prints no `forgejo: tool=` line.
 #
 # Usage: forgejo-ci-failed.sh <pr-index|sha> [--repo owner/name]
 # Exit 0  = printed the rows (a commit with no red status prints nothing).
 # Exit 1  = a call failed, the target is not found, or a run belongs to another commit.
 # Exit 64 = usage error.
-# Exit 69 = no usable tool.
+# Exit 69 = the vcs binary is missing, or it has no usable driver.
 
 set -euo pipefail
 
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-# shellcheck source=tools/forgejo/forgejo-lib.sh
-. "$here/forgejo-lib.sh"
+# shellcheck source=tools/forgejo/vcs-bin-lib.sh
+. "$here/vcs-bin-lib.sh"
 
-usage() {
-  sed -n 's/^# Usage: /usage: /p' "${BASH_SOURCE[0]}" >&2
-  exit "$FORGEJO_EX_USAGE"
-}
-
-target=""
-repo=""
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --repo) [ $# -ge 2 ] || usage; repo="$2"; shift 2 ;;
-    -*) usage ;;
-    *) [ -z "$target" ] || usage; target="$1"; shift ;;
-  esac
-done
-[[ "$target" =~ ^[0-9]{1,6}$ ]] || [[ "$target" =~ ^[0-9A-Fa-f]{7,40}$ ]] || usage
-
-forgejo_resolve_repo "$repo"
-
-# The commit to check. A pull request gives its head commit. A short sha becomes the full sha,
-# because the run list filters on the full one.
-if [[ "$target" =~ ^[0-9]{1,6}$ ]]; then
-  forgejo_api "repos/$FORGEJO_REPO/pulls/$target"
-  sha="$(jq -r '.head.sha // empty' <<<"$FORGEJO_BODY")"
-  [ -n "$sha" ] || forgejo_die "$FORGEJO_EX_FAIL" "the server gave no head commit for pull request $target"
-else
-  sha="$target"
-  if [ "${#sha}" -ne 40 ]; then
-    forgejo_api "repos/$FORGEJO_REPO/git/commits/$sha"
-    sha="$(jq -r '.sha // empty' <<<"$FORGEJO_BODY")"
-    [ -n "$sha" ] || forgejo_die "$FORGEJO_EX_FAIL" "the server did not find commit $target"
-  fi
-fi
-sha="$(tr 'A-F' 'a-f' <<<"$sha")"
-
-forgejo_status_rows "$sha"
-# One line for each red status: the context, then the run index and the job index of its address.
-# A status with no Actions address has no run, so the script names it on stderr and skips it.
-reds="$(jq -r '.[] | select(.status == "failure" or .status == "error")
-  | (.target_url // "") as $u
-  | ($u | capture("/actions/runs/(?<r>[0-9]+)/jobs/(?<j>[0-9]+)$")? // {r: "", j: ""}) as $m
-  | [ .context, $m.r, $m.j ] | @tsv' <<<"$FORGEJO_BODY")"
-
-[ -n "$reds" ] || { forgejo_tool_line; exit 0; }
-
-# The runs of the commit. `page=1` is not optional: with no `page` the server ignores `limit`.
-forgejo_api "repos/$FORGEJO_REPO/actions/runs?page=1&limit=50&head_sha=$sha"
-runs="$FORGEJO_BODY"
-jq -e 'type == "object" and (.workflow_runs | type == "array")' <<<"$runs" >/dev/null 2>&1 \
-  || forgejo_die "$FORGEJO_EX_FAIL" "the server did not return a run list"
-
-rows=""
-while IFS=$'\t' read -r context run_index job_index; do
-  if [ -z "$run_index" ]; then
-    echo "forgejo: the status '$context' has no run address, so it has no job to read. Skipped" >&2
-    continue
-  fi
-  run="$(jq -c --argjson i "$run_index" '[.workflow_runs[] | select(.index_in_repo == $i)] | first // empty' <<<"$runs")"
-  [ -n "$run" ] || forgejo_die "$FORGEJO_EX_FAIL" \
-    "run index $run_index of '$context' is not among the runs of commit $sha. Printed nothing"
-  run_id="$(jq -r '.id' <<<"$run")"
-  run_sha="$(jq -r '.commit_sha // ""' <<<"$run" | tr 'A-F' 'a-f')"
-  [ "$run_sha" = "$sha" ] || forgejo_die "$FORGEJO_EX_FAIL" \
-    "run $run_id belongs to commit ${run_sha:-?}, not to $sha. That log would be a wrong log. Printed nothing"
-
-  forgejo_api "repos/$FORGEJO_REPO/actions/runs/$run_id/jobs"
-  # This Forgejo sends a bare array. A newer one may wrap it as {"workflow_jobs": [...]}.
-  jobs="$(jq -c 'if type == "array" then . elif type == "object" and (.workflow_jobs | type == "array") then .workflow_jobs else empty end' <<<"$FORGEJO_BODY")"
-  [ -n "$jobs" ] || forgejo_die "$FORGEJO_EX_FAIL" "the server did not return a job list for run $run_id"
-
-  # The context reads `<workflow> / <job name> (<event>)`. Find the job by its name, and take the
-  # newest attempt. Without a name match, the job index is the place in the list sorted by id.
-  name="$(sed -E 's#^[^/]*/ ##; s# \([a-z_]+\)$##' <<<"$context")"
-  job="$(jq -c --arg n "$name" --argjson i "$job_index" '
-      sort_by(.id) as $all
-      | ([$all[] | select(.name == $n)] | sort_by(.attempt // 1) | last)
-        // $all[$i] // empty' <<<"$jobs")"
-  [ -n "$job" ] || forgejo_die "$FORGEJO_EX_FAIL" "run $run_id has no job '$name' and no job at index $job_index"
-  job_id="$(jq -r '.id' <<<"$job")"
-  job_name="$(jq -j '.name // ""' <<<"$job" | forgejo_field)"
-
-  # One log read at a time, up to three tries each.
-  if forgejo_api_retry "repos/$FORGEJO_REPO/actions/jobs/$job_id/logs"; then
-    first_error="$(forgejo_clean <<<"$FORGEJO_BODY" \
-      | sed -n -E 's/^.*::error( [^:]*)?::(.*)$/\2/p' | head -n1 | tr -d "\n" | forgejo_field)"
-  else
-    echo "forgejo: could not read the log of job $job_id after three tries" >&2
-    first_error="(log unreadable)"
-  fi
-  rows+="$(printf '%s\t%s\t%s\t%s' "$run_id" "$job_id" "$job_name" "$first_error")"$'\n'
-done <<<"$reds"
-
-# Print only now, so a refused run leaves no row behind.
-printf '%s' "$rows" | forgejo_clean
-
-forgejo_tool_line
+vcs_exec "vcs-ci-failed.sh" ci failed "$@"

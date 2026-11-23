@@ -13,6 +13,23 @@ ft_init
 ft_tools fj tea curl
 export FORGEJO_RETRY_SLEEP=0
 
+# A stub stands in for the vcs binary. It answers `pr status` and `ci failed` from files.
+cat >"$FT_WORK/vcs-stub" <<'STUB'
+#!/usr/bin/env bash
+case "$1 $2" in
+  "pr status") cat "$FT_WORK/stub-status"; exit "$(cat "$FT_WORK/stub-status-rc")" ;;
+  "ci failed") cat "$FT_WORK/stub-reds"; exit 0 ;;
+esac
+exit 64
+STUB
+chmod +x "$FT_WORK/vcs-stub"
+export VCS_BIN="$FT_WORK/vcs-stub"
+set_stub() { # set_stub <status-ci> <reds>
+  printf 'open\tfalse\ttrue\t\t%s\t%s\thttps://git.grey.ooo/o/r/pulls/7\n' "$1" "$SHA" >"$FT_WORK/stub-status"
+  printf '%s' "$2" >"$FT_WORK/stub-reds"
+  echo 0 >"$FT_WORK/stub-status-rc"
+}
+
 S=forgejo-pr-bind.sh
 SHA=0123456789abcdef0123456789abcdef01234567
 KL1='repos_o_r_pulls_state_open_limit_50_page_1'
@@ -29,6 +46,7 @@ pr() { # pr <number> <head-ref>
 }
 
 setup_red() {
+  set_stub failure $'900\t1001\tUnit\tunit test failed\n'
   ft_fixture "$KL1" "$(jq -sc '.' <(pr 7 feat/x) <(pr 5 other))"
   ft_fixture "$KL2" '[]'
   ft_fixture "$KP" "$(pr 7 feat/x)"
@@ -84,14 +102,15 @@ ft_run "an index and --repo" "$S" 7 --repo o/r
 ft_eq "exit" "$FT_RC" 0
 
 # --- green ----------------------------------------------------------------------------------------------------
-ft_fixture "$KS1" "$(jq -nc '[{id:2,context:"CI / Lint (pull_request)",status:"success",target_url:""}]')"
+set_stub success ''
 ft_run "green" "$S" 7
 ft_eq "exit" "$FT_RC" 0
 ft_eq "one row" "$(wc -l <<<"$FT_OUT" | tr -d ' ')" 1
 ft_has "success" "$FT_OUT" "$(printf '\tsuccess\t')"
 
 # --- a failed call --------------------------------------------------------------------------------------------
-rm -f "$FT_WORK/fix/$KP.json"
+echo 1 >"$FT_WORK/stub-status-rc"
+: >"$FT_WORK/stub-status"
 ft_run "the pull request is missing" "$S" 7
 ft_eq "exit 1" "$FT_RC" 1
 ft_eq "no stdout" "$FT_OUT" ""
