@@ -1,4 +1,4 @@
-# VCS digest
+# Version control digest
 
 A short form of [VCS.md](VCS.md) (111 KB). A project imports this page, not `VCS.md`, because an
 import loads on every turn of every session. Read the full section of `VCS.md` at the point of
@@ -21,7 +21,7 @@ action. See [Token-Savings.md](Token-Savings.md).
 
 ## Where to read the full rule
 
-| When you | Read in VCS.md |
+| When you | Read in the full page |
 |---|---|
 | Choose ask-permission or pull request mode | [Working agreement mode](VCS.md#working-agreement-mode) |
 | Commit | [Before you commit](VCS.md#before-you-commit), [Run the commit alone](VCS.md#run-the-commit-alone-read-its-whole-result-first), [Commit messages](VCS.md#commit-messages) |

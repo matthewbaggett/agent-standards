@@ -275,7 +275,7 @@ commands) local:
 @.claude/agent-standards/CLAUDE.md
 ```
 
-**VCS doc:** don't `@`-import `VCS.md`. It is 111 KB, about 28,000 tokens, and an import loads
+**VCS doc:** don't `@`-import `VCS.md`. It's 111 KB, about 28,000 tokens, and an import loads
 on every turn of every session. Import the digest instead (about 6 KB), and read the full
 section of `VCS.md` at the point of action. See `docs/Topics/Token-Savings.md`:
 
