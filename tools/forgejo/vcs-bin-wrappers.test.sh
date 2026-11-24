@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Test table for the scripts that hand their job to the `vcs` binary: the seven read scripts
 # (vcs-pr-list.sh, vcs-pr-status.sh, vcs-issue-list.sh, vcs-ci-runs.sh, vcs-ci-jobs.sh,
-# vcs-ci-log.sh, vcs-ci-failed.sh), vcs-label.sh, vcs-milestone.sh, vcs-time.sh, vcs-branch.sh, and vcs-merge.sh. A stub stands in for the binary. The binary has its own Go tests.
+# vcs-ci-log.sh, vcs-ci-failed.sh), vcs-label.sh, vcs-milestone.sh, vcs-time.sh, vcs-branch.sh, vcs-merge.sh, and vcs-rebase.sh. A stub stands in for the binary. The binary has its own Go tests.
 #
 # Usage: tools/forgejo/vcs-bin-wrappers.test.sh
 # Exit 0 = every case passed. 1 = at least one case failed.
@@ -69,6 +69,9 @@ check vcs-branch.sh "git branch" -C /tmp/r list
 check vcs-merge.sh "git merge" -m "Merge main into the branch" origin/main
 check vcs-merge.sh "git merge" --abort
 check vcs-merge.sh "git merge" -C /tmp/r --continue
+check vcs-rebase.sh "git rebase" main
+check vcs-rebase.sh "git rebase" --continue
+check vcs-rebase.sh "git rebase" -C /tmp/r --abort
 
 # The old trace variable reaches the binary as $VCS_TRACE. An existing $VCS_TRACE wins.
 cat >"$FT_WORK/vcs-env-stub" <<'STUB'
