@@ -59,6 +59,20 @@ checkv vcs-milestone.sh milestone create v2 --due 2027-01-31 --desc "The next re
 checkv vcs-time.sh time add 7 1h25m --repo o/r
 checkv vcs-time.sh time list 7 --mine --repo o/r
 checkv vcs-time.sh time total --repo o/r
+checkv vcs-comment.sh comment list 14 --repo o/r
+checkv vcs-comment.sh comment edit 501 --body-file body.md --trace pr-patrol:3 --repo o/r
+checkv vcs-comment.sh comment delete 501 --repo o/r
+
+# The old trace variable reaches the binary as $VCS_TRACE. An existing $VCS_TRACE wins.
+cat >"$FT_WORK/vcs-env-stub" <<'STUB'
+#!/usr/bin/env bash
+echo "trace=${VCS_TRACE:-}"
+STUB
+chmod +x "$FT_WORK/vcs-env-stub"
+VCS_BIN="$FT_WORK/vcs-env-stub" FORGEJO_TRACE=old:1 ft_run "FORGEJO_TRACE fills VCS_TRACE" vcs-comment.sh list 14
+ft_eq "old variable passes" "$FT_OUT" "trace=old:1"
+VCS_BIN="$FT_WORK/vcs-env-stub" VCS_TRACE=new:2 FORGEJO_TRACE=old:1 ft_run "VCS_TRACE wins" vcs-comment.sh list 14
+ft_eq "new variable wins" "$FT_OUT" "trace=new:2"
 ft_run "a call with no verb reaches the binary" vcs-label.sh
 ft_eq "no verb" "$FT_OUT" "stub: label "
 
@@ -71,7 +85,7 @@ ft_run "one label stays one label" vcs-issue-list.sh --label solo
 ft_eq "one label" "$FT_OUT" "stub: issue list --label solo"
 
 export VCS_BIN="$FT_WORK/missing"
-for s in vcs-pr-list.sh vcs-pr-status.sh vcs-issue-list.sh vcs-ci-runs.sh vcs-ci-jobs.sh vcs-ci-log.sh vcs-ci-failed.sh vcs-label.sh vcs-milestone.sh vcs-time.sh; do
+for s in vcs-pr-list.sh vcs-pr-status.sh vcs-issue-list.sh vcs-ci-runs.sh vcs-ci-jobs.sh vcs-ci-log.sh vcs-ci-failed.sh vcs-label.sh vcs-milestone.sh vcs-time.sh vcs-comment.sh; do
   ft_run "$s without the binary" "$s" 1
   ft_eq "$s exit 69" "$FT_RC" 69
   ft_has "$s names the binary" "$FT_ERR" "the vcs binary is missing"
