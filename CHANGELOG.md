@@ -6,6 +6,16 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-11-24 - /feedback-fetcher joins /pr-patrol
+
+**Action: run `.claude/agent-standards/bin/install.sh`.** It links the new skill, the new
+command, and `bin/vcs-feedback.sh`. `/pr-patrol` now runs `/feedback-fetcher once` at the end of
+each pass. The skill finds new comments, reviews, and requests for changes on open PRs, on
+Forgejo and on GitHub. It tells the owner session. It pushes and replies only after the user
+agrees. `/dev-session` has a new step 11 in its tick, a `FEEDBACK` line, and rule 16 in its
+common brief. Rebuild the briefs of a room from `briefs.md` to pick up rule 16. The
+`.claude/parallel-skills.conf` list needs no change.
+
 ## 2026-11-18 - /dev-session names one owner for a shared screen
 
 **Action: a room that uses a shared device with a screen adds a session with

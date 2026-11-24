@@ -2,7 +2,7 @@
 name: pr-patrol
 description: A patrol that never ends. Each pass fixes a red main first. Then it finds every open PR with red CI or a merge conflict, works each one to green and mergeable in parallel, one background worker per PR, then starts the next pass. When a pass finds nothing to fix, it sleeps, lengthens the sleep on each quiet pass up to one hour, and patrols again. Only the user can stop it.
 argument-hint: "[once] [prs=2020,2049] [max]  optional: once runs one pass with no loop. prs= limits the pass to those PRs. max is the most workers at once (default 4)"
-allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(gh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Read, Grep, Glob, Edit, Write, Skill, Agent, ScheduleWakeup, SendMessage, mcp__ccd_session_mgmt__list_sessions, TaskCreate, TaskList, TaskUpdate
+allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(bin/vcs-feedback.sh *), Bash(gh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Read, Grep, Glob, Edit, Write, Skill, Agent, ScheduleWakeup, SendMessage, mcp__ccd_session_mgmt__list_sessions, TaskCreate, TaskList, TaskUpdate
 ---
 
 Find the open PRs that can't merge, fix them, and then look again. Forever.
@@ -74,13 +74,14 @@ a one-call view such as the combined status, which might drop a row (`VCS.md`).
 - **"Red on `main`"** uses the same table, on each job's newest *finished* row across
   `main`'s recent commits. See [Step 0](#step-0-read-main-first).
 
-This skill is the loop *around* two skills that already exist. It repeats none of their
+This skill is the loop *around* three skills that already exist. It repeats none of their
 mechanics:
 
 | Skill | What it owns here |
 |---|---|
 | `/resolve-pr-conflicts` | The merge itself: the worktree, the merge of `main`, each conflict on its merits, the gate, the commit, the push |
 | `/babysit-ci` | One PR after the push: read the failing log, tell a flake from a regression, fix a regression, watch to green |
+| `/feedback-fetcher` | A person's comment, review, or request for changes: tell the owner session, offer a fix, and wait for the user. See [Step 4](#step-4-fetch-feedback) |
 | `/pr-patrol` (this file) | Find every sick PR, run one worker per PR at the same time, never stop |
 
 ## The patrol never ends
@@ -132,7 +133,7 @@ sick, or every sick PR waits on a human or on `main`. A pass that dispatched a w
 own timer uses, such as `/triage-loop auto` (`ROUND.md` bead 7). In `once` mode:
 
 - Don't start `/loop`. Don't call `ScheduleWakeup`. The caller's timer is the patrol's clock.
-- Run Steps 0 to 3 as written. Dispatch workers the same way: background `Agent`s, no
+- Run Steps 0 to 4 as written. Dispatch workers the same way: background `Agent`s, no
   `isolation`, each on its own scratch worktree. Wait inside the turn for the batch (poll
   with `watch-pr.sh <index> --timeout <seconds>`, bounded) before the pass report. Park what won't finish, per [Parking](#parking).
 - End with the pass report. Name every PR that's still sick or still running, so the caller
@@ -232,12 +233,14 @@ flowchart TD
     MW --> A
     A[List open PRs] --> B[Sort each: sick, waiting on main, healthy, or not yours]
     B --> C{Any sick PRs?}
-    C -->|no| S[ScheduleWakeup, next back-off step]
+    C -->|no| FQ[Fetch feedback: /feedback-fetcher once]
+    FQ --> S[ScheduleWakeup, next back-off step]
     C -->|yes| D[Claim and dispatch, up to the cap]
     D --> E[Workers run at the same time]
     E -->|a worker reports| F{Queue empty and no worker running?}
     F -->|no| D
-    F -->|yes| A0
+    F -->|yes| FB[Fetch feedback: /feedback-fetcher once]
+    FB --> A0
     S -.->|after the step's delay| A0
 ```
 
@@ -403,7 +406,26 @@ flight. A label alone proves nothing: never read it as a claim.
 | `parked: <reason>` | Remove the healing label. Check the park comment landed. The PR drops out until its head moves. [Report it upward](#report-upward-tell-someone-about-each-held-pull-request) |
 | `failed: <reason>` | Remove the healing label. Check the claim came off. Release it yourself if it didn't. The next pass sorts it again. The second identical failure on the same head parks it (see [Parking](#parking)) |
 
-When the queue is empty and no worker runs, the pass is over. **Go straight back to step 1.**
+When the queue is empty and no worker runs, run [Step 4](#step-4-fetch-feedback). Then the
+pass is over. **Go straight back to step 0.**
+
+### Step 4: Fetch feedback
+
+**A PR can be green and still stall: a person said something, and nobody who can act has seen
+it.** Run `/feedback-fetcher once` through the Skill tool, once for each pass. Pass `prs=` along
+when the pass has a scope. It reads new comments, reviews, and requests for changes on the PRs of
+this session and on the PRs in the user's scope. It tells the session that owns each PR, and it
+never pushes or posts for the user. See [its skill file](../feedback-fetcher/SKILL.md).
+
+| | |
+|---|---|
+| **It runs in this turn** | It makes no worker and no claim. The sweep reads, sorts, and sends one message for each PR |
+| **Feedback isn't sick** | A PR with new feedback and green CI stays healthy. The count never moves the back-off. A pass with feedback and nothing sick is still a quiet pass |
+| **A failure is a tool failure** | Note it in one line. Don't stop the pass |
+| **A worker never answers feedback** | A worker fixes conflicts and red CI only. Feedback goes to the owner session, and the user approves each change and each comment |
+| **A PR a worker holds** | Send its feedback to the owner session as usual. The worker's claim doesn't stop a message |
+
+Print the count in the [pass report](#the-pass-report): `feedback N`, with N the items told.
 
 ## What a worker may push
 
@@ -497,7 +519,7 @@ pass touched. Print it again each pass, not only when asked. A pass with nothing
 one line only:
 
 ```text
-2026-09-23T14:05Z  pass 12  main green. open 9, sick 0, waiting on main 0, parked 2, running 0. Quiet pass 3. Next pass in 30m.
+2026-09-23T14:05Z  pass 12  main green. open 9, sick 0, waiting on main 0, parked 2, running 0, feedback 0. Quiet pass 3. Next pass in 30m.
 ```
 
 Every held row (waiting on `main`, parked, or not worked) names the head sha, and says whether

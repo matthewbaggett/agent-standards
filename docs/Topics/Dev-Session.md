@@ -154,4 +154,5 @@ also fails when no `merge-queue` session exists to start.
 |---|---|
 | [workteam](Meta-Project-Workteam.md) | One meta session across many repos, with no repo of its own. `/dev-session` is for a room that has a main repo and a lead |
 | [pr-patrol](../../skills/pr-patrol/SKILL.md), [triage-loop](../../skills/triage-loop/SKILL.md) | The patrol role runs both, one repo at a time |
+| [feedback-fetcher](../../skills/feedback-fetcher/SKILL.md) | The third buddy of `pr-patrol`. The patrol role and the tick run it. The clearinghouse routes each `FEEDBACK` line to the owner session, and the user approves each fix and each reply |
 | [Parallel-Skills.md](Parallel-Skills.md) | Starts the standing loops. `/dev-session` starts the room |
