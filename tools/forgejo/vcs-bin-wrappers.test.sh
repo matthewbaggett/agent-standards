@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Test table for the seven read scripts that hand their job to the `vcs` binary: vcs-pr-list.sh,
-# vcs-pr-status.sh, vcs-issue-list.sh, vcs-ci-runs.sh, vcs-ci-jobs.sh, vcs-ci-log.sh, and
-# vcs-ci-failed.sh. A stub stands in for the binary. The binary has its own Go tests.
+# Test table for the scripts that hand their job to the `vcs` binary: the seven read scripts
+# (vcs-pr-list.sh, vcs-pr-status.sh, vcs-issue-list.sh, vcs-ci-runs.sh, vcs-ci-jobs.sh,
+# vcs-ci-log.sh, vcs-ci-failed.sh) and vcs-label.sh, vcs-milestone.sh, and vcs-time.sh. A stub stands in for the binary. The binary has its own Go tests.
 #
-# Usage: tools/forgejo/vcs-read-wrappers.test.sh
+# Usage: tools/forgejo/vcs-bin-wrappers.test.sh
 # Exit 0 = every case passed. 1 = at least one case failed.
 
 set -euo pipefail
@@ -40,6 +40,28 @@ check vcs-ci-log.sh "ci log" 901 --tail 20 --repo o/r
 check vcs-ci-failed.sh "ci failed" 12 --repo o/r
 check vcs-pr-list.sh "pr list" --state open --ci --milestone v1 --limit 4 --repo o/r
 
+# The three scripts that take the verb as their first argument.
+checkv() { # checkv <script> <noun> <verb> [argument]...
+  local script="$1" noun="$2" verb="$3"
+  shift 3
+  ft_run "$script $verb hands the call to the binary" "$script" "$verb" "$@"
+  ft_eq "$script $verb exit 0" "$FT_RC" 0
+  ft_eq "$script $verb arguments pass through" "$FT_OUT" "stub: $noun $verb $*"
+  STUB_EXIT=65 ft_run "$script $verb passes the exit code" "$script" "$verb" "$@"
+  ft_eq "$script $verb exit 65" "$FT_RC" 65
+}
+checkv vcs-label.sh label list --repo o/r
+checkv vcs-label.sh label create bug ff0000 --desc "A defect" --repo o/r
+checkv vcs-label.sh label rename 12 defect --repo o/r
+checkv vcs-milestone.sh milestone list --state all --repo o/r
+checkv vcs-milestone.sh milestone view v1 --repo o/r
+checkv vcs-milestone.sh milestone create v2 --due 2027-01-31 --desc "The next release" --repo o/r
+checkv vcs-time.sh time add 7 1h25m --repo o/r
+checkv vcs-time.sh time list 7 --mine --repo o/r
+checkv vcs-time.sh time total --repo o/r
+ft_run "a call with no verb reaches the binary" vcs-label.sh
+ft_eq "no verb" "$FT_OUT" "stub: label "
+
 # A repeated --label becomes one list, in the order given.
 ft_run "pr list folds repeated labels" vcs-pr-list.sh --label bug --label urgent --state all --repo o/r
 ft_eq "labels joined" "$FT_OUT" "stub: pr list --state all --repo o/r --label bug,urgent"
@@ -49,7 +71,7 @@ ft_run "one label stays one label" vcs-issue-list.sh --label solo
 ft_eq "one label" "$FT_OUT" "stub: issue list --label solo"
 
 export VCS_BIN="$FT_WORK/missing"
-for s in vcs-pr-list.sh vcs-pr-status.sh vcs-issue-list.sh vcs-ci-runs.sh vcs-ci-jobs.sh vcs-ci-log.sh vcs-ci-failed.sh; do
+for s in vcs-pr-list.sh vcs-pr-status.sh vcs-issue-list.sh vcs-ci-runs.sh vcs-ci-jobs.sh vcs-ci-log.sh vcs-ci-failed.sh vcs-label.sh vcs-milestone.sh vcs-time.sh; do
   ft_run "$s without the binary" "$s" 1
   ft_eq "$s exit 69" "$FT_RC" 69
   ft_has "$s names the binary" "$FT_ERR" "the vcs binary is missing"
