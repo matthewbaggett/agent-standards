@@ -77,6 +77,26 @@ esac
 EOF
 chmod +x "$TMP/fakebin/tea"
 
+# Fake vcs binary. The pr-status and pr-list scripts run it. It answers `pr status <n> --pushed`
+# and `pr list` with the rows the old Bash scripts gave from the same fixtures.
+cat >"$TMP/fakebin/vcs" <<'EOF'
+#!/usr/bin/env bash
+status() { # number, mergeable, sha, pushed
+    printf 'open\tfalse\t%s\t\tpending\t%s\thttps://git.example.test/o/r/pulls/%s\t%s\n' "$2" "$3" "$1" "$4"
+}
+case "$1 $2 $3" in
+    "pr status 7") status 7 true abc 2026-10-19T10:00:00Z ;;
+    "pr status 9") status 9 true grn 2026-10-17T18:00:00Z ;;
+    "pr status 10") status 10 false grn 2026-10-17T18:00:00Z ;;
+    "pr status 11") status 11 false grn 2026-10-17T18:00:00Z ;;
+    "pr status 12") status 12 true grn 2026-10-17T18:00:00Z ;;
+    "pr list "*)
+        printf '12\tHeld one\n11\tWIP: Draft one\n10\tClashing one\n9\tReady one\n7\tFix the thing\n' ;;
+    *) echo "fake vcs: unexpected call $*" >&2; exit 1 ;;
+esac
+EOF
+chmod +x "$TMP/fakebin/vcs"
+
 printf '1\t178,180\t7\tWaiting on CI\t4m\n2\t190\t-\tCutting the branch\t1m\n3\t178\t-\tReading\t2m\n' >"$TMP/beds.tsv"
 export TEA_LOG="$TMP/tea.log"
 : >"$TEA_LOG"
