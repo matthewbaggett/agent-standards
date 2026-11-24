@@ -34,6 +34,9 @@ check() {
 
 check vcs-pr-status.sh "pr status" 12 --pushed --repo o/r
 check vcs-issue-list.sh "issue list" --state all --query "retry loop" --limit 5 --repo o/r
+check vcs-issue-view.sh "issue view" 7 --repo o/r
+check watch-pr.sh "pr watch" 7 --interval 5 --timeout 60 --remote origin --repo o/r
+check watch-pr.sh "pr watch" 7 --status
 check vcs-ci-runs.sh "ci runs" --branch main --status failure --limit 3 --repo o/r
 check vcs-ci-jobs.sh "ci jobs" 77 --repo o/r
 check vcs-ci-log.sh "ci log" 901 --tail 20 --repo o/r
@@ -163,7 +166,7 @@ ft_run "pr with an unknown verb" vcs-pr.sh nope 7
 ft_eq "pr unknown verb exit 64" "$FT_RC" 64
 
 export VCS_BIN="$FT_WORK/missing"
-for s in watch-pr.sh vcs-pr-list.sh vcs-pr-status.sh vcs-issue-list.sh vcs-ci-runs.sh vcs-ci-jobs.sh vcs-ci-log.sh vcs-ci-failed.sh vcs-label.sh vcs-milestone.sh vcs-time.sh vcs-comment.sh; do
+for s in watch-pr.sh vcs-pr-list.sh vcs-pr-status.sh vcs-issue-list.sh vcs-issue-view.sh vcs-ci-runs.sh vcs-ci-jobs.sh vcs-ci-log.sh vcs-ci-failed.sh vcs-label.sh vcs-milestone.sh vcs-time.sh vcs-comment.sh; do
   ft_run "$s without the binary" "$s" 1
   ft_eq "$s exit 69" "$FT_RC" 69
   ft_has "$s names the binary" "$FT_ERR" "the vcs binary is missing"

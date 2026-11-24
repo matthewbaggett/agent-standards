@@ -77,14 +77,30 @@ esac
 EOF
 chmod +x "$TMP/fakebin/tea"
 
-# Fake vcs binary. The pr-status and pr-list scripts run it. It answers `pr status <n> --pushed`
-# and `pr list` with the rows the old Bash scripts gave from the same fixtures.
+# Fake vcs binary. The pr-status, pr-list, and issue-view scripts run it. It answers `pr status <n> --pushed`,
+# `pr list`, and `issue view <n>` with the rows the old Bash scripts gave from the same fixtures. It logs
+# each issue read in $TEA_LOG, so the test can count the reads.
 cat >"$TMP/fakebin/vcs" <<'EOF'
 #!/usr/bin/env bash
 status() { # number, mergeable, sha, pushed
     printf 'open\tfalse\t%s\t\tpending\t%s\thttps://git.example.test/o/r/pulls/%s\t%s\n' "$2" "$3" "$1" "$4"
 }
+issue() { # number, title, url path, body
+    echo "repos/o/r/issues/$1" >>"$TEA_LOG"
+    printf '%s\t%s\topen\t\t\t%s\thttps://git.example.test/o/r/%s\n\n%s\n' "$1" "$2" "$1" "$3" "$4"
+}
 case "$1 $2 $3" in
+    "issue view 178") issue 178 'Teach the nurse | the pipes' issues/178 '' ;;
+    "issue view 180") issue 180 'Second bed issue' issues/180 '' ;;
+    "issue view 190") issue 190 'Cut the branch' issues/190 '' ;;
+    "issue view 193") issue 193 'Ready issue' issues/193 '' ;;
+    "issue view 194") issue 194 'Clash issue' issues/194 '' ;;
+    "issue view 195") issue 195 'Held issue' issues/195 '' ;;
+    "issue view 7") issue 7 'Fix the thing' pulls/7 'Refs #178' ;;
+    "issue view 9") issue 9 'Ready one' pulls/9 'Refs #193' ;;
+    "issue view 10") issue 10 'Clashing one' pulls/10 'Closes #194' ;;
+    "issue view 11") issue 11 'WIP: Draft one' pulls/11 '' ;;
+    "issue view 12") issue 12 'Held one' pulls/12 'Refs #195' ;;
     "pr status 7") status 7 true abc 2026-10-19T10:00:00Z ;;
     "pr status 9") status 9 true grn 2026-10-17T18:00:00Z ;;
     "pr status 10") status 10 false grn 2026-10-17T18:00:00Z ;;
