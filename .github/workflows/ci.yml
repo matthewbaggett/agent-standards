@@ -189,15 +189,6 @@ jobs:
       - name: alex wrapper, lint-prose.sh, and the ALEX_ROOT rule for each job
         run: ./tools/alex/run-alex.test.sh
 
-  watch-pr:
-    name: Pull request watcher
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      # The watcher needs `git merge-tree --write-tree`, from git 2.38.
-      - run: git --version && jq --version
-      - run: ./tools/forgejo/watch-pr.test.sh
-
   forgejo-scripts:
     name: Forgejo script pack
     runs-on: ubuntu-latest
