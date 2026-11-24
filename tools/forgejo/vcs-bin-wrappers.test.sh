@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Test table for the scripts that hand their job to the `vcs` binary: the nine read scripts
 # (vcs-pr-list.sh, vcs-pr-status.sh, vcs-issue-list.sh, vcs-issue-view.sh, vcs-ci-runs.sh,
-# vcs-ci-jobs.sh, vcs-ci-log.sh, vcs-ci-failed.sh, watch-pr.sh, vcs-statuses.sh, vcs-issue-timeline.sh, vcs-issue-new.sh, vcs-stopwatch.sh, vcs-runners.sh, vcs-pr-bind.sh) and vcs-label.sh, vcs-milestone.sh, vcs-time.sh, vcs-branch.sh, vcs-merge.sh, vcs-rebase.sh, vcs-commit.sh, and vcs-push.sh. A stub stands in for the binary. The binary has its own Go tests.
+# vcs-ci-jobs.sh, vcs-ci-log.sh, vcs-ci-failed.sh, watch-pr.sh, vcs-statuses.sh, vcs-issue-timeline.sh, vcs-issue-new.sh, vcs-stopwatch.sh, vcs-runners.sh, vcs-pr-bind.sh, vcs-workflow.sh) and vcs-label.sh, vcs-milestone.sh, vcs-time.sh, vcs-branch.sh, vcs-merge.sh, vcs-rebase.sh, vcs-commit.sh, and vcs-push.sh. A stub stands in for the binary. The binary has its own Go tests.
 #
 # Usage: tools/forgejo/vcs-bin-wrappers.test.sh
 # Exit 0 = every case passed. 1 = at least one case failed.
@@ -74,6 +74,10 @@ VCS_BIN="$FT_WORK/vcs-old" ft_run "old binary keeps the old runners path" vcs-ru
 ft_lacks "old binary does not run the runners verb" "$FT_OUT$FT_ERR" "stub:"
 ft_lacks "old binary gives no missing-binary error on runners" "$FT_ERR" "the vcs binary is missing"
 check vcs-runners.sh "runners list" --repo o/r
+VCS_BIN="$FT_WORK/vcs-old" ft_run "old binary keeps the old workflow path" vcs-workflow.sh dispatch a.yml --ref main
+ft_lacks "old binary does not run the workflow verb" "$FT_OUT$FT_ERR" "stub:"
+ft_lacks "old binary gives no missing-binary error on workflow" "$FT_ERR" "the vcs binary is missing"
+check vcs-workflow.sh "workflow" dispatch a.yml --ref main --repo o/r
 check vcs-issue-timeline.sh "issue timeline" 14 --repo o/r
 check vcs-issue-new.sh "issue newer" 5 --state all --kind any --repo o/r
 ft_run "issue-new --top runs the top verb" vcs-issue-new.sh --top --repo o/r
