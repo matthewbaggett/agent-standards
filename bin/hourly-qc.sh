@@ -48,37 +48,47 @@ fi
 findings=()
 note() { findings+=("$1"); }
 
+# A failed call keeps its first line of stderr, so a finding says why. Without it the cause hides
+# in the runner log, or is lost.
+errfile=$(mktemp)
+trap 'rm -f "$errfile"' EXIT
+why() {
+    local line
+    line=$(head -n 1 "$errfile" 2>/dev/null | cut -c 1-200)
+    if [ -n "$line" ]; then printf ': %s' "$line"; fi
+}
+
 to_epoch() {
     date -u -d "$1" +%s 2>/dev/null || date -u -j -f '%Y-%m-%dT%H:%M:%SZ' "$1" +%s 2>/dev/null
 }
 
 # 1. The newest run on main.
-if rows=$("$TOOLS/forgejo-ci-runs.sh" --branch main --limit 1 ${repo_args[@]+"${repo_args[@]}"} 2>/dev/null); then
+if rows=$("$TOOLS/forgejo-ci-runs.sh" --branch main --limit 1 ${repo_args[@]+"${repo_args[@]}"} 2>"$errfile"); then
     status=$(printf '%s\n' "$rows" | awk -F'\t' 'NR == 1 { print $3 }')
     url=$(printf '%s\n' "$rows" | awk -F'\t' 'NR == 1 { print $7 }')
     [ "$status" != failure ] || note "CI on main is red: $url"
 else
-    note "could not read the CI runs of main"
+    note "could not read the CI runs of main$(why)"
 fi
 
 # 2. Open pull requests with a red CI or a conflict.
-if rows=$("$TOOLS/forgejo-pr-list.sh" --ci ${repo_args[@]+"${repo_args[@]}"} 2>/dev/null); then
+if rows=$("$TOOLS/forgejo-pr-list.sh" --ci ${repo_args[@]+"${repo_args[@]}"} 2>"$errfile"); then
     while IFS=$'\t' read -r idx _ _ _ mergeable ci _; do
         [ -n "$idx" ] || continue
         [ "$ci" != failure ] || note "pull request $idx has a red CI"
         [ "$mergeable" != false ] || note "pull request $idx has a merge conflict"
     done <<<"$rows"
 else
-    note "could not list the open pull requests"
+    note "could not list the open pull requests$(why)"
 fi
 
 # 3. The runners. A token without the admin scope gets exit 77. That is a skipped check.
-rows=$("$TOOLS/forgejo-runners.sh" 2>/dev/null); rc=$?
+rows=$("$TOOLS/forgejo-runners.sh" 2>"$errfile"); rc=$?
 if [ "$rc" -eq 0 ]; then
     live=$(printf '%s\n' "$rows" | awk -F'\t' '$3 == "active" || $3 == "idle" { n++ } END { print n + 0 }')
     [ "$live" -gt 0 ] || note "no CI runner is active or idle"
 elif [ "$rc" -ne 77 ]; then
-    note "could not list the CI runners"
+    note "could not list the CI runners$(why)"
 fi
 
 # 4. A lock that ran out and stayed. The helper sits beside this script, or in a project's hooks.
@@ -98,7 +108,7 @@ sweep=${HOURLY_QC_SWEEP:-$HERE/../tools/consumers/consumers-sweep.sh}
 registry=$HERE/../docs/consumers/registry.tsv
 if [ -x "$sweep" ] && [ -f "$registry" ]; then
     rc=0
-    rows=$("$sweep" --registry "$registry" --ci-gaps 2>/dev/null) || rc=$?
+    rows=$("$sweep" --registry "$registry" --ci-gaps 2>"$errfile") || rc=$?
     gaps=$(printf '%s\n' "$rows" | tail -n +2)
     if [ -n "$gaps" ]; then
         while IFS=$'\t' read -r repo _ _ _ _ _ restamp ci _; do
@@ -106,7 +116,7 @@ if [ -x "$sweep" ] && [ -f "$registry" ]; then
             note "consumer $repo lacks the restamp job (restamp=$restamp, ci=$ci). Plan: tools/consumers/consumers-restamp-pr.sh --repo $repo"
         done <<<"$gaps"
     elif [ "$rc" -ne 0 ]; then
-        note "could not sweep the consumers for the restamp job"
+        note "could not sweep the consumers for the restamp job$(why)"
     fi
 fi
 
