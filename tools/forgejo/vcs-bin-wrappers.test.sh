@@ -130,6 +130,38 @@ ft_eq "trace from the flag" "$FT_OUT" "trace=pr-patrol:3"
 VCS_BIN="$FT_WORK/vcs-env-stub" FORGEJO_TRACE=old:1 ft_run "FORGEJO_TRACE fills the trace" vcs-issue.sh comment 7 --body-file b
 ft_eq "trace from the old variable" "$FT_OUT" "trace=old:1"
 
+# vcs-pr.sh: create, comment, and rebase pass the row through. The other verbs print `ok`.
+ft_run "pr create with a head" vcs-pr.sh create "A title" --body-file body.md --head feature/x --base main --draft --repo o/r
+ft_eq "create words" "$FT_OUT" "stub: pr create A title --body-file body.md --base main --draft --repo o/r --head feature/x"
+git -C "$FT_WORK/repo" symbolic-ref HEAD refs/heads/fix/current
+ft_run "pr create takes the current branch" vcs-pr.sh create "A title" --body-file body.md
+ft_eq "head from the branch" "$FT_OUT" "stub: pr create A title --body-file body.md --head fix/current"
+git -C "$FT_WORK/repo" -c user.name=t -c user.email=t@example.test commit -q --allow-empty -m init
+git -C "$FT_WORK/repo" checkout -q --detach
+ft_run "pr create with no branch and no head" vcs-pr.sh create "A title" --body-file body.md
+ft_eq "no head exit 64" "$FT_RC" 64
+STUB_EXIT=65 ft_run "pr create passes the exit code" vcs-pr.sh create "A title" --body-file body.md --head feature/x
+ft_eq "create exit 65" "$FT_RC" 65
+ft_run "pr head only for create" vcs-pr.sh edit 7 --head feature/x
+ft_eq "edit --head exit 64" "$FT_RC" 64
+ft_run "pr comment maps to comment add" vcs-pr.sh comment 7 --body-file body.md --repo o/r
+ft_eq "pr comment words" "$FT_OUT" "stub: comment add 7 --body-file body.md --repo o/r"
+ft_run "pr rebase passes the row" vcs-pr.sh rebase 21 --repo o/r
+ft_eq "pr rebase words" "$FT_OUT" "stub: pr rebase 21 --repo o/r"
+STUB_EXIT=1 ft_run "pr rebase passes the exit code" vcs-pr.sh rebase 21
+ft_eq "rebase exit 1" "$FT_RC" 1
+checkok vcs-pr.sh "pr edit 7 --title New --body-file body.md --base feature/y --repo o/r" edit 7 --title New --body-file body.md --base feature/y --repo o/r
+checkok vcs-pr.sh "pr ready 7 --repo o/r" ready 7 --repo o/r
+checkok vcs-pr.sh "pr draft 7" draft 7
+checkok vcs-pr.sh "pr close 7" close 7
+checkok vcs-pr.sh "pr merge 7 --method squash --delete-branch --repo o/r" merge 7 --method squash --delete-branch --repo o/r
+VCS_BIN="$FT_WORK/vcs-env-stub" ft_run "pr --trace reaches the binary" vcs-pr.sh comment 7 --body-file b --trace issue-triage:2
+ft_eq "pr trace from the flag" "$FT_OUT" "trace=issue-triage:2"
+ft_run "pr with no verb" vcs-pr.sh
+ft_eq "pr no verb exit 64" "$FT_RC" 64
+ft_run "pr with an unknown verb" vcs-pr.sh nope 7
+ft_eq "pr unknown verb exit 64" "$FT_RC" 64
+
 export VCS_BIN="$FT_WORK/missing"
 for s in vcs-pr-list.sh vcs-pr-status.sh vcs-issue-list.sh vcs-ci-runs.sh vcs-ci-jobs.sh vcs-ci-log.sh vcs-ci-failed.sh vcs-label.sh vcs-milestone.sh vcs-time.sh vcs-comment.sh; do
   ft_run "$s without the binary" "$s" 1
@@ -140,6 +172,13 @@ for v in create edit label close comment; do
   ft_run "vcs-issue.sh $v without the binary" vcs-issue.sh "$v" 1
   ft_eq "vcs-issue.sh $v exit 69" "$FT_RC" 69
   ft_has "vcs-issue.sh $v names the binary" "$FT_ERR" "the vcs binary is missing"
+done
+for v in create edit ready draft close merge comment rebase; do
+  if [ "$v" = create ]; then extra="--head feature/x"; else extra=""; fi
+  # shellcheck disable=SC2086
+  ft_run "vcs-pr.sh $v without the binary" vcs-pr.sh "$v" 1 $extra
+  ft_eq "vcs-pr.sh $v exit 69" "$FT_RC" 69
+  ft_has "vcs-pr.sh $v names the binary" "$FT_ERR" "the vcs binary is missing"
 done
 
 ft_summary
