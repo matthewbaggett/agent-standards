@@ -12,18 +12,28 @@
 #   `--label <name>,<name>`. The old scripts took a repeated flag. The binary takes a list.
 
 vcs_exec() {
-  local script="$1" noun="$2" verb="$3" bin
+  local script="$1" noun="$2" verb="$3"
   shift 3
+  vcs_prepare "$script"
+  exec "$VCS_BINARY" "$noun" "$verb" "$@"
+}
+
+# vcs_prepare <script-name>
+#   Sets $VCS_BINARY to the binary, or exits 69 when it is missing. It also maps the old
+#   $FORGEJO_TRACE to $VCS_TRACE. A script that must change the output of the binary calls this,
+#   then runs "$VCS_BINARY" itself. A script that passes the output through uses vcs_exec.
+vcs_prepare() {
+  local script="$1" bin
   bin="${VCS_BIN:-$(command -v vcs 2>/dev/null || true)}"
   if [ -z "$bin" ] || [ ! -x "$bin" ]; then
     echo "$script: the vcs binary is missing. Install it from the releases of packages/vcs, or set VCS_BIN." >&2
     exit 69
   fi
+  VCS_BINARY="$bin"
   # The old scripts took the trace from $FORGEJO_TRACE. The binary reads $VCS_TRACE.
   if [ -z "${VCS_TRACE:-}" ] && [ -n "${FORGEJO_TRACE:-}" ]; then
     export VCS_TRACE="$FORGEJO_TRACE"
   fi
-  exec "$bin" "$noun" "$verb" "$@"
 }
 
 vcs_join_labels() {

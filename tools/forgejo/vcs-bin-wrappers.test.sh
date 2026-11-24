@@ -84,11 +84,44 @@ ft_eq "three labels joined" "$FT_OUT" "stub: issue list --label a,b,c"
 ft_run "one label stays one label" vcs-issue-list.sh --label solo
 ft_eq "one label" "$FT_OUT" "stub: issue list --label solo"
 
+# vcs-issue.sh: create and comment pass the binary output through. The other verbs print `ok`.
+checkv vcs-issue.sh issue create "New title" --body-file body.md --repo o/r
+ft_run "issue comment maps to comment add" vcs-issue.sh comment 7 --body-file body.md --repo o/r
+ft_eq "comment add" "$FT_OUT" "stub: comment add 7 --body-file body.md --repo o/r"
+STUB_EXIT=65 ft_run "issue comment passes the exit code" vcs-issue.sh comment 7 --body-file body.md
+ft_eq "comment exit 65" "$FT_RC" 65
+ft_run "issue edit prints ok" vcs-issue.sh edit 7 --title "New" --milestone v1 --body-file body.md --repo o/r
+ft_eq "edit words" "$FT_OUT" "$(printf 'stub: issue edit 7 --title New --milestone v1 --body-file body.md --repo o/r\nok')"
+STUB_EXIT=1 ft_run "issue edit failure prints no ok" vcs-issue.sh edit 7 --title New
+ft_eq "edit exit 1" "$FT_RC" 1
+ft_eq "edit prints the stub line only" "$FT_OUT" "stub: issue edit 7 --title New"
+ft_run "issue close sets the state" vcs-issue.sh close 7 --repo o/r
+ft_eq "close words" "$FT_OUT" "$(printf 'stub: issue edit 7 --repo o/r --state closed\nok')"
+ft_run "issue label folds the flags" vcs-issue.sh label 7 --add bug --add urgent --rm wip --repo o/r
+ft_eq "label words" "$FT_OUT" "$(printf 'stub: issue edit 7 --repo o/r --add-label bug,urgent --rm-label wip\nok')"
+ft_run "issue label with a removal only" vcs-issue.sh label 7 --rm wip
+ft_eq "rm only" "$FT_OUT" "$(printf 'stub: issue edit 7 --rm-label wip\nok')"
+ft_run "issue with no verb" vcs-issue.sh
+ft_eq "no verb exit 64" "$FT_RC" 64
+ft_run "issue with an unknown verb" vcs-issue.sh nope 7
+ft_eq "unknown verb exit 64" "$FT_RC" 64
+ft_run "issue create takes --add from no one" vcs-issue.sh create T --add x
+ft_eq "--add only with label" "$FT_RC" 64
+VCS_BIN="$FT_WORK/vcs-env-stub" ft_run "--trace reaches the binary" vcs-issue.sh comment 7 --body-file b --trace pr-patrol:3
+ft_eq "trace from the flag" "$FT_OUT" "trace=pr-patrol:3"
+VCS_BIN="$FT_WORK/vcs-env-stub" FORGEJO_TRACE=old:1 ft_run "FORGEJO_TRACE fills the trace" vcs-issue.sh comment 7 --body-file b
+ft_eq "trace from the old variable" "$FT_OUT" "trace=old:1"
+
 export VCS_BIN="$FT_WORK/missing"
 for s in vcs-pr-list.sh vcs-pr-status.sh vcs-issue-list.sh vcs-ci-runs.sh vcs-ci-jobs.sh vcs-ci-log.sh vcs-ci-failed.sh vcs-label.sh vcs-milestone.sh vcs-time.sh vcs-comment.sh; do
   ft_run "$s without the binary" "$s" 1
   ft_eq "$s exit 69" "$FT_RC" 69
   ft_has "$s names the binary" "$FT_ERR" "the vcs binary is missing"
+done
+for v in create edit label close comment; do
+  ft_run "vcs-issue.sh $v without the binary" vcs-issue.sh "$v" 1
+  ft_eq "vcs-issue.sh $v exit 69" "$FT_RC" 69
+  ft_has "vcs-issue.sh $v names the binary" "$FT_ERR" "the vcs binary is missing"
 done
 
 ft_summary

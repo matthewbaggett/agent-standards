@@ -210,7 +210,6 @@ jobs:
       - run: ./tools/consumers/consumers.test.sh
       - run: ./tools/preflight.test.sh
       - run: ./tools/forgejo/vcs-statuses.test.sh
-      - run: ./tools/forgejo/vcs-issue.test.sh
       - run: ./tools/forgejo/vcs-pr.test.sh
       - run: ./tools/forgejo/vcs-secret.test.sh
       - run: ./tools/forgejo/vcs-package.test.sh
