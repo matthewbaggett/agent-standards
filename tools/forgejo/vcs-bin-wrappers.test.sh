@@ -90,17 +90,35 @@ ft_run "issue comment maps to comment add" vcs-issue.sh comment 7 --body-file bo
 ft_eq "comment add" "$FT_OUT" "stub: comment add 7 --body-file body.md --repo o/r"
 STUB_EXIT=65 ft_run "issue comment passes the exit code" vcs-issue.sh comment 7 --body-file body.md
 ft_eq "comment exit 65" "$FT_RC" 65
-ft_run "issue edit prints ok" vcs-issue.sh edit 7 --title "New" --milestone v1 --body-file body.md --repo o/r
-ft_eq "edit words" "$FT_OUT" "$(printf 'stub: issue edit 7 --title New --milestone v1 --body-file body.md --repo o/r\nok')"
-STUB_EXIT=1 ft_run "issue edit failure prints no ok" vcs-issue.sh edit 7 --title New
-ft_eq "edit exit 1" "$FT_RC" 1
-ft_eq "edit prints the stub line only" "$FT_OUT" "stub: issue edit 7 --title New"
-ft_run "issue close sets the state" vcs-issue.sh close 7 --repo o/r
-ft_eq "close words" "$FT_OUT" "$(printf 'stub: issue edit 7 --repo o/r --state closed\nok')"
-ft_run "issue label folds the flags" vcs-issue.sh label 7 --add bug --add urgent --rm wip --repo o/r
-ft_eq "label words" "$FT_OUT" "$(printf 'stub: issue edit 7 --repo o/r --add-label bug,urgent --rm-label wip\nok')"
-ft_run "issue label with a removal only" vcs-issue.sh label 7 --rm wip
-ft_eq "rm only" "$FT_OUT" "$(printf 'stub: issue edit 7 --rm-label wip\nok')"
+# A verb that prints `ok` hides the row of the binary. This stub logs its arguments and prints a
+# row like the real binary does, so the test can tell a dropped row from a kept one.
+cat >"$FT_WORK/vcs-ok-stub" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >"$FT_ARGS_LOG"
+printf 'edited\t7\n'
+echo "vcs: next: a hint" >&2
+exit "${STUB_EXIT:-0}"
+STUB
+chmod +x "$FT_WORK/vcs-ok-stub"
+export FT_ARGS_LOG="$FT_WORK/args.log"
+
+# checkok <script> <words the binary gets> <argument>...: the script prints only `ok`.
+checkok() {
+  local script="$1" words="$2"
+  shift 2
+  VCS_BIN="$FT_WORK/vcs-ok-stub" ft_run "$script $* prints ok" "$script" "$@"
+  ft_eq "$script $* exit 0" "$FT_RC" 0
+  ft_eq "$script $* prints ok only" "$FT_OUT" "ok"
+  ft_eq "$script $* binary arguments" "$(cat "$FT_ARGS_LOG")" "$words"
+  ft_has "$script $* keeps the hint on stderr" "$FT_ERR" "vcs: next: a hint"
+  VCS_BIN="$FT_WORK/vcs-ok-stub" STUB_EXIT=1 ft_run "$script $* failure" "$script" "$@"
+  ft_eq "$script $* exit 1" "$FT_RC" 1
+  ft_eq "$script $* prints no ok on failure" "$FT_OUT" ""
+}
+checkok vcs-issue.sh "issue edit 7 --title New --milestone v1 --body-file body.md --repo o/r" edit 7 --title New --milestone v1 --body-file body.md --repo o/r
+checkok vcs-issue.sh "issue edit 7 --repo o/r --state closed" close 7 --repo o/r
+checkok vcs-issue.sh "issue edit 7 --repo o/r --add-label bug,urgent --rm-label wip" label 7 --add bug --add urgent --rm wip --repo o/r
+checkok vcs-issue.sh "issue edit 7 --rm-label wip" label 7 --rm wip
 ft_run "issue with no verb" vcs-issue.sh
 ft_eq "no verb exit 64" "$FT_RC" 64
 ft_run "issue with an unknown verb" vcs-issue.sh nope 7

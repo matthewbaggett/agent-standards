@@ -65,15 +65,6 @@ join_list() {
   printf '%s' "$*"
 }
 
-# run_ok <noun> <verb> [argument]...: run the binary, and print `ok` when it succeeds. The old
-# script printed `ok` for each write that had no row of output.
-run_ok() {
-  local rc=0
-  "$VCS_BINARY" "$@" || rc=$?
-  [ "$rc" -eq 0 ] || exit "$rc"
-  echo ok
-}
-
 case "$verb" in
   create) vcs_exec "vcs-issue.sh" issue create ${args[@]+"${args[@]}"} ;;
   comment) vcs_exec "vcs-issue.sh" comment add ${args[@]+"${args[@]}"} ;;
@@ -81,11 +72,11 @@ esac
 
 vcs_prepare "vcs-issue.sh"
 case "$verb" in
-  edit) run_ok issue edit ${args[@]+"${args[@]}"} ;;
-  close) run_ok issue edit ${args[@]+"${args[@]}"} --state closed ;;
+  edit) vcs_run_ok issue edit ${args[@]+"${args[@]}"} ;;
+  close) vcs_run_ok issue edit ${args[@]+"${args[@]}"} --state closed ;;
   label)
     [ "${#add[@]}" -gt 0 ] && args+=(--add-label "$(join_list "${add[@]}")")
     [ "${#rm[@]}" -gt 0 ] && args+=(--rm-label "$(join_list "${rm[@]}")")
-    run_ok issue edit ${args[@]+"${args[@]}"}
+    vcs_run_ok issue edit ${args[@]+"${args[@]}"}
     ;;
 esac

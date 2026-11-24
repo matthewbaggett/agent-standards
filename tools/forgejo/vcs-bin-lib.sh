@@ -36,6 +36,17 @@ vcs_prepare() {
   fi
 }
 
+# vcs_run_ok <noun> <verb> [argument]...
+#   Runs the binary after vcs_prepare, drops its line of output, and prints `ok` when it
+#   succeeds. The old scripts printed `ok` for a write with no row of output. The messages and the
+#   hints of the binary stay on stderr. A failure exits with the exit code of the binary.
+vcs_run_ok() {
+  local rc=0
+  "$VCS_BINARY" "$@" >/dev/null || rc=$?
+  [ "$rc" -eq 0 ] || exit "$rc"
+  echo ok
+}
+
 vcs_join_labels() {
   local labels="" arg
   VCS_ARGS=()
