@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Test for the checked git scripts: vcs-host.sh, vcs-commit.sh, vcs-push.sh, vcs-branch.sh,
-# vcs-merge.sh, and vcs-rebase.sh. Run it from anywhere:  tools/forgejo/vcs-git.test.sh
+# Test for the checked git scripts: vcs-host.sh, vcs-commit.sh, vcs-push.sh, vcs-merge.sh, and
+# vcs-rebase.sh. vcs-branch.sh is a thin wrapper of the vcs binary now. Its test is
+# vcs-bin-wrappers.test.sh. Run it from anywhere:  tools/forgejo/vcs-git.test.sh
 #
 # Each case runs a script in a scratch repository. The repository's `origin` address says
 # `github.com` or `git.grey.ooo`, and a separate push address points at a local bare repository.
@@ -29,7 +30,7 @@ export GIT_EDITOR=true GIT_MERGE_AUTOEDIT=no
 
 TREE="$TMP/tree"
 mkdir -p "$TREE/tools/forgejo" "$TREE/tools/vale" "$TMP/stubbin"
-cp "$HERE"/forgejo-lib.sh "$HERE"/vcs-host.sh "$HERE"/vcs-commit.sh "$HERE"/vcs-push.sh "$HERE"/vcs-branch.sh "$HERE"/vcs-merge.sh "$HERE"/vcs-rebase.sh "$TREE/tools/forgejo/"
+cp "$HERE"/forgejo-lib.sh "$HERE"/vcs-host.sh "$HERE"/vcs-commit.sh "$HERE"/vcs-push.sh "$HERE"/vcs-merge.sh "$HERE"/vcs-rebase.sh "$TREE/tools/forgejo/"
 # The linter stub fails on the word Utilize and passes every other text.
 cat >"$TREE/tools/vale/lint-prose.sh" <<'EOF'
 #!/usr/bin/env bash
@@ -144,77 +145,11 @@ parts="$(cd "$GH" && bash -c '. "$1"; vcs_remote_parts' _ "$S/vcs-host.sh")"
 parts="$(cd "$FG" && bash -c '. "$1"; vcs_remote_parts' _ "$S/vcs-host.sh")"
 [ "$parts" = "git.grey.ooo Grey.ooo widgets" ] && ok || bad "remote parts of the forgejo repo: $parts"
 
-# --- vcs-branch.sh -----------------------------------------------------------
-for r in GH FG; do
-  d="${!r}"
-  run "$d" vcs-branch.sh create feat/first-change
-  want_rc "$r branch create" 0
-  [ "$(git -C "$d" symbolic-ref --short HEAD)" = feat/first-change ] && ok || bad "$r branch create: not on the new branch"
-done
-run "$GH" vcs-branch.sh create Bad_Name
-want_rc "branch create refuses a bad name" 1
-want_out "branch create names the check" "check branch-name failed"
-run "$GH" vcs-branch.sh create -x
-want_rc "branch create refuses a dash name" 64
-run "$GH" vcs-branch.sh delete main
-want_rc "branch delete refuses main" 1
-run "$GH" vcs-branch.sh delete feat/first-change
-want_rc "branch delete refuses the current branch" 1
-run "$GH" vcs-branch.sh bogus
-want_rc "branch usage" 64
-run "$GH" vcs-branch.sh list
-want_rc "branch list" 0
-want_out "branch list" "feat/first-change"
-run "$GH" vcs-branch.sh rename feat/first-change Bad_Name
-want_rc "branch rename checks the new name" 1
-run "$GH" vcs-branch.sh rename feat/first-change feat/renamed-change
-want_rc "branch rename" 0
-run "$GH" vcs-branch.sh rename feat/one-arg-rename
-want_rc "branch rename with one argument renames the current branch" 0
-run "$GH" vcs-branch.sh rename feat/renamed-change
-want_rc "branch rename back, one argument" 0
-run "$GH" vcs-branch.sh rename -bad
-want_rc "branch rename refuses a name with a leading dash" 64
-run "$GH" vcs-branch.sh rename feat/renamed-change -x
-want_rc "branch rename refuses a dash name" 64
-run "$GH" vcs-branch.sh rename main feat/from-main
-want_rc "branch rename refuses the default branch as old" 1
-run "$GH" vcs-branch.sh rename feat/renamed-change main
-want_rc "branch rename refuses the default branch as new" 1
-run "$GH" vcs-branch.sh rename feat/missing-branch feat/other-name
-want_rc "branch rename refuses a missing branch" 1
-want_out "branch rename names the missing branch" "no local branch"
-# --remote: push the new name, delete the old name on origin.
-run "$GH" vcs-branch.sh create feat/remote-old main
-git -C "$GH" push -q origin feat/remote-old
-run "$GH" vcs-branch.sh rename --remote feat/remote-old Bad_Name
-want_rc "branch rename --remote checks the new name" 1
-git -C "$TMP/gh.bare" rev-parse --verify -q refs/heads/feat/remote-old >/dev/null && ok || bad "rename --remote with a bad name: the old remote branch is gone"
-run "$GH" vcs-branch.sh rename --remote feat/remote-old feat/remote-new
-want_rc "branch rename --remote" 0
-want_out "branch rename --remote warns about the pull request" "pull request"
-git -C "$TMP/gh.bare" rev-parse --verify -q refs/heads/feat/remote-new >/dev/null && ok || bad "rename --remote: the new branch is not on origin"
-git -C "$TMP/gh.bare" rev-parse --verify -q refs/heads/feat/remote-old >/dev/null && bad "rename --remote: the old branch is still on origin" || ok
-# On a forgejo host, --remote uses the rename call, so the pull request keeps its head.
-run "$FG" vcs-branch.sh create feat/api-old main
-git -C "$FG" push -q origin feat/api-old
-run "$FG" vcs-branch.sh rename --remote feat/api-old feat/api-new
-want_rc "branch rename --remote on forgejo" 0
-want_out "branch rename --remote on forgejo keeps the pull request" "keeps its number"
-grep -q 'branches/feat%2Fapi-old' "$TEA_LOG" && ok || bad "rename --remote on forgejo: no rename call was made" "$(cat "$TEA_LOG" 2>/dev/null)"
-git -C "$TMP/fg.bare" rev-parse --verify -q refs/heads/feat/api-new >/dev/null && ok || bad "rename --remote on forgejo: the new branch is not on origin"
-git -C "$TMP/fg.bare" rev-parse --verify -q refs/heads/feat/api-old >/dev/null && bad "rename --remote on forgejo: the old branch is still on origin" || ok
-[ "$(git -C "$FG" symbolic-ref --short HEAD)" = feat/api-new ] && ok || bad "rename --remote on forgejo: not on the new branch"
-run "$FG" vcs-branch.sh switch main
-run "$FG" vcs-branch.sh delete feat/api-new
-run "$GH" vcs-branch.sh switch main
-want_rc "branch switch" 0
-run "$GH" vcs-branch.sh delete feat/remote-new
-want_rc "branch delete of the renamed branch" 0
-run "$GH" vcs-branch.sh delete feat/renamed-change
-want_rc "branch delete of a merged branch" 0
-run "$GH" vcs-branch.sh create feat/second-change main
-want_rc "branch create from a start point" 0
+# --- The branches the next sections need -------------------------------------
+# The cases of vcs-branch.sh moved to pkg/cli/gitverbs_real_test.go in packages/vcs. The script
+# is now a thin wrapper, tested in vcs-bin-wrappers.test.sh.
+git -C "$FG" switch -q -c feat/first-change main
+git -C "$GH" switch -q -c feat/second-change main
 
 # --- vcs-commit.sh -----------------------------------------------------------
 # GH is on feat/second-change. FG is on feat/first-change.
@@ -458,7 +393,7 @@ run "$HC" vcs-merge.sh --continue
 want_rc "--continue with the wiring holding" 0
 
 # --- vcs-rebase.sh -----------------------------------------------------------
-run "$GH" vcs-branch.sh create feat/rebase-me main
+git -C "$GH" switch -q -c feat/rebase-me main
 printf 'r\n' >"$GH/r.txt"
 git -C "$GH" add -A
 git -C "$GH" -c core.hooksPath=/dev/null commit -q -m "Add r"
