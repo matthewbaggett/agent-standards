@@ -219,16 +219,10 @@ jobs:
       - run: ./tools/forgejo/vcs-attach.test.sh
       - run: ./tools/forgejo/vcs-milestone.test.sh
       - run: ./tools/forgejo/vcs-time.test.sh
-      - run: ./tools/forgejo/vcs-pr-status.test.sh
-      - run: ./tools/forgejo/vcs-pr-list.test.sh
       - run: ./tools/forgejo/vcs-tick-merge.test.sh
-      - run: ./tools/forgejo/vcs-issue-list.test.sh
+      - run: ./tools/forgejo/vcs-read-wrappers.test.sh
       - run: ./tools/forgejo/vcs-issue-view.test.sh
       - run: ./tools/forgejo/vcs-issue-timeline.test.sh
-      - run: ./tools/forgejo/vcs-ci-runs.test.sh
-      - run: ./tools/forgejo/vcs-ci-jobs.test.sh
-      - run: ./tools/forgejo/vcs-ci-log.test.sh
-      - run: ./tools/forgejo/vcs-ci-failed.test.sh
       - run: ./tools/forgejo/vcs-pr-bind.test.sh
       - run: ./tools/forgejo/vcs-stopwatch.test.sh
       - run: ./tools/forgejo/vcs-protection.test.sh

@@ -21,91 +21,18 @@
 # request with `page` honours `limit`. So the script always sends `page`. The `branch` filter of
 # the server does nothing. A full 40-character --sha adds a server filter, which does work.
 #
-# Tools: `fj actions` has no run list, and `tea actions runs view` breaks on this server. So the
-# order is `tea api`, then `curl --netrc`. FORGEJO_TOOL=tea|curl forces one.
-# The script prints `forgejo: tool=<x>` on stderr.
+# The script runs `vcs ci runs` of the vcs binary. It prints no `forgejo: tool=` line.
 #
 # Usage: forgejo-ci-runs.sh [--branch <name|#n>] [--sha <sha>] [--status <status>] [--limit <n>] [--repo owner/name]
 # Exit 0  = printed the rows (an empty list is not an error).
 # Exit 1  = the call failed.
 # Exit 64 = usage error.
-# Exit 69 = no usable tool.
+# Exit 69 = the vcs binary is missing, or it has no usable driver.
 
 set -euo pipefail
 
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-# shellcheck source=tools/forgejo/forgejo-lib.sh
-. "$here/forgejo-lib.sh"
+# shellcheck source=tools/forgejo/vcs-bin-lib.sh
+. "$here/vcs-bin-lib.sh"
 
-usage() {
-  sed -n 's/^# Usage: /usage: /p' "${BASH_SOURCE[0]}" >&2
-  exit "$FORGEJO_EX_USAGE"
-}
-
-branch=""
-sha=""
-status=""
-limit=20
-repo=""
-while [ $# -gt 0 ]; do
-  case "$1" in
-    --repo) [ $# -ge 2 ] || usage; repo="$2"; shift 2 ;;
-    --branch) [ $# -ge 2 ] || usage; branch="$2"; shift 2 ;;
-    --sha) [ $# -ge 2 ] || usage; sha="$2"; shift 2 ;;
-    --status) [ $# -ge 2 ] || usage; status="$2"; shift 2 ;;
-    --limit) [ $# -ge 2 ] || usage; limit="$2"; shift 2 ;;
-    *) usage ;;
-  esac
-done
-[[ "$limit" =~ ^[0-9]+$ ]] || usage
-[ -z "$sha" ] || [[ "$sha" =~ ^[0-9A-Fa-f]{4,64}$ ]] || usage
-
-forgejo_resolve_repo "$repo"
-
-# The filter on this side. The server ignores some of these. These are jq variables, not shell.
-# shellcheck disable=SC2016
-keep='map(select(
-      ($branch == "" or (.prettyref // "") == $branch)
-      and ($sha == "" or ((.commit_sha // "") | startswith($sha)))
-      and ($status == "" or (.status // "") == $status)))'
-
-path="repos/$FORGEJO_REPO/actions/runs"
-# The server filter needs the full sha. A short one filters on this side only.
-extra=""
-[ "${#sha}" -ne 40 ] || extra="&head_sha=$sha"
-
-# Read a page at a time, always with `page`, until the filtered rows reach the limit.
-rows="[]"
-prev=""
-page=1
-while [ "$page" -le 20 ]; do
-  forgejo_api "$path?page=$page&limit=50$extra"
-  jq -e 'type == "object" and (.workflow_runs | type == "array")' <<<"$FORGEJO_BODY" >/dev/null 2>&1 \
-    || forgejo_die "$FORGEJO_EX_FAIL" "the server did not return a run list"
-  [ "$(jq '.workflow_runs | length' <<<"$FORGEJO_BODY")" -gt 0 ] || break
-  [ "$FORGEJO_BODY" != "$prev" ] || break
-  prev="$FORGEJO_BODY"
-  rows="$(jq -s '.[0] + (.[1].workflow_runs)' <(printf '%s' "$rows") <(printf '%s' "$FORGEJO_BODY"))"
-  if [ "$limit" -gt 0 ]; then
-    have="$(jq --arg branch "$branch" --arg sha "$sha" --arg status "$status" "$keep | length" <<<"$rows")"
-    [ "$have" -lt "$limit" ] || break
-  fi
-  page=$((page + 1))
-done
-
-jq -r --arg branch "$branch" --arg sha "$sha" --arg status "$status" --argjson limit "$limit" "
-  sort_by(.id) | reverse
-  | $keep"'
-  | (if $limit > 0 then .[0:$limit] else . end)
-  | .[]
-  | [ (.id | tostring),
-      ((.index_in_repo // "") | tostring),
-      (.status // ""),
-      (.prettyref // ""),
-      (.commit_sha // ""),
-      (.title // ""),
-      (.html_url // "") ]
-  | map(tostring | gsub("[\t\n\r]"; " "))
-  | join("\t")' <<<"$rows" | forgejo_clean
-
-forgejo_tool_line
+vcs_exec "vcs-ci-runs.sh" ci runs "$@"
