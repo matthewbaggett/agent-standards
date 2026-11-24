@@ -77,8 +77,8 @@ esac
 EOF
 chmod +x "$TMP/fakebin/tea"
 
-# Fake vcs binary. The pr-status, pr-list, and issue-view scripts run it. It answers `pr status <n> --pushed`,
-# `pr list`, and `issue view <n>` with the rows the old Bash scripts gave from the same fixtures. It logs
+# Fake vcs binary. The pr-status, pr-list, statuses, and issue-view scripts run it. It answers `pr status <n> --pushed`,
+# `pr statuses <sha>`, `pr list`, and `issue view <n>` with the rows the old Bash scripts gave from the same fixtures. It logs
 # each issue read in $TEA_LOG, so the test can count the reads.
 cat >"$TMP/fakebin/vcs" <<'EOF'
 #!/usr/bin/env bash
@@ -106,6 +106,10 @@ case "$1 $2 $3" in
     "pr status 10") status 10 false grn 2026-10-17T18:00:00Z ;;
     "pr status 11") status 11 false grn 2026-10-17T18:00:00Z ;;
     "pr status 12") status 12 true grn 2026-10-17T18:00:00Z ;;
+    "pr statuses ") echo "usage: vcs pr statuses <sha> [--latest] [--description]" >&2; exit 64 ;;
+    "pr statuses abc") printf 'a\tsuccess\t\nb\tsuccess\t\nc\tfailure\t\nd\tpending\t\n' ;;
+    "pr statuses grn") printf 'a\tsuccess\t\n' ;;
+    "pr statuses "*) ;;
     "pr list "*)
         printf '12\tHeld one\n11\tWIP: Draft one\n10\tClashing one\n9\tReady one\n7\tFix the thing\n' ;;
     *) echo "fake vcs: unexpected call $*" >&2; exit 1 ;;
