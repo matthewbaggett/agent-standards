@@ -36,6 +36,10 @@
 #
 # FORGEJO_NOW=<epoch seconds> sets the clock for the age column. A test uses it.
 #
+# The script runs `vcs package list`, `upload`, or `delete` of the vcs binary when the binary has
+# that verb. A machine with no binary keeps the old path below. A later release drops the old
+# path.
+#
 # Usage: forgejo-package.sh list [<name>] [--stale-days <n>] [--repo owner/name]
 #        forgejo-package.sh upload <name> <version> <file> [--sha256 <hex>] [--max-mib <n>] [--stale-days <n>] [--dry-run] [--repo owner/name]
 #        forgejo-package.sh delete <name> <version> [--allow-newest] [--repo owner/name]
@@ -50,6 +54,28 @@ here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 # shellcheck source=tools/forgejo/forgejo-lib.sh
 # shellcheck disable=SC1091
 . "$here/forgejo-lib.sh"
+
+# Hand the call to the binary when it knows the verb. A binary without the verb answers
+# `no verb` with exit 64. The probe uses an unknown flag, so it stops at the usage check and
+# reaches no server.
+vcs_bin="${VCS_BIN:-$(command -v vcs 2>/dev/null || true)}"
+if [ -n "$vcs_bin" ] && [ -x "$vcs_bin" ]; then
+  case "${1:-}" in
+    list | upload | delete)
+      probe="$("$vcs_bin" package "$1" --probe 2>&1 </dev/null || true)"
+      case "$probe" in
+        *'no verb'*) ;;
+        *)
+          # shellcheck source=tools/forgejo/vcs-bin-lib.sh
+          . "$here/vcs-bin-lib.sh"
+          verb="$1"
+          shift
+          vcs_exec "vcs-package.sh" package "$verb" "$@"
+          ;;
+      esac
+      ;;
+  esac
+fi
 
 usage() {
   sed -n 's/^# Usage: /usage: /p; s/^#        /       /p' "${BASH_SOURCE[0]}" >&2
