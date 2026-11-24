@@ -47,6 +47,7 @@
 set -euo pipefail
 
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+# shellcheck source=tools/forgejo/vcs-bin-lib.sh
 . "$here/vcs-bin-lib.sh"
 
 usage() {
