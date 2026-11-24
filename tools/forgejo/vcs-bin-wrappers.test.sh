@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Test table for the scripts that hand their job to the `vcs` binary: the nine read scripts
 # (vcs-pr-list.sh, vcs-pr-status.sh, vcs-issue-list.sh, vcs-issue-view.sh, vcs-ci-runs.sh,
-# vcs-ci-jobs.sh, vcs-ci-log.sh, vcs-ci-failed.sh, watch-pr.sh) and vcs-label.sh, vcs-milestone.sh, vcs-time.sh, vcs-branch.sh, vcs-merge.sh, vcs-rebase.sh, vcs-commit.sh, and vcs-push.sh. A stub stands in for the binary. The binary has its own Go tests.
+# vcs-ci-jobs.sh, vcs-ci-log.sh, vcs-ci-failed.sh, watch-pr.sh, vcs-statuses.sh) and vcs-label.sh, vcs-milestone.sh, vcs-time.sh, vcs-branch.sh, vcs-merge.sh, vcs-rebase.sh, vcs-commit.sh, and vcs-push.sh. A stub stands in for the binary. The binary has its own Go tests.
 #
 # Usage: tools/forgejo/vcs-bin-wrappers.test.sh
 # Exit 0 = every case passed. 1 = at least one case failed.
@@ -37,6 +37,19 @@ check vcs-issue-list.sh "issue list" --state all --query "retry loop" --limit 5 
 check vcs-issue-view.sh "issue view" 7 --repo o/r
 check watch-pr.sh "pr watch" 7 --interval 5 --timeout 60 --remote origin --repo o/r
 check watch-pr.sh "pr watch" 7 --status
+check vcs-statuses.sh "pr statuses" abc1234 --latest --description --repo o/r
+# A binary from before v0.0.7 has no `pr statuses`. The script keeps its old path then.
+cat >"$FT_WORK/vcs-old" <<'OLD'
+#!/usr/bin/env bash
+echo 'vcs: no verb "pr" "statuses"' >&2
+exit 64
+OLD
+chmod +x "$FT_WORK/vcs-old"
+VCS_BIN="$FT_WORK/vcs-old" ft_run "old binary keeps the old path" vcs-statuses.sh abc1234 --repo o/r
+ft_lacks "old binary is not run as the verb" "$FT_OUT$FT_ERR" "stub:"
+ft_lacks "old binary gives no missing-binary error" "$FT_ERR" "the vcs binary is missing"
+ft_eq "old binary reaches the old tool check (69, no tool)" "$FT_RC" 69
+
 check vcs-ci-runs.sh "ci runs" --branch main --status failure --limit 3 --repo o/r
 check vcs-ci-jobs.sh "ci jobs" 77 --repo o/r
 check vcs-ci-log.sh "ci log" 901 --tail 20 --repo o/r
