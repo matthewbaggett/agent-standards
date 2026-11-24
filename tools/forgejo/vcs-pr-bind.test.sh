@@ -20,6 +20,7 @@ case "$1 $2" in
   "pr status") cat "$FT_WORK/stub-status"; exit "$(cat "$FT_WORK/stub-status-rc")" ;;
   "ci failed") cat "$FT_WORK/stub-reds"; exit 0 ;;
 esac
+echo "vcs: no verb"
 exit 64
 STUB
 chmod +x "$FT_WORK/vcs-stub"
