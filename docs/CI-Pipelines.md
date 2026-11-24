@@ -98,8 +98,7 @@ that container.
 | `frontmatter` | Skill/command frontmatter | None | Runs `scripts/check-frontmatter.sh` |
 | `svg` | SVG files are valid images | None | Tests the SVG lint, then lints each tracked SVG |
 | `prose-baseline` | Prose lint baseline | `php8.5-tools` | Runs the test table of the prose baseline, and the test table of the full-hash skip |
-| `watch-pr` | Pull request watcher | None | Runs `tools/forgejo/watch-pr.test.sh` |
-| `forgejo-scripts` | Forgejo script pack | None | Runs the test table of each script in `tools/forgejo/`. That covers the checked git scripts (`vcs-git.test.sh`), the package script (`vcs-package.test.sh`), the attach script (`vcs-attach.test.sh`), the tick-merge script (`vcs-tick-merge.test.sh`), and the scripts that run the binary (`vcs-bin-wrappers.test.sh`). A script that runs the binary has no test table of its own. The issue view script lost its table when it began to run the binary |
+| `forgejo-scripts` | Forgejo script pack | None | Runs the test table of each script in `tools/forgejo/`. That covers the checked git scripts (`vcs-git.test.sh`), the package script (`vcs-package.test.sh`), the attach script (`vcs-attach.test.sh`), the tick-merge script (`vcs-tick-merge.test.sh`), and the scripts that run the binary (`vcs-bin-wrappers.test.sh`). A script that runs the binary has no test table of its own. The issue view script and the watch script lost their tables when they began to run the binary |
 | `consumer-canary` | Consumer canary | None | Tests `tools/consumers/consumers-canary.sh`. Then installs the commit into three active consumers and runs both wiring checks. Needs the `GREYOOO_WRITE_PAT` secret to read private consumers |
 | `notify-on-failure` | Failure issue reporter | None | Runs `tools/forgejo/notify-on-failure.test.sh` |
 | `tracker-prose` | Tracker prose scripts | None | Runs `scripts/tracker-prose.test.sh` |

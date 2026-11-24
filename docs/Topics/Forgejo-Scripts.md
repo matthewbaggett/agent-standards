@@ -578,6 +578,9 @@ watch-pr.sh <n> [--repo owner/name] [--remote <name>] [--interval <seconds>] [--
 The defaults are `--remote origin`, `--interval 30`, and `--timeout 3600`. A project links the
 script into its `bin/` as `bin/watch-pr.sh`.
 
+The script runs `vcs pr watch` of the vcs binary with the same arguments. It exits 69 when the
+binary is missing. An agent caller also gets a `vcs: next:` line on stderr after the run.
+
 **The pid file.** The script writes its pid to `watch-pr-<n>.pid` in the git common dir, and it
 removes the file when it ends. A session restart kills the watcher and leaves the file. Call
 `watch-pr.sh <n> --status` to tell the two cases apart. It prints `watching #<n> pid=<pid>` and
