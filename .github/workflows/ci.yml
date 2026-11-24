@@ -215,7 +215,6 @@ jobs:
       - run: ./tools/forgejo/vcs-attach.test.sh
       - run: ./tools/forgejo/vcs-tick-merge.test.sh
       - run: ./tools/forgejo/vcs-bin-wrappers.test.sh
-      - run: ./tools/forgejo/vcs-issue-view.test.sh
       - run: ./tools/forgejo/vcs-issue-timeline.test.sh
       - run: ./tools/forgejo/vcs-pr-bind.test.sh
       - run: ./tools/forgejo/vcs-stopwatch.test.sh

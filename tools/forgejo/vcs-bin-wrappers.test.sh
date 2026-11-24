@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Test table for the scripts that hand their job to the `vcs` binary: the seven read scripts
+# Test table for the scripts that hand their job to the `vcs` binary: the eight read scripts
 # (vcs-pr-list.sh, vcs-pr-status.sh, vcs-issue-list.sh, vcs-ci-runs.sh, vcs-ci-jobs.sh,
-# vcs-ci-log.sh, vcs-ci-failed.sh) and vcs-label.sh, vcs-milestone.sh, and vcs-time.sh. A stub stands in for the binary. The binary has its own Go tests.
+# vcs-ci-log.sh, vcs-ci-failed.sh, vcs-issue-view.sh) and vcs-label.sh, vcs-milestone.sh, and vcs-time.sh. A stub stands in for the binary. The binary has its own Go tests.
 #
 # Usage: tools/forgejo/vcs-bin-wrappers.test.sh
 # Exit 0 = every case passed. 1 = at least one case failed.
@@ -34,6 +34,7 @@ check() {
 
 check vcs-pr-status.sh "pr status" 12 --pushed --repo o/r
 check vcs-issue-list.sh "issue list" --state all --query "retry loop" --limit 5 --repo o/r
+check vcs-issue-view.sh "issue view" 7 --repo o/r
 check vcs-ci-runs.sh "ci runs" --branch main --status failure --limit 3 --repo o/r
 check vcs-ci-jobs.sh "ci jobs" 77 --repo o/r
 check vcs-ci-log.sh "ci log" 901 --tail 20 --repo o/r
@@ -163,7 +164,7 @@ ft_run "pr with an unknown verb" vcs-pr.sh nope 7
 ft_eq "pr unknown verb exit 64" "$FT_RC" 64
 
 export VCS_BIN="$FT_WORK/missing"
-for s in vcs-pr-list.sh vcs-pr-status.sh vcs-issue-list.sh vcs-ci-runs.sh vcs-ci-jobs.sh vcs-ci-log.sh vcs-ci-failed.sh vcs-label.sh vcs-milestone.sh vcs-time.sh vcs-comment.sh; do
+for s in vcs-pr-list.sh vcs-pr-status.sh vcs-issue-list.sh vcs-issue-view.sh vcs-ci-runs.sh vcs-ci-jobs.sh vcs-ci-log.sh vcs-ci-failed.sh vcs-label.sh vcs-milestone.sh vcs-time.sh vcs-comment.sh; do
   ft_run "$s without the binary" "$s" 1
   ft_eq "$s exit 69" "$FT_RC" 69
   ft_has "$s names the binary" "$FT_ERR" "the vcs binary is missing"

@@ -760,13 +760,16 @@ runs the sentinel between rounds. Issues and pull requests share one index space
 forgejo-issue-view.sh <n> [--repo owner/name]
 ```
 
-**Output:** A header row, a blank line, then the body.
+**The binary:** The script runs `vcs issue view` with the same arguments. The binary must be on the `PATH`, or `$VCS_BIN` names it. The binary reads `$VCS_TOKEN`, then the tea login of the host. Without the binary, the script exits 69. The script prints no `forgejo: tool=` line.
+
+**Output:** A header row, a blank line, the body, then each comment.
 
 | Part | Value |
 |---|---|
 | Header row | Seven columns, tab-separated: `index`, `title`, `state`, `labels`, `milestone`, `id`, `url`. `id` is the global id, which differs from the index. `labels` is comma-separated |
 | Blank line | One |
 | Body | The text of the issue, with its own newlines and no carriage return |
+| Each comment | A blank line, a row of `comment`, the writer, and the date, then the text |
 
 It works for a pull request too, because Forgejo stores a pull request as an issue. For the merge
 state of a pull request, call `forgejo-pr-status.sh`. For comment ids, call
