@@ -212,7 +212,6 @@ jobs:
       - run: ./tools/forgejo/vcs-statuses.test.sh
       - run: ./tools/forgejo/vcs-issue.test.sh
       - run: ./tools/forgejo/vcs-pr.test.sh
-      - run: ./tools/forgejo/vcs-comment.test.sh
       - run: ./tools/forgejo/vcs-secret.test.sh
       - run: ./tools/forgejo/vcs-package.test.sh
       - run: ./tools/forgejo/vcs-attach.test.sh

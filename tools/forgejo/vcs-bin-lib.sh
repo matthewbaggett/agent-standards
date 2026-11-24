@@ -19,6 +19,10 @@ vcs_exec() {
     echo "$script: the vcs binary is missing. Install it from the releases of packages/vcs, or set VCS_BIN." >&2
     exit 69
   fi
+  # The old scripts took the trace from $FORGEJO_TRACE. The binary reads $VCS_TRACE.
+  if [ -z "${VCS_TRACE:-}" ] && [ -n "${FORGEJO_TRACE:-}" ]; then
+    export VCS_TRACE="$FORGEJO_TRACE"
+  fi
   exec "$bin" "$noun" "$verb" "$@"
 }
 
