@@ -17,6 +17,10 @@
 # Tools: `fj` has no raw API, so the order is `tea api`, then `curl --netrc`.
 # FORGEJO_TOOL=tea|curl forces one. The script prints `forgejo: tool=<x>` on stderr.
 #
+# The script runs `vcs issue newer` or `vcs issue top` of the vcs binary when the binary has the
+# verb. A binary from before v0.0.8 lacks it, and so does a machine with no binary. In both cases
+# the script keeps its old path below. A later release drops the old path.
+#
 # Usage: forgejo-issue-new.sh <index> [--state open|all] [--kind issue|any] [--repo owner/name]
 #        forgejo-issue-new.sh --top [--repo owner/name]
 # Exit 0  = printed the rows (an empty list is not an error).
@@ -30,6 +34,27 @@ here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 # shellcheck source=tools/forgejo/forgejo-lib.sh
 # shellcheck disable=SC1091
 . "$here/forgejo-lib.sh"
+
+# Hand the call to the binary when it knows the verb. A binary without the verb answers
+# `no verb` with exit 64. A probe with no argument reaches no server. `--top` becomes
+# `vcs issue top`. Every other call becomes `vcs issue newer`.
+vcs_bin="${VCS_BIN:-$(command -v vcs 2>/dev/null || true)}"
+if [ -n "$vcs_bin" ] && [ -x "$vcs_bin" ]; then
+  probe="$("$vcs_bin" issue newer 2>&1 </dev/null || true)"
+  case "$probe" in
+    *'no verb'*) ;;
+    *)
+      # shellcheck source=tools/forgejo/vcs-bin-lib.sh
+      . "$here/vcs-bin-lib.sh"
+      verb=newer
+      args=()
+      for a in "$@"; do
+        if [ "$a" = "--top" ]; then verb=top; else args+=("$a"); fi
+      done
+      vcs_exec "vcs-issue-new.sh" issue "$verb" "${args[@]+"${args[@]}"}"
+      ;;
+  esac
+fi
 
 usage() {
   sed -n 's/^# Usage: /usage: /p; s/^#        forgejo/       forgejo/p' "${BASH_SOURCE[0]}" >&2
