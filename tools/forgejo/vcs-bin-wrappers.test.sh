@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Test table for the scripts that hand their job to the `vcs` binary: the nine read scripts
 # (vcs-pr-list.sh, vcs-pr-status.sh, vcs-issue-list.sh, vcs-issue-view.sh, vcs-ci-runs.sh,
-# vcs-ci-jobs.sh, vcs-ci-log.sh, vcs-ci-failed.sh, watch-pr.sh, vcs-statuses.sh, vcs-issue-timeline.sh, vcs-issue-new.sh, vcs-stopwatch.sh, vcs-runners.sh, vcs-pr-bind.sh, vcs-workflow.sh, vcs-package.sh, vcs-protection.sh) and vcs-label.sh, vcs-milestone.sh, vcs-time.sh, vcs-branch.sh, vcs-merge.sh, vcs-rebase.sh, vcs-commit.sh, and vcs-push.sh. A stub stands in for the binary. The binary has its own Go tests.
+# vcs-ci-jobs.sh, vcs-ci-log.sh, vcs-ci-failed.sh, watch-pr.sh, vcs-statuses.sh, vcs-issue-timeline.sh, vcs-issue-new.sh, vcs-stopwatch.sh, vcs-runners.sh, vcs-pr-bind.sh, vcs-workflow.sh, vcs-secret.sh, vcs-package.sh, vcs-protection.sh) and vcs-label.sh, vcs-milestone.sh, vcs-time.sh, vcs-branch.sh, vcs-merge.sh, vcs-rebase.sh, vcs-commit.sh, and vcs-push.sh. A stub stands in for the binary. The binary has its own Go tests.
 #
 # Usage: tools/forgejo/vcs-bin-wrappers.test.sh
 # Exit 0 = every case passed. 1 = at least one case failed.
@@ -65,6 +65,12 @@ ft_lacks "old binary gives no missing-binary error on the stopwatch" "$FT_ERR" "
 ft_eq "old binary reaches the old stopwatch tool check" "$FT_RC" 69
 
 check vcs-stopwatch.sh "stopwatch list" --check
+VCS_BIN="$FT_WORK/vcs-old" ft_run "old binary keeps the old secret path" vcs-secret.sh list --repo o/r
+ft_lacks "old binary does not run the secret verb" "$FT_OUT$FT_ERR" "stub:"
+ft_lacks "old binary gives no missing-binary error on secret" "$FT_ERR" "the vcs binary is missing"
+check vcs-secret.sh "secret" list --repo o/r
+check vcs-secret.sh "secret" set TOKEN_X --from-env FAKE_VAR --repo o/r
+check vcs-secret.sh "secret" delete TOKEN_X --repo o/r
 VCS_BIN="$FT_WORK/vcs-old" ft_run "old binary keeps the old bind path" vcs-pr-bind.sh 7 --repo o/r
 ft_lacks "old binary does not run the bind verb" "$FT_OUT$FT_ERR" "stub:"
 ft_lacks "old binary gives no missing-binary error on bind" "$FT_ERR" "the vcs binary is missing"
