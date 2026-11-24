@@ -43,10 +43,12 @@ See [Controlled-Scripts.md](Controlled-Scripts.md) for them and for the full lis
 
 These scripts hand the whole job to the `vcs` binary: `vcs-pr-status.sh`, `vcs-pr-list.sh`,
 `vcs-issue-list.sh`, `vcs-ci-runs.sh`, `vcs-ci-jobs.sh`, `vcs-ci-log.sh`, `vcs-ci-failed.sh`,
-`vcs-label.sh`, `vcs-milestone.sh`, `vcs-time.sh`, `vcs-comment.sh`, and `vcs-issue.sh`. The binary lints the text of a write, so
+`vcs-label.sh`, `vcs-milestone.sh`, `vcs-time.sh`, `vcs-comment.sh`, `vcs-issue.sh`, and `vcs-pr.sh`. The binary lints the text of a write, so
 the write scripts keep exit 65. Each one runs `vcs <noun> <verb>` with the same arguments and keeps its exit codes. `vcs-issue.sh`
 maps its verbs to `vcs issue create`, `vcs issue edit`, and `vcs comment add`. Its `edit`, `label`, and `close` print `ok`, and
-`--add` and `--rm` become `--add-label` and `--rm-label` lists. The binary must
+`--add` and `--rm` become `--add-label` and `--rm-label` lists. `vcs-pr.sh` maps `create`, `edit`,
+`ready`, `draft`, `close`, `merge`, and `rebase` to `vcs pr <verb>`, and `comment` to `vcs comment add`. Its `create` takes the
+current branch as `--head` when you pass none. Its `edit`, `ready`, `draft`, `close`, and `merge` print `ok`. The binary must
 be on the `PATH`, or `$VCS_BIN` names it. The binary reads `$VCS_TOKEN`, then the tea login of the
 host. Without the binary, the script exits 69. The scripts print no `forgejo: tool=` line. A
 repeated `--label` becomes one `--label a,b` for the binary. The shared helper is
