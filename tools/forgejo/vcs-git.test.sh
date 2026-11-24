@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Test for the checked git scripts: vcs-host.sh, vcs-commit.sh, vcs-push.sh, vcs-merge.sh, and
-# vcs-rebase.sh. vcs-branch.sh is a thin wrapper of the vcs binary now. Its test is
+# Test for the checked git scripts: vcs-host.sh, vcs-commit.sh, vcs-push.sh, and vcs-rebase.sh.
+# vcs-branch.sh and vcs-merge.sh are thin wrappers of the vcs binary now. Their test is
 # vcs-bin-wrappers.test.sh. Run it from anywhere:  tools/forgejo/vcs-git.test.sh
 #
 # Each case runs a script in a scratch repository. The repository's `origin` address says
@@ -30,7 +30,7 @@ export GIT_EDITOR=true GIT_MERGE_AUTOEDIT=no
 
 TREE="$TMP/tree"
 mkdir -p "$TREE/tools/forgejo" "$TREE/tools/vale" "$TMP/stubbin"
-cp "$HERE"/forgejo-lib.sh "$HERE"/vcs-host.sh "$HERE"/vcs-commit.sh "$HERE"/vcs-push.sh "$HERE"/vcs-merge.sh "$HERE"/vcs-rebase.sh "$TREE/tools/forgejo/"
+cp "$HERE"/forgejo-lib.sh "$HERE"/vcs-host.sh "$HERE"/vcs-commit.sh "$HERE"/vcs-push.sh "$HERE"/vcs-rebase.sh "$TREE/tools/forgejo/"
 # The linter stub fails on the word Utilize and passes every other text.
 cat >"$TREE/tools/vale/lint-prose.sh" <<'EOF'
 #!/usr/bin/env bash
@@ -269,128 +269,15 @@ git -C "$TMP/fg.bare" rev-parse --verify -q refs/heads/feat/tracks-main >/dev/nu
 [ "$(git -C "$TMP/fg.bare" rev-parse refs/heads/main)" = "$(git -C "$FG" rev-parse main)" ] && ok || bad "push of a branch that tracks main: main moved on the remote"
 git -C "$FG" switch -q feat/first-change
 
-# --- vcs-merge.sh ------------------------------------------------------------
-# Make main move, then merge it into the feature branch.
+# --- The state the rebase section needs --------------------------------------
+# The cases of vcs-merge.sh moved to pkg/cli/gitverbs_real_test.go in packages/vcs. The script
+# is now a thin wrapper, tested in vcs-bin-wrappers.test.sh. The old section left GH on main,
+# with main one commit ahead.
 git -C "$GH" switch -q main
 printf 'main change\n' >"$GH/main.txt"
 git -C "$GH" add -A
 git -C "$GH" -c core.hooksPath=/dev/null commit -q -m "Change main"
 git -C "$GH" update-ref refs/remotes/origin/main main
-git -C "$GH" switch -q feat/second-change
-run "$GH" vcs-merge.sh --no-verify origin/main
-want_rc "merge --no-verify" 64
-run "$GH" vcs-merge.sh -m "Utilize main" origin/main
-want_rc "merge message finding" 65
-run "$GH" vcs-merge.sh -m "Merge main into the branch" origin/main
-want_rc "merge ok" 0
-want_out "merge ok" "host=github"
-run "$GH" vcs-merge.sh
-want_rc "merge with no arguments" 64
-git -C "$GH" switch -q main
-run "$GH" vcs-merge.sh feat/second-change
-want_rc "merge on main" 1
-want_out "merge on main" "would land on main"
-# A conflict is a non-zero exit, and --abort skips the checks.
-git -C "$FG" switch -q main
-printf 'left\n' >"$FG/clash.txt"
-git -C "$FG" add -A
-git -C "$FG" -c core.hooksPath=/dev/null commit -q -m "Add left"
-git -C "$FG" switch -q -c feat/clash-change main~1
-printf 'right\n' >"$FG/clash.txt"
-git -C "$FG" add -A
-git -C "$FG" -c core.hooksPath=/dev/null commit -q -m "Add right"
-run "$FG" vcs-merge.sh main
-want_rc "merge with a conflict" 1
-want_out "merge with a conflict" "CONFLICT"
-touch "$FG/WIRING_BAD"
-run "$FG" vcs-merge.sh --abort
-want_rc "merge --abort skips the checks" 0
-rm -f "$FG/WIRING_BAD"
-
-# The wiring check fails because the branch lacks links that main has gained. The merge of main
-# is the fix, so the script runs it, then checks the wiring on the result.
-heal_repo() {  # <name>: a repo whose branch needs links/a and links/b, with links/a only
-  local d
-  d="$(new_repo "$1" https://git.grey.ooo/Grey.ooo/widgets.git)"
-  git -C "$d" switch -q -c feat/needs-links
-  mkdir -p "$d/links"
-  printf 'links/a\nlinks/b\n' >"$d/wiring.need"
-  : >"$d/links/a"
-  git -C "$d" add -A
-  git -C "$d" -c core.hooksPath=/dev/null commit -q -m "Need two links"
-  printf '%s\n' "$d"
-}
-mainmove() {  # <dir> <path>...: add the paths on main, as a new commit of origin/main
-  local d="$1"
-  shift
-  git -C "$d" switch -q main
-  for f in "$@"; do mkdir -p "$d/$(dirname "$f")"; : >"$d/$f"; done
-  git -C "$d" add -A
-  git -C "$d" -c core.hooksPath=/dev/null commit -q -m "Main moves"
-  git -C "$d" update-ref refs/remotes/origin/main main
-  git -C "$d" switch -q feat/needs-links
-}
-
-# Main adds the missing link: the check fails before the merge and passes after it.
-HL="$(heal_repo heal)"
-mainmove "$HL" links/b
-before="$(head_of "$HL")"
-run "$HL" vcs-merge.sh -m "Merge main into the branch" origin/main
-want_rc "merge heals the wiring" 0
-want_out "merge heals the wiring" "check wiring (after the merge): ok"
-[ -e "$HL/links/b" ] && [ "$(head_of "$HL")" != "$before" ] && ok || bad "merge heals the wiring: the merge did not land"
-run "$HL" vcs-merge.sh -m "Merge main again" origin/main
-want_rc "merge after the wiring holds" 0
-want_out "merge after the wiring holds" "check wiring: ok"
-
-# Main lacks the link too: the merge runs, the check still fails, and the branch goes back.
-HN="$(heal_repo heal-no)"
-printf 'links/c\n' >>"$HN/wiring.need"
-git -C "$HN" -c core.hooksPath=/dev/null commit -q -am "Need a third link"
-mainmove "$HN" links/b
-before="$(head_of "$HN")"
-run "$HN" vcs-merge.sh -m "Merge main into the branch" origin/main
-want_rc "merge refused when main lacks the links too" 1
-want_out "merge refused when main lacks the links too" "links/c is missing"
-want_out "merge refused when main lacks the links too" "still fails after the merge"
-[ "$(head_of "$HN")" = "$before" ] && [ ! -e "$HN/links/b" ] && ok || bad "merge refused when main lacks the links too: the branch moved"
-
-# A dirty tree gives no room to try the merge, so the original refusal stands.
-HD="$(heal_repo heal-dirty)"
-mainmove "$HD" links/b
-printf 'edit\n' >>"$HD/links/a"
-run "$HD" vcs-merge.sh -m "Merge main into the branch" origin/main
-want_rc "merge refused on a dirty tree" 1
-want_out "merge refused on a dirty tree" "links/b is missing"
-want_out "merge refused on a dirty tree" "cannot try the merge"
-[ ! -e "$HD/links/b" ] && ok || bad "merge refused on a dirty tree: the merge ran"
-
-# A conflict while the wiring fails: the merge stops, --continue refuses a failing result, and
-# --continue passes once the tree holds every link.
-HC="$(heal_repo heal-clash)"
-printf 'right\n' >"$HC/clash.txt"
-git -C "$HC" add -A
-git -C "$HC" -c core.hooksPath=/dev/null commit -q -m "Add right"
-git -C "$HC" switch -q main
-printf 'left\n' >"$HC/clash.txt"
-mkdir -p "$HC/links"
-: >"$HC/links/b"
-git -C "$HC" add -A
-git -C "$HC" -c core.hooksPath=/dev/null commit -q -m "Add left and a link"
-git -C "$HC" update-ref refs/remotes/origin/main main
-git -C "$HC" switch -q feat/needs-links
-run "$HC" vcs-merge.sh -m "Merge main into the branch" origin/main
-want_rc "merge with a conflict and a failing wiring" 1
-want_out "merge with a conflict and a failing wiring" "CONFLICT"
-printf 'both\n' >"$HC/clash.txt"
-git -C "$HC" add clash.txt
-rm -f "$HC/links/b"
-run "$HC" vcs-merge.sh --continue
-want_rc "--continue refuses a failing wiring" 1
-want_out "--continue refuses a failing wiring" "links/b is missing"
-: >"$HC/links/b"
-run "$HC" vcs-merge.sh --continue
-want_rc "--continue with the wiring holding" 0
 
 # --- vcs-rebase.sh -----------------------------------------------------------
 git -C "$GH" switch -q -c feat/rebase-me main
