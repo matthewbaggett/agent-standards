@@ -6,6 +6,10 @@ markdownlint-cli2 = "latest"
 vale = "latest"
 jq = "latest"
 go = "latest"
+# The checked git and PR scripts of tools/forgejo/ run this binary. The release assets are bare
+# binaries, so rename_exe names the command `vcs`. Pinned, because mise hides a release that is
+# newer than its release-age filter, so `latest` finds nothing on a fresh release.
+"github:matthewbaggett/vcs" = { version = "0.0.6", rename_exe = "vcs" }
 
 [tasks.hooks]
 description = "Install the git hooks that hk.pkl defines. Run once. The hooks cover every worktree."
