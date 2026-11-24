@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Test table for the scripts that hand their job to the `vcs` binary: the nine read scripts
 # (vcs-pr-list.sh, vcs-pr-status.sh, vcs-issue-list.sh, vcs-issue-view.sh, vcs-ci-runs.sh,
-# vcs-ci-jobs.sh, vcs-ci-log.sh, vcs-ci-failed.sh, watch-pr.sh, vcs-statuses.sh) and vcs-label.sh, vcs-milestone.sh, vcs-time.sh, vcs-branch.sh, vcs-merge.sh, vcs-rebase.sh, vcs-commit.sh, and vcs-push.sh. A stub stands in for the binary. The binary has its own Go tests.
+# vcs-ci-jobs.sh, vcs-ci-log.sh, vcs-ci-failed.sh, watch-pr.sh, vcs-statuses.sh, vcs-issue-timeline.sh) and vcs-label.sh, vcs-milestone.sh, vcs-time.sh, vcs-branch.sh, vcs-merge.sh, vcs-rebase.sh, vcs-commit.sh, and vcs-push.sh. A stub stands in for the binary. The binary has its own Go tests.
 #
 # Usage: tools/forgejo/vcs-bin-wrappers.test.sh
 # Exit 0 = every case passed. 1 = at least one case failed.
@@ -49,7 +49,12 @@ VCS_BIN="$FT_WORK/vcs-old" ft_run "old binary keeps the old path" vcs-statuses.s
 ft_lacks "old binary is not run as the verb" "$FT_OUT$FT_ERR" "stub:"
 ft_lacks "old binary gives no missing-binary error" "$FT_ERR" "the vcs binary is missing"
 ft_eq "old binary reaches the old tool check (69, no tool)" "$FT_RC" 69
+VCS_BIN="$FT_WORK/vcs-old" ft_run "old binary keeps the old timeline path" vcs-issue-timeline.sh 14 --repo o/r
+ft_lacks "old binary does not run the timeline verb" "$FT_OUT$FT_ERR" "stub:"
+ft_lacks "old binary gives no missing-binary error on the timeline" "$FT_ERR" "the vcs binary is missing"
+ft_eq "old binary reaches the old timeline tool check" "$FT_RC" 69
 
+check vcs-issue-timeline.sh "issue timeline" 14 --repo o/r
 check vcs-ci-runs.sh "ci runs" --branch main --status failure --limit 3 --repo o/r
 check vcs-ci-jobs.sh "ci jobs" 77 --repo o/r
 check vcs-ci-log.sh "ci log" 901 --tail 20 --repo o/r

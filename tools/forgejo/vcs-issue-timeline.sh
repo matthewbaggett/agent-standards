@@ -20,6 +20,10 @@
 # Tools: `fj` has no timeline, so the order is `tea api`, then `curl --netrc`. FORGEJO_TOOL=tea|curl
 # forces one. The script prints `forgejo: tool=<x>` on stderr.
 #
+# The script runs `vcs issue timeline` of the vcs binary when the binary has that verb. A binary
+# from before v0.0.7 lacks it, and so does a machine with no binary. In both cases the script
+# keeps its old path below. A later release drops the old path.
+#
 # Usage: forgejo-issue-timeline.sh <n> [--repo owner/name]
 # Exit 0  = printed the rows (an empty timeline is not an error).
 # Exit 1  = the call failed, or the issue is not found.
@@ -31,6 +35,21 @@ set -euo pipefail
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 # shellcheck source=tools/forgejo/forgejo-lib.sh
 . "$here/forgejo-lib.sh"
+
+# Hand the call to the binary when it knows the verb. A binary without the verb answers
+# `no verb` with exit 64. A probe with no argument reaches no server.
+vcs_bin="${VCS_BIN:-$(command -v vcs 2>/dev/null || true)}"
+if [ -n "$vcs_bin" ] && [ -x "$vcs_bin" ]; then
+  probe="$("$vcs_bin" issue timeline 2>&1 </dev/null || true)"
+  case "$probe" in
+    *'no verb'*) ;;
+    *)
+      # shellcheck source=tools/forgejo/vcs-bin-lib.sh
+      . "$here/vcs-bin-lib.sh"
+      vcs_exec "vcs-issue-timeline.sh" issue timeline "$@"
+      ;;
+  esac
+fi
 
 usage() {
   sed -n 's/^# Usage: /usage: /p' "${BASH_SOURCE[0]}" >&2
