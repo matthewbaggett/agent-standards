@@ -22,6 +22,9 @@
 # search reads the open pull requests with `tea api`, then `curl --netrc`. FORGEJO_TOOL=tea|curl
 # forces one tool.
 #
+# The script runs `vcs pr bind` of the vcs binary when the binary has that verb. A machine with
+# no binary keeps the old path below. A later release drops the old path.
+#
 # Usage: forgejo-pr-bind.sh [<index>] [--branch <name>] [--repo owner/name]
 # Exit 0  = printed the rows.
 # Exit 1  = no open pull request for the branch, or a call failed.
@@ -33,6 +36,22 @@ set -euo pipefail
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 # shellcheck source=tools/forgejo/forgejo-lib.sh
 . "$here/forgejo-lib.sh"
+
+# Hand the call to the binary when it knows the verb. A binary without the verb answers
+# `no verb` with exit 64. The probe uses an unknown flag, so it stops at the usage check and
+# reaches no server.
+vcs_bin="${VCS_BIN:-$(command -v vcs 2>/dev/null || true)}"
+if [ -n "$vcs_bin" ] && [ -x "$vcs_bin" ]; then
+  probe="$("$vcs_bin" pr bind --probe 2>&1 </dev/null || true)"
+  case "$probe" in
+    *'no verb'*) ;;
+    *)
+      # shellcheck source=tools/forgejo/vcs-bin-lib.sh
+      . "$here/vcs-bin-lib.sh"
+      vcs_exec "vcs-pr-bind.sh" pr bind "$@"
+      ;;
+  esac
+fi
 
 usage() {
   sed -n 's/^# Usage: /usage: /p' "${BASH_SOURCE[0]}" >&2
