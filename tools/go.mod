@@ -3,7 +3,7 @@ module git.grey.ooo/Grey.ooo/agent-standards/tools
 go 1.26.0
 
 require (
-	github.com/dlclark/regexp2/v2 v2.13.1
+	github.com/dlclark/regexp2/v2 v2.13.2
 	github.com/jdkato/prose/v3 v3.3.1
 	github.com/yuin/goldmark/v2 v2.1.16
 	golang.org/x/net v0.63.0
