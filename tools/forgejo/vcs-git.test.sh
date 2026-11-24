@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Test for the checked git scripts: vcs-host.sh, vcs-commit.sh, vcs-push.sh, and vcs-rebase.sh.
-# vcs-branch.sh and vcs-merge.sh are thin wrappers of the vcs binary now. Their test is
-# vcs-bin-wrappers.test.sh. Run it from anywhere:  tools/forgejo/vcs-git.test.sh
+# Test for the checked git scripts: vcs-host.sh, vcs-commit.sh, and vcs-push.sh.
+# vcs-branch.sh, vcs-merge.sh, and vcs-rebase.sh are thin wrappers of the vcs binary now. Their
+# test is vcs-bin-wrappers.test.sh. Run it from anywhere:  tools/forgejo/vcs-git.test.sh
 #
 # Each case runs a script in a scratch repository. The repository's `origin` address says
 # `github.com` or `git.grey.ooo`, and a separate push address points at a local bare repository.
@@ -30,7 +30,7 @@ export GIT_EDITOR=true GIT_MERGE_AUTOEDIT=no
 
 TREE="$TMP/tree"
 mkdir -p "$TREE/tools/forgejo" "$TREE/tools/vale" "$TMP/stubbin"
-cp "$HERE"/forgejo-lib.sh "$HERE"/vcs-host.sh "$HERE"/vcs-commit.sh "$HERE"/vcs-push.sh "$HERE"/vcs-rebase.sh "$TREE/tools/forgejo/"
+cp "$HERE"/forgejo-lib.sh "$HERE"/vcs-host.sh "$HERE"/vcs-commit.sh "$HERE"/vcs-push.sh "$TREE/tools/forgejo/"
 # The linter stub fails on the word Utilize and passes every other text.
 cat >"$TREE/tools/vale/lint-prose.sh" <<'EOF'
 #!/usr/bin/env bash
@@ -269,36 +269,9 @@ git -C "$TMP/fg.bare" rev-parse --verify -q refs/heads/feat/tracks-main >/dev/nu
 [ "$(git -C "$TMP/fg.bare" rev-parse refs/heads/main)" = "$(git -C "$FG" rev-parse main)" ] && ok || bad "push of a branch that tracks main: main moved on the remote"
 git -C "$FG" switch -q feat/first-change
 
-# --- The state the rebase section needs --------------------------------------
-# The cases of vcs-merge.sh moved to pkg/cli/gitverbs_real_test.go in packages/vcs. The script
-# is now a thin wrapper, tested in vcs-bin-wrappers.test.sh. The old section left GH on main,
-# with main one commit ahead.
-git -C "$GH" switch -q main
-printf 'main change\n' >"$GH/main.txt"
-git -C "$GH" add -A
-git -C "$GH" -c core.hooksPath=/dev/null commit -q -m "Change main"
-git -C "$GH" update-ref refs/remotes/origin/main main
-
-# --- vcs-rebase.sh -----------------------------------------------------------
-git -C "$GH" switch -q -c feat/rebase-me main
-printf 'r\n' >"$GH/r.txt"
-git -C "$GH" add -A
-git -C "$GH" -c core.hooksPath=/dev/null commit -q -m "Add r"
-run "$GH" vcs-rebase.sh -i main
-want_rc "rebase -i" 64
-run "$GH" vcs-rebase.sh --no-verify main
-want_rc "rebase --no-verify" 64
-run "$GH" vcs-rebase.sh main
-want_rc "rebase of an unpushed branch" 0
-want_out "rebase of an unpushed branch" "host=github"
-git -C "$GH" update-ref refs/remotes/origin/feat/rebase-me HEAD
-run "$GH" vcs-rebase.sh main
-want_rc "rebase of a pushed branch" 1
-want_out "rebase of a pushed branch" "force-push"
-want_out "rebase of a pushed branch" "vcs-merge.sh origin/main"
-git -C "$GH" switch -q main
-run "$GH" vcs-rebase.sh feat/second-change
-want_rc "rebase on main" 1
+# The cases of vcs-branch.sh, vcs-merge.sh, and vcs-rebase.sh moved to
+# pkg/cli/gitverbs_real_test.go in packages/vcs. Each script is a thin wrapper now, tested in
+# vcs-bin-wrappers.test.sh.
 
 printf '%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
