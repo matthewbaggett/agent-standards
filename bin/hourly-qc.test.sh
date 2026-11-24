@@ -64,6 +64,11 @@ out=$("$Q"); rc=$?
 [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'could not read the CI runs'; expect "a failed call is a finding" $?
 
 green
+printf '#!/usr/bin/env bash\necho "vcs-ci-runs.sh: the vcs binary is missing" >&2\nexit 1\n' >"$HOURLY_QC_TOOLS/forgejo-ci-runs.sh"
+out=$("$Q"); rc=$?
+[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'could not read the CI runs of main: vcs-ci-runs.sh: the vcs binary is missing'; expect "a failed call names its first line of stderr" $?
+
+green
 "$REPO/bin/project-state.sh" set checklist.daily.lock_until 2020-01-01T00:00:00Z
 out=$("$Q"); rc=$?
 [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'checklist.daily.lock_until ran out'; expect "locks: an expired lock that stays is a finding" $?
