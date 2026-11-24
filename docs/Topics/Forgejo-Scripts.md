@@ -18,8 +18,9 @@ names in its tables until the links go. Read each `forgejo-<name>.sh` as `vcs-<n
 
 The pack now also holds the checked git scripts `vcs-commit.sh`, `vcs-push.sh`,
 `vcs-branch.sh`, `vcs-merge.sh`, and `vcs-rebase.sh`. They write to git, not to the tracker.
-`vcs-branch.sh` runs `vcs git branch`, `vcs-merge.sh` runs `vcs git merge`, and `vcs-rebase.sh`
-runs `vcs git rebase`, of the vcs binary. Each exits 69 when the binary is missing. Set `VCS_BIN` to name the binary. See [Controlled-Scripts.md](Controlled-Scripts.md) for them and for the full list.
+Each one runs the `vcs git` verb of the same name from the vcs binary: `vcs-commit.sh` runs
+`vcs git commit`, `vcs-push.sh` runs `vcs git push`, `vcs-branch.sh` runs `vcs git branch`,
+`vcs-merge.sh` runs `vcs git merge`, and `vcs-rebase.sh` runs `vcs git rebase`. Each exits 69 when the binary is missing. Set `VCS_BIN` to name the binary. See [Controlled-Scripts.md](Controlled-Scripts.md) for them and for the full list.
 
 ## Ground rules
 
