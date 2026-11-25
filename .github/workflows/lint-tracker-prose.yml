@@ -89,7 +89,7 @@ jobs:
     # The image holds Vale, alex, jq, and curl, so the job installs nothing. It pins Vale.
     # docs/Topics/Tooling.md says how to move that pin. ALEX_ROOT points
     # tools/alex/run-alex.sh at the image's alex.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:288e219fd8f3e9d1cb35d214b502eacf4a1ad4a3f1fa49c1de5353d8bd59f550
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:d717112901052477bf94acbcf5cf7bb5e3b4a3d10ed5a8e1ceade0b180451d5c
     env:
       ALEX_ROOT: /opt/alex
     steps:
