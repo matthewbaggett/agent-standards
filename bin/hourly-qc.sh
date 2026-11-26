@@ -48,13 +48,14 @@ fi
 findings=()
 note() { findings+=("$1"); }
 
-# A failed call keeps its first line of stderr, so a finding says why. Without it the cause hides
+# A failed call keeps its last line of stderr, so a finding says why. The sweep prints an info
+# line first, and the error comes last. Without it the cause hides
 # in the runner log, or is lost.
 errfile=$(mktemp)
 trap 'rm -f "$errfile"' EXIT
 why() {
     local line
-    line=$(head -n 1 "$errfile" 2>/dev/null | cut -c 1-200)
+    line=$(tail -n 1 "$errfile" 2>/dev/null | cut -c 1-200)
     if [ -n "$line" ]; then printf ': %s' "$line"; fi
 }
 
