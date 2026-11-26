@@ -123,7 +123,11 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
     backlight by itself. The owner runs each exercise as a cycle. The session starts with a
     sound. Text on the screen guides the user. The session ends with a sound and a fade. The
     greeter then shows what runs next. See [Shared-Test-Device.md](../../docs/Topics/Shared-Test-Device.md#one-owner-for-the-screen).
-23. **The user's time is the most valuable resource. A session that works with the user
+23. **A finished task goes to the validator, and the worker moves on.** When a lead or a junior
+    finishes a task, it sends `VALIDATE` to a validator and takes its next task at once. It
+    waits for no result. The validator sends back `VALIDATED` or `REWORK`. A `REWORK` comes
+    before new work. See [Validation](#validation).
+24. **The user's time is the most valuable resource. A session that works with the user
     interactively keeps the user from waiting.** Put this rule in every brief. While the user
     is in the conversation:
     - **Run scope-limited tests only.** Run the test file of the code that changed, for
@@ -137,11 +141,6 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
 
     A session that no user is waiting on, such as a worker on an unattended pull request,
     follows the project's full checks.
-
-23. **A finished task goes to the validator, and the worker moves on.** When a lead or a junior
-    finishes a task, it sends `VALIDATE` to a validator and takes its next task at once. It
-    waits for no result. The validator sends back `VALIDATED` or `REWORK`. A `REWORK` comes
-    before new work. See [Validation](#validation).
 
 ## Step 0: Preflight
 
