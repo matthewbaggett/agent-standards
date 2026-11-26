@@ -139,6 +139,31 @@ fi
 # report's own paths read the same inside and outside. A file outside it, such as a scratch
 # file in the temp directory, gets its own read-only mount at its own path.
 mounts=(-v "$PWD:$PWD" -w "$PWD")
+
+# The image has an arm64 manifest and an amd64 manifest. A stale local image of the other
+# platform makes Docker print a platform warning on STDERR, before the report, and run it under
+# emulation. Pin --platform to the platform of the daemon, so each `docker run` takes the matching
+# image. ALEX_PLATFORM overrides it. Anything the daemon reports that is not known leaves the flag off.
+docker_platform() {
+    if [ -n "${ALEX_PLATFORM:-}" ]; then
+        echo "$ALEX_PLATFORM"
+        return
+    fi
+    case "$(docker info --format '{{.Architecture}}' 2>/dev/null || true)" in
+        aarch64 | arm64) echo linux/arm64 ;;
+        x86_64 | amd64) echo linux/amd64 ;;
+    esac
+}
+platform="$(docker_platform)"
+platform_args=()
+[ -z "$platform" ] || platform_args=(--platform "$platform")
+
+# Docker's own notices go to STDERR next to the report, and a caller parses STDERR as JSON. Drop
+# the platform warning, so a mismatch that still happens never puts a line before the report.
+drop_docker_noise() { # stdin to stdout
+    grep -vE "^WARNING: The requested image's platform" || true
+}
+
 for file in "$@"; do
     case "$file" in
         "$PWD"/*) ;;
@@ -155,6 +180,7 @@ done
 # top directory of the first file as a suffix, because a scratch file in /tmp can differ from the
 # current directory. The first call writes each answer. Each later call reads it. With no
 # ALEX_PROBE_CACHE, every call probes.
+# shellcheck disable=SC2329 # cached calls it by name
 probe_image() {
     if ! docker image inspect "$image" >/dev/null 2>&1 && ! docker pull -q "$image" >/dev/null 2>&1; then
         echo "run-alex: Docker could not find or pull $image"
@@ -165,8 +191,9 @@ probe_image() {
 
 # A Docker daemon on another host, as with a CI job that talks to a shared socket, can't see
 # these paths. alex would then report each file as missing. Check first, and skip when it fails.
+# shellcheck disable=SC2329 # cached calls it by name
 probe_files() {
-    if ! docker run --rm "${mounts[@]}" "$image" test -e "$1" >/dev/null 2>&1; then
+    if ! docker run --rm ${platform_args[@]+"${platform_args[@]}"} "${mounts[@]}" "$image" test -e "$1" >/dev/null 2>&1; then
         echo "run-alex: the Docker daemon can't see the files to check"
         return 3
     fi
@@ -252,7 +279,7 @@ start_container() { # first file
     sweep_stale
     local run_mounts=(-v "$PWD:$PWD")
     [ -z "$top" ] || run_mounts+=(-v "$top:$top:ro")
-    if ! docker run -d --rm --name "$name" \
+    if ! docker run -d --rm --name "$name" ${platform_args[@]+"${platform_args[@]}"} \
         --label "$label_base=1" --label "$label_owner=$owner" --label "$label_scope=$scope" \
         -e NO_UPDATE_NOTIFIER -e NODE_NO_WARNINGS "${run_mounts[@]}" -w "$PWD" \
         --entrypoint sleep "$image" "$max_life" >/dev/null 2>&1; then
@@ -305,7 +332,7 @@ if [ -n "$scope" ]; then
             "${alex_cmd[@]}" "$@" 2>"$errfile" || status=$?
         # A daemon error or a status of 125 or more means the exec itself failed, not alex.
         if [ "$status" -lt 125 ] && ! grep -qE '^(Error response from daemon|Error: No such container)' "$errfile"; then
-            cat "$errfile" >&2
+            drop_docker_noise <"$errfile" >&2
             rm -f "$errfile"
             exit "$status"
         fi
@@ -314,5 +341,10 @@ if [ -n "$scope" ]; then
     fi
 fi
 
-exec docker run --rm -e NO_UPDATE_NOTIFIER -e NODE_NO_WARNINGS "${mounts[@]}" "$image" \
-    "${alex_cmd[@]}" "$@"
+run_err="$(mktemp)"
+status=0
+docker run --rm -e NO_UPDATE_NOTIFIER -e NODE_NO_WARNINGS ${platform_args[@]+"${platform_args[@]}"} \
+    "${mounts[@]}" "$image" "${alex_cmd[@]}" "$@" 2>"$run_err" || status=$?
+drop_docker_noise <"$run_err" >&2
+rm -f "$run_err"
+exit "$status"

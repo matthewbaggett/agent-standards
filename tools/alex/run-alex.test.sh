@@ -98,11 +98,13 @@ echo "$*" >>"$FAKE_DOCKER_LOG"
 c="$FAKE_DOCKER_DIR/containers"
 mkdir -p "$c"
 report() {
+  [ -z "${FAKE_DOCKER_WARN:-}" ] || echo "WARNING: The requested image's platform (linux/amd64) does not match the detected host platform (linux/arm64/v8) and no specific platform was requested" >&2
   echo '[{"path":"x","messages":[{"line":1,"reason":"fake","actual":"word","source":"s","ruleId":"fake-rule"}]}]' >&2
   exit 1
 }
 case "$1" in
   image | pull) exit 0 ;;
+  info) echo "${FAKE_DOCKER_ARCH-aarch64}" ;;
   ps)
     fmt=0 scope="" args=("$@")
     for ((i = 0; i < ${#args[@]}; i++)); do
@@ -223,6 +225,34 @@ PARENT
   "${fake_env[@]}" "$run" "$work/clean.md" 2>/dev/null || true
   expect "no scope starts no container" "$(count '^run -d')" 0
   expect "no scope leaves no container" "$(left)" 0
+
+  # (vii) Each `docker run` pins the daemon's platform. A platform warning from Docker never
+  # reaches the report, so the first line of STDERR is still the JSON array.
+  fresh
+  "${fake_env[@]}" "$run" "$work/clean.md" 2>/dev/null || true
+  expect "run pins arm64 on an aarch64 daemon" "$(count '^run --rm.*--platform linux/arm64')" 2
+  fresh
+  "${fake_env[@]}" FAKE_DOCKER_ARCH=x86_64 "$run" "$work/clean.md" 2>/dev/null || true
+  expect "run pins amd64 on an x86_64 daemon" "$(count '^run --rm.*--platform linux/amd64')" 2
+  fresh
+  "${fake_env[@]}" ALEX_PLATFORM=linux/s390x "$run" "$work/clean.md" 2>/dev/null || true
+  expect "ALEX_PLATFORM overrides the daemon" "$(count '^run --rm.*--platform linux/s390x')" 2
+  fresh
+  "${fake_env[@]}" FAKE_DOCKER_ARCH= "$run" "$work/clean.md" 2>/dev/null || true
+  expect "an unknown daemon platform sets no flag" "$(count '\-\-platform')" 0
+  fresh
+  "${fake_env[@]}" ALEX_PROBE_CACHE="$work/probe" "$run" "$work/clean.md" 2>/dev/null || true
+  expect "the scope container pins the platform" "$(count '^run -d.*--platform linux/arm64')" 1
+  "${fake_env[@]}" ALEX_PROBE_CACHE="$work/probe" "$run" --stop
+  fresh
+  got_out="$("${fake_env[@]}" FAKE_DOCKER_WARN=1 "$run" "$work/clean.md" 2>&1 || true)"
+  expect "the warning is dropped, run" "$(grep -c "requested image's platform" <<<"$got_out" || true)" 0
+  expect "the first line is the report, run" "${got_out:0:1}" "["
+  fresh
+  got_out="$("${fake_env[@]}" FAKE_DOCKER_WARN=1 ALEX_PROBE_CACHE="$work/probe" "$run" "$work/clean.md" 2>&1 || true)"
+  expect "the first line is the report, exec" "${got_out:0:1}" "["
+  expect "the warning is dropped, exec" "$(grep -c "requested image's platform" <<<"$got_out" || true)" 0
+  "${fake_env[@]}" ALEX_PROBE_CACHE="$work/probe" "$run" --stop
 else
   echo "SKIP the docker cases: tools/alex/node_modules holds a real alex" >&2
 fi
