@@ -59,8 +59,8 @@ wiring() { CLAUDE_PROJECT_DIR="$1" bash "$1/.claude/agent-standards/hooks/check-
 P=$(new_project fresh)
 out=$(check "$P"); rc=$?
 expect "fresh: --check exits 1" $((rc == 1 ? 0 : 1))
-printf '%s' "$out" | grep -q 'stamp is missing'; expect "fresh: the report names the stamp" $?
-printf '%s' "$out" | grep -q 'vcs-guard.sh is missing'; expect "fresh: the report names a missing symlink" $?
+grep -q 'stamp is missing' <<<"$out"; expect "fresh: the report names the stamp" $?
+grep -q 'vcs-guard.sh is missing' <<<"$out"; expect "fresh: the report names a missing symlink" $?
 [ ! -e "$P/.claude/settings.json" ]; expect "fresh: --check writes nothing" $?
 
 install "$P" >/dev/null; rc=$?
@@ -132,12 +132,12 @@ done
 check "$P" >/dev/null; expect "installed: --check exits 0" $?
 rm "$P/bin/forgejo-statuses.sh"
 out=$(check "$P"); rc=$?
-[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'bin/forgejo-statuses.sh is missing'; expect "--check names a missing pack script link" $?
+[ "$rc" -eq 1 ] && grep -q 'bin/forgejo-statuses.sh is missing' <<<"$out"; expect "--check names a missing pack script link" $?
 install "$P" >/dev/null
 [ -L "$P/bin/forgejo-statuses.sh" ]; expect "install restores the pack script link" $?
 rm "$P/bin/ward-table.sh"
 out=$(check "$P"); rc=$?
-[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'bin/ward-table.sh is missing'; expect "--check names a missing ward table link" $?
+[ "$rc" -eq 1 ] && grep -q 'bin/ward-table.sh is missing' <<<"$out"; expect "--check names a missing ward table link" $?
 install "$P" >/dev/null
 [ -L "$P/bin/ward-table.sh" ]; expect "install restores the ward table link" $?
 rm "$P/bin/ward-table.sh"
@@ -149,7 +149,7 @@ install "$P" >/dev/null
 before=$(cat "$P/.claude/settings.json")
 out=$(install "$P"); rc=$?
 expect "second install exits 0" "$rc"
-printf '%s' "$out" | grep -q 'already up to date'; expect "second install reports no change" $?
+grep -q 'already up to date' <<<"$out"; expect "second install reports no change" $?
 [ "$before" = "$(cat "$P/.claude/settings.json")" ]; expect "second install leaves settings.json alone" $?
 wiring "$P" --ci 2>/dev/null; expect "installed: check-wiring --ci exits 0" $?
 [ -z "$(wiring "$P")" ]; expect "installed: check-wiring is silent" $?
@@ -171,7 +171,7 @@ install "$P" >/dev/null
 printf '\n# old\n' >>"$P/.claude/check-wiring.sh"
 out=$(check "$P"); rc=$?
 expect "stale copy: --check exits 1" $((rc == 1 ? 0 : 1))
-printf '%s' "$out" | grep -q 'stale copy'; expect "stale copy: the report says so" $?
+grep -q 'stale copy' <<<"$out"; expect "stale copy: the report says so" $?
 install "$P" >/dev/null
 check "$P" >/dev/null; expect "stale copy: install repairs it" $?
 
@@ -184,13 +184,13 @@ check "$P" >/dev/null; expect "restamp: and --check stays clean" $?
 P=$(new_project cihealed)
 mkdir -p "$P/.github/workflows"
 out=$(check "$P"); rc=$?
-printf '%s' "$out" | grep -q 'restamp-agent-standards.yml is missing'; expect "restamp: --check names the missing workflow" $?
+grep -q 'restamp-agent-standards.yml is missing' <<<"$out"; expect "restamp: --check names the missing workflow" $?
 install "$P" >/dev/null
 cmp -s "$P/.github/workflows/restamp-agent-standards.yml" "$REPO/templates/workflows/restamp-agent-standards.yml"; expect "restamp: install copies the workflow" $?
 check "$P" >/dev/null; expect "restamp: --check is clean after install" $?
 printf '\n# old\n' >>"$P/.github/workflows/restamp-agent-standards.yml"
 out=$(check "$P"); rc=$?
-printf '%s' "$out" | grep -q 'restamp-agent-standards.yml is a stale copy'; expect "restamp: --check names a stale workflow" $?
+grep -q 'restamp-agent-standards.yml is a stale copy' <<<"$out"; expect "restamp: --check names a stale workflow" $?
 install "$P" >/dev/null
 check "$P" >/dev/null; expect "restamp: install repairs a stale workflow" $?
 
@@ -208,7 +208,7 @@ grep -q 'submodules: true' "$T"; expect "wiring ci: the template still checks ou
 grep -qF 'token: ${{ secrets.PRIVATE_SUBMODULE_TOKEN || github.token }}' "$T"; expect "wiring ci: the template takes an optional private submodule token" $?
 ! grep -q 'GIT_CONFIG' "$T"; expect "wiring ci: the template sets no insteadOf rewrite, which the checkout header beats" $?
 printf '\n# old\n' >>"$P/.github/workflows/check-agent-standards-wiring.yml"
-out=$(check "$P"); printf '%s' "$out" | grep -q 'check-agent-standards-wiring.yml is a stale copy'; expect "wiring ci: --check names a stale copy" $?
+out=$(check "$P"); grep -q 'check-agent-standards-wiring.yml is a stale copy' <<<"$out"; expect "wiring ci: --check names a stale copy" $?
 
 P=$(new_project ciwired)
 mkdir -p "$P/.github/workflows"
@@ -224,12 +224,12 @@ out=$(install "$P"); rc=$?
 expect "conflict: install exits 1" $((rc == 1 ? 0 : 1))
 grep -q 'echo mine' "$P/.claude/hooks/vcs-guard.sh"; expect "conflict: the file is untouched" $?
 [ ! -e "$P/.claude/agent-standards.stamp" ]; expect "conflict: no stamp is written" $?
-printf '%s' "$out" | grep -q 'not a symlink'; expect "conflict: the report names it" $?
+grep -q 'not a symlink' <<<"$out"; expect "conflict: the report names it" $?
 
-printf '%s' "$out" | grep -q 'differs from the canonical file'; expect "conflict: the report says the file differs" $?
-printf '%s' "$out" | grep -q 'diff -r'; expect "conflict: the report gives a diff hint" $?
+grep -q 'differs from the canonical file' <<<"$out"; expect "conflict: the report says the file differs" $?
+grep -q 'diff -r' <<<"$out"; expect "conflict: the report gives a diff hint" $?
 # A red check above hides what the install said. Print it, so the CI log shows the cause.
-if ! printf '%s' "$out" | grep -q 'diff -r'; then
+if ! grep -q 'diff -r' <<<"$out"; then
     printf 'conflict: the install exited %s and printed:\n%s\n' "$rc" "$out" >&2
 fi
 
@@ -242,7 +242,7 @@ cp "$P/.claude/agent-standards/hooks/vcs-guard.sh" "$P/.claude/hooks/vcs-guard.s
 cp -R "$P/.claude/agent-standards/skills/hourly-qc" "$P/.claude/skills/hourly-qc"
 out=$(check "$P"); rc=$?
 expect "samecopy: --check exits 1" $((rc == 1 ? 0 : 1))
-printf '%s' "$out" | grep -q 'whats-next.md is a real copy of the canonical file'; expect "samecopy: --check names the copy" $?
+grep -q 'whats-next.md is a real copy of the canonical file' <<<"$out"; expect "samecopy: --check names the copy" $?
 [ ! -L "$P/.claude/commands/whats-next.md" ]; expect "samecopy: --check changes nothing" $?
 install "$P" >/dev/null; expect "samecopy: install exits 0" $?
 [ "$(readlink "$P/.claude/commands/whats-next.md")" = ../agent-standards/commands/whats-next.md ]; expect "samecopy: the command is a symlink" $?
@@ -268,7 +268,7 @@ printf 'mine\n' >"$P/.claude/commands/dev-session.md"
 printf '#!/bin/sh\necho mine\n' >"$P/.claude/hooks/vcs-guard.sh"
 out=$(check "$P"); rc=$?
 expect "own: real copies with no list fail the check" $((rc == 1 ? 0 : 1))
-printf '%s' "$out" | grep -q 'dev-session is not a symlink'; expect "own: the report names the unlisted copy" $?
+grep -q 'dev-session is not a symlink' <<<"$out"; expect "own: the report names the unlisted copy" $?
 cat >"$P/.claude/own-copies" <<'LIST'
 # Copies this project owns.
 .claude/skills/dev-session   The room needs a custom role
@@ -288,7 +288,7 @@ printf 'mine\n' >"$P/.claude/commands/other-own.md"
 rm "$P/.claude/commands/whats-next.md"; printf 'mine\n' >"$P/.claude/commands/whats-next.md"
 out=$(check "$P"); rc=$?
 expect "own: a real file off the list still fails" $((rc == 1 ? 0 : 1))
-printf '%s' "$out" | grep -q 'whats-next.md is not a symlink'; expect "own: the report names the unlisted file" $?
+grep -q 'whats-next.md is not a symlink' <<<"$out"; expect "own: the report names the unlisted file" $?
 rm "$P/.claude/commands/whats-next.md" "$P/.claude/commands/other-own.md"
 ln -s ../agent-standards/commands/whats-next.md "$P/.claude/commands/whats-next.md"
 check "$P" >/dev/null; expect "own: back to clean" $?
@@ -296,7 +296,7 @@ check "$P" >/dev/null; expect "own: back to clean" $?
 printf '.claude/commands/whats-next.md  Listed by mistake\n' >>"$P/.claude/own-copies"
 out=$(check "$P"); rc=$?
 expect "own: a listed symlink fails" $((rc == 1 ? 0 : 1))
-printf '%s' "$out" | grep -q 'whats-next.md is listed in .claude/own-copies but is a symlink'; expect "own: the report names the listed symlink" $?
+grep -q 'whats-next.md is listed in .claude/own-copies but is a symlink' <<<"$out"; expect "own: the report names the listed symlink" $?
 install "$P" >/dev/null; rc=$?
 expect "own: install blocks on a listed symlink" $((rc == 1 ? 0 : 1))
 [ -L "$P/.claude/commands/whats-next.md" ]; expect "own: install leaves the listed symlink" $?
@@ -306,13 +306,13 @@ expect "own: check-wiring --ci fails on a listed symlink" $((rc == 1 ? 0 : 1))
 printf '.claude/skills/dev-session  The room needs a custom role\n.claude/skills/hourly-qc  Gone\n' >"$P/.claude/own-copies"
 rm "$P/.claude/skills/hourly-qc"
 out=$(check "$P")
-printf '%s' "$out" | grep -q 'hourly-qc is listed in .claude/own-copies but does not exist'; expect "own: a missing listed path is reported" $?
+grep -q 'hourly-qc is listed in .claude/own-copies but does not exist' <<<"$out"; expect "own: a missing listed path is reported" $?
 printf '.claude/skills/dev-session\n' >"$P/.claude/own-copies"
 out=$(check "$P")
-printf '%s' "$out" | grep -q 'lists .claude/skills/dev-session with no reason'; expect "own: a path with no reason is reported" $?
+grep -q 'lists .claude/skills/dev-session with no reason' <<<"$out"; expect "own: a path with no reason is reported" $?
 printf '.claude/skills/dev-sesion  A typo\n' >"$P/.claude/own-copies"
 out=$(check "$P")
-printf '%s' "$out" | grep -q 'lists .claude/skills/dev-sesion, which the installer does not link'; expect "own: a path nothing manages is reported" $?
+grep -q 'lists .claude/skills/dev-sesion, which the installer does not link' <<<"$out"; expect "own: a path nothing manages is reported" $?
 
 # --- A submodule bump shows up, with the changed files ------------------------
 P=$(new_project bump)
@@ -323,15 +323,15 @@ printf -- '---\nname: brand-new\n---\n' >"$P/.claude/agent-standards/skills/bran
 "${GIT[@]}" -C "$P/.claude/agent-standards" commit -q -m "Add a skill"
 out=$(check "$P"); rc=$?
 expect "bump: --check exits 1" $((rc == 1 ? 0 : 1))
-printf '%s' "$out" | grep -q 'moved from'; expect "bump: the report says the pin moved" $?
-printf '%s' "$out" | grep -Eq 'A[[:space:]]+skills/brand-new/SKILL.md'; expect "bump: the report lists the new file" $?
+grep -q 'moved from' <<<"$out"; expect "bump: the report says the pin moved" $?
+grep -Eq 'A[[:space:]]+skills/brand-new/SKILL.md' <<<"$out"; expect "bump: the report lists the new file" $?
 session=$(wiring "$P"); rc=$?
 expect "bump: check-wiring exits 0 in session mode" "$rc"
-printf '%s' "$session" | grep -q 'WARNING: this project'; expect "bump: session mode warns" $?
-printf '%s' "$session" | grep -q 'brand-new/SKILL.md'; expect "bump: the warning carries the file list" $?
-printf '%s' "$session" | grep -q 'status report'; expect "bump: the warning is a status report" $?
-printf '%s' "$session" | grep -q 'Do not change .claude/'; expect "bump: the warning orders no change to .claude/" $?
-printf '%s' "$session" | grep -q 'Run .claude/agent-standards/bin/install.sh'; test $? -ne 0; expect "bump: the warning does not order an installer run" $?
+grep -q 'WARNING: this project' <<<"$session"; expect "bump: session mode warns" $?
+grep -q 'brand-new/SKILL.md' <<<"$session"; expect "bump: the warning carries the file list" $?
+grep -q 'status report' <<<"$session"; expect "bump: the warning is a status report" $?
+grep -q 'Do not change .claude/' <<<"$session"; expect "bump: the warning orders no change to .claude/" $?
+grep -q 'Run .claude/agent-standards/bin/install.sh' <<<"$session"; test $? -ne 0; expect "bump: the warning does not order an installer run" $?
 wiring "$P" --ci 2>/dev/null; rc=$?
 expect "bump: check-wiring --ci exits 1" $((rc == 1 ? 0 : 1))
 install "$P" >/dev/null
@@ -393,7 +393,7 @@ P=$(new_worktree_project wt-offline)
 "${GIT[@]}" -C "$P" worktree add -q "$TMP/wt-c" -b wt-c
 out=$(CLAUDE_PROJECT_DIR="$TMP/wt-c" bash "$P/.claude/check-wiring.sh"); rc=$?
 expect "worktree, no source: check-wiring exits 0" "$rc"
-printf '%s' "$out" | grep -q 'could not self-heal'; expect "worktree, no source: it warns" $?
+grep -q 'could not self-heal' <<<"$out"; expect "worktree, no source: it warns" $?
 unset GIT_CONFIG_COUNT GIT_CONFIG_KEY_0 GIT_CONFIG_VALUE_0
 
 # --- A project outside the convention is refused -----------------------------
