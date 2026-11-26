@@ -228,6 +228,10 @@ printf '%s' "$out" | grep -q 'not a symlink'; expect "conflict: the report names
 
 printf '%s' "$out" | grep -q 'differs from the canonical file'; expect "conflict: the report says the file differs" $?
 printf '%s' "$out" | grep -q 'diff -r'; expect "conflict: the report gives a diff hint" $?
+# A red check above hides what the install said. Print it, so the CI log shows the cause.
+if ! printf '%s' "$out" | grep -q 'diff -r'; then
+    printf 'conflict: the install exited %s and printed:\n%s\n' "$rc" "$out" >&2
+fi
 
 # --- A real copy that matches the canonical file becomes a symlink -------------
 P=$(new_project samecopy)
