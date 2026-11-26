@@ -288,3 +288,20 @@ Phase 7, end the line with `Reviewed up to: tea <release or commit>, fj <release
 The next pass starts from that point. Also state whether each installed client is behind the
 newest release, and the result of each "verify" line. Then a short list of the issues filed or commented on this pass, each with a link. A pass that finds
 nothing new says so in one line, rather than a silent report of five checks that all passed.
+
+## Offer to work the issues
+
+Filing is the default, and it always happens first. A pass never starts work on its own.
+
+When the pass filed or commented on at least one issue that needs work, and a person started
+this pass in an interactive session, end with one question. A scheduled or background run has
+no person, so it asks nothing and stops after the output.
+
+- **A dev-session room is live.** The project has `.claude/dev-session.yaml` and a live
+  clearinghouse session. Offer to pass the issues to it, through `/dev-task`. The clearinghouse
+  routes each issue to a session of the room.
+- **No room is live.** Offer to start one subsession for each issue, in its own worktree.
+
+Ask with `AskUserQuestion`. Lead with a recap: the count of issues and a link to each. Give the
+options `Yes, start them`, `Choose some`, and `No, leave them filed`. The last option leaves the
+issues as they are. Start nothing before the answer.
