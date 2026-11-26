@@ -96,7 +96,12 @@ api() {
     case $code in 2??) ;; *) return 1 ;; esac
     awk 'body { print } /^\r?$/ { body = 1 }' <<<"$out"
   else
-    curl -fsS --netrc "$HOST/api/v1$1" 2>/dev/null
+    # A CI runner has no netrc. It sets VCS_TOKEN, so send that as the credential.
+    if [ -n "${VCS_TOKEN:-}" ]; then
+      curl -fsS -H "Authorization: token $VCS_TOKEN" "$HOST/api/v1$1" 2>/dev/null
+    else
+      curl -fsS --netrc "$HOST/api/v1$1" 2>/dev/null
+    fi
   fi
 }
 

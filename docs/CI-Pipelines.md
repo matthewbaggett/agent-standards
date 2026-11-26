@@ -475,7 +475,7 @@ The report step has `if: always()`. It runs after a red run too.
 
 | Job id | Name | Image | What it does |
 |---|---|---|---|
-| `hourly-qc` | Hourly QC | None | Runs the four state checks, then reports the result to the tracker |
+| `hourly-qc` | Hourly QC | `ghcr.io/matthewbaggett/act-runner:php8.5-tools` | Runs the four state checks, then reports the result to the tracker. The image holds the `vcs` binary that the scripts call |
 
 ### Hourly checks: Steps
 
