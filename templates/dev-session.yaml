@@ -60,7 +60,7 @@ repos:
 # its `notes` (a milestone, a label, or a list of paths). No two lanes share a file. Each lead
 # starts its own juniors. Add a lead only while the machine has the cores and the memory.
 #
-# Session fields: key (unique, a-z 0-9 and -, at most 24 characters), role (lead, service, spike,
+# Session fields: key (unique, a-z 0-9 and -, at most 24 characters), role (lead, validator, service, spike,
 # merge-queue, patrol, or a custom role with its own `## Role <name>` section in briefs.md),
 # title (unique), repo, cwd or use_worktree, source_branch, resume_branch, context, start
 # (always or on-request), brief (a section of briefs.md), notes, and for the patrol: interval,
@@ -77,6 +77,24 @@ sessions:
     brief: lead
     notes: |
       Work: the open issues of Org/example.
+
+  # The validator takes each finished task from a lead or a junior. It runs the gate, watches CI,
+  # fixes a trivial fault, and sends anything else back to the owner. One validator can serve the
+  # whole room. Delete this entry to run without one: workers then mark their own pull requests
+  # ready and the clearinghouse watches CI.
+  - key: validator
+    role: validator
+    title: "Example: validator"
+    repo: Org/example
+    use_worktree: true
+    source_branch: main
+    context: fresh
+    start: always
+    brief: validator
+    repos:
+      - Org/example
+    notes: |
+      Serve every lead and junior of the room.
 
   # The merger runs the skill /dev-merger. It starts only when `merger.enabled` is true above.
   - key: merger

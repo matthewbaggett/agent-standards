@@ -19,7 +19,7 @@ from pathlib import Path
 
 # The core roles, in start order. A project may add its own role: give a session `role: <name>`
 # and write a `## Role <name>` section in briefs.md. A custom role starts after the spikes.
-ROLES = ["lead", "service", "spike", "(custom)", "merge-queue", "patrol"]
+ROLES = ["lead", "validator", "service", "spike", "(custom)", "merge-queue", "patrol"]
 CUSTOM_AT = ROLES.index("(custom)")
 
 

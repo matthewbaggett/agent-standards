@@ -39,6 +39,7 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
 |---|---|---|---|
 | Clearinghouse (you) | Starts sessions, routes messages, checks claims, asks the user, records decisions. Watches CI for every pull request, triages each red check, and keeps every session productive | The main checkout. Read-mostly | No, except small docs and config |
 | Lead | Owns the main code, CI config, and the open issues. Keeps its own wake-up scheduled, so it never idles | Its own worktree, cut from `main` | Yes |
+| Validator | Takes each finished task from a lead or a junior. Runs the gate locally, watches CI, and fixes a trivial fault. Sends a non-trivial fault back to the owner. Can serve the whole room. See [Validation](#validation) | Its own worktree. It checks out each pull request head | Trivial fixes only, on the pull request branch |
 | Merge queue | Runs `/dev-merger`: evaluates each open pull request through its gates and lands the ready ones, one at a time. Starts only when `merger.enabled` is true, and needs `grants.merge_queue`. Stops while a workflow on `main` fails | The work host. It reads and merges through the API | No |
 | Patrol | Runs `/pr-patrol once` and `/triage-loop 1 once` over each repo, one repo at a time. It doesn't watch CI for you | A folder that holds no code of its own | No. Its workers do |
 | Junior | Does one task that the lead defers. The lead starts it, and only with `grants.juniors`. It's short-lived. See [Juniors](#juniors) | Its own worktree on the `work_host` | Yes, on its branch only |
@@ -88,9 +89,11 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
 14. **Every other session reports idle and CI waits to you.** Whenever a session is about to
     end a turn with no next task, or waits on CI, it sends you one `STATE` line. See
     [State reports](#state-reports).
-15. **You own CI watching and triage.** Workers run no watcher. You keep one watcher for each
-    open pull request and triage each red check. See [Watching checks](#watching-checks) and
-    [Triaging a red check](#triaging-a-red-check).
+15. **You own CI watching and triage, unless a validator runs.** Workers run no watcher. When the
+    room has a validator, it watches and triages each pull request that a worker hands to it
+    (rule 23). You keep the watch on `main`, and you watch any pull request that no validator
+    holds. Otherwise you keep one watcher for each open pull request and triage each red check.
+    See [Watching checks](#watching-checks) and [Triaging a red check](#triaging-a-red-check).
 16. **You keep every session productive.** You never let a session idle with open work, and the
     lead never idles. A session whose items all wait on an open pull request builds ahead on it.
     See [Stacking](#stacking) and [Keeping sessions productive](#keeping-sessions-productive).
@@ -120,6 +123,11 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
     backlight by itself. The owner runs each exercise as a cycle. The session starts with a
     sound. Text on the screen guides the user. The session ends with a sound and a fade. The
     greeter then shows what runs next. See [Shared-Test-Device.md](../../docs/Topics/Shared-Test-Device.md#one-owner-for-the-screen).
+
+23. **A finished task goes to the validator, and the worker moves on.** When a lead or a junior
+    finishes a task, it sends `VALIDATE` to a validator and takes its next task at once. It
+    waits for no result. The validator sends back `VALIDATED` or `REWORK`. A `REWORK` comes
+    before new work. See [Validation](#validation).
 
 ## Step 0: Preflight
 
@@ -204,8 +212,9 @@ with `SendUserFile`.
 
 ## Step 2: Start the room
 
-Start the sessions **one at a time**, in this order: leads, services, spikes, custom roles,
-the merge queue, then the patrol. Juniors aren't in this list. The lead starts them
+Start the sessions **one at a time**, in this order: leads, validators, services, spikes, custom
+roles, the merge queue, then the patrol. A validator starts before the work does, so a lead's
+first task has somewhere to go. Juniors aren't in this list. The lead starts them
 (see [Juniors](#juniors)). Start the patrol last, so it sees the new worktrees. Check the
 result of each call before you make the next one. Never batch the calls. For each entry in
 `sessions` that you will start:
@@ -262,6 +271,8 @@ result of each call before you make the next one. Never batch the calls. For eac
 8. **Check the first report.** Each new session must confirm the preflight in its brief:
    submodule initialised, `install.sh --check` clean, the right branch, a clean tree.
    If it doesn't, message it. Don't assume.
+
+After a validator starts, message every lead and every running junior with its session name, so each knows where to send `VALIDATE`. Tell a lead to put it in each junior's brief.
 
 After the last start, tell the user in one line which sessions are running, which ones you skipped, and why, and what you need from them. Then start the [standing job](#the-standing-job)
 that runs the tick. Do this before you end the turn.
@@ -327,8 +338,10 @@ speculative: a spike, a prototype, research, or an alternative approach.
 - **Questions.** A junior asks its lead, not the clearinghouse and not the user. The lead
   answers from its brief. When it can't, the lead sends one `QUESTION` line to the
   clearinghouse and passes the answer back. See [Questions](#questions).
-- **No merging.** A junior marks its pull request ready and reports. The lead reviews it
-  and reports to you with the link. You watch its CI. You merge only under a grant.
+- **No merging.** A junior reports its finished task and never merges. With a validator, it
+  sends `VALIDATE` and the validator marks the pull request ready (see
+  [Validation](#validation)). Without one, the junior marks it ready itself. The lead reviews the
+  pull request and reports to you with the link. You merge only under a grant.
 - **The end.** A junior ends when its pull request is ready. Then see
   [Finished sessions](#finished-sessions).
 
@@ -378,9 +391,84 @@ A spike never pushes to `main` and never merges. Ask it for a write-up and a cle
 recommendation, not only code. When two spikes build the same thing, tell both. Pick one
 owner, and have the other hand over its design. The lead then upstreams the verified result.
 
+## Validation
+
+A lead or a junior shouldn't stop at the end of a task to watch CI or to run slow checks. It
+hands the task to a validator and moves on. A validator is a session with `role: validator`.
+One validator can serve the whole room. Add a second one only while the machine has the cores
+and the memory, as for [several leads](#several-leads). A pull request has one validator at a
+time. The clearinghouse picks it, and picks the one with the lightest queue.
+
+**The hand-off.** When a task ends, the worker sends the validator one line, and sends the
+clearinghouse its usual `STATE` line (rule 14):
+
+```text
+VALIDATE <pr#> <sha7> <branch> | owner: <session> | closes: <issue> | note: <what to check, or none>
+```
+
+The worker then takes its next task. It never waits for the result. A task that depends on the
+pull request stacks on its branch (see [Stacking](#stacking)). Its pull request stays a draft
+until the validator marks it ready.
+
+**What the validator does,** for each `VALIDATE` line, in order:
+
+1. Check out the pull request head in its own worktree. Read the live head, not the reported one.
+2. Run the project's gate locally and read its exit code. Add the project's tests and the other
+   local checks that the gate doesn't cover.
+3. Watch CI on the live head to the end (`watch-pr.sh <n>` under Monitor), and read the merge
+   state at the same time. Triage each red check as [Triaging a red check](#triaging-a-red-check)
+   says.
+4. Fix a **trivial** fault itself. Send a **non-trivial** fault back to the owner.
+5. When the gate, CI, and the merge state are green together on the same head, mark the pull
+   request ready and report `VALIDATED`.
+
+**A fix is trivial only when it meets every one of these tests.** It changes no behavior. It needs
+no design choice. It touches only files that the pull request already changes. It's small enough
+to read in one look, about 20 lines. Examples: a lint fix, a format fix, a prose-lint fix, a typo,
+a stale lockfile, and a snapshot that the diff plainly changes. A merge of `origin/main` is
+trivial when it conflicts only in lines the owner didn't touch. A fix that fails one test is
+non-trivial. A missing test, a failing test, a wrong result, a type error that needs a
+choice, and a conflict in the owner's own lines are non-trivial.
+
+**A trivial fix.** The validator commits it on the pull request branch with the checked scripts,
+pushes, and watches the new head. It says what it changed in the commit message. The owner has
+usually moved on to stacked work. The owner merges the parent into its child branch (rule 13).
+The validator never rewrites the owner's commits.
+
+**A non-trivial fault.** The validator sends the owner one line, and the pull request stays a
+draft:
+
+```text
+REWORK <pr#> <sha7>: <the first error line> | log: <link> | class: <diff|conflict|main moved> | fix: <what it thinks is wrong, or unknown>
+```
+
+The owner does the rework before new work, because the pull request sits on the critical path
+of its merge. It pushes, then sends a new `VALIDATE` line. The validator starts again from step
+1 on the new head. After two `REWORK` rounds on one pull request, the validator tells the
+clearinghouse, which asks the lead to look.
+
+**A pass.** The validator sends the owner and the clearinghouse one line:
+
+```text
+VALIDATED <pr#> <sha7>: gate exit 0 | CI success | mergeable | ready | fixed: <trivial fixes, or none>
+```
+
+The clearinghouse checks the live head, as rule 6 says, and merges only under a grant (rule 3).
+The validator never merges, and never asks the user. It sends a `QUESTION` line to the
+clearinghouse (rule 21). A flake or a runner fault goes to the clearinghouse for the user. The
+validator re-runs nothing without the user's word.
+
+**Idle.** A validator with an empty queue sends `STATE idle - - next=none ; free for validation`
+(rule 14). The clearinghouse then gives it any open pull request that has no validator.
+
+**No validator.** A room without one runs as before: the worker marks its pull request ready,
+and the clearinghouse watches and triages (rule 15).
+
 ## Waiting on checks
 
 A session shouldn't only wait for CI. If it waits, it task-switches and comes back later.
+When the room has a validator, a finished task goes to it (see [Validation](#validation)), and
+the worker has no wait at all.
 
 1. A session that waits on CI sends you a `STATE ci-wait` line (see
    [State reports](#state-reports)). It runs no watcher. You watch the pull request (see
@@ -525,7 +613,9 @@ FEEDBACK <pr#> <sha7>: <n> new | <id> <kind> <user> <verdict>: <one line of the 
 
 ## Watching checks
 
-You own CI watching. A worker runs no watcher.
+You own CI watching. A worker runs no watcher. When the room has a validator, it does the watch
+and the triage for each pull request it holds. You then watch `main`, any pull request without a
+validator, and the merge state of each pull request that gets `VALIDATED`.
 
 1. **One watcher for each open pull request, in every repo of the room file.** Use Monitor over
    `.claude/agent-standards/bin/watch-pr.sh <n>`. Or run a recurring poll of
@@ -635,8 +725,11 @@ Run this on every watch tick, and when you handle any session report.
    one owner.
 9. **Check for finished sessions.** Follow [Finished sessions](#finished-sessions). Ask the
    user first.
-10. **Run the CI watch and the CI triage** for every open pull request. Read the state of
-    `main` first (see [Watching checks](#watching-checks)).
+10. **Run the CI watch and the CI triage** for every open pull request that no validator holds.
+    Read the state of `main` first (see [Watching checks](#watching-checks)). For a pull request
+    that a validator holds, check only that the validator is alive and has a `STATE` line newer
+    than `idle_limit`. A `VALIDATE` line with no `VALIDATED` or `REWORK` after `idle_limit` is a
+    stall: nudge the validator, and give the pull request to another one if it stays silent.
 11. **Run the feedback sweep.** For each repo of the room file that has agent-standards, run
     `/feedback-fetcher once` once for each tick. Route each item as
     [Feedback](#feedback) says. A repo with `patrol: api-only` gets `bin/vcs-feedback.sh list --new --repo <repo>`
