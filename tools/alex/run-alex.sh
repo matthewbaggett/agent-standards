@@ -180,6 +180,7 @@ done
 # top directory of the first file as a suffix, because a scratch file in /tmp can differ from the
 # current directory. The first call writes each answer. Each later call reads it. With no
 # ALEX_PROBE_CACHE, every call probes.
+# shellcheck disable=SC2329 # cached calls it by name
 probe_image() {
     if ! docker image inspect "$image" >/dev/null 2>&1 && ! docker pull -q "$image" >/dev/null 2>&1; then
         echo "run-alex: Docker could not find or pull $image"
@@ -190,6 +191,7 @@ probe_image() {
 
 # A Docker daemon on another host, as with a CI job that talks to a shared socket, can't see
 # these paths. alex would then report each file as missing. Check first, and skip when it fails.
+# shellcheck disable=SC2329 # cached calls it by name
 probe_files() {
     if ! docker run --rm ${platform_args[@]+"${platform_args[@]}"} "${mounts[@]}" "$image" test -e "$1" >/dev/null 2>&1; then
         echo "run-alex: the Docker daemon can't see the files to check"
@@ -340,9 +342,9 @@ if [ -n "$scope" ]; then
 fi
 
 run_err="$(mktemp)"
-trap 'rm -f "$run_err"' EXIT
 status=0
 docker run --rm -e NO_UPDATE_NOTIFIER -e NODE_NO_WARNINGS ${platform_args[@]+"${platform_args[@]}"} \
     "${mounts[@]}" "$image" "${alex_cmd[@]}" "$@" 2>"$run_err" || status=$?
 drop_docker_noise <"$run_err" >&2
+rm -f "$run_err"
 exit "$status"
