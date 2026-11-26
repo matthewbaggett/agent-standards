@@ -47,6 +47,8 @@
 set -euo pipefail
 
 HOST=${FORGEJO_HOST:-https://git.grey.ooo}
+# The other scripts take a bare host name in FORGEJO_HOST. This one builds URLs, so add the scheme.
+case $HOST in http://* | https://*) ;; *) HOST=https://$HOST ;; esac
 SELF_REPO=${AGENT_STANDARDS_REPO:-Grey.ooo/agent-standards}
 REGISTRY="$(dirname "${BASH_SOURCE[0]}")/../../docs/consumers/registry.tsv"
 ONLY=""

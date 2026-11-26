@@ -23,13 +23,15 @@ GIT=(git -c user.name=test -c user.email=test@example.invalid)
 pass=0 fail=0
 
 ok() { pass=$((pass + 1)); }
-# A red check prints the end of the last output the test read, so a CI log shows what the
-# install said. The report comes last.
-# See issue 597.
+# A red check prints the size, the start, and the end of the last output the test read, so a CI
+# log shows what the install said. See issue 597.
 bad() {
     fail=$((fail + 1))
     echo "FAIL $1"
-    printf '%s\n' "${out:-}" | tail -n 40 | sed 's/^/    out: /'
+    local o=${out:-}
+    echo "    out: ${#o} bytes, $(printf '%s\n' "$o" | wc -l) lines"
+    printf '%s\n' "${out:-}" | head -n 12 | sed 's/^/    head: /'
+    printf '%s\n' "${out:-}" | tail -n 12 | sed 's/^/    tail: /'
 }
 expect() {  # description, condition exit status
     if [ "$2" -eq 0 ]; then ok; else bad "$1"; fi
