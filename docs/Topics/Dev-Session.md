@@ -1,7 +1,7 @@
 # Dev session
 
 `/dev-session` turns one session into a **clearinghouse**. It reads a room file and starts the
-other sessions of a project: a lead, side-repo services, spikes, a merge queue, and a patrol.
+other sessions of a project: a lead, a validator, side-repo services, spikes, a merge queue, and a patrol.
 Then it watches CI for every pull request, triages each red check, and keeps every session
 busy. The projects share the skill. The room file is the project's own.
 
@@ -61,6 +61,7 @@ fails a room that sets `juniors` or a merge queue without one.
 | Role | Writes code | Starts |
 |---|---|---|
 | lead | Yes, in a worktree | Always |
+| validator | Trivial fixes only. See [Validation](#validation) | Always |
 | service | Yes, in its own repo | Always, or on request |
 | spike | Yes, on its branch. Ends in a write-up | On request |
 | merge-queue | No. It runs [`/dev-merger`](#the-merger) | Always, under a grant |
@@ -70,6 +71,28 @@ fails a room that sets `juniors` or a merge queue without one.
 A custom role needs a `## Role <name>` section in a project copy of `briefs.md`. The Rustlancer
 project uses one for a **build keeper**: the one session that owns the game window on the
 display machine.
+
+## Validation
+
+A lead or a junior doesn't stop to watch CI. When a task ends, it sends the validator one line
+and takes its next task at once. A validator is a session with `role: validator`. One can serve
+the whole room.
+
+| Line | From, to | Meaning |
+|---|---|---|
+| `VALIDATE <pr#> <sha7> <branch> \| owner: ... \| closes: ... \| note: ...` | worker, validator | Task done. The pull request stays a draft |
+| `VALIDATED <pr#> <sha7>: gate exit 0 \| CI success \| mergeable \| ready \| fixed: ...` | validator, owner and clearinghouse | Gate, CI, and merge state are green on the same head. The validator marked it ready |
+| `REWORK <pr#> <sha7>: <first error> \| log: <link> \| class: ... \| fix: ...` | validator, owner | A non-trivial fault. The owner does it before new work, then sends `VALIDATE` again |
+
+The validator checks out the live head, runs the gate and the other local checks, and watches CI to
+the end. It fixes a **trivial** fault itself: no change of behavior, no design choice, only files the
+pull request already changes, about 20 lines. Examples are a lint fix, a typo, a stale lockfile, and
+a merge of `main` that conflicts outside the owner's lines. Anything else goes back as `REWORK`.
+After two rounds on one pull request, the clearinghouse asks the lead to look.
+
+The validator never merges and never asks the user. A flake goes to the clearinghouse as a
+`QUESTION`. The clearinghouse keeps the watch on `main`, merges under a grant, and watches any pull
+request that no validator holds. A room without a validator runs as before.
 
 ## The merger
 
@@ -117,8 +140,8 @@ also fails when no `merge-queue` session exists to start.
 |---|---|
 | Report format | Each session sends `STATE idle\|ci-wait <pr#> <sha7> next=<next>` and nothing else |
 | Questions | The clearinghouse is the one door. A session sends `QUESTION <topic>: ...`. The clearinghouse answers with `ANSWER <topic>: ... \| source: ... \| covers: ...`, or asks the user and relays the reply. The answer is final for that session |
-| CI | One watcher for each open pull request. It reads the live head, never a reported one |
-| Red check | It classifies the red (diff, flake, conflict, main moved), then messages the owner. It fixes no code |
+| CI | The validator watches each pull request it holds. The clearinghouse watches `main` and any pull request without a validator. Each reads the live head, never a reported one |
+| Red check | The validator, or the clearinghouse where none runs, classifies the red (diff, flake, conflict, main moved), then messages the owner. The clearinghouse fixes no code |
 | Owners | Each pull request carries `Owner: <session>`. A draft with no live owner gets a new owner |
 | Merging | Only under a grant, on the live head, with base `main`. After a merge it checks `git merge-base --is-ancestor <head> origin/main` |
 | Holds | A hold is a draft plus a comment on the pull request. A message alone is no hold |
