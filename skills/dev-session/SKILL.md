@@ -144,6 +144,10 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
 
 ## Step 0: Preflight
 
+Do [Step 1](#step-1-become-the-clearinghouse) first, before any check. A preflight can stop
+on a missing room file or a refused call. The session must still carry its title and its
+standing job when it stops.
+
 Do these checks before you start any session.
 
 1. **The machine.** Read the cores, the memory and the load: `nproc` and `uptime` on Linux,
@@ -219,9 +223,13 @@ with `SendUserFile`.
 
 ## Step 1: Become the clearinghouse
 
+Do this step first, in the first message of the turn, before [Step 0](#step-0-preflight).
+
 1. Retitle this session `<Project>: clearinghouse` with `set_session_title`.
-2. Don't build or run heavy jobs here. Delegate them.
-3. Save each user decision as a memory note the moment it's clear. Link related notes.
+2. Start the [standing job](#the-standing-job) now. Don't wait for the room to start. A room
+   that fails to start still needs the tick to come back and try again.
+3. Don't build or run heavy jobs here. Delegate them.
+4. Save each user decision as a memory note the moment it's clear. Link related notes.
 
 ## Step 2: Start the room
 
@@ -287,8 +295,8 @@ result of each call before you make the next one. Never batch the calls. For eac
 
 After a validator starts, message every lead and every running junior with its session name, so each knows where to send `VALIDATE`. Tell a lead to put it in each junior's brief.
 
-After the last start, tell the user in one line which sessions are running, which ones you skipped, and why, and what you need from them. Then start the [standing job](#the-standing-job)
-that runs the tick. Do this before you end the turn.
+After the last start, tell the user in one line which sessions are running, which ones you skipped, and why, and what you need from them. Then check with `CronList` that the
+[standing job](#the-standing-job) runs. Start it if it doesn't. Do this before you end the turn.
 
 ### The patrol
 
@@ -705,6 +713,10 @@ the session's.
 
 Run this on every watch tick, and when you handle any session report.
 
+0. **Assert the role.** Check that this session's title is still `<Project>: clearinghouse`.
+   Set it again if it isn't. Check with `CronList` that the standing job runs. Start it if it
+   doesn't. If the room never started, run [Preflight](#step-0-preflight) again, and tell the
+   user what still blocks it.
 1. **List the sessions.** Call `list_sessions` with `linked: true`.
 2. **Read the state of each.** For each session, read its last `STATE` line and its last
    activity.
@@ -752,8 +764,9 @@ Keep the tick short. A tick that finds nothing to do ends with no message.
 
 ### The standing job
 
-Start one recurring job for the tick. Do it once, after the room starts, and again after a
-`resume`. Don't start a second one: check `CronList` first.
+Start one recurring job for the tick. Do it in [Step 1](#step-1-become-the-clearinghouse),
+before the preflight, and again after a `resume`. Don't start a second one: check `CronList`
+first.
 
 - Use `CronCreate` with a schedule that matches `watch_interval` (10 minutes is `*/10 * * * *`),
   and the prompt `/dev-session tick`.
