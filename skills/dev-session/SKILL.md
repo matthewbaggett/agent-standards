@@ -283,9 +283,11 @@ result of each call before you make the next one. Never batch the calls. For eac
    | `initiation` | `user_asked`, because the user typed `/dev-session`. `offer` waits for the user's answer and must be the only call in its message, so never batch it |
    | always | `wake_when_done: true`, so you wake each time the session ends a turn |
 
-6. **Check the result.** A session has started only when the tool result says so. If the
-   harness or the auto mode classifier refuses, say why and go on to the next entry. Don't try
-   another route. The user can add the standing request to `autoMode.allow` in
+6. **Check the result.** A session has started only when the tool result says so. Expect a
+   refusal: about one call in three starts nothing. See [A start often
+   fails](../../docs/Topics/Dev-Session.md#a-start-often-fails). If the harness or the auto mode
+   classifier refuses, say why and go on to the next entry. Don't try another route. A tick
+   that a timed job starts can't start a session, so don't retry a refused entry from a tick. The user can add the standing request to `autoMode.allow` in
    `~/.claude/settings.json`. See [the auto mode page](../../docs/Topics/Auto-Mode.md).
 7. **Name it.** Note the session id and name the tool returns. You need them to send
    messages. Keep a table of key, id, title, branch, and state.

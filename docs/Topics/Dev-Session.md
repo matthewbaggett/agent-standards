@@ -157,6 +157,31 @@ also fails when no `merge-queue` session exists to start.
 | Custom role | Build keeper | None |
 | Grants | Juniors, merge queue, merge | None yet. Every merge asks |
 
+## A start often fails
+
+Expect `start_session` to fail. Plan the room for it. The transcripts of the someones.computer
+project hold 80 calls, from 2026-10-19 to 2026-11-27. Of the 63 calls with
+`initiation: user_asked`, 19 started no session, 30 percent of them.
+
+| Result | Calls | Cause | What to do |
+|---|---|---|---|
+| Started | 44 | | Note the id and the name |
+| The auto mode classifier refused | 12 | It gave three reasons for the same kind of call: `[Destructive or Unwanted Actions]`, `[Unsanctioned Communication]`, and no reason at all | Don't route around it. Tell the user. The user says "start the room." Or the user adds an `autoMode.allow` entry. See [the auto mode page](Auto-Mode.md) |
+| The tool refused the arguments | 5 | A `fresh` start with a `background` of less than 80 characters | Write the full `background` before the call. `check-dev-session.py --dry-run` prints the arguments |
+| The app refused the turn | 2 | A message from another session, or a timed event, started the turn. The app starts a session only on the user's own words | Make a proposal card (`own_initiative`). Or wait for the user's next message |
+
+The same call can pass on one turn and fail on the next. A refusal doesn't say that the call is
+wrong. So:
+
+- Start the title and the standing job before the first start. A failed start must not leave the
+  clearinghouse without them.
+- Start the sessions one at a time. Read each result before the next call.
+- Keep a table of each entry and its result. Report the entries that didn't start, with the
+  reason, in one line.
+- A tick checks the table. It doesn't call `start_session` again for a refused entry. It tells
+  the user what still blocks it.
+- A tick that a timed job starts can't start a session. Only a turn that the user starts can.
+
 ## Traps
 
 | Trap | Fix |
