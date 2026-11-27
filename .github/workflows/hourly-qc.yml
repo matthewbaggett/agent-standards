@@ -15,6 +15,9 @@ jobs:
   hourly-qc:
     name: Hourly QC
     runs-on: ubuntu-latest
+    # The tools image holds the vcs binary. The plain ubuntu-latest image has none, so
+    # vcs-ci-runs.sh and vcs-pr-list.sh stopped with "the vcs binary is missing".
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:5445a2e8695bd450c167044c789c5b13b07d6aa059267d54479d6e20bb79a2c0
     permissions:
       contents: read
       issues: write
@@ -24,6 +27,7 @@ jobs:
         env:
           FORGEJO_TOOL: curl
           FORGEJO_HOST: git.grey.ooo
+          VCS_TOKEN: ${{ github.token }}
         run: |
           set +e
           bin/hourly-qc.sh --repo "${{ github.repository }}" | tee hourly-findings.txt
