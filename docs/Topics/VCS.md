@@ -454,6 +454,10 @@ the faster no-coverage run for the inner loop.
 **Run `git commit` as its own Bash call.** Never chain it with `git push` or with any other
 step. Read the full exit status and the full output before you start the next call.
 
+The rule covers `vcs-commit.sh` too. The call holds the script and its arguments, and nothing
+else: no pipe (`| tail`), no `&&`, and no `;`. A pipe counts as another step, so the guard
+hook refuses a commit call that pipes its output. Run the push in a later call.
+
 A step whose failure must stop the next step gets its own call. A chain of `&&` isn't
 enough. The shell can skip one link of a chain and still run a later link after a `;`, a
 `||`, or a pipe. A `tail` of the output isn't a read of the result. The line that shows the

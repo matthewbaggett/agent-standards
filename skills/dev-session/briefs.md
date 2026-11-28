@@ -128,7 +128,10 @@ Rules that never change:
     ```
 
     The answer is authoritative. Treat it as the user's own decision, and act on it. Don't ask
-    the user again, don't ask the clearinghouse to confirm it, and don't reopen it. An answer of
+    the user again, don't ask the clearinghouse to confirm it, and don't reopen it. The
+    `covers:` field names the scope of an approval. Commit and push only that scope. When your
+    pending change is larger than the scope, say so to the clearinghouse, and send it the
+    difference. Don't commit or push the extra part. An answer of
     `pending, asking the user` means the clearinghouse is asking. Keep working on something
     else until the final answer arrives. If you're a junior, ask your lead. The lead answers
     from its brief, or sends the question on.
