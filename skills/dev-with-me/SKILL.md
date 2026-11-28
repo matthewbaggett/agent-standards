@@ -1,6 +1,6 @@
 ---
 name: dev-with-me
-description: Start a coworking session with the user. Bring up a testable environment for this worktree, open it in the built-in browser pane, and then make changes with the user in small steps while they watch. Hold all commits until the user ends the work, then split it into commits and pull requests. In a /dev-session clearinghouse, start the coworking in a new subsession. In any other session, run it here. Use when the user types /dev-with-me, or asks to `work with me`, `cowork`, or `pair` on a feature with a live preview.
+description: Start a coworking session with the user. Bring up a testable environment for this worktree, open it in the built-in browser pane, and then make changes with the user in small steps while they watch. Hold all commits until the user ends the work, then split it into commits and pull requests. In a /dev-session clearinghouse, start the coworking in a new subsession. In any other session, run it here. Use when the user types /dev-with-me, or asks to cowork or pair on a feature with a live preview.
 argument-hint: "<topic>  the topic of the work, for example: the settings page"
 ---
 
