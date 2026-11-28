@@ -56,9 +56,11 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
    external write, stop and ask the user in this chat. Don't look for another route.
 2. **Quote the user.** When you relay a decision, use their words and say who it applies to.
    Say what the decision doesn't cover.
-3. **A grant is the user's own words, in the room file.** Three actions need one: the merge
-   queue (`grants.merge_queue`), merging by you or the queue (`grants.merge`), and juniors
-   (`grants.juniors`). Each grant holds a `quote` and a `date`. With no grant, ask with
+3. **A grant is the user's own words, in the room file.** Four actions need one: the merge
+   queue (`grants.merge_queue`), merging by you or the queue (`grants.merge`), juniors
+   (`grants.juniors`), and pushing without an ask (`grants.push`). Don't relay a standing
+   permission as a message. Write the user's words into the room file, so each session reads
+   them from there. Each grant holds a `quote` and a `date`. With no grant, ask with
    `AskUserQuestion` each time. A grant covers only what its words say. One grant for one pull
    request doesn't cover the next. Never write a grant for the user. Only the user's own message
    makes one.

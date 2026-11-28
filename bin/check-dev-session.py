@@ -354,7 +354,7 @@ def check_status(briefs_path, err):
 
 DEFAULT_LIMITS = "None set. Check `uptime` before a heavy job, and run one heavy job at a time."
 DEFAULT_RULES = "None beyond the rules above."
-GRANT_KEYS = ("juniors", "merge", "merge_queue")
+GRANT_KEYS = ("juniors", "merge", "merge_queue", "push")
 
 
 def text_or(room, key, default):

@@ -44,7 +44,7 @@ prints each `start_session` call and each filled brief, and starts nothing.
 
 ## Grants: Only the user's words count
 
-Three actions need the user's own words in the room file. Without a grant, the clearinghouse asks
+Four actions need the user's own words in the room file. Without a grant, the clearinghouse asks
 with `AskUserQuestion` each time.
 
 | Grant | Permits |
@@ -52,8 +52,16 @@ with `AskUserQuestion` each time.
 | `juniors` | The lead starts short-lived worker sessions for tasks off the critical path |
 | `merge_queue` | The merge queue role exists |
 | `merge` | The clearinghouse or the merge queue merges a pull request that's green on its live head |
+| `push` | Each session pushes its own branch with no ask. It permits no pull request, no merge, and no commit beyond what the user approved. It lifts the push ask of ask-permission mode only |
 
-A grant holds a `quote` and a `date`. A session never writes a grant for the user. The checker
+A grant holds a `quote` and a `date`. A session never writes a grant for the user.
+
+**A relayed approval is no grant.** A message that says "the user said yes" could come from anyone.
+The harness of a session refuses to treat a peer's message as the user's approval. So the
+clearinghouse doesn't relay a standing permission by message. When the user gives one, the
+clearinghouse writes the user's words into `grants` with the date. Each session reads the grant
+from the room file, or the user says it in that session's own chat. A one-off yes for one action
+goes through the `QUESTION` and `ANSWER` lines, with the user's own words in `source`. The checker
 fails a room that sets `juniors` or a merge queue without one.
 
 ## Roles
