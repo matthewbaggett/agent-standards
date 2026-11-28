@@ -1,0 +1,210 @@
+---
+name: latest-latest
+description: Bring a project to the newest main and the newest agent-standards, then prove the install is whole. It fast-forwards main, moves the submodule pin forward, adds each missing tool pin, runs the installer, and checks the wiring in CI mode. Then it commits the bump on a branch and opens the pull request. Use when the user asks for the latest main on the latest agent-standards, for a standards pin bump, or for proof that the standards are fully installed.
+argument-hint: "[check]"
+allowed-tools: Bash(git *), Bash(mise *), Bash(make *), Bash(.claude/agent-standards/bin/install.sh*), Bash(.claude/agent-standards/hooks/*), Bash(.claude/check-wiring.sh*), Bash(bin/*), Bash(tools/forgejo/*), Read, Edit, Write, Grep, Glob
+---
+
+# Latest-latest
+
+`/self-check` tells a user which part of the wiring fails. This skill makes it whole. The two
+cover different jobs:
+
+| Skill | Job |
+|---|---|
+| `/self-check` | Reads the wiring and judges each part. It changes nothing without a yes |
+| `/latest-latest` | Moves the project to the newest main and the newest pin, then installs and proves it |
+
+Run this in the project's **main checkout**, not in a worktree. A worktree shares the submodule
+of its parent, so a pin move there confuses the parent.
+
+With the argument `check`, run the reads only: step 1, the counts and the ancestor test of step
+3, and step 6. Report, and change nothing. Use that mode to answer "how far behind is this
+project?"
+
+## Step 1: Read the state before you change it
+
+Run these reads. Print a table of the four facts.
+
+```bash
+git status --short
+git branch --show-current
+git fetch origin --prune
+git rev-list --left-right --count main...origin/main
+git submodule status .claude/agent-standards
+```
+
+| Fact | What it means |
+|---|---|
+| A dirty tree | Stop. Name each file. Ask the user what to keep. `/all-good` sorts them |
+| A branch that isn't main | Stop. Ask the user. This skill moves main, so it needs main |
+| The counts from `rev-list` | The left number is ahead. The right number is behind |
+| A `-` in front of the submodule hash | The submodule never checked out. `git submodule update --init --recursive` fixes it |
+
+An untracked file that belongs to the user, such as an editor config, doesn't block the run.
+Name it, and leave it alone.
+
+## Step 2: Fast-forward main
+
+```bash
+git pull --ff-only origin main
+```
+
+**Don't use `vcs-merge.sh` here.** It refuses a merge that lands on main, by design. A
+fast-forward writes no commit, so the refusal has nothing to protect. The plain `git pull
+--ff-only` is the right call, and `git pull` isn't a command the guard refuses.
+
+A non-zero exit means local main holds a commit that origin doesn't. Stop, and name that commit.
+
+## Step 3: Move the pin forward
+
+First sync the submodule to the pin that the new main carries. Then read how far that pin sits
+behind its own main.
+
+```bash
+git submodule update --init --recursive
+git -C .claude/agent-standards fetch origin --prune
+git -C .claude/agent-standards rev-list --left-right --count HEAD...origin/main
+```
+
+**Prove the move is forward before you make it.** A pin that goes back un-ships every standards
+change between the two, and no merge conflict warns you:
+
+```bash
+git -C .claude/agent-standards merge-base --is-ancestor HEAD origin/main
+```
+
+| Exit | Verdict | Do |
+|---|---|---|
+| 0 | Forward | Move the pin. `git -C .claude/agent-standards checkout --detach origin/main` |
+| 1 | Not an ancestor | Stop. The two trees diverged. The user decides which tree ships |
+
+Then run `git submodule update --init --recursive` again, for the submodules of the submodule.
+
+A pin that already matches `origin/main` needs no move. Say so, and carry on to step 4. The
+install can still be stale.
+
+## Step 4: Match the tool pins
+
+The checked git scripts call a `vcs` binary. They hold no git logic of their own. Without the
+binary, each one exits 69 and prints `the vcs binary is missing`. Then no commit, no push, and
+no pull request works.
+
+```bash
+grep -n "matthewbaggett/vcs" mise.toml .claude/agent-standards/mise.toml
+```
+
+The canonical pin lives in `.claude/agent-standards/mise.toml`. Copy its `vcs` line into the
+project's own `mise.toml` with the file tools, at the version that the submodule names. Bring
+`hk` and `pkl` up to the versions of `templates/mise.toml` in the same edit. Keep each pin the
+project added for itself, such as `vale` or `jq`.
+
+```bash
+mise install
+mise which vcs
+```
+
+`templates/mise.toml` doesn't carry the `vcs` line yet. Read the submodule's own `mise.toml` for
+the version, never the template.
+
+**The scripts find the binary on the `PATH`, or in `$VCS_BIN`.** A non-interactive shell often
+doesn't activate mise, so `command -v vcs` finds nothing even after a good install. Then pass
+the path from `mise which vcs` as `VCS_BIN` on each script call. Never change `PATH` in the same
+command as a script call. The guard refuses that, because a changed `PATH` could swap in a fake
+linter.
+
+## Step 5: Run the installer
+
+```bash
+.claude/agent-standards/bin/install.sh
+```
+
+It links each new script, skill, and command, refreshes `.claude/check-wiring.sh`, merges the
+new settings fragments, copies the wiring workflow, and writes the stamp. State each line it
+prints.
+
+The installer also reports a missing `pre-commit` or `pre-push` git hook. **Don't install
+those.** A git hook is a standing change for every worktree, so it's the user's call. Report the
+fix line and move on.
+
+## Step 6: Prove the wiring
+
+```bash
+.claude/check-wiring.sh --ci; echo "exit=$?"
+```
+
+Exit 0 is the proof. Exit 1 prints each fault. Fix each one, then run it again. Never report the
+install as whole on any other exit code.
+
+In `check` mode, stop at this step. Report the result.
+
+## Step 7: Read what changed
+
+The wiring check prints each file that moved between the old pin and the new one. Read the
+entries that change how a session must work:
+
+| Entry | Why it matters |
+|---|---|
+| `CLAUDE.md` | A new rule, or a changed one. Read the diff |
+| `hooks/*` | A new guard can refuse a call that worked yesterday |
+| `skills/*`, `commands/*` | A new skill. Name each one in the report |
+| `tools/forgejo/*` | A changed script interface, such as the move to the `vcs` binary |
+
+Name each new skill and each new guard in the final report. The user gets no other notice of
+them.
+
+## Step 8: Commit the bump and open the pull request
+
+The commit holds the gitlink, the stamp, `settings.json`, the fresh `check-wiring.sh`, each new
+link, the new workflow, and `mise.toml`. Leave the user's own untracked files out.
+
+```bash
+bin/vcs-branch.sh create chore/bump-agent-standards-<short-sha>
+```
+
+Use the new pin's short sha in the branch name. A plain `chore/bump-agent-standards` often
+exists already, from an earlier bump whose branch stayed behind.
+
+Commit and push with `bin/vcs-commit.sh` and `bin/vcs-push.sh`. Run the commit as its own call.
+Write the message to a file, and pass it with `-F`. Then open the pull request with
+`bin/vcs-pr.sh create`.
+
+**Permission follows the project's working agreement mode.** Ask-permission mode asks before the
+commit and before the push. Pull request mode runs both. Opening the pull request never asks, in
+either mode. See [`VCS.md`](../../docs/Topics/VCS.md#working-agreement-mode).
+
+A pin bump pull request takes automerge, with no ask. Forgejo arms automerge in the web page
+only. So merge it directly when it's already green and mergeable. See
+[`VCS.md`](../../docs/Topics/VCS.md#pull-requests).
+
+Watch the pull request to green with `vcs pr watch <n>`. `bin/vcs-pr.sh` has no `watch` verb.
+
+## The traps
+
+Each row below cost a real session time. Read them before you start.
+
+| Trap | What happens | The way through |
+|---|---|---|
+| `vcs-merge.sh` on main | It refuses, and the refusal looks like a bug | Use `git pull --ff-only` for main |
+| A stale branch name | `git switch -c` fails with `already exists` | Put the new pin's short sha in the name |
+| The `vcs` binary | Each write script exits 69 | Pin it in `mise.toml`, then pass `VCS_BIN` |
+| The prose lint on the title | It reports a readability grade, not a word | Make the title shorter and plainer. Drop the hash and the tool name |
+| The word `hook` in a message | The lexicon check calls it profane | Write `guard`, `script`, or `check` |
+| `does not` in a message | The lint asks for `doesn't` | Use contractions in each message and body |
+| The pin that goes back | No conflict, and three standards changes un-ship | Prove it with `merge-base --is-ancestor`, each time |
+
+## Step 9: Report
+
+Report a table with one row for each step: the state before, the state after, and the verdict.
+Name the old pin and the new pin by short sha. Name each new skill and each new guard. Name each
+thing you left for the user, such as the git hooks, or a branch protection rule.
+
+## What this skill never does
+
+| Not this | Why |
+|---|---|
+| Install the git hooks | A standing change for every worktree. The user's call |
+| Change branch protection | A repository setting. The owner's call |
+| Merge a pull request | Only a user grant, or the automerge rule for a pin bump, merges one |
+| Move a pin back | The user decides which tree ships |
+| Touch an untracked file of the user's | It isn't part of the bump |

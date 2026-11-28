@@ -1,0 +1,1 @@
+../../hooks/check-red-check.sh
