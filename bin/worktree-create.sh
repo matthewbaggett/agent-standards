@@ -123,10 +123,26 @@ else
     git -C "$ROOT" worktree add -b "$BRANCH" "$WT" "$BASE" >&2 2>&1 || die "git worktree add failed"
 fi
 
+# A submodule clone can finish with no files checked out: the index then lists every file
+# as staged for deletion, `git submodule update` sees the pinned commit as present and does
+# nothing, and the directory stays empty. The import of CLAUDE.md and every bin/ symlink then
+# dangle. This fills such a submodule from its own HEAD. It touches no submodule that has files.
+repair_empty_submodules() {
+    local wt=$1 path
+    [ -f "$wt/.gitmodules" ] || return 0
+    while IFS= read -r path; do
+        [ -n "$path" ] && [ -e "$wt/$path/.git" ] || continue
+        [ -z "$(ls -A "$wt/$path" | grep -v '^\.git$')" ] || continue
+        git -C "$wt/$path" rev-parse --verify -q HEAD >/dev/null 2>&1 || continue
+        git -C "$wt/$path" reset -q --hard HEAD >/dev/null 2>&1
+    done < <(git config -f "$wt/.gitmodules" --get-regexp '^submodule\..*\.path$' | awk '{print $2}')
+}
+
 if [ -f "$WT/.gitmodules" ]; then
     step "initialising submodules"
     git -C "$WT" submodule update --init --recursive --jobs 8 >&2 2>&1 \
         || log "    ! submodule init failed. Run it by hand in $WT."
+    repair_empty_submodules "$WT"
 fi
 
 if [ -n "${WORKTREE_LINK_FILES:-}" ]; then

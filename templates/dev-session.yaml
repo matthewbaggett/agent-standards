@@ -33,6 +33,9 @@ project_rules: |
 #   merge:
 #     quote: "Merge a green pull request on its own live checks."
 #     date: 2026-01-01
+#   push:
+#     quote: "All sessions have standing permission to push, but not to create a pull request."
+#     date: 2026-01-01
 
 # The merger session (/dev-merger) lands the pull requests that pass every gate. It is off unless
 # you turn it on. To turn it on, set `enabled: true` and uncomment `grants.merge_queue` above with
