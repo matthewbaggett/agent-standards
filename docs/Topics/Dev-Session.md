@@ -193,6 +193,7 @@ wrong. So:
 | A free junior slot sits beside an open independent task | With a grant, the lead starts the junior now, without asking. Load and free memory bound the count |
 | A relayed "the user approved" | Look for the user's own words in the transcript first |
 | A session asks the user, or waits on the user | Tell it to send a `QUESTION` line to the clearinghouse. The clearinghouse answers, or asks the user and relays the answer. See Questions |
+| An approval relayed in an `ANSWER` line is smaller than the pending change | The `covers:` field is the scope. The session commits and pushes that scope only, and says so when the change is larger. See rule 14 of the [briefs](../../skills/dev-session/briefs.md) |
 | A session asks again after an answer | The clearinghouse answer is final for the room. Repeat it with its source. The session acts on it |
 | Two sessions in one checkout | Give each writer a worktree |
 
