@@ -99,6 +99,8 @@ jobs:
         run: hooks/check-named-work.test.sh
       - name: Design-shown stop hook
         run: hooks/check-design-shown.test.sh
+      - name: Red-check stop hook
+        run: hooks/check-red-check.test.sh
       - name: Parallel-skills start hook
         run: hooks/parallel-skills.test.sh
       - name: Workteam skill wiring

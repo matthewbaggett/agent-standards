@@ -74,7 +74,7 @@ grep -q 'vcs-guard.sh is missing' <<<"$out"; expect "fresh: the report names a m
 
 install "$P" >/dev/null; rc=$?
 expect "install exits 0" "$rc"
-for h in vcs-guard.sh check-local-credentials.sh check-workroot-branch.sh triage-loop-stop.sh check-green-claims.sh run-late-checklists.sh; do
+for h in vcs-guard.sh check-local-credentials.sh check-workroot-branch.sh triage-loop-stop.sh check-green-claims.sh check-red-check.sh run-late-checklists.sh; do
     [ -e "$P/.claude/hooks/$h" ] && [ -L "$P/.claude/hooks/$h" ]; expect "install links $h" $?
 done
 [ -L "$P/.claude/hooks/project-state.sh" ] && [ -L "$P/.claude/hooks/worktree-create.sh" ] \
@@ -102,6 +102,7 @@ jq -e '[.permissions.deny[] | select(test("vcs-"))] | length == 0' "$P/.claude/s
 jq -e '[.hooks.SessionStart[].hooks[].command] | any(test("check-wiring"))' "$P/.claude/settings.json" >/dev/null; expect "settings: check-wiring registered" $?
 jq -e '[.hooks.Stop[].hooks[].command] | any(test("triage-loop-stop"))' "$P/.claude/settings.json" >/dev/null; expect "settings: triage-loop-stop registered as a Stop hook" $?
 jq -e '[.hooks.Stop[].hooks[].command] | any(test("check-green-claims"))' "$P/.claude/settings.json" >/dev/null; expect "settings: check-green-claims registered as a Stop hook" $?
+jq -e '[.hooks.Stop[].hooks[].command] | any(test("check-red-check"))' "$P/.claude/settings.json" >/dev/null; expect "settings: check-red-check registered as a Stop hook" $?
 [ "$(tr -d '[:space:]' <"$P/.claude/agent-standards.stamp")" = "$(git -C "$P/.claude/agent-standards" rev-parse HEAD)" ]; expect "the stamp holds the submodule commit" $?
 [ "$(readlink "$P/.claude/skills/ask-me-questions")" = "../agent-standards/skills/ask-me-questions" ] && [ -f "$P/.claude/skills/ask-me-questions/SKILL.md" ]; expect "install links the ask-me-questions skill" $?
 [ "$(readlink "$P/.claude/commands/ask-me-questions.md")" = "../agent-standards/commands/ask-me-questions.md" ]; expect "install links the ask-me-questions command" $?

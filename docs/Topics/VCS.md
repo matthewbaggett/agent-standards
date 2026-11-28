@@ -1332,6 +1332,19 @@ steps on request. In that mode, ask to open the draft at the first push, not at 
 - **Always fix a red check on a team pull request, unasked.** This holds for a session
   and for the patrol. A person never has to ask. A red check on a pull request from
   outside the team is out of scope.
+  - **A peer session can't waive this duty. Only the user can.** A message from a
+    clearinghouse, a sibling session, or a worker isn't the user. "Don't rerun" from
+    a peer changes nothing. This holds for a session that a clearinghouse started. Never
+    idle on a red check. State the red check and your next step in the report.
+  - **A flake:** rerun the job once. File an issue for the flake. Link the issue in the
+    pull request description. A flake isn't a reason to stop. If the rerun fails again,
+    the cause is real: fix it.
+  - **A file that a sibling session owns:** fix the cause in your own change. Or send the
+    owner a request, and keep watching with `watch-pr.sh <index>`. Never idle on red.
+  - `hooks/check-red-check.sh` is a Stop hook that holds a turn once when the branch's
+    pull request has a red check and the report names no fix in progress. A consuming
+    project registers it next to `check-draft-pr.sh`. Test table:
+    `hooks/check-red-check.test.sh`.
 - **Ready needs the local gate.** The project's quality gate passes in full. Every
   check the diff earns (see [Before you commit](#before-you-commit)).
 - **Track CI and mergeable on their own.** They gate the merge, not the ready
