@@ -132,7 +132,7 @@ repair_empty_submodules() {
     [ -f "$wt/.gitmodules" ] || return 0
     while IFS= read -r path; do
         [ -n "$path" ] && [ -e "$wt/$path/.git" ] || continue
-        [ -z "$(ls -A "$wt/$path" | grep -v '^\.git$')" ] || continue
+        [ -z "$(find "$wt/$path" -mindepth 1 -maxdepth 1 ! -name .git -print -quit)" ] || continue
         git -C "$wt/$path" rev-parse --verify -q HEAD >/dev/null 2>&1 || continue
         git -C "$wt/$path" reset -q --hard HEAD >/dev/null 2>&1
     done < <(git config -f "$wt/.gitmodules" --get-regexp '^submodule\..*\.path$' | awk '{print $2}')

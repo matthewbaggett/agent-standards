@@ -14,10 +14,11 @@ git -C sm rm -rqf . >/dev/null
 [ ! -e sm/CLAUDE.md ] || { echo "setup failed"; exit 1; }
 # Pull the function out of the script under test and run it.
 sed -n '/^repair_empty_submodules() {/,/^}/p' "$AS/bin/worktree-create.sh" > "$T/fn.sh"
+# shellcheck source=/dev/null
 . "$T/fn.sh"
 repair_empty_submodules "$T/super"
-[ -f sm/CLAUDE.md ] && echo "PASS: repaired" || { echo "FAIL: still empty"; exit 1; }
+if [ -f sm/CLAUDE.md ]; then echo "PASS: repaired"; else echo "FAIL: still empty"; exit 1; fi
 # A submodule with files is left alone.
 echo keep > sm/extra.txt
 repair_empty_submodules "$T/super"
-[ -f sm/extra.txt ] && echo "PASS: populated submodule untouched" || { echo "FAIL: touched"; exit 1; }
+if [ -f sm/extra.txt ]; then echo "PASS: populated submodule untouched"; else echo "FAIL: touched"; exit 1; fi
