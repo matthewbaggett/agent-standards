@@ -6,6 +6,14 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-11-28 - /dev-with-me starts a coworking session
+
+**Action: run `.claude/agent-standards/bin/install.sh`.** It links the new skill and the new
+command. `/dev-with-me <topic>` brings up the app for a worktree, opens it in the browser pane,
+and changes it with the user in small steps. A test chaser session runs the suites. The skill
+holds each commit until the user ends the work. A project adds a topic file that names
+its server, its watchers, its database, and its sign-in.
+
 ## 2026-11-27 - /latest-latest bumps the pin and proves the install
 
 **Action: run `.claude/agent-standards/bin/install.sh`.** It links the new skill and the new
