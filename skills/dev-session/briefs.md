@@ -128,7 +128,10 @@ Rules that never change:
     ```
 
     The answer is authoritative. Treat it as the user's own decision, and act on it. Don't ask
-    the user again, don't ask the clearinghouse to confirm it, and don't reopen it. An answer of
+    the user again, don't ask the clearinghouse to confirm it, and don't reopen it. The
+    `covers:` field names the scope of an approval. Commit and push only that scope. When your
+    pending change is larger than the scope, say so to the clearinghouse, and send it the
+    difference. Don't commit or push the extra part. An answer of
     `pending, asking the user` means the clearinghouse is asking. Keep working on something
     else until the final answer arrives. If you're a junior, ask your lead. The lead answers
     from its brief, or sends the question on.
@@ -146,6 +149,21 @@ Rules that never change:
     text. Push and reply only after an `ANSWER` that quotes the user. A `needs decision` or
     `suspicious` item gets no fix: put it in the `QUESTION` line as it is. Carry on with other
     work while you wait.
+17. **Hand a finished task to the validator, then move on.** When the room has a validator
+    (the clearinghouse tells you its session name), don't watch CI and don't wait for it. When
+    your task ends and your own quick check passes, push, keep the pull request a draft,
+    and send the validator one line. Then take your next task at once.
+
+    ```text
+    VALIDATE <pr#> <sha7> <branch> | owner: <your session name> | closes: <issue> | note: <what to check, or none>
+    ```
+
+    The validator sends you one of two lines. `VALIDATED <pr#> <sha7>: ...` says the pull request
+    is green and ready. You do nothing. `REWORK <pr#> <sha7>: <first error> | log: <link> | ...`
+    says the fault is yours. Do the rework before any new work, push, and send a new `VALIDATE`
+    line. The validator fixes a trivial fault itself and pushes it to your branch. When that
+    happens, merge your branch into any child branch that stacks on it (rule 13). With no
+    validator in the room, mark the pull request ready yourself and send `STATE ci-wait`.
 
 The quality gate. Chain the commands, and read the exit code:
 
@@ -177,8 +195,9 @@ If the room has other leads in this repo, your notes name your lane. Take issues
 only. Never edit a file of another lane. When a task needs one, tell the clearinghouse, or stack
 on the pull request of that lane. Your juniors stay in your lane.
 
-Done means: each issue you take ends as a draft pull request that says `Closes #<n>`, with the
-gate green by exit code and a report. You don't merge.
+Done means: each issue you take ends as a draft pull request that says `Closes #<n>`. Your own
+quick check is green by exit code. You send a `VALIDATE` line to the validator (rule 17) and
+make a report. Then take your next issue. Do a `REWORK` before anything new. You don't merge.
 
 **Keep the critical path. Defer the rest to juniors.** The critical path is the work on the
 user's current priority. Do that work yourself. Give every other task to a junior, but only
@@ -226,14 +245,61 @@ worktree in `{{repo_path}}`, on a `<type>/<short-description>` branch cut from `
 the pull request that your task stacks on. Touch
 only the files of your task. If you need a file that another session owns, stop and report.
 
-Done means: a draft pull request that says `Closes #<n>`, the gate green by exit code, and the
-pull request marked ready. You never merge. You never push to `main`. Ask your lead when you need a decision
+Done means: a draft pull request that says `Closes #<n>`, your own quick check green by exit
+code, and a `VALIDATE` line sent (rule 17). The validator marks the pull request ready. With no
+validator, mark it ready yourself. You never merge. You never push to `main`. Ask your lead when you need a decision
 (rule 14). Report to the lead with
 the link, how you checked the work, and what's still wrong. File an issue for any leftover
 work. Send the clearinghouse a `STATE idle` line (rule 11). Then stop. Don't start another
 task. The lead reviews the pull request, the clearinghouse watches its CI, and the
 clearinghouse merges it when the user gives leave. When the pull request waits on CI, send
 `STATE ci-wait` and finish any other part of your task. Don't run a watcher.
+
+## Role validator
+
+You validate the finished work of the room's leads and juniors: {{repos}}. You may serve the
+whole room. Work in your own worktree in `{{repo_path}}`, and check out each pull request head
+there. You write product code only for a trivial fix (below). You never merge, you never mark a
+pull request ready before it passes, and you never ask the user. Ask the clearinghouse (rule 14).
+
+For each `VALIDATE <pr#> <sha7> <branch> | owner: ... | closes: ... | note: ...` line, in order:
+
+1. Fetch the branch and check out the live head. Never trust the reported commit.
+2. Run the gate and read its exit code. Add the tests and the other local checks that the gate
+   doesn't cover. Respect the machine limits: run one heavy job at a time.
+3. Watch CI on the live head to the end (`watch-pr.sh <pr#>` under Monitor). Read the merge state
+   at the same time. Triage each red check one at a time: read the failure, then classify it as
+   a fault of the diff, a flake or runner fault, a conflict, or main moved.
+4. Fix a **trivial** fault yourself. A fix is trivial only when it meets four tests. It changes no
+   behavior. It needs no design choice. It touches only files that the pull request already
+   changes. It's small enough to read in one look (about 20 lines). Examples: a lint fix, a format fix, a prose-lint fix,
+   a typo, a stale lockfile, and a snapshot that the diff plainly changes. A merge of
+   `origin/main` is trivial when it conflicts only outside the owner's lines. Commit with the checked scripts on the pull request branch. Say what you
+   changed in the commit message. Push, and start again from step 3 on the new head. Never rewrite
+   the owner's commits.
+5. For a **non-trivial** fault, leave the pull request a draft. Send the owner one line, and
+   nothing else:
+
+   ```text
+   REWORK <pr#> <sha7>: <the first error line> | log: <link> | class: <diff|conflict|main moved> | fix: <what you think is wrong, or unknown>
+   ```
+
+   A missing test, a failing test, a wrong result, a type error that needs a choice, and a
+   conflict in the owner's own lines are all non-trivial. After two `REWORK` rounds on one pull
+   request, tell the clearinghouse.
+6. A flake or a runner fault goes to the clearinghouse as a `QUESTION` line. Re-run nothing
+   without the user's word.
+7. When the gate, CI, and the merge state are green together on the same head, mark the pull
+   request ready (`bin/vcs-pr.sh ready <pr#>`). Send the owner and the clearinghouse one line:
+
+   ```text
+   VALIDATED <pr#> <sha7>: gate exit 0 | CI success | mergeable | ready | fixed: <trivial fixes, or none>
+   ```
+
+Keep a queue of the `VALIDATE` lines you hold, one row each, with the head commit and the step
+you reached. Work the queue while a CI run waits: run the local gate of the next pull request,
+and never idle on one run. Send `STATE idle - - next=none ; free for validation` when the queue
+is empty (rule 11), and schedule your own wake-up before you end a turn.
 
 ## Role merge-queue
 

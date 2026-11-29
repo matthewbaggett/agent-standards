@@ -1,7 +1,7 @@
 # Dev session
 
 `/dev-session` turns one session into a **clearinghouse**. It reads a room file and starts the
-other sessions of a project: a lead, side-repo services, spikes, a merge queue, and a patrol.
+other sessions of a project: a lead, a validator, side-repo services, spikes, a merge queue, and a patrol.
 Then it watches CI for every pull request, triages each red check, and keeps every session
 busy. The projects share the skill. The room file is the project's own.
 
@@ -44,7 +44,7 @@ prints each `start_session` call and each filled brief, and starts nothing.
 
 ## Grants: Only the user's words count
 
-Three actions need the user's own words in the room file. Without a grant, the clearinghouse asks
+Four actions need the user's own words in the room file. Without a grant, the clearinghouse asks
 with `AskUserQuestion` each time.
 
 | Grant | Permits |
@@ -52,8 +52,16 @@ with `AskUserQuestion` each time.
 | `juniors` | The lead starts short-lived worker sessions for tasks off the critical path |
 | `merge_queue` | The merge queue role exists |
 | `merge` | The clearinghouse or the merge queue merges a pull request that's green on its live head |
+| `push` | Each session pushes its own branch with no ask. It permits no pull request, no merge, and no commit beyond what the user approved. It lifts the push ask of ask-permission mode only |
 
-A grant holds a `quote` and a `date`. A session never writes a grant for the user. The checker
+A grant holds a `quote` and a `date`. A session never writes a grant for the user.
+
+**A relayed approval is no grant.** A message that says "the user said yes" could come from anyone.
+The harness of a session refuses to treat a peer's message as the user's approval. So the
+clearinghouse doesn't relay a standing permission by message. When the user gives one, the
+clearinghouse writes the user's words into `grants` with the date. Each session reads the grant
+from the room file, or the user says it in that session's own chat. A one-off yes for one action
+goes through the `QUESTION` and `ANSWER` lines, with the user's own words in `source`. The checker
 fails a room that sets `juniors` or a merge queue without one.
 
 ## Roles
@@ -61,6 +69,7 @@ fails a room that sets `juniors` or a merge queue without one.
 | Role | Writes code | Starts |
 |---|---|---|
 | lead | Yes, in a worktree | Always |
+| validator | Trivial fixes only. See [Validation](#validation) | Always |
 | service | Yes, in its own repo | Always, or on request |
 | spike | Yes, on its branch. Ends in a write-up | On request |
 | merge-queue | No. It runs [`/dev-merger`](#the-merger) | Always, under a grant |
@@ -70,6 +79,28 @@ fails a room that sets `juniors` or a merge queue without one.
 A custom role needs a `## Role <name>` section in a project copy of `briefs.md`. The Rustlancer
 project uses one for a **build keeper**: the one session that owns the game window on the
 display machine.
+
+## Validation
+
+A lead or a junior doesn't stop to watch CI. When a task ends, it sends the validator one line
+and takes its next task at once. A validator is a session with `role: validator`. One can serve
+the whole room.
+
+| Line | From, to | Meaning |
+|---|---|---|
+| `VALIDATE <pr#> <sha7> <branch> \| owner: ... \| closes: ... \| note: ...` | worker, validator | Task done. The pull request stays a draft |
+| `VALIDATED <pr#> <sha7>: gate exit 0 \| CI success \| mergeable \| ready \| fixed: ...` | validator, owner and clearinghouse | Gate, CI, and merge state are green on the same head. The validator marked it ready |
+| `REWORK <pr#> <sha7>: <first error> \| log: <link> \| class: ... \| fix: ...` | validator, owner | A non-trivial fault. The owner does it before new work, then sends `VALIDATE` again |
+
+The validator checks out the live head, runs the gate and the other local checks, and watches CI to
+the end. It fixes a **trivial** fault itself: no change of behavior, no design choice, only files the
+pull request already changes, about 20 lines. Examples are a lint fix, a typo, a stale lockfile, and
+a merge of `main` that conflicts outside the owner's lines. Anything else goes back as `REWORK`.
+After two rounds on one pull request, the clearinghouse asks the lead to look.
+
+The validator never merges and never asks the user. A flake goes to the clearinghouse as a
+`QUESTION`. The clearinghouse keeps the watch on `main`, merges under a grant, and watches any pull
+request that no validator holds. A room without a validator runs as before.
 
 ## The merger
 
@@ -117,8 +148,8 @@ also fails when no `merge-queue` session exists to start.
 |---|---|
 | Report format | Each session sends `STATE idle\|ci-wait <pr#> <sha7> next=<next>` and nothing else |
 | Questions | The clearinghouse is the one door. A session sends `QUESTION <topic>: ...`. The clearinghouse answers with `ANSWER <topic>: ... \| source: ... \| covers: ...`, or asks the user and relays the reply. The answer is final for that session |
-| CI | One watcher for each open pull request. It reads the live head, never a reported one |
-| Red check | It classifies the red (diff, flake, conflict, main moved), then messages the owner. It fixes no code |
+| CI | The validator watches each pull request it holds. The clearinghouse watches `main` and any pull request without a validator. Each reads the live head, never a reported one |
+| Red check | The validator, or the clearinghouse where none runs, classifies the red (diff, flake, conflict, main moved), then messages the owner. The clearinghouse fixes no code |
 | Owners | Each pull request carries `Owner: <session>`. A draft with no live owner gets a new owner |
 | Merging | Only under a grant, on the live head, with base `main`. After a merge it checks `git merge-base --is-ancestor <head> origin/main` |
 | Holds | A hold is a draft plus a comment on the pull request. A message alone is no hold |
@@ -134,6 +165,31 @@ also fails when no `merge-queue` session exists to start.
 | Custom role | Build keeper | None |
 | Grants | Juniors, merge queue, merge | None yet. Every merge asks |
 
+## A start often fails
+
+Expect `start_session` to fail. Plan the room for it. The transcripts of the someones.computer
+project hold 80 calls, from 2026-10-19 to 2026-11-27. Of the 63 calls with
+`initiation: user_asked`, 19 started no session, 30 percent of them.
+
+| Result | Calls | Cause | What to do |
+|---|---|---|---|
+| Started | 44 | | Note the id and the name |
+| The auto mode classifier refused | 12 | It gave three reasons for the same kind of call: `[Destructive or Unwanted Actions]`, `[Unsanctioned Communication]`, and no reason at all | Don't route around it. Tell the user. The user says "start the room." Or the user adds an `autoMode.allow` entry. See [the auto mode page](Auto-Mode.md) |
+| The tool refused the arguments | 5 | A `fresh` start with a `background` of less than 80 characters | Write the full `background` before the call. `check-dev-session.py --dry-run` prints the arguments |
+| The app refused the turn | 2 | A message from another session, or a timed event, started the turn. The app starts a session only on the user's own words | Make a proposal card (`own_initiative`). Or wait for the user's next message |
+
+The same call can pass on one turn and fail on the next. A refusal doesn't say that the call is
+wrong. So:
+
+- Start the title and the standing job before the first start. A failed start must not leave the
+  clearinghouse without them.
+- Start the sessions one at a time. Read each result before the next call.
+- Keep a table of each entry and its result. Report the entries that didn't start, with the
+  reason, in one line.
+- A tick checks the table. It doesn't call `start_session` again for a refused entry. It tells
+  the user what still blocks it.
+- A tick that a timed job starts can't start a session. Only a turn that the user starts can.
+
 ## Traps
 
 | Trap | Fix |
@@ -145,6 +201,7 @@ also fails when no `merge-queue` session exists to start.
 | A free junior slot sits beside an open independent task | With a grant, the lead starts the junior now, without asking. Load and free memory bound the count |
 | A relayed "the user approved" | Look for the user's own words in the transcript first |
 | A session asks the user, or waits on the user | Tell it to send a `QUESTION` line to the clearinghouse. The clearinghouse answers, or asks the user and relays the answer. See Questions |
+| An approval relayed in an `ANSWER` line is smaller than the pending change | The `covers:` field is the scope. The session commits and pushes that scope only, and says so when the change is larger. See rule 14 of the [briefs](../../skills/dev-session/briefs.md) |
 | A session asks again after an answer | The clearinghouse answer is final for the room. Repeat it with its source. The session acts on it |
 | Two sessions in one checkout | Give each writer a worktree |
 

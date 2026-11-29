@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     # The image has Node. It has markdownlint-cli, not markdownlint-cli2, and this repo's
     # config is for cli2, so npx still gets cli2.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:288e219fd8f3e9d1cb35d214b502eacf4a1ad4a3f1fa49c1de5353d8bd59f550
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:5445a2e8695bd450c167044c789c5b13b07d6aa059267d54479d6e20bb79a2c0
     steps:
       - uses: actions/checkout@v7
       - run: npx --yes markdownlint-cli2
@@ -32,7 +32,7 @@ jobs:
   shell-lint:
     name: ShellCheck
     runs-on: ubuntu-latest
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:288e219fd8f3e9d1cb35d214b502eacf4a1ad4a3f1fa49c1de5353d8bd59f550
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:5445a2e8695bd450c167044c789c5b13b07d6aa059267d54479d6e20bb79a2c0
     steps:
       - uses: actions/checkout@v7
       - run: shellcheck --version
@@ -99,6 +99,8 @@ jobs:
         run: hooks/check-named-work.test.sh
       - name: Design-shown stop hook
         run: hooks/check-design-shown.test.sh
+      - name: Red-check stop hook
+        run: hooks/check-red-check.test.sh
       - name: Parallel-skills start hook
         run: hooks/parallel-skills.test.sh
       - name: Workteam skill wiring
@@ -149,7 +151,7 @@ jobs:
     name: actionlint
     runs-on: ubuntu-latest
     # The image has actionlint and shellcheck. actionlint uses shellcheck to lint `run:` blocks.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:288e219fd8f3e9d1cb35d214b502eacf4a1ad4a3f1fa49c1de5353d8bd59f550
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:5445a2e8695bd450c167044c789c5b13b07d6aa059267d54479d6e20bb79a2c0
     steps:
       - uses: actions/checkout@v7
       - run: actionlint -version
@@ -178,7 +180,7 @@ jobs:
     name: Prose lint baseline
     runs-on: ubuntu-latest
     # The same image as the Vale job in lint-prose.yml. It has PHP, Vale and git.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:288e219fd8f3e9d1cb35d214b502eacf4a1ad4a3f1fa49c1de5353d8bd59f550
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:5445a2e8695bd450c167044c789c5b13b07d6aa059267d54479d6e20bb79a2c0
     env:
       ALEX_ROOT: /opt/alex
     steps:

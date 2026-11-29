@@ -92,7 +92,7 @@ that container.
 | `markdownlint` | Markdown structure | `php8.5-tools` | Runs `npx --yes markdownlint-cli2` |
 | `shell-lint` | ShellCheck | `php8.5-tools` | Runs `shellcheck` on each tracked shell script |
 | `vcs-guard` | Guard test table | None | Runs `hooks/vcs-guard.test.sh` with a cached Vale |
-| `installer` | Installer | None | Runs the install, hook, and script test tables (the hook tables include the design-shown stop hook), and the test of the dev-session room checker. Ends with `bin/install.sh --check` |
+| `installer` | Installer | None | Runs the install, hook, and script test tables (the hook tables include the design-shown and red-check stop hooks), and the test of the dev-session room checker. Ends with `bin/install.sh --check` |
 | `agent-tools` | agent-tools (Go) | None | Runs `gofmt`, `go vet`, `go build`, and `go test` in `tools`, with Vale as the oracle |
 | `actionlint` | actionlint | `php8.5-tools` | Lints `.github/workflows` and `templates/workflows` |
 | `frontmatter` | Skill/command frontmatter | None | Runs `scripts/check-frontmatter.sh` |
@@ -475,7 +475,7 @@ The report step has `if: always()`. It runs after a red run too.
 
 | Job id | Name | Image | What it does |
 |---|---|---|---|
-| `hourly-qc` | Hourly QC | None | Runs the four state checks, then reports the result to the tracker |
+| `hourly-qc` | Hourly QC | `ghcr.io/matthewbaggett/act-runner:php8.5-tools` | Runs the four state checks, then reports the result to the tracker. The image holds the `vcs` binary that the scripts call |
 
 ### Hourly checks: Steps
 

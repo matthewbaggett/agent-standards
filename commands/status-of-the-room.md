@@ -1,5 +1,5 @@
 ---
-description: Report the state of the dev-session room in one pass, then nudge each idle session to take more work or archive itself
+description: Report the state of the dev-session room in one pass, with a features table, then nudge each idle session to take more work or archive itself
 argument-hint: "[report-only]"
 ---
 

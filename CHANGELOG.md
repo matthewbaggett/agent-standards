@@ -6,6 +6,34 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-11-29 - /status-of-the-room prints a features table
+
+**No action.** `/status-of-the-room` gains step 2c. It reviews each feature that the room
+started, and puts it in one state: `finished`, `in flight` or `stalled`. It reads the live pull
+request status, and proves a merge with `git merge-base --is-ancestor`. The report and the tick
+of `/dev-session` now print the features table.
+
+## 2026-11-28 - /dev-with-me starts a coworking session
+
+**Action: run `.claude/agent-standards/bin/install.sh`.** It links the new skill and the new
+command. `/dev-with-me <topic>` brings up the app for a worktree, opens it in the browser pane,
+and changes it with the user in small steps. A test chaser session runs the suites. The skill
+holds each commit until the user ends the work. A project adds a topic file that names
+its server, its watchers, its database, and its sign-in.
+
+## 2026-11-27 - /latest-latest bumps the pin and proves the install
+
+**Action: run `.claude/agent-standards/bin/install.sh`.** It links the new skill and the new
+command. `/latest-latest` is the other half of `/self-check`. `/self-check` reads the wiring and
+judges it. The new skill makes it whole. It fast-forwards `main`. It proves the pin moves
+forward, then moves it. It copies each missing tool pin into the project's own `mise.toml`. It
+runs the installer. It proves the result with `check-wiring.sh --ci`. Then it commits the bump
+on a branch and opens the pull request. `/latest-latest check` only reads.
+
+A project on a pin older than `1d45b41` needs the `vcs` tool pin before any write script works.
+The skill does that step. Read the version from `.claude/agent-standards/mise.toml`, because
+`templates/mise.toml` doesn't name it yet.
+
 ## 2026-11-24 - /feedback-fetcher joins /pr-patrol
 
 **Action: run `.claude/agent-standards/bin/install.sh`.** It links the new skill, the new

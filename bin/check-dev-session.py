@@ -19,7 +19,7 @@ from pathlib import Path
 
 # The core roles, in start order. A project may add its own role: give a session `role: <name>`
 # and write a `## Role <name>` section in briefs.md. A custom role starts after the spikes.
-ROLES = ["lead", "service", "spike", "(custom)", "merge-queue", "patrol"]
+ROLES = ["lead", "validator", "service", "spike", "(custom)", "merge-queue", "patrol"]
 CUSTOM_AT = ROLES.index("(custom)")
 
 
@@ -354,7 +354,7 @@ def check_status(briefs_path, err):
 
 DEFAULT_LIMITS = "None set. Check `uptime` before a heavy job, and run one heavy job at a time."
 DEFAULT_RULES = "None beyond the rules above."
-GRANT_KEYS = ("juniors", "merge", "merge_queue")
+GRANT_KEYS = ("juniors", "merge", "merge_queue", "push")
 
 
 def text_or(room, key, default):

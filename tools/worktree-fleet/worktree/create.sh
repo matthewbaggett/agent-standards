@@ -219,10 +219,26 @@ trap 'rm -rf "$WT_PHP_INI" "$WORKTREE_BG_DIR"' EXIT
 # `submodule.alternateLocation=superproject` derives the borrow path from the
 # superproject's own alternates, and this repo has none, so every clone still
 # went to the network. Parallelism is the whole of the win.
+# A submodule clone can finish with no files checked out: the index then lists every file
+# as staged for deletion, `git submodule update` sees the pinned commit as present and does
+# nothing, and the directory stays empty. The import of CLAUDE.md and every bin/ symlink then
+# dangle. This fills such a submodule from its own HEAD. It touches no submodule that has files.
+repair_empty_submodules() {
+    local wt=$1 path
+    [ -f "$wt/.gitmodules" ] || return 0
+    while IFS= read -r path; do
+        [ -n "$path" ] && [ -e "$wt/$path/.git" ] || continue
+        [ -z "$(find "$wt/$path" -mindepth 1 -maxdepth 1 ! -name .git -print -quit)" ] || continue
+        git -C "$wt/$path" rev-parse --verify -q HEAD >/dev/null 2>&1 || continue
+        git -C "$wt/$path" reset -q --hard HEAD >/dev/null 2>&1
+    done < <(git config -f "$wt/.gitmodules" --get-regexp '^submodule\..*\.path$' | awk '{print $2}')
+}
+
 branch_submodules() {
     step "initialising submodules"
     git -C "$WT" submodule update --init --recursive --jobs 8 >&3 2>&1 \
         || log "    ! submodule init failed — CLAUDE.md's agent-standards import will be empty"
+    repair_empty_submodules "$WT"
 }
 
 # Copy one file, copy-on-write where the filesystem and cp support it. The flag
