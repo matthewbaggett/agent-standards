@@ -4,7 +4,7 @@
 #
 # Answers: what is on a board, and how do I change it without a logged-in tab? Forgejo has no
 # API for boards, so this script calls the web routes with a session cookie from
-# forgejo-session.sh. A read of a public repo needs no session. A write needs one.
+# vcs-session.sh. A read of a public repo needs no session. A write needs one.
 # See docs/Topics/Story-Boards.md for the routes.
 #
 # Output, tab-separated, no header:
@@ -17,23 +17,26 @@
 # The tool is `curl` only. The script prints `forgejo: tool=curl` on stderr. A write makes one
 # attempt and never retries.
 #
-# Usage: forgejo-board.sh list [--state open|closed] [--repo owner/name]
-#        forgejo-board.sh view <board id> [--repo owner/name]
-#        forgejo-board.sh add <board id> <issue number>... [--repo owner/name]
-#        forgejo-board.sh move <board id> <column id|column title> <issue number>... [--repo owner/name]
+# Usage: vcs-board.sh list [--state open|closed] [--repo owner/name]
+#        vcs-board.sh view <board id> [--repo owner/name]
+#        vcs-board.sh add <board id> <issue number>... [--repo owner/name]
+#        vcs-board.sh move <board id> <column id|column title> <issue number>... [--repo owner/name]
 # Exit 0  = done.
 # Exit 1  = the call failed, or the board, column, or issue is not found.
 # Exit 64 = usage error.
 # Exit 69 = no usable tool.
 # Exit 77 = a write needs a session, and there is none or the server refused it. Run
-#           forgejo-session.sh login.
+#           vcs-session.sh login.
 
 set -euo pipefail
 
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-# shellcheck source=tools/forgejo/forgejo-lib.sh
+# shellcheck source=tools/forgejo/vcs-lib.sh
 # shellcheck disable=SC1091
-. "$here/forgejo-lib.sh"
+. "$here/vcs-lib.sh"
+# shellcheck source=tools/forgejo/vcs-bin-lib.sh
+. "$here/vcs-bin-lib.sh"
+case "${1:-}" in list | view | add | move) vcs_deprecated "vcs-board.sh" board "$1" ;; *) vcs_deprecated "vcs-board.sh" board ;; esac
 
 usage() {
   sed -n 's/^# Usage: /usage: /p; s/^#        /       /p' "${BASH_SOURCE[0]}" >&2
@@ -96,14 +99,14 @@ web() {
 }
 
 need_session() {
-  [ -s "$jar" ] || forgejo_die "$FORGEJO_EX_DENIED" "a write needs a session for $FORGEJO_HOST. Run: forgejo-session.sh login"
+  [ -s "$jar" ] || forgejo_die "$FORGEJO_EX_DENIED" "a write needs a session for $FORGEJO_HOST. Run: vcs-session.sh login"
 }
 
 # A redirect to the login page, or a 401 or 403, means the session is missing or expired.
 check_write() {
   case "$WEB_CODE" in
     200) jq -e '.ok == true' "$tmp/out" >/dev/null 2>&1 || forgejo_die "$FORGEJO_EX_FAIL" "the server did not answer ok: $(head -c 200 "$tmp/out" | tr '\n\t' '  ')" ;;
-    303 | 401 | 403) forgejo_die "$FORGEJO_EX_DENIED" "the server refused the session (HTTP $WEB_CODE). Run: forgejo-session.sh login" ;;
+    303 | 401 | 403) forgejo_die "$FORGEJO_EX_DENIED" "the server refused the session (HTTP $WEB_CODE). Run: vcs-session.sh login" ;;
     *) forgejo_die "$FORGEJO_EX_FAIL" "the write failed (HTTP $WEB_CODE)" ;;
   esac
 }

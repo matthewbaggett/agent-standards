@@ -65,25 +65,25 @@ not diff-caused.
 | The failure is a specific assertion, a type error, or a test the diff's own files exercise | Regression: fix the diff |
 | Every other check on the same commit is green and only one job clusters unrelated failures (for example, eight E2E specs all fail on the same unrelated redirect) | Usually a shared-fixture or environment problem for that run, not eight coincidental regressions. Re-run before you assume eight bugs |
 
-**Read the log before deciding, every time.** `forgejo-ci-log.sh` reads job logs directly. You
-don't need a browser session for this part. Scripts cover each read: `forgejo-pr-status.sh`
-(head sha), `forgejo-statuses.sh` (the status list), `forgejo-ci-runs.sh` (the run list),
-`forgejo-ci-jobs.sh` (the jobs of a run), and `forgejo-ci-log.sh` (the log of a job). Every line
+**Read the log before deciding, every time.** `vcs ci log` reads job logs directly. You
+don't need a browser session for this part. Scripts cover each read: `vcs pr status`
+(head sha), `vcs pr statuses` (the status list), `vcs ci runs` (the run list),
+`vcs ci jobs` (the jobs of a run), and `vcs ci log` (the log of a job). Every line
 here is a read. This skill writes nothing to the tracker.
 
 ```bash
-forgejo-pr-status.sh <index>            # column 6 is the head sha
-forgejo-statuses.sh <sha> --latest      # context, state, target-url; one row for each check
-forgejo-ci-failed.sh <index>            # one row for each red job: run-id, job-id, name, first error line
-forgejo-ci-log.sh <job-id> --tail 80    # the log of one row, one log at a time
+vcs pr status <index>            # column 6 is the head sha
+vcs pr statuses <sha> --latest      # context, state, target-url; one row for each check
+vcs ci failed <index>            # one row for each red job: run-id, job-id, name, first error line
+vcs ci log <job-id> --tail 80    # the log of one row, one log at a time
 ```
 
-`forgejo-ci-failed.sh` also takes a commit sha. The `target-url` of a status holds a run index and
+`vcs ci failed` also takes a commit sha. The `target-url` of a status holds a run index and
 a job index. The API takes the run id and the job id, and the two pairs differ. The script maps
 one to the other. It also checks that each run belongs to the head commit. It prints no row for a
 run of another commit. A log from another commit that passed isn't proof of a flake.
-`forgejo-ci-runs.sh` and `forgejo-ci-jobs.sh` stay for a look at all the runs and all the jobs.
-`forgejo-ci-log.sh` makes up to three tries, because a busy server answers a log read with a
+`vcs ci runs` and `vcs ci jobs` stay for a look at all the runs and all the jobs.
+`vcs ci log` makes up to three tries, because a busy server answers a log read with a
 504. Read logs one after the other. Five reads at the same time all got a 504.
 
 **Read column 4 before you call a failure an E2E fault.** It holds the first `::error::` line of
@@ -94,9 +94,9 @@ failure.` The status reads red, and it looks like an E2E fault. Fix the upstream
 ## Re-running one job
 
 **No API route or script re-runs a job on this Forgejo.** `POST .../actions/runs/{id}/rerun` and
-`.../rerun-failed-jobs` both return a 404 error. The CI scripts (`forgejo-ci-runs.sh`,
-`forgejo-ci-jobs.sh`, `forgejo-ci-log.sh`) only read. See
-[Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#forgejo-ci-runssh). The
+`.../rerun-failed-jobs` both return a 404 error. The CI commands (`vcs ci runs`,
+`vcs ci jobs`, `vcs ci log`) only read. See
+[Forgejo-Scripts.md](../../docs/Topics/Vcs-Binary.md#run-it-directly). The
 only mechanism is the run's own web page. Every job in the left-hand list carries a small
 circular-arrow icon. That icon re-runs only that job, and anything downstream of it once it
 finishes, without re-running what already passed. This needs a page that's actually
@@ -125,11 +125,11 @@ starts, when a push or a re-run starts a new run, and in each status report. The
 Control System (VCS) doc gives the command that gets it. See
 [VCS.md](../../docs/Topics/VCS.md#link-the-run-while-you-wait).
 
-Use `watch-pr.sh`. It reads the live head sha on every poll, so a push moves the watch with
+Use `vcs pr watch`. It reads the live head sha on every poll, so a push moves the watch with
 it. It also checks the merge state:
 
 ```bash
-watch-pr.sh <index>   # run it in the background or under Monitor
+vcs pr watch <index>   # run it in the background or under Monitor
 ```
 
 | Exit | Meaning |
@@ -155,15 +155,15 @@ This skill is what to do once that check finds one.
 |---|---|
 | Confirm a conflict, no checkout | `git merge-tree --write-tree --name-only origin/<base> origin/<head>`: exit code 1 means a real conflict |
 | Resolve it | `/resolve-pr-conflicts <index>` |
-| Wait until a PR's checks and merge state settle | `watch-pr.sh <index>` |
-| A PR's live mergeable and CI state, once | `forgejo-pr-status.sh <index>` |
-| Every context's latest status, deduped | `forgejo-statuses.sh <sha> --latest` |
-| The red jobs of a PR, with run id, job id, and first error line | `forgejo-ci-failed.sh <index>` |
-| Find the real run id behind a web-address index | `forgejo-ci-runs.sh --sha <sha>`, match column 2 |
-| The jobs of a run | `forgejo-ci-jobs.sh <run-id>` |
-| A job's log | `forgejo-ci-log.sh <job-id> --tail 80` |
+| Wait until a PR's checks and merge state settle | `vcs pr watch <index>` |
+| A PR's live mergeable and CI state, once | `vcs pr status <index>` |
+| Every context's latest status, deduped | `vcs pr statuses <sha> --latest` |
+| The red jobs of a PR, with run id, job id, and first error line | `vcs ci failed <index>` |
+| Find the real run id behind a web-address index | `vcs ci runs --sha <sha>`, match column 2 |
+| The jobs of a run | `vcs ci jobs <run-id>` |
+| A job's log | `vcs ci log <job-id> --tail 80` |
 | Re-run one job | the run's web page, per-job circular-arrow icon. Use Claude-in-Chrome, not the in-app Browser pane |
-| Check whether `mergeable: false` is real or just a draft | `forgejo-pr-status.sh <index>`: column 2 is draft, column 3 mergeable, column 4 conflicted files |
+| Check whether `mergeable: false` is real or just a draft | `vcs pr status <index>`: column 2 is draft, column 3 mergeable, column 4 conflicted files |
 
 See [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) for the scripts. A step that
-writes to a PR (a comment, a retitle, a merge) calls `forgejo-pr.sh`, not `fj` or `tea`.
+writes to a PR (a comment, a retitle, a merge) calls `vcs pr`, not `fj` or `tea`.

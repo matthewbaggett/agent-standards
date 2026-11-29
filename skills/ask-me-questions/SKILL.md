@@ -2,7 +2,7 @@
 name: ask-me-questions
 description: Harvest the open decisions out of the Forgejo tracker and the codebase, put them to the user as multiple-choice questions, and write the answers back so the issues become buildable
 argument-hint: "[scope]  optional: an issue/PR index, label, or milestone to search instead of the whole tracker"
-allowed-tools: AskUserQuestion, Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(date *), Read, Grep, Glob, Edit, Write, mcp__visualize__read_me, mcp__visualize__show_widget, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message
+allowed-tools: AskUserQuestion, Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(date *), Read, Grep, Glob, Edit, Write, mcp__visualize__read_me, mcp__visualize__show_widget, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message
 ---
 
 Find the decisions nobody has made yet and get them made. The tracker is full of work that
@@ -25,22 +25,22 @@ in the popup. The user can answer in the popup, or on Forgejo. Phase 3 gives the
 and the answer rules. The rule is in [the working agreement](../../docs/Topics/VCS.md#working-agreement-mode).
 
 **Forgejo (`git.grey.ooo`) is canonical. Never use `gh`.** A write to the tracker goes
-through a script of `tools/forgejo/` (`forgejo-issue.sh`, `forgejo-comment.sh`,
-`forgejo-time.sh`). Each script lints its own text. A read goes through a read script, such as
-`forgejo-issue-list.sh`, `forgejo-issue-view.sh`, or `forgejo-pr-list.sh`. See
+the `vcs` binary (`vcs issue`, `vcs comment`,
+`vcs time`). Each command lints its own text. A read goes through a read command, such as
+`vcs issue list`, `vcs issue view`, or `vcs pr list`. See
 [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) and
 `.claude/agent-standards/docs/Topics/VCS.md`, the project's Version Control System (VCS) doc.
 
 **This pass writes to the tracker, never to the code.** It needs no commit permission and
 must not take any: no `git commit`, no `git push`, no branches. `Edit`/`Write` are for
-scratchpad files (issue bodies staged for a `forgejo-*.sh` script), not for repo source. A decision that
+scratchpad files (issue bodies staged for a `vcs` command), not for repo source. A decision that
 implies a code change becomes an issue, not a diff.
 
 **Claiming and timing** follow `.claude/agent-standards/docs/Topics/VCS.md` (*Claiming work in
 flight*, *Tracking time*) exactly: the `⏳in-progress` label with a claim line naming this
 host and session, a row in `time-ledger.md` opened before the first edit, and
-`forgejo-time.sh add <idx> <duration>` at the end. The claim and the release use
-`forgejo-issue.sh label`, `forgejo-issue.sh comment`, and `forgejo-comment.sh delete`, with the
+`vcs time add <idx> <duration>` at the end. The claim and the release use
+`vcs issue edit`, `vcs comment add`, and `vcs comment delete`, with the
 claim line worded as VCS.md words it. What applies here:
 
 | Scope | Claim | Ledger row |
@@ -66,7 +66,7 @@ Work through this before Phase 1. If a box doesn't hold, stop and resolve it. St
 harvest on an unresolved box is how this skill spends a popup on something the repo already
 answers, or writes to code it has no permission to touch.
 
-- [ ] **Every tracker write goes through a `forgejo-*.sh` script, never `gh`, `fj`, or `tea`.**
+- [ ] **Every tracker write goes through the `vcs` binary, never `gh`, `fj`, or `tea`.**
 - [ ] **The scope is clear.** `$1` names an issue/PR/label/milestone, or the pass covers the
       whole tracker plus the code.
 - [ ] **This pass takes no commit permission.** It writes to the tracker only: no `git commit`,
@@ -105,11 +105,11 @@ body under a fixed heading, on purpose, for this skill to pick up.
 | Source | How to find it |
 |---|---|
 | **The recent chat** | Read the last few turns of the conversation. Anchor on your own last open question or blocker, and take every question still unanswered after it. A run with no such question skips this row. |
-| **Answers given on Forgejo** | A comment that starts with `❓ Question:` and still has no answer. Read it with `forgejo-comment.sh list <idx>`. Phase 3, *Read the answer*, says what counts. Settle each one before you ask anything new |
-| **`## What stays open`** sections in issue bodies | `forgejo-issue-view.sh <idx>` across the tracker. This is the direct handoff from `/issue-triage`, already stated as decisions. |
-| `needs-scoping` issues | `forgejo-issue-list.sh --label needs-scoping`. This lists titles only. The unknown is the whole body. |
+| **Answers given on Forgejo** | A comment that starts with `❓ Question:` and still has no answer. Read it with `vcs comment list <idx>`. Phase 3, *Read the answer*, says what counts. Settle each one before you ask anything new |
+| **`## What stays open`** sections in issue bodies | `vcs issue view <idx>` across the tracker. This is the direct handoff from `/issue-triage`, already stated as decisions. |
+| `needs-scoping` issues | `vcs issue list --label needs-scoping`. This lists titles only. The unknown is the whole body. |
 | `blocked` issues | The label says "waiting on something external." Read the comment: sometimes the block is a **decision**, and this pass unblocks it. |
-| Open PRs | `forgejo-pr-list.sh`, plus `## What's left` sections and review comments whose question never got an answer. |
+| Open PRs | `vcs pr list`, plus `## What's left` sections and review comments whose question never got an answer. |
 | A TODO/backlog doc, where the repo keeps one | Unchecked items whose text carries an open design choice ("still open for bring-your-own endpoints: per-swarm credentials, timeouts, circuit-breaking"). |
 | Code | `rg -n 'TODO\|FIXME\|@todo\|for now\|anticipated\|assume' <src dirs>`. Docblocks hedging a design are unknowns someone wrote down and walked away from. |
 | Dead-end abstractions | An enum case nothing writes, a nullable column nothing sets, an interface with one implementation, and a comment about the second. The shape says someone deferred a decision. |
@@ -207,7 +207,7 @@ hide the chat, and a preview is small and text-only.
 
 Before each popup, post its question as one comment on the issue it blocks. A question with
 no issue goes on the pull request, or on a new issue (Phase 5). Write the body to a file in the
-scratchpad, lint it, and send it with `forgejo-issue.sh comment <idx> --body-file <file>`.
+scratchpad, lint it, and send it with `vcs comment add <idx> --body-file <file>`.
 Note the comment id that the script prints.
 
 ```markdown
@@ -228,13 +228,13 @@ After the post, open the popup. Then read the answer from the first place that h
 |---|---|
 | The popup | The option or the free text that the user gives |
 | A reply | A new comment below the question comment |
-| A marker line | A line that starts with `Answer:` in the question comment, with text after it. Read the comment again with `forgejo-comment.sh list <idx>`. An empty `Answer:` line is no answer |
+| A marker line | A line that starts with `Answer:` in the question comment, with text after it. Read the comment again with `vcs comment list <idx>`. An empty `Answer:` line is no answer |
 
 **When two answers disagree, the newer one wins.** A reply has its creation time. The marker
 line has the edit time of the question comment (`updated_at`). The popup has the time it
 closed. Name both answers and the winner in the report. Never drop the loser.
 
-**Close the question in the comment.** Edit the comment with `forgejo-comment.sh edit <id>
+**Close the question in the comment.** Edit the comment with `vcs comment edit <id>
 --body-file <file>`. Change the first line to `✅ Answered:` and keep the recap. Add one line,
 `Answer: <the answer>`, and the date. A later pass then skips the comment, and the
 [triage loop](../triage-loop/ROUND.md) (bead 1d) skips it too. The answer then follows Phase 5.
@@ -271,9 +271,9 @@ An answer isn't always self-contained. Before writing it back, check what it jus
 | What you learned | Where it goes |
 |---|---|
 | A decision on a bullet under `## What stays open` | Move the bullet up into `## Known facts`, rewritten as the decision. Edit the body. Don't just comment, or the next reader still reads it as open |
-| A `needs-scoping` issue now scoped | Rewrite the body to the full shape (below), then `forgejo-issue.sh label <idx> --rm needs-scoping` |
-| A block that was a decision, now made | `forgejo-issue.sh label <idx> --rm blocked` |
-| Scope the answers opened up | A new issue (`forgejo-issue.sh create`), labelled, milestoned, and on its story board at creation. See [Story-Boards.md](../../docs/Topics/Story-Boards.md) |
+| A `needs-scoping` issue now scoped | Rewrite the body to the full shape (below), then `vcs issue edit <idx> --rm-label needs-scoping` |
+| A block that was a decision, now made | `vcs issue edit <idx> --rm-label blocked` |
+| Scope the answers opened up | A new issue (`vcs issue create`), labelled, milestoned, and on its story board at creation. See [Story-Boards.md](../../docs/Topics/Story-Boards.md) |
 | A decision that doesn't belong to any existing issue | A new issue, so it isn't only in a chat log |
 
 Issue bodies keep the house shape. The split is the point, so the next reader knows which
@@ -306,11 +306,11 @@ heredocs and quoted `--body` strings break on apostrophes, backticks and `$(...)
 decision prose contains all three. Write to the session scratchpad, never into the repo.
 
 ```bash
-forgejo-issue.sh comment <idx> --body-file "$SCRATCH/comment-<idx>.md"
-forgejo-issue.sh edit <idx> --body-file "$SCRATCH/body-<idx>.md"   # replaces the whole body
+vcs comment add <idx> --body-file "$SCRATCH/comment-<idx>.md"
+vcs issue edit <idx> --body-file "$SCRATCH/body-<idx>.md"   # replaces the whole body
 ```
 
-`forgejo-issue.sh comment` and `forgejo-issue.sh edit --body-file` lint the file and send
+`vcs comment add` and `vcs issue edit --body-file` lint the file and send
 nothing on a finding (exit 65). `edit --body-file` replaces the whole body, so write the full
 new body, not a patch.
 
@@ -326,8 +326,8 @@ wired up, read the file once, using `docs/Topics/ASD-STE100.md`'s word table and
 semicolons" rule instead. `docs/Topics/Prose-Primer.md` is the one-page form of both, to read
 before you draft.
 
-Re-read each issue afterwards with `forgejo-issue-view.sh <idx>`.
-`forgejo-issue.sh label` prints `ok`, but only the re-read shows that a label came off.
+Re-read each issue afterwards with `vcs issue view <idx>`.
+`vcs issue edit` prints `ok`, but only the re-read shows that a label came off.
 
 ## Phase 6: Offer the next pass
 
@@ -349,19 +349,19 @@ the updated issue links, the issues now fit for admission, and the questions sti
 nurse offers the next consult. A second chip from here is a consult the nurse can't see.
 `spawn_task` before `dismiss_task` when superseding an earlier chip, never the reverse.
 
-## Script cookbook
+## Command cookbook
 
 | Task | Command |
 |---|---|
-| Issues by label | `forgejo-issue-list.sh --label needs-scoping`. It prints index, title, state, labels, and milestone |
-| Read one issue in full | `forgejo-issue-view.sh <idx>` |
-| Its comments, with ids | `forgejo-comment.sh list <idx>` (id in column 1, body in column 4) |
-| Rewrite a body | `forgejo-issue.sh edit <idx> --body-file "$SCRATCH/body-<idx>.md"` |
-| Record a decision as a comment | `forgejo-issue.sh comment <idx> --body-file <file>` |
-| Drop a label | `forgejo-issue.sh label <idx> --rm "needs-scoping"` |
-| File what an answer opened up | `forgejo-issue.sh create "…" --body-file <file>` |
-| Put a new issue in a milestone | `forgejo-issue.sh edit <idx> --milestone "<title>"` |
-| Open PRs and their bodies | `forgejo-pr-list.sh`, then `forgejo-issue-view.sh <idx>` (it reads a pull request body too) |
+| Issues by label | `vcs issue list --label needs-scoping`. It prints index, title, state, labels, and milestone |
+| Read one issue in full | `vcs issue view <idx>` |
+| Its comments, with ids | `vcs comment list <idx>` (id in column 1, body in column 4) |
+| Rewrite a body | `vcs issue edit <idx> --body-file "$SCRATCH/body-<idx>.md"` |
+| Record a decision as a comment | `vcs comment add <idx> --body-file <file>` |
+| Drop a label | `vcs issue edit <idx> --rm-label "needs-scoping"` |
+| File what an answer opened up | `vcs issue create "…" --body-file <file>` |
+| Put a new issue in a milestone | `vcs issue edit <idx> --milestone "<title>"` |
+| Open PRs and their bodies | `vcs pr list`, then `vcs issue view <idx>` (it reads a pull request body too) |
 | Today's date for provenance | `date -u +%F` |
 | Timing and claims | VCS.md, *Tracking time* (a `time-ledger.md` row) and *Claiming work in flight* |
 

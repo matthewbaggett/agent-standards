@@ -14,8 +14,8 @@ wind-down message. Quote the user's own words in it.
 ## Step 1: Read the room
 
 1. Run `uptime`. Run `list_sessions` with `linked: true`. Read the open pull requests of each
-   repo in the room file with `bin/vcs-pr-list.sh --state open --ci --repo <repo>`.
-2. Read the live status of each one with `bin/vcs-pr-status.sh <n>`. Never use a status
+   repo in the room file with `vcs pr list --state open --ci --repo <repo>`.
+2. Read the live status of each one with `vcs pr status <n>`. Never use a status
    that a session reported.
 3. Print the plan: each session, the pull requests it owns, and what stops it from ending.
    With the argument `dry-run`, stop here.
@@ -26,7 +26,7 @@ Send one `SendMessage` to each session, in one batch, except the clearinghouse. 
 user asked for it, and quote the user's words. Ask each session to do these steps in order:
 
 1. Stop new work. Finish at a safe point.
-2. Commit and push with the checked scripts (`bin/vcs-commit.sh`, `bin/vcs-push.sh`). Open a
+2. Commit and push with the checked commands (`vcs git commit`, `vcs git push`). Open a
    pull request from `main` for each piece of work that's worth keeping.
 3. File each unfinished piece as a tracker issue in the repo that owns it. Write no backlog
    into a document.

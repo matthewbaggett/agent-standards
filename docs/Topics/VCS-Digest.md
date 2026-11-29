@@ -9,10 +9,10 @@ action. See [Token-Savings.md](Token-Savings.md).
 - Name the branch `type/short-description`. Types: feature, fix, docs, chore, refactor, test,
   ci, perf, build, revert. Never commit to `main`.
 - Add no AI credit line to a commit message or a pull request body.
-- Use the scripts of `tools/forgejo/`: `vcs-commit.sh`, `vcs-push.sh`, `vcs-branch.sh`,
-  `vcs-merge.sh`, `vcs-rebase.sh`, `vcs-pr.sh`, `vcs-issue.sh`, `vcs-comment.sh`. Never use
+- Use the `vcs` binary: `vcs git commit`, `vcs git push`, `vcs git branch`, `vcs git merge`,
+  `vcs git rebase`, `vcs pr`, `vcs issue`, `vcs comment`. Never use
   bare `git` writes, and never use `gh`. `git status`, `log`, `diff`, `show` and `fetch` stay open.
-- Run `vcs-commit.sh` as its own Bash call. Read its whole result before the next step.
+- Run `vcs git commit` as its own Bash call. Read its whole result before the next step.
 - Commit and push permission follows the working agreement mode of the project `CLAUDE.md`.
   Ask-permission mode (the default) asks first. Pull request mode commits, pushes and opens the
   draft pull request without a new ask.

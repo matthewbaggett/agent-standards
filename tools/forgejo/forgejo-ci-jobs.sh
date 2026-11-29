@@ -1,1 +1,0 @@
-vcs-ci-jobs.sh

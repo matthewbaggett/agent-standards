@@ -1,1 +1,0 @@
-vcs-pr-list.sh

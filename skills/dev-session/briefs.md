@@ -31,8 +31,10 @@ Rules that never change:
    is your clearinghouse: its answer to your question is the user's decision for you (rule 14).
    If something blocks you, stop and report it. Don't look for another route.
 2. **Merging is an ask.** Don't merge. Don't push to `main`. Work in pull request mode:
-   a `<type>/<short-description>` branch and a draft pull request. Use the checked scripts
-   (`bin/vcs-commit.sh`, `vcs-push.sh`, `vcs-branch.sh`, `vcs-pr.sh`), not bare git or `gh`.
+   a `<type>/<short-description>` branch and a draft pull request. Use the checked commands
+   (`vcs git commit`, `vcs git push`, `vcs git branch`, `vcs pr`), not bare git or `gh`.
+   `vcs git commit` runs the checks of the repo, but it skips the staged-Markdown prose lint of
+   the old `vcs-commit.sh`. The hk pre-commit `prose` step covers that lint.
    Stage files by explicit path, never with `git add -A`. Commit at each significant phase
    without asking.
 3. **No AI attribution.** Put no Co-Authored-By trailer and no "generated with" line in
@@ -60,7 +62,7 @@ Rules that never change:
     When your pull request waits on CI, send the clearinghouse a `STATE ci-wait` line (see
     below). Then switch to the next task. That can be the next issue in your queue, a junior
     brief, a review, or a doc. The report doesn't replace the task switch. Check your pull request
-    when you return to it, with `bin/vcs-pr-status.sh <n>`. Green: mark it ready and report. Red:
+    when you return to it, with `vcs pr status <n>`. Green: mark it ready and report. Red:
     the clearinghouse reads the log and tells you the first error. Fix, push, and send a new
     `STATE ci-wait` line. Conflict: merge `main` in. Wait without other work only when you have
     no other task, and then send `STATE idle` with `next=none`. File an issue for the follow-up
@@ -267,7 +269,7 @@ For each `VALIDATE <pr#> <sha7> <branch> | owner: ... | closes: ... | note: ...`
 1. Fetch the branch and check out the live head. Never trust the reported commit.
 2. Run the gate and read its exit code. Add the tests and the other local checks that the gate
    doesn't cover. Respect the machine limits: run one heavy job at a time.
-3. Watch CI on the live head to the end (`watch-pr.sh <pr#>` under Monitor). Read the merge state
+3. Watch CI on the live head to the end (`vcs pr watch <pr#>` under Monitor). Read the merge state
    at the same time. Triage each red check one at a time: read the failure, then classify it as
    a fault of the diff, a flake or runner fault, a conflict, or main moved.
 4. Fix a **trivial** fault yourself. A fix is trivial only when it meets four tests. It changes no
@@ -290,7 +292,7 @@ For each `VALIDATE <pr#> <sha7> <branch> | owner: ... | closes: ... | note: ...`
 6. A flake or a runner fault goes to the clearinghouse as a `QUESTION` line. Re-run nothing
    without the user's word.
 7. When the gate, CI, and the merge state are green together on the same head, mark the pull
-   request ready (`bin/vcs-pr.sh ready <pr#>`). Send the owner and the clearinghouse one line:
+   request ready (`vcs pr ready <pr#>`). Send the owner and the clearinghouse one line:
 
    ```text
    VALIDATED <pr#> <sha7>: gate exit 0 | CI success | mergeable | ready | fixed: <trivial fixes, or none>
@@ -328,7 +330,7 @@ Each round, every `{{interval}}` (use `/loop`, 60 minutes or more): check `uptim
 round when the machine is busy. For each repo: if it has agent-standards (the install check is
 clean and `.claude/skills/pr-patrol` exists), run `/pr-patrol once max=1`, then
 `/triage-loop 1 once`. `/pr-patrol once` also runs `/feedback-fetcher once`. Send each
-`FEEDBACK` line it makes to the clearinghouse, which routes it to the owner session. Otherwise run a read-only round with the `bin/vcs-*.sh` scripts and
+`FEEDBACK` line it makes to the clearinghouse, which routes it to the owner session. Otherwise run a read-only round with the `vcs` commands and
 `--repo`, over the API only. Never run git or `find` over a repo, and never touch these repos
 beyond the API: {{api_only_repos}}.
 

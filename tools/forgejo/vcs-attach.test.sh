@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Test table for tools/forgejo/vcs-attach.sh. Stubs `curl` on PATH. See forgejo-test-lib.sh.
+# Test table for tools/forgejo/vcs-attach.sh. Stubs `curl` on PATH. See vcs-test-lib.sh.
 #
 # Usage: tools/forgejo/vcs-attach.test.sh
 # Exit 0 = every case passed. 1 = at least one case failed.
 
 set -euo pipefail
 
-# shellcheck source=tools/forgejo/forgejo-test-lib.sh
+# shellcheck source=tools/forgejo/vcs-test-lib.sh
 # shellcheck disable=SC1091
-. "$(dirname "${BASH_SOURCE[0]}")/forgejo-test-lib.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/vcs-test-lib.sh"
 ft_init
 
 S=vcs-attach.sh

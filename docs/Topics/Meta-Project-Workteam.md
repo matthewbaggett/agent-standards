@@ -141,6 +141,6 @@ Each row is one incident from the run of 2026-10-26. The skill's rules came from
 
 | Gap | Effect |
 |---|---|
-| `forgejo-pr.sh merge` has no `--head` flag | The gate can't pass `head_commit_id`. The skill re-reads the head right before the call instead |
+| `vcs pr merge` has no `--head` flag | The gate can't pass `head_commit_id`. The skill re-reads the head right before the call instead |
 | `cc-pin` isn't in this repo | The skill names the helper. A project supplies it |
 | The wake script and the `cc-pin` marker path are per-host | Each deployment states them in its own docs |

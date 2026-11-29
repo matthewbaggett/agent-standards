@@ -25,6 +25,11 @@
 # Exit: 0 ok, 1 an upload or the comment failed, 64 usage, 69 no token.
 set -euo pipefail
 
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+# shellcheck source=tools/forgejo/vcs-bin-lib.sh
+. "$here/vcs-bin-lib.sh"
+vcs_deprecated "vcs-attach.sh" attach
+
 usage() {
   sed -n 's/^# Usage: /usage: /p' "${BASH_SOURCE[0]}" >&2
   exit 64

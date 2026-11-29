@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Keep a web session for the host, so forgejo-board.sh can use the project board routes.
+# Keep a web session for the host, so vcs-board.sh can use the project board routes.
 #
 # Answers: how does a script reach a route that takes a session cookie and refuses a token?
 # Forgejo has no API for project boards. The board routes sit in the session-only auth group
@@ -13,10 +13,10 @@
 #
 # Output: `ok` on success.
 #
-# Usage: forgejo-session.sh login [--user <name>] [--repo owner/name]
-#        forgejo-session.sh import [--repo owner/name]     (reads the i_like_gitea value on stdin)
-#        forgejo-session.sh status [--repo owner/name]
-#        forgejo-session.sh logout [--repo owner/name]
+# Usage: vcs-session.sh login [--user <name>] [--repo owner/name]
+#        vcs-session.sh import [--repo owner/name]     (reads the i_like_gitea value on stdin)
+#        vcs-session.sh status [--repo owner/name]
+#        vcs-session.sh logout [--repo owner/name]
 # Exit 0  = done.
 # Exit 1  = the call failed or the login was refused.
 # Exit 64 = usage error.
@@ -25,9 +25,12 @@
 set -euo pipefail
 
 here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
-# shellcheck source=tools/forgejo/forgejo-lib.sh
+# shellcheck source=tools/forgejo/vcs-lib.sh
 # shellcheck disable=SC1091
-. "$here/forgejo-lib.sh"
+. "$here/vcs-lib.sh"
+# shellcheck source=tools/forgejo/vcs-bin-lib.sh
+. "$here/vcs-bin-lib.sh"
+case "${1:-}" in login | import | status | logout) vcs_deprecated "vcs-session.sh" session "$1" ;; *) vcs_deprecated "vcs-session.sh" session ;; esac
 
 usage() {
   sed -n 's/^# Usage: /usage: /p; s/^#        /       /p' "${BASH_SOURCE[0]}" >&2
@@ -70,9 +73,9 @@ case "$verb" in
     echo ok
     ;;
   status)
-    [ -s "$jar" ] || forgejo_die "$FORGEJO_EX_DENIED" "no session for $FORGEJO_HOST. Run: forgejo-session.sh login"
+    [ -s "$jar" ] || forgejo_die "$FORGEJO_EX_DENIED" "no session for $FORGEJO_HOST. Run: vcs-session.sh login"
     code="$(curl -s -b "$jar" -o "$tmp/settings.html" -w '%{http_code}' "$base/user/settings" || true)"
-    [ "$code" = 200 ] || forgejo_die "$FORGEJO_EX_DENIED" "the session for $FORGEJO_HOST is not accepted (HTTP $code). Run: forgejo-session.sh login"
+    [ "$code" = 200 ] || forgejo_die "$FORGEJO_EX_DENIED" "the session for $FORGEJO_HOST is not accepted (HTTP $code). Run: vcs-session.sh login"
     echo ok
     ;;
   import)
@@ -108,7 +111,7 @@ case "$verb" in
     rm -f "$tmp/pass"
     case "$code" in
       "303 "*"/user/two_factor"* | "303 "*"/user/webauthn"*)
-        forgejo_die "$FORGEJO_EX_FAIL" "this account needs a second factor. Copy i_like_gitea from a browser, then run: forgejo-session.sh import" ;;
+        forgejo_die "$FORGEJO_EX_FAIL" "this account needs a second factor. Copy i_like_gitea from a browser, then run: vcs-session.sh import" ;;
       "303 "*) ;;
       *) forgejo_die "$FORGEJO_EX_FAIL" "the login was refused (HTTP ${code%% *}). Check the user name and password" ;;
     esac

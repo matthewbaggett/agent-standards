@@ -3,7 +3,7 @@ name: triage-loop
 description: Triage the tracker the way /issue-triage does. Then run the backlog as a ward. Measure how many beds (worktree stacks) this machine can carry, admit that many patients (issue groups) whose treatment can't touch the same files, and hand each to its own worker. Auto by default (background workers heartbeating onto the task list), or interactive (one work chip per patient). A re-run tops the ward back up.
 argument-hint: "[n] [interactive] [once]  optional: cap the beds. `interactive` admits to work chips instead of background workers. `once` runs one round with no timer, for a scheduled task"
 model: haiku
-allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(bin/find-triage-loop.sh *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
+allowed-tools: Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(bin/find-triage-loop.sh *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
 
 `/issue-triage` reads the tracker, orders it, starts the top group, and hands everything else
@@ -92,7 +92,7 @@ Some beads can't act in a cloud session. Report each one as **Waiting**, and wal
 | Bead | In a cloud session |
 |---|---|
 | 2 | There's no `list_sessions` or `set_session_title`. The workers are background agents, which have no titles. Skip the title fix |
-| 8 | No API runs a job again. For a Renovate PR, run `forgejo-pr.sh rebase <n>`. For any other PR, hand it to `/pr-patrol once`, which merges `main` into the branch |
+| 8 | No API runs a job again. For a Renovate PR, run `vcs pr rebase <n>`. For any other PR, hand it to `/pr-patrol once`, which merges `main` into the branch |
 | 11 | There's no logged-in browser. List each card move the round would make, and leave the moves to a local round or to the user |
 | 6, runners | Robot reads the runners only as an owner of the repo. Without that, report **Waiting** on access |
 
@@ -102,7 +102,7 @@ enforces: no `gh`, no force-push, no `--no-verify`, no commit on `main`, and no 
 line.
 
 **The nurse takes no commit permission, and needs none.** `Write` is for scratchpad files staged
-for a `forgejo-*.sh` script, not for repo source. A decision that implies a code change becomes an issue, not a
+for a `vcs` command, not for repo source. A decision that implies a code change becomes an issue, not a
 diff.
 
 **Neither claim nor ledger row.** A ward assessment sweeps across many indexes and treats none
@@ -112,11 +112,11 @@ prevent. **Each worker claims and times its own indexes**, in either mode. The t
 tells it to, in the admission notes.
 
 **Forgejo (`git.grey.ooo`) is canonical. Never use `gh`.** Every write to an issue or a PR goes
-through a script of `tools/forgejo/` (`forgejo-issue.sh`, `forgejo-pr.sh`, `forgejo-comment.sh`,
-`forgejo-label.sh`, `forgejo-milestone.sh`, `forgejo-time.sh`). Each script lints its own text.
-A read goes through a read script, such as `forgejo-pr-status.sh`, `forgejo-pr-list.sh`,
-`forgejo-issue-list.sh`, `forgejo-issue-view.sh`, `forgejo-ci-runs.sh`,
-`forgejo-protection.sh`, or `forgejo-runners.sh`. See
+the `vcs` binary (`vcs issue`, `vcs pr`, `vcs comment`,
+`vcs label`, `vcs milestone`, `vcs time`). Each command lints its own text.
+A read goes through a read command, such as `vcs pr status`, `vcs pr list`,
+`vcs issue list`, `vcs issue view`, `vcs ci runs`,
+`vcs protection list`, or `vcs runners list`. See
 [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) and
 `.claude/agent-standards/docs/Topics/VCS.md`.
 
@@ -168,7 +168,7 @@ Work through this before Phase 1. If a box doesn't hold, stop and resolve it. St
 round on an unresolved box lets a bed get admitted over another session's live claim, or lets two
 patients end up cross-contaminating the same files.
 
-- [ ] **Every tracker write goes through a `forgejo-*.sh` script, never `gh`, `fj`, or `tea`.**
+- [ ] **Every tracker write goes through the `vcs` binary, never `gh`, `fj`, or `tea`.**
 - [ ] **Decide the mode explicitly.** Choose `interactive` only if the user typed it. A bare
       `/triage-loop` is always auto. Never infer it from context. Choose `once` only if the
       user, or the scheduled task, typed it.
@@ -253,8 +253,8 @@ that no triage loop exists. Check the pasted JSON and run the call again.
 comments, and open PRs with mergeability. Verify each claim by reading the code. Order into
 waves. Group the issues that belong together. Apply milestones and labels. Write back what you
 learned. Every rule there applies as written. Trust a current chart instead of rewriting it.
-Stamp new comments with their commit. Use `forgejo-issue.sh label --add` to add a label, and
-`--rm` to remove one. Never replace the set. Don't guess.
+Stamp new comments with their commit. Use `vcs issue edit --add-label` to add a label, and
+`--rm-label` to remove one. Never replace the set. Don't guess.
 **One rule changes: the nurse doesn't open the dialog itself.** It banks each question that
 the code can't settle, and puts the banked questions in the consult chip (next section).
 
@@ -736,7 +736,7 @@ at the user's expense:
 - **Write the PR body, and any issue comment, in ASD-STE100 style.** Use short sentences. Put one
   fact per sentence. Use plain, active words. This isn't only for a docs-only patient. Every PR
   body and comment a worker writes is tracker prose the next reader (human or agent) has to act
-  on. Lint the drafted file before it reaches `forgejo-pr.sh` or `forgejo-issue.sh`, if the
+  on. Lint the drafted file before it reaches `vcs pr` or `vcs issue`, if the
   project has the linter wired up. The script lints it again:
 
   ```bash
@@ -806,10 +806,10 @@ The notes tell an interactive session three more things:
 
   | Condition | Checked with |
   |---|---|
-  | CI green on the PR's head commit. | `forgejo-pr-status.sh <index>` (column 5) plus `forgejo-statuses.sh <sha> --latest` as the commit-statuses cross-check (`VCS.md`, *Pull requests*). |
-  | Mergeable: no conflict, no outstanding required review. | `forgejo-pr-status.sh <index>`. Column 3 says whether Forgejo can merge. |
+  | CI green on the PR's head commit. | `vcs pr status <index>` (column 5) plus `vcs pr statuses <sha> --latest` as the commit-statuses cross-check (`VCS.md`, *Pull requests*). |
+  | Mergeable: no conflict, no outstanding required review. | `vcs pr status <index>`. Column 3 says whether Forgejo can merge. |
   | Nothing left to discuss: no question waiting on the user, no known follow-up unfiled. | Its own turn. |
-  | The claim released and the minutes logged. | `forgejo-time.sh total <idx>`, and the label gone. |
+  | The claim released and the minutes logged. | `vcs time total <idx>`, and the label gone. |
   | Nothing left uncommitted in its own worktree that isn't already in the PR. | `/all-good` reports "All good." |
 
   **Anything short of all five isn't ready to archive. It's a statement of what's
@@ -900,7 +900,7 @@ subagent has none of them. It gets `SendMessage` instead:
   the failing job, or the question. The summary is the status line. The body is the detail behind
   it.
 - **Log time, and show it before the handover.** The worker logs its time to each issue with
-  `forgejo-time.sh add`. Before it hands over, it runs `forgejo-time.sh total <idx>` for each
+  `vcs time add`. Before it hands over, it runs `vcs time total <idx>` for each
   issue. It names any issue with no logged time in its report.
 - **Hand over in the final result.** A background worker's return value *is* its handover: the
   outcome, the PR index, the indexes it closes, anything it couldn't finish, and the time it
@@ -919,7 +919,7 @@ subagent has none of them. It gets `SendMessage` instead:
   fourth found the working alternative on its own. It armed its own `Monitor` on the commit status
   before ending its turn, so the harness re-invokes it when a check resolves. That's the bar:
   **either poll inside the same turn, or arm a watcher that will re-wake you.** Use a `Monitor` if
-  the worker's own tool set has one, otherwise run `watch-pr.sh <index>` before returning. A turn that ends on neither is
+  the worker's own tool set has one, otherwise run `vcs pr watch <index>` before returning. A turn that ends on neither is
   a stall, not a wait, and nothing resumes it until the nurse notices and intervenes.
 - **When a worker keeps stalling anyway, the nurse takes over the watch. This isn't a workaround.
   It's the design.** The nurse has `Monitor`, and the worker may not. Once a worker pushes a clean
@@ -981,9 +981,9 @@ A merge isn't a condition. The nurse doesn't wait for one. A hand-back also disc
 At discharge, the nurse frees the bed's compute at once:
 
 1. Release the claim (label and claim comment) and log the time. If the worker did neither, do
-   it directly: `forgejo-comment.sh delete <comment-id>`, `forgejo-issue.sh label <idx> --rm
-   "⏳in-progress"`, and `forgejo-time.sh add <idx> <duration>`.
-2. Check for logged time with `forgejo-time.sh total <idx>`. If an issue has none, say so
+   it directly: `vcs comment delete <comment-id>`, `vcs issue edit <idx> --rm-label
+   "⏳in-progress"`, and `vcs time add <idx> <duration>`.
+2. Check for logged time with `vcs time total <idx>`. If an issue has none, say so
    in the round report.
 3. Reap the stack. List the worktrees under the session scratchpad with `git worktree list`.
    Remove each one with a clean tree and a branch on the remote, using `git worktree remove`.
@@ -1044,7 +1044,7 @@ round, also when no bed is free and nobody is admissible. Each box is one bead o
 **The nurse, per bed, per round:**
 
 - [ ] Determine whether this bed is still **Treating**, or has pushed and gone quiet. Check with
-      `forgejo-pr-status.sh <index>`, or read its last heartbeat.
+      `vcs pr status <index>`, or read its last heartbeat.
 - [ ] If it pushed and is quiet, confirm `conflicted_files: null` before trusting "mergeable."
       A draft alone also reads `mergeable: false` (`VCS.md`, *`mergeable: false` isn't the same
       as "conflicted"*).
@@ -1393,10 +1393,10 @@ its beads 1 to 7. The round ends only when a full walk finds nothing to do:
 3b. **Re-check every open PR's real CI state each round, not just the admitted patients'.** Never
     trust a combined status view alone. That view has known gaps (a job's row can go
     missing entirely) and can read stale compared with a PR's *current* head.
-    `forgejo-pr-status.sh` and `forgejo-pr-list.sh --ci` read the commit statuses, so their
+    `vcs pr status` and `vcs pr list --ci` read the commit statuses, so their
     `ci` word is safe. To see the rows, pull each open PR's
     head commit hash, its Secure Hash Algorithm (SHA). Read the statuses of that commit
-    directly with `forgejo-statuses.sh <sha> --latest`. Do this before deciding a check reads red, green, or merely `CI-wait`.
+    directly with `vcs pr statuses <sha> --latest`. Do this before deciding a check reads red, green, or merely `CI-wait`.
     Observed directly: a nurse relied on the summary table and a single earlier snapshot, and
     reported "mostly resolved." A direct challenge found that 9 of 11 open PRs were failing
     `CI / Test` *right now*. That was on their current heads: not stale, and not fixed. **A quiet
@@ -1411,11 +1411,11 @@ its beads 1 to 7. The round ends only when a full walk finds nothing to do:
     `AccessGateSettingsController.php` each explained most of the open queue's red state at once.
     **Root-cause it and fix it once, directly on `main` via its own small PR**, rather than
     admitting a bed per affected PR. Every other PR clears for free the moment it merges `main`
-    back in. Read one full job log (`forgejo-ci-log.sh <job-id>`) before assuming
+    back in. Read one full job log (`vcs ci log <job-id>`) before assuming
     two failing PRs share a cause. A shared context name is a strong hint, not proof.
 
     **`mergeable: false` in the summary table isn't evidence of a conflict on its own.** Check
-    `conflicted_files` (column 4 of `forgejo-pr-status.sh`), and cross-check with `git merge-tree` (3a, earlier) before
+    `conflicted_files` (column 4 of `vcs pr status`), and cross-check with `git merge-tree` (3a, earlier) before
     reporting a PR as conflicted. A draft PR, or one waiting on a required review, reads
     `mergeable: false` with `conflicted_files: null` and no real conflict at all.
 
@@ -1462,8 +1462,8 @@ A run is safe when all five tests pass:
 | No teardown | No step deletes or stops anything |
 | Concurrency guard | The workflow has a `concurrency` group, so a second start can't overlap |
 
-Start it with `forgejo-workflow.sh dispatch <workflow>.yml --ref <branch>`. See
-[Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#forgejo-workflowsh). The workflow needs
+Start it with `vcs workflow dispatch <workflow>.yml --ref <branch>`. See
+[Forgejo-Scripts.md](../../docs/Topics/Vcs-Binary.md#run-it-directly). The workflow needs
 a `workflow_dispatch` trigger. **Ask the user only when the run could change a live app, mint a
 credential, or tear something down.** Put the question in the round's report as **Waiting** on the
 user.
@@ -1497,11 +1497,11 @@ chose to wait. The rule is the same for both labels (issue 2220).
 
 | Item | Do all three |
 |---|---|
-| A PR | Add `WIP:` with `forgejo-pr.sh draft <index>`. Post a comment that gives the reason with `forgejo-pr.sh comment`. Add the label with `forgejo-issue.sh label <index> --add parked` (or `blocked`) |
+| A PR | Add `WIP:` with `vcs pr draft <index>`. Post a comment that gives the reason with `vcs comment add`. Add the label with `vcs issue edit <index> --add-label parked` (or `blocked`) |
 | An issue | Post a comment that gives the reason. Add the label. Add no draft state, because Forgejo has none for an issue |
 
 The CI job `Ready for review` leaves `WIP:` in place on a PR with either label. Remove the label
-first when the wait ends. Then run `forgejo-pr.sh ready <index>`.
+first when the wait ends. Then run `vcs pr ready <index>`.
 
 ### A merge frees a patient: Recount in the same turn
 
@@ -1516,13 +1516,13 @@ point it out.
 
 **If the PR is still a draft, mark it ready first.** A PR titled `WIP:` reads `mergeable: false`.
 When the user asks the nurse to merge it, the nurse removes the `WIP:` prefix with
-`forgejo-pr.sh ready <index>`, then merges with `forgejo-pr.sh merge <index>`.
+`vcs pr ready <index>`, then merges with `vcs pr merge <index>`.
 
 **A merge can close an issue by mistake.** After each merge, read the state of each issue the PR
 names. Reopen one that closed with no closing word in the PR body or its commits.
 
-**A hold notice.** When the user puts a PR on hold, comment on the PR (`forgejo-pr.sh comment`)
-and on its issue (`forgejo-issue.sh comment`) with the decision and the condition for release.
+**A hold notice.** When the user puts a PR on hold, comment on the PR (`vcs comment add`)
+and on its issue (`vcs comment add`) with the decision and the condition for release.
 Then add the PR to `holds.tsv` (see *The bed table*), with the reason and the resolution that
 releases it. Remove the line when the hold ends. A held PR stays in the bed table. It shows
 `Wait`, the reason, and one resolution button. It never shows `Merge`.
@@ -1557,7 +1557,7 @@ accident, or a slug typed by hand. So check the message before you act on it:
 |---|---|
 | The slugs match | Run the steps in *The ward round* now. No bed became free, but the waiting room grew by one |
 | The slugs differ | Do nothing to this tracker. Don't read, label, or admit the index. An index number means nothing in a different repo. Reply to the sender with `send_message`, and name both slugs. Tell the user in one line |
-| The message has no slug | Don't guess. Look up the index in this repo with `forgejo-issue-view.sh <idx>`. Act only if the title matches the title in the message. Otherwise treat it as a mismatch |
+| The message has no slug | Don't guess. Look up the index in this repo with `vcs issue view <idx>`. Act only if the title matches the title in the message. Otherwise treat it as a mismatch |
 
 ### Archiving a finished session
 
@@ -1658,13 +1658,13 @@ the full list of rules that keep the loop on its plan and running.
 | Check the install before an admission | `<script> --ci`, in the nurse's checkout and the main checkout. `<script>` is the consumer path, or `hooks/check-wiring.sh` in `agent-standards`. See *The wiring gate* |
 | Read a worker that returned blocked | `ListAgents`, then `git status` and `git log` in its worktree, then its last message. Resume it with `SendMessage`. See [`ROUND.md`](ROUND.md#a-stuck-worker) |
 | Why a round stalled, and what stops it | [Triage-Loop-Stalls.md](../../docs/Topics/Triage-Loop-Stalls.md) |
-| Name the runner that ran a failed job | `forgejo-ci-log.sh <job-id> \| head -1`, then match the `uuid` in `forgejo-runners.sh` |
+| Name the runner that ran a failed job | `vcs ci log <job-id> \| head -1`, then match the `uuid` in `vcs runners list` |
 | Get the handover address | `pwd`. A session can't learn its own id. `get_session` and `set_session_title` both refuse `"self"`, and `$CLAUDE_CODE_SESSION_ID` is the *transcript* id, a different namespace. |
 | Title a bed (**the nurse does this, not the bed**) | `mcp__ccd_session_mgmt__set_session_title` by id. It refuses `"self"`, so a worker can't title itself. |
 | A treating session: hand over on finishing | `mcp__ccd_session_mgmt__list_sessions`, give its JSON unchanged to `bin/find-triage-loop.sh "<the nurse's pwd>"`, then `mcp__ccd_session_mgmt__send_message` to the one id it prints |
 | Open a bed unattended (auto) | `Agent` with `isolation: "worktree"`, `run_in_background: true`, `model: "sonnet"` |
 | A background worker: heartbeat | `SendMessage` to `"main"`. `summary` is the five words. |
-| Start a safe manual run of a scheduled workflow | `forgejo-workflow.sh dispatch <workflow>.yml --ref <branch>`. See *A run that waits on its timer* |
+| Start a safe manual run of a scheduled workflow | `vcs workflow dispatch <workflow>.yml --ref <branch>`. See *A run that waits on its timer* |
 | Open a bed's obs row, then keep it | `TaskCreate`, then `TaskGet` plus `TaskUpdate` per heartbeat |
 | Read the whole ward's obs at once | `TaskList` |
 | Find a bed's session by title, branch or PR | `mcp__ccd_session_mgmt__list_sessions` |

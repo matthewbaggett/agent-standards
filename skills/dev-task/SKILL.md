@@ -2,7 +2,7 @@
 name: dev-task
 description: Route one freetext task to a session or worker of the /dev-session room. Find a linked session that can take it, or start one through the clearinghouse. Find the matching Forgejo issue, or file one. Link the issue to the session, and report who owns it. Never merges. Use when the user types /dev-task, or asks to hand a task to a subsession or worker.
 argument-hint: "<freetext task>  the task, in your own words. The skill finds the owner and the issue."
-allowed-tools: AskUserQuestion, Bash(bin/vcs-*), Bash(tools/forgejo/*), Bash(./bin/lint-prose.sh *), Bash(printf *), Bash(date *), Read, Write, Grep, Glob, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message, mcp__ccd_session__start_session
+allowed-tools: AskUserQuestion, Bash(vcs *), Bash(bin/vcs-*), Bash(tools/forgejo/*), Bash(./bin/lint-prose.sh *), Bash(printf *), Bash(date *), Read, Write, Grep, Glob, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message, mcp__ccd_session__start_session
 ---
 
 `$ARGUMENTS` is one task in plain words. This skill is part of the `/dev-session` suite. It
@@ -35,11 +35,11 @@ limits, and the grants. With no room file, say so, ask for none, and stop.
 Search first. A second copy of a tracked task wastes the attention that this skill protects.
 
 ```bash
-bin/vcs-issue-list.sh --state all --query "<key words>"
-bin/vcs-pr-list.sh --state all
+vcs issue list --state all --query "<key words>"
+vcs pr list --state all
 ```
 
-Read each close match with `bin/vcs-issue-view.sh <n>`. Read its `Owner:` line.
+Read each close match with `vcs issue view <n>`. Read its `Owner:` line.
 
 | Finding | Action |
 |---|---|
@@ -104,7 +104,7 @@ Follow the approach of the `file-an-issue` skill. Don't copy it. Read
 4. **File it** with the checked script. Write the body to a scratch file first:
 
    ```bash
-   bin/vcs-issue.sh create "<title>" --body-file "$SCRATCH/dev-task-body.md"
+   vcs issue create "<title>" --body-file "$SCRATCH/dev-task-body.md"
    ```
 
 5. Label it only with an existing label that fits. Leave the milestone alone.
@@ -118,10 +118,10 @@ The tracker holds the link, so any session can read it. A message alone doesn't 
 
 1. Put the line `Owner: <session name>` at the end of the issue body. Use the handle of the
    session, as `Owning a draft` in `/dev-session` does. Edit the body with
-   `bin/vcs-issue.sh edit <n> --body-file <file>`, after you read the current body. Keep the
+   `vcs issue edit <n> --body-file <file>`, after you read the current body. Keep the
    body whole. Lint it before you send.
 2. Add one comment that names the session, the date, and the next step. Send it with
-   `bin/vcs-comment.sh`. Lint it first.
+   `vcs comment`. Lint it first.
 3. Send the owner one `send_message`: the repo slug, the issue number, the title, and the full
    address. Never send the body. The owner reads the issue. A new session already holds the
    issue in its brief, so it needs no message.

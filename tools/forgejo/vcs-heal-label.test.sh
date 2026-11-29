@@ -7,8 +7,8 @@
 
 set -euo pipefail
 
-# shellcheck source=tools/forgejo/forgejo-test-lib.sh
-. "$(dirname "${BASH_SOURCE[0]}")/forgejo-test-lib.sh"
+# shellcheck source=tools/forgejo/vcs-test-lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/vcs-test-lib.sh"
 ft_init
 ft_tools
 

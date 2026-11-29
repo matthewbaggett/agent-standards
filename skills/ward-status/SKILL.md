@@ -17,9 +17,9 @@ whenever a session wants a quick "what's running" without a full ward round.
 | Source | What it gives | Never |
 |---|---|---|
 | `TaskList` (the obs chart) | Every bed's `owner`, `status`, `activeForm` (last heartbeat), `metadata` (pr/closes/branch) | Don't trust a stale `activeForm` as current truth for CI state. Cross-check it. |
-| `forgejo-pr-list.sh --ci --limit 100` | Real-time mergeable/CI/label state per PR, for a bed's PR and for every other open PR | Don't re-run `git merge-tree` here. That's a verification step, not a status read. |
+| `vcs pr list --ci --limit 100` | Real-time mergeable/CI/label state per PR, for a bed's PR and for every other open PR | Don't re-run `git merge-tree` here. That's a verification step, not a status read. |
 | `git worktree list` | Which beds are actually checked out on this machine right now | Don't assume a task-list row implies a live worktree. A crashed worker can leave one without the other. |
-| `forgejo-issue-list.sh --state open` | What's rejected (`blocked`, `needs-scoping`) and what's `⏳in-progress` elsewhere | Don't re-verify any issue's premise. That's Phase 2's job, not this skill's. Skip an issue with the `ignore` label, and skip bot-owned tracking issues (`/issue-triage`, *Ignore bot-owned tracking issues*). |
+| `vcs issue list --state open` | What's rejected (`blocked`, `needs-scoping`) and what's `⏳in-progress` elsewhere | Don't re-verify any issue's premise. That's Phase 2's job, not this skill's. Skip an issue with the `ignore` label, and skip bot-owned tracking issues (`/issue-triage`, *Ignore bot-owned tracking issues*). |
 
 ## Output: Three tables, nothing more
 
@@ -52,7 +52,7 @@ whenever a session wants a quick "what's running" without a full ward round.
 ```
 
 **Open PRs, in merge order**: one row for each open PR that Forgejo reports as mergeable. Take
-the rows from `forgejo-pr-list.sh --ci --limit 100`. Include a PR that no bed owns, and a PR
+the rows from `vcs pr list --ci --limit 100`. Include a PR that no bed owns, and a PR
 from outside the ward. Leave out a draft, a conflicted PR, and a PR on hold. The waiting room
 already names those. Put the PR first, then its issue. Give each row a rank, a CI bar, and a
 reason in one clause. Order the rows so that each merge leaves the next PR clean:
@@ -97,6 +97,6 @@ moment one opens. That's the one piece of judgement this skill adds on top of a 
 | Task | Command |
 |---|---|
 | Every bed's obs-chart state | `TaskList` |
-| Live PR state for a bed's patient | `forgejo-pr-list.sh --ci --limit 100` |
+| Live PR state for a bed's patient | `vcs pr list --ci --limit 100` |
 | Which worktrees actually exist | `git worktree list` |
-| Rejected/blocked/needs-scoping counts | `forgejo-issue-list.sh --state open` |
+| Rejected/blocked/needs-scoping counts | `vcs issue list --state open` |

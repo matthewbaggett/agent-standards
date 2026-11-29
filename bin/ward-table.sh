@@ -8,14 +8,14 @@
 #
 # For each PR it reads the title, and the latest commit status for each context on the head
 # commit. For each distinct issue it reads the issue title once, so every row that names an issue
-# shows what the issue is. It reads through the Forgejo scripts of tools/forgejo/:
-# forgejo-issue-view.sh (an issue or a PR, one read for each index), forgejo-pr-status.sh,
-# forgejo-statuses.sh, and forgejo-pr-list.sh. The PR column comes first, then the Issue column.
+# shows what the issue is. It reads through the vcs binary: `vcs issue view` (an issue or a PR,
+# one read for each index), `vcs pr status`, `vcs pr statuses`, and `vcs pr list`. VCS_BIN names
+# another binary. The PR column comes first, then the Issue column.
 # The Issue cell holds the linked number and the title. A bed with more than one issue shows
 # each one, joined with "; ". A bed with no PR shows "none yet". Issue and PR numbers link to
 # their tracker pages. The CI cell is a bar of coloured squares and the counts, such as "17/19".
 # The Idle column shows PRs that nobody pushed to for more than 24 hours. The time comes from the
-# head commit (forgejo-pr-status.sh --pushed), so a comment or a label change never resets it.
+# head commit (`vcs pr status --pushed`), so a comment or a label change never resets it.
 # A PR over the limit shows the hours, such as "42h". Any other PR shows "-". A time that can't
 # be read shows "?". WARD_TABLE_NOW (seconds since the epoch) replaces the clock, for the test.
 # Needs jq, and the tools that those scripts need.
@@ -36,20 +36,19 @@ HOLDS=${2:-}
 [ -r "$BEDS" ] || { echo "ward-table: cannot read $BEDS" >&2; exit 2; }
 [ -z "$HOLDS" ] || [ -r "$HOLDS" ] || { echo "ward-table: cannot read $HOLDS" >&2; exit 2; }
 
-FJ="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../tools/forgejo"
+VCS=${VCS_BIN:-vcs}
 
 CACHE=$(mktemp -d)
 trap 'rm -rf "$CACHE"' EXIT
 
-# run <script> [args]: run one Forgejo script and print its stdout. The tool line on stderr stays
-# quiet, unless the script fails. A failure prints the stderr and stops the table.
+# run <noun> <verb> [args]: run one vcs command and print its stdout. Stderr stays quiet, unless
+# the command fails. A failure prints the stderr and stops the table.
 run() {
-    local s=$1 out rc=0
-    shift
-    out=$("$FJ/$s" "$@" 2>"$CACHE/err") || rc=$?
+    local out rc=0
+    out=$("$VCS" "$@" 2>"$CACHE/err") || rc=$?
     if [ "$rc" -ne 0 ]; then
         cat "$CACHE/err" >&2
-        echo "ward-table: $s failed" >&2
+        echo "ward-table: vcs $1 $2 failed" >&2
         exit 1
     fi
     printf '%s\n' "$out"
@@ -59,13 +58,13 @@ run() {
 # the table reads, set by issue_view.
 BASE=""
 
-# issue_view <n>: read an issue or a PR once, with forgejo-issue-view.sh, into the cache. The
+# issue_view <n>: read an issue or a PR once, with `vcs issue view`, into the cache. The
 # first line holds the title and the web address. The body follows the first blank line. A failed
 # read leaves an empty file, so the title shows as "?". Call it outside a subshell, so that BASE
 # gets set.
 issue_view() {
     if [ ! -f "$CACHE/$1" ]; then
-        "$FJ/forgejo-issue-view.sh" "$1" 2>/dev/null >"$CACHE/$1" || : >"$CACHE/$1"
+        "$VCS" issue view "$1" 2>/dev/null >"$CACHE/$1" || : >"$CACHE/$1"
     fi
     if [ -z "$BASE" ]; then
         local url
@@ -90,7 +89,7 @@ bar() {
 
 # ci_counts <sha>: print "success pending failure" for the latest status of each context.
 ci_counts() {
-    run forgejo-statuses.sh "$1" --latest |
+    run pr statuses "$1" --latest |
         awk -F'\t' '$2 == "success" { s++ } $2 == "pending" { p++ } $2 == "failure" || $2 == "error" { f++ }
                     END { print s + 0, p + 0, f + 0 }'
 }
@@ -125,7 +124,7 @@ while IFS=$'\t' read -r bed issues pr status updated; do
     else
         issue_view "$pr"
         title=$(awk -F'\t' 'NR == 1 { print $2 }' "$CACHE/$pr")
-        st=$(run forgejo-pr-status.sh "$pr" --pushed)
+        st=$(run pr status "$pr" --pushed)
         sha=$(cut -f6 <<<"$st")
         idlecell=$(idle "$(cut -f8 <<<"$st")")
         counts=$(ci_counts "$sha")
@@ -138,14 +137,14 @@ done <"$BEDS"
 
 # Open PRs that no bed owns. One row for each, so no unmerged PR hides from the table.
 owned=" $(cut -f3 "$BEDS" | tr '\n' ' ')"
-prs=$(run forgejo-pr-list.sh --state open --limit 50)
+prs=$(run pr list --state open --limit 50)
 while IFS= read -r row; do
     [ -z "$row" ] && continue
     pr=$(cut -f1 <<<"$row")
     title=$(cut -f2 <<<"$row")
     case "$owned" in *" $pr "*) continue ;; esac
-    # forgejo-pr-status.sh row: state, draft, mergeable, conflicted_files, ci, head-sha, url.
-    st=$(run forgejo-pr-status.sh "$pr" --pushed)
+    # `vcs pr status` row: state, draft, mergeable, conflicted_files, ci, head-sha, url.
+    st=$(run pr status "$pr" --pushed)
     idlecell=$(idle "$(cut -f8 <<<"$st")")
     draft=$(cut -f2 <<<"$st")
     mergeable=$(cut -f3 <<<"$st")

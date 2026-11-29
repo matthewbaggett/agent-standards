@@ -2,7 +2,7 @@
 name: resolve-pr-conflicts
 description: Find open PRs that conflict with main or turn red because they lag it, then resolve each in its own scratch worktree via a background worker, merging main in and pushing the result back to the PR branch
 argument-hint: "[index]  optional: one PR index to resolve instead of sweeping every open PR"
-allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(git *), Bash(rg *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Bash(date *), Bash(hostname *), Bash(python3 *), Bash(cp *), Bash(./bin/lint-prose.sh *), Read, Grep, Glob, Edit, Write, Agent
+allowed-tools: Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Bash(date *), Bash(hostname *), Bash(python3 *), Bash(cp *), Bash(./bin/lint-prose.sh *), Read, Grep, Glob, Edit, Write, Agent
 ---
 
 Sweep the open PRs for the two things **merging `main` in fixes**, and push that merge back to
@@ -39,10 +39,10 @@ machinery entirely and just runs Phases 4 through 9 in the current session. Disp
 background worker for one PR buys nothing when you're already the one asked to do it.
 
 **Forgejo (`git.grey.ooo`) is canonical. Never use `gh`.** Every write to a PR or an issue goes
-through a script of `tools/forgejo/`: `forgejo-pr.sh`, `forgejo-issue.sh`, `forgejo-comment.sh`,
-or `forgejo-time.sh`. Each script lints its own text before it sends anything. A read goes
-through a read script, such as `forgejo-pr-list.sh`, `forgejo-pr-status.sh`, or
-`forgejo-issue-view.sh`. See
+the `vcs` binary: `vcs pr`, `vcs issue`, `vcs comment`,
+or `vcs time`. Each command lints its own text before it sends anything. A read goes
+through a read command, such as `vcs pr list`, `vcs pr status`, or
+`vcs issue view`. See
 [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) and
 `.claude/agent-standards/docs/Topics/VCS.md`.
 
@@ -74,7 +74,7 @@ report, the same as an inline session would.
 
 **Claiming and timing both follow the house convention. What the fan-out changes is *who*
 holds each.** The `⏳in-progress` label, the claim line naming host and session, the liveness
-check, the memory ledger, and the `forgejo-time.sh add` command live in
+check, the memory ledger, and the `vcs time add` command live in
 `.claude/agent-standards/docs/Topics/VCS.md` (*Claiming work in flight*, *Tracking time*).
 `CLAUDE.md` imports them into every session, so they're already in front of you. This skill
 splits them across two roles. The orchestrator is this session, running Phases 1 through 3 and
@@ -92,13 +92,13 @@ including one it skips immediately after finding a dirty pre-existing worktree.
 
 | Step | Who | Command |
 |---|---|---|
-| Claim: label | **Orchestrator**, immediately before dispatching that PR's worker (Phase 3) | `forgejo-issue.sh label <idx> --add "⏳in-progress"` |
-| Claim: comment | **Orchestrator**, same moment | Write the claim line to a file as `VCS.md` words it (`⏳ claim host=$(hostname -s) session=$CLAUDE_CODE_SESSION_ID pid=$CLAUDE_PID since=$(date -u +%FT%TZ)`), then `forgejo-issue.sh comment <idx> --body-file <file>`. It prints the comment id |
+| Claim: label | **Orchestrator**, immediately before dispatching that PR's worker (Phase 3) | `vcs issue edit <idx> --add-label "⏳in-progress"` |
+| Claim: comment | **Orchestrator**, same moment | Write the claim line to a file as `VCS.md` words it (`⏳ claim host=$(hostname -s) session=$CLAUDE_CODE_SESSION_ID pid=$CLAUDE_PID since=$(date -u +%FT%TZ)`), then `vcs comment add <idx> --body-file <file>`. It prints the comment id |
 | Open the ledger row | **Worker**, its first action, before the first `git merge` | A row in `time-ledger.md` under that PR's index, `started` = `date -u +%FT%TZ` |
 | Close it | **Worker**, whenever it stops working that PR | `ended` = `date -u +%FT%TZ`, `minutes` = the difference, floor `1m` |
-| Log it | **Worker** | `forgejo-time.sh add <idx> 47m`, then stamp `logged` on the rows |
-| Confirm it landed | **Worker**, before its final report | `forgejo-time.sh total <idx>` |
-| Release | **Worker**, on every exit path | `forgejo-comment.sh delete <comment-id>` then `forgejo-issue.sh label <idx> --rm "⏳in-progress"` |
+| Log it | **Worker** | `vcs time add <idx> 47m`, then stamp `logged` on the rows |
+| Confirm it landed | **Worker**, before its final report | `vcs time total <idx>` |
+| Release | **Worker**, on every exit path | `vcs comment delete <comment-id>` then `vcs issue edit <idx> --rm-label "⏳in-progress"` |
 
 - **A claim treats every worker as this session.** A dispatched `Agent`
   inherits `$CLAUDE_CODE_SESSION_ID` and `$CLAUDE_PID` from the orchestrator, so every claim
@@ -126,7 +126,7 @@ When timing and claiming apply, and to whom:
 | Phase 1's mergeability scan, Phase 2's read of the body | **None.** A sweep isn't work on any one PR (`VCS.md`, *What gets timed*). | none |
 | A PR selected for dispatch (Phase 3) | none yet | **Orchestrator claims**, then dispatches |
 | Worker starts, working tree in hand | **Worker stamps**, before the first `git merge` | already claimed |
-| Worker pushes and comments | **Worker logs it** with `forgejo-time.sh add` | **Worker releases** |
+| Worker pushes and comments | **Worker logs it** with `vcs time add` | **Worker releases** |
 | Worker skips after opening its row (dirty worktree, diverged branch) | **Worker deletes the row**, logs nothing. The worker did no work. | **Worker releases** |
 | Worker hands back to the PR's owner mid-resolution | **Worker logs it.** Deciding it needs the owner *is* the work. | **Worker releases** |
 
@@ -146,8 +146,8 @@ Work through this before touching any PR. If a box doesn't hold, stop and resolv
 Starting Phase 1 on an unresolved box is how this skill merges the wrong branch or misses a
 live claim.
 
-- [ ] **Every write goes through a `forgejo-*.sh` script, never `gh`, `fj`, or `tea`.** A read
-      goes through a read script (`forgejo-pr-list.sh`, `forgejo-pr-status.sh`, and the others).
+- [ ] **Every write goes through the `vcs` binary, never `gh`, `fj`, or `tea`.** A read
+      goes through a read command (`vcs pr list`, `vcs pr status`, and the others).
 - [ ] **You've decided the scope.** `$1` names one PR index (no fan-out), or the sweep covers
       every open PR (Phase 3 dispatches one worker each).
 - [ ] **You know the project's quality gate.** Phase 7 needs it, and `allowed-tools` already
@@ -166,7 +166,7 @@ live claim.
       stale-claim test passes.
 - [ ] **You're primed to write the Phase 8 PR comment in ASD-STE100 style**: short sentences, one
       fact each, plain words (`docs/Topics/Prose-Primer.md` holds the short list). Lint it with
-      `bin/lint-prose.sh` or `bin/lint-prose-quality.php --file <path>` before it reaches `forgejo-pr.sh comment`. (The commit message follows `VCS.md`'s own rules instead
+      `bin/lint-prose.sh` or `bin/lint-prose-quality.php --file <path>` before it reaches `vcs comment add`. (The commit message follows `VCS.md`'s own rules instead
       of this one.)
 
 ## The pipeline
@@ -199,11 +199,11 @@ flowchart TD
 
 ## Phase 1: Find the pull requests a merge would fix
 
-`forgejo-pr-list.sh` is the first-pass filter, not the verdict. Ask it for CI state and
+`vcs pr list` is the first-pass filter, not the verdict. Ask it for CI state and
 mergeability both. The red runs are half the job:
 
 ```bash
-forgejo-pr-list.sh --ci --limit 100
+vcs pr list --ci --limit 100
 ```
 
 **Read the `ci` column (column 6)**: `failure`, `pending`, `warning`, `success`, or `none`. It
@@ -268,13 +268,13 @@ unauthenticated browser 404s on a private repo where the scripts work fine. Thre
 the run list, the job list, and a job log:
 
 ```bash
-forgejo-ci-runs.sh --branch '#<index>' --limit 5
-forgejo-ci-jobs.sh <run-id>
-forgejo-ci-log.sh <job-id> | grep -iE 'FAIL|Failed asserting|Tests: '
+vcs ci runs --branch '#<index>' --limit 5
+vcs ci jobs <run-id>
+vcs ci log <job-id> | grep -iE 'FAIL|Failed asserting|Tests: '
 ```
 
 Note the `run-id` in column 1 isn't the run index in column 2, which is the `#N` in the address
-bar. Match on head sha instead, with `forgejo-ci-runs.sh --sha <sha>`.
+bar. Match on head sha instead, with `vcs ci runs --sha <sha>`.
 
 With the failing assertion in hand, one command answers whether the thing the test wants exists
 on `main` but not on the branch:
@@ -293,17 +293,17 @@ worktree of its own just to throw away.
 
 ## Phase 2: Read what the pull request's owner wrote
 
-**Phase 1's field list omits the body on purpose, and `forgejo-pr-list.sh` won't print it.**
+**Phase 1's field list omits the body on purpose, and `vcs pr list` won't print it.**
 A sweep that stops there never sees a word the owner wrote. Before you merge into someone
 else's branch, read the body *and* the comments for each PR you're about to touch:
 
 ```bash
-forgejo-issue-view.sh <index>
-forgejo-comment.sh list <index>
+vcs issue view <index>
+vcs comment list <index>
 ```
 
-`forgejo-issue-view.sh` reads a PR too, and prints the body after its header row.
-`forgejo-comment.sh list` prints the comment ids.
+`vcs issue view` reads a PR too, and prints the body after its header row.
+`vcs comment list` prints the comment ids.
 
 PR owners leave notes that change this job, often under a heading asking you to read them:
 
@@ -350,7 +350,7 @@ For each in-scope PR, in order:
    | To return a short structured report. State the outcome (resolved / skipped / needs-owner). List each conflict and how it resolved it (or give the stale-red diagnosis). Say what it ran, the CI state it left, and the time it logged. | Phase 10 assembles the sweep's output from this. A worker that just says "done" gives the orchestrator nothing to report. |
 
 3. **Dispatch it.** Use `Agent` with `subagent_type: general-purpose` (it needs the
-   `forgejo-*.sh` scripts, `watch-pr.sh`, `git`,
+   `vcs` commands, `vcs pr watch`, `git`,
    `Read`, `Edit`, `Write`, and whatever the project's quality gate runs on, the same set this
    skill's own `allowed-tools` grants), left running in the background. This is the default, so
    don't set `run_in_background: false`. That would block this phase on one PR at a time and
@@ -575,12 +575,12 @@ No AI-attribution trailers. This is a hard rule. Don't tell the user that you le
 Don't check once and stop, and don't hand-poll turn after turn either. Watch the run
 through to a terminal state the way you'd watch any background process, then act on what it
 says. The PR carried a conflict (or a red run), so whatever ran before your push is meaningless. The run
-on your merge commit is the one that counts. `watch-pr.sh` does the watching, instead of
+on your merge commit is the one that counts. `vcs pr watch` does the watching, instead of
 you re-running the same command from the conversation. It reads the live head sha on every
 poll, and it checks the merge state too:
 
 ```bash
-watch-pr.sh <index>   # exit 0 green, 1 a check failed, 2 conflict, 3 closed or merged, 4 timeout
+vcs pr watch <index>   # exit 0 green, 1 a check failed, 2 conflict, 3 closed or merged, 4 timeout
 ```
 
 **An empty check list isn't a green one.** A cancelled run, or one that never queued, leaves
@@ -612,10 +612,10 @@ lints it again, and sends nothing on a finding (exit 65):
 
 ```bash
 ./bin/lint-prose.sh "$(git -C <path> rev-parse --git-dir)/comment-<index>.md"
-forgejo-pr.sh comment <index> --body-file "$(git -C <path> rev-parse --git-dir)/comment-<index>.md"
+vcs comment add <index> --body-file "$(git -C <path> rev-parse --git-dir)/comment-<index>.md"
 ```
 
-See [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#forgejo-prsh).
+See [Forgejo-Scripts.md](../../docs/Topics/Vcs-Binary.md#run-it-directly).
 
 One comment: what conflicted, how you resolved each one, and what you ran. Anyone with the
 branch checked out needs to `git pull` before they touch it again. Say so.
@@ -645,9 +645,9 @@ the commands and for which outcome logs its rows versus deletes them. Confirm bo
 before returning:
 
 ```bash
-forgejo-comment.sh delete <claim-comment-id>
-forgejo-issue.sh label <idx> --rm "⏳in-progress"
-forgejo-time.sh total <idx>           # this worker's own entry appears in the total
+vcs comment delete <claim-comment-id>
+vcs issue edit <idx> --rm-label "⏳in-progress"
+vcs time total <idx>           # this worker's own entry appears in the total
 ```
 
 **Return a structured report, not just "done."** Phase 3's dispatch prompt asked for one. This
@@ -676,12 +676,12 @@ As each worker's report comes in:
 of cleanup that only makes sense once, after every worker, not per-PR:
 
 ```bash
-forgejo-issue-list.sh --label "⏳in-progress"   # no ⏳in-progress left behind
-forgejo-pr-list.sh --label "⏳in-progress"      # the same check on pull requests
-forgejo-time.sh list --mine                     # every dispatched PR appears
+vcs issue list --label "⏳in-progress"   # no ⏳in-progress left behind
+vcs pr list --label "⏳in-progress"      # the same check on pull requests
+vcs time list --mine                     # every dispatched PR appears
 ```
 
-Read the claim comments too, on anything still labelled, with `forgejo-comment.sh list <idx>`. A label with no claim line, or a
+Read the claim comments too, on anything still labelled, with `vcs comment list <idx>`. A label with no claim line, or a
 claim line naming this session, is one of this sweep's workers that failed to release.
 
 A claim left behind is indistinguishable from live work, so the next sweep, or a human, skips
@@ -695,10 +695,10 @@ ledger, from the open row where there is one. Flag it as estimated where there i
 
 | Task | Command |
 |---|---|
-| Open PRs + mergeability + claims | `forgejo-pr-list.sh --ci --limit 100` |
-| One PR: state, draft, mergeable, conflicted files, CI, head sha | `forgejo-pr-status.sh <index>` |
-| PR body (what the owner wrote) | `forgejo-issue-view.sh <index>` |
-| PR comments | `forgejo-comment.sh list <index>` (id in column 1, body in column 4) |
+| Open PRs + mergeability + claims | `vcs pr list --ci --limit 100` |
+| One PR: state, draft, mergeable, conflicted files, CI, head sha | `vcs pr status <index>` |
+| PR body (what the owner wrote) | `vcs issue view <index>` |
+| PR comments | `vcs comment list <index>` (id in column 1, body in column 4) |
 | Conflict test (no checkout) | `git merge-tree --write-tree --name-only origin/main origin/<head>` → exit 1 = conflict |
 | Conflicting paths | same, without `>/dev/null` (names print before the blank line) |
 | Who has the branch | `git worktree list` |
@@ -709,24 +709,24 @@ ledger, from the open row where there is one. Flag it as estimated where there i
 | Marker sweep | `rg -n '^(<{7}\|={7}\|>{7})' -- .` |
 | Abandon a bad merge | `git merge --abort` |
 | Push to the PR branch | `git push origin HEAD:<head>` |
-| PR's CI state, once | `forgejo-pr-status.sh <index>` |
-| Wait until the checks end | `watch-pr.sh <index>` |
-| Statuses on one commit (catches a run that never queued) | `forgejo-statuses.sh <sha> --latest` |
+| PR's CI state, once | `vcs pr status <index>` |
+| Wait until the checks end | `vcs pr watch <index>` |
+| Statuses on one commit (catches a run that never queued) | `vcs pr statuses <sha> --latest` |
 | How far behind main | `git rev-list --count origin/<head>..origin/main` |
 | What the branch is missing | `git log --oneline origin/<head>..origin/main` |
 | Which commit introduced a line | `git log --oneline -S'<text>' origin/main -- <file>` |
-| List action runs | `forgejo-ci-runs.sh --limit 50` |
-| Jobs of a run | `forgejo-ci-jobs.sh <run-id>` |
-| A job's log | `forgejo-ci-log.sh <job-id> --tail 80` |
-| Claim a PR before dispatch | `forgejo-issue.sh label <idx> --add "⏳in-progress"`, plus `forgejo-issue.sh comment <idx> --body-file <file>` with the claim line. **Orchestrator**, Phase 3. |
+| List action runs | `vcs ci runs --limit 50` |
+| Jobs of a run | `vcs ci jobs <run-id>` |
+| A job's log | `vcs ci log <job-id> --tail 80` |
+| Claim a PR before dispatch | `vcs issue edit <idx> --add-label "⏳in-progress"`, plus `vcs comment add <idx> --body-file <file>` with the claim line. **Orchestrator**, Phase 3. |
 | The claim line | `⏳ claim host=$(hostname -s) session=$CLAUDE_CODE_SESSION_ID pid=$CLAUDE_PID since=$(date -u +%FT%TZ)` |
 | A worktree's own private git-dir | `git -C <path> rev-parse --git-dir` (where the worker's commit-body and comment-body files live) |
 | Start timing a PR | Open a `time-ledger.md` row under that index, `started` = `date -u +%FT%TZ`. **Worker.** |
-| Log the summed minutes | `forgejo-time.sh add <idx> 47m`, then `forgejo-time.sh total <idx>` |
-| Release a claim | `forgejo-comment.sh delete <id>`, then `forgejo-issue.sh label <idx> --rm "⏳in-progress"`. **Worker**, Phase 9. |
+| Log the summed minutes | `vcs time add <idx> 47m`, then `vcs time total <idx>` |
+| Release a claim | `vcs comment delete <id>`, then `vcs issue edit <idx> --rm-label "⏳in-progress"`. **Worker**, Phase 9. |
 | Claims, the claim line, the liveness check | `VCS.md`, *Claiming work in flight* (not repeated here) |
-| Who holds a claim | `forgejo-pr-list.sh --label "⏳in-progress"` |
-| Read a claim line (full body + id) | `forgejo-comment.sh list <idx>` (id in column 1, body in column 4) |
+| Who holds a claim | `vcs pr list --label "⏳in-progress"` |
+| Read a claim line (full body + id) | `vcs comment list <idx>` (id in column 1, body in column 4) |
 
 ## Output
 
@@ -755,7 +755,7 @@ Close with:
   fix-and-repush loop fired and how many attempts it took.
 - **Claimed elsewhere.** PRs you left alone because another session held `⏳in-progress`, and
   any claim you judged stale and took anyway, with what made you judge it stale.
-- **Time.** What you logged for each PR (`forgejo-time.sh total <index>`), and per
+- **Time.** What you logged for each PR (`vcs time total <index>`), and per
   figure whether the dispatched worker summed it from its own ledger rows or estimated
   because the row was missing. Add confirmation that no claim is still held anywhere. A sweep
   that reports resolutions but leaves a PR reading zero or an `⏳in-progress` label behind isn't

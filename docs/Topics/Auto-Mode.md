@@ -67,17 +67,17 @@ rules](VCS.md#ground-rules-hard-constraints).
 The hook enforces them in each repo that registers it. The `soft_deny` rules cover each other
 repo, and each call the hook can't parse.
 
-## When auto mode denies a script
+## When auto mode denies a command
 
-Auto mode can deny `vcs-commit.sh` or `vcs-push.sh` and give only the reason `Destructive or
-Unwanted Actions`. That reason names no cause. The scripts are the checked way to write, so
+Auto mode can deny `vcs git commit` or `vcs git push` and give only the reason `Destructive or
+Unwanted Actions`. That reason names no cause. The commands are the checked way to write, so
 the denial comes from the classifier, not from a check of the script.
 
 | Do | Don't |
 |---|---|
 | Stop. Tell the user what you ran, and the exact denial text | Guess the cause |
 | Say that the user has two ways forward | Work around the denial with bare `git`, another tool, or a changed command |
-| Offer the first way: add the scripts to the Bash permission rules, such as `Bash(bin/vcs-commit.sh:*)` and `Bash(bin/vcs-push.sh:*)` | Retry the same call again and again |
+| Offer the first way: add the commands to the Bash permission rules, such as `Bash(vcs git commit:*)` and `Bash(vcs git push:*)` | Retry the same call again and again |
 | Offer the second way: the user runs the command in a terminal. Give the exact command, with the real branch name and message | Edit the settings yourself |
 
 The permission rules belong to the user. Only the user changes them. See [Controlled-Scripts.md](Controlled-Scripts.md).

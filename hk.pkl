@@ -9,6 +9,10 @@
 amends "package://github.com/jdx/hk/releases/download/v2.1.0/hk@2.1.0#/Config.pkl"
 
 local lint = new Mapping<String, Step> {
+    // Every project runs the vcs binary. mise installs it. See docs/Topics/Vcs-Binary.md.
+    ["vcs-installed"] {
+        check = "command -v vcs >/dev/null || { echo 'vcs is missing. Run: mise install' >&2; exit 1; }"
+    }
     ["shellcheck"] {
         glob = List("*.sh", "git-hooks/pre-commit", "git-hooks/pre-push")
         check = "shellcheck {{files}}"

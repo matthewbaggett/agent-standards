@@ -1,1 +1,0 @@
-vcs-issue-view.sh

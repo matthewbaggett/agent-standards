@@ -65,12 +65,12 @@ printf '#   - %s\n' "${parts[@]}"
 cat <<PLAN
 
 git clone --recurse-submodules $HOST/$repo.git "\$(mktemp -d)/$name" && cd "\$_"
-.claude/agent-standards/tools/forgejo/vcs-branch.sh create $branch
+vcs git branch create $branch
 .claude/agent-standards/bin/install.sh        # copies the missing workflow templates
 .claude/agent-standards/bin/install.sh --check
-.claude/agent-standards/tools/forgejo/vcs-commit.sh -m "Add the agent-standards restamp job"
-.claude/agent-standards/tools/forgejo/vcs-push.sh
-.claude/agent-standards/tools/forgejo/vcs-pr.sh create --title "Add the agent-standards restamp job" --body-file <body>
+vcs git commit -m "Add the agent-standards restamp job"
+vcs git push
+vcs pr create --title "Add the agent-standards restamp job" --body-file <body>
 
 # PR body, in ASD-STE100:
 #   A pin bump leaves the install stamp behind. The wiring check then fails the next pull request.

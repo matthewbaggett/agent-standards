@@ -41,13 +41,10 @@ for f in "$@"; do
     [ "$sibling" != "${f}.test.sh" ] && add "$sibling"
 
     case $f in
-        tools/forgejo/vcs-lib.sh | tools/forgejo/vcs-test-lib.sh | tools/forgejo/forgejo-lib.sh | tools/forgejo/forgejo-test-lib.sh)
+        tools/forgejo/vcs-lib.sh | tools/forgejo/vcs-test-lib.sh)
             for t in tools/forgejo/*.test.sh; do add "$t"; done ;;
-        tools/forgejo/vcs-host.sh)
-            add tools/forgejo/vcs-git.test.sh ;;
-        tools/forgejo/vcs-branch.sh | tools/forgejo/vcs-merge.sh | tools/forgejo/vcs-rebase.sh | tools/forgejo/vcs-commit.sh | tools/forgejo/vcs-push.sh) add tools/forgejo/vcs-bin-wrappers.test.sh ;;
-        tools/forgejo/vcs-session.sh | tools/forgejo/forgejo-session.sh) add tools/forgejo/vcs-lib.test.sh ;;
-        bin/watch-pr.sh) add tools/forgejo/vcs-bin-wrappers.test.sh ;;
+        tools/forgejo/vcs-bin-lib.sh) add tools/forgejo/vcs-bin-wrappers.test.sh ;;
+        tools/forgejo/vcs-session.sh) add tools/forgejo/vcs-lib.test.sh ;;
         bin/install.sh | templates/*.json | hooks/tasklist-hooks.settings.json | hooks/check-wiring.sh)
             add bin/install.test.sh
             add hooks/check-wiring.test.sh ;;

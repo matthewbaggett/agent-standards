@@ -190,7 +190,11 @@
       "Bash(git switch -c *)",
       "Bash(git switch -C *)",
       "Bash(git checkout -b *)",
-      "Bash(git checkout -B *)"
+      "Bash(git checkout -B *)",
+      "Bash(vcs git push --force*)",
+      "Bash(vcs git push -f*)",
+      "Bash(vcs git push --no-verify*)",
+      "Bash(vcs git commit --no-verify*)"
     ]
   }
 }

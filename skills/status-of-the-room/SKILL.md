@@ -16,14 +16,14 @@ The report of the tick also holds the features table of step 2c.
 ## Step 1: The state of the code
 
 1. Run `uptime`. Say the one-minute load.
-2. Read the CI of `main`: `bin/vcs-ci-runs.sh --branch main --limit 5`. Say whether the
+2. Read the CI of `main`: `vcs ci runs --branch main --limit 5`. Say whether the
    newest run says `success`, `running` or `failure`. When it says `failure`, write
    `MERGING STOPPED` at the top of the report. Nobody merges while the run of `main` fails (see
    "CI watch" in `/dev-session`).
 3. List every open pull request of every repo in the room file
-   (`bin/vcs-pr-list.sh --state open`). For each one, read the live status with
-   `bin/vcs-pr-status.sh <n>`. Never use the status that a session reported.
-4. Read the body of each pull request with `bin/vcs-issue-view.sh <n>`. It gives the
+   (`vcs pr list --state open`). For each one, read the live status with
+   `vcs pr status <n>`. Never use the status that a session reported.
+4. Read the body of each pull request with `vcs issue view <n>`. It gives the
    `Owner:` line.
 
 ## Step 2: The table
@@ -78,12 +78,12 @@ detail, and read the question only for the sessions that block on `you`.
    | `classifier` | The auto mode check denied a git, push, pull request, or archive call in that session | Find the denial in the last two lines. Name the call. Only the user can approve it in that session |
    | `tablet` | The session waits for the slot of the tablet owner | Read rule 22 of `/dev-session`. Name the owner of the shared screen |
    | `host load` | The Mac or a build host is too busy | Run `uptime` on that host. The one-minute load must be greater than its core count. Write the load |
-   | `CI` | A check of the session's pull request is pending or red | Run `bin/vcs-pr-status.sh <n>`. Write the number and the head sha |
-   | `PR` | The pull request waits for a merge or a review | Run `bin/vcs-pr-status.sh <n>`. Write the number and the head sha |
+   | `CI` | A check of the session's pull request is pending or red | Run `vcs pr status <n>`. Write the number and the head sha |
+   | `PR` | The pull request waits for a merge or a review | Run `vcs pr status <n>`. Write the number and the head sha |
    | `another session` | It waits for the work of one named session | Name that session |
    | `none` | Nothing blocks it | |
 
-3. **Read the live pull request for each `CI` or `PR` cause.** Run `bin/vcs-pr-status.sh <n>`
+3. **Read the live pull request for each `CI` or `PR` cause.** Run `vcs pr status <n>`
    for each one, and read the head sha and the CI word from its output. Never take them from a
    report. For a green claim, print the head sha beside it. The stop hook flags a green claim
    that the live head doesn't confirm. If the live head differs from the head in the report,
@@ -116,18 +116,18 @@ word for word.
 A feature is a unit of work that the room started, with its own pull request or its own
 session. Print one table with a row for each feature. Take the features from the open
 pull requests of step 1, the sessions of step 2b, and the pull requests that the room merged
-since its start (`bin/vcs-pr-list.sh --state closed`). A pull request and the session that owns
+since its start (`vcs pr list --state closed`). A pull request and the session that owns
 it are one feature, not two.
 
 1. **Find the head.** For each feature with a pull request, read the live head sha and the
-   status with `bin/vcs-pr-status.sh <n>`. Never take them from a session report alone. A
+   status with `vcs pr status <n>`. Never take them from a session report alone. A
    report is a claim.
 2. **Pick the state.** Put each feature in one state:
 
    | State | Use it when | Check before you write it |
    |---|---|---|
    | `finished` | The pull request landed on `main` | Run `git fetch origin main`, then `git merge-base --is-ancestor <head> origin/main`. Exit code 0 means it landed. A closed pull request that isn't an ancestor is `stalled` |
-   | `in flight` | The pull request is open, or a live session still works on the feature | Run `bin/vcs-pr-status.sh <n>` for a pull request. Run `list_sessions` for a session. The session must be working or waiting on a named cause |
+   | `in flight` | The pull request is open, or a live session still works on the feature | Run `vcs pr status <n>` for a pull request. Run `list_sessions` for a session. The session must be working or waiting on a named cause |
    | `stalled` | Nothing moves. Examples: no push and no `STATE` line for 60 minutes, a red CI that nobody fixes, a conflict, a closed pull request that never landed, or an archived owner | Name the cause and the evidence |
 
 3. **Write the next step.** Name one concrete move and who makes it: `merge queue lands it`,

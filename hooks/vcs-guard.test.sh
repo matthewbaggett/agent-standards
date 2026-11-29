@@ -141,30 +141,52 @@ _check_bare() {
 }
 
 # A bare write command of git is refused, and the refusal names the matching script.
-check_bare deny  "$GOOD" 'git commit -m "Add the hook"' 'vcs-commit.sh'
-check_bare deny  "$GOOD" 'git commit' 'vcs-commit.sh'
-check_bare deny  "$GOOD" 'git -C /tmp/x commit -m "Add the hook"' 'vcs-commit.sh'
-check_bare deny  "$GOOD" 'git -c user.name=x commit --amend --no-edit' 'vcs-commit.sh'
-check_bare deny  "$GOOD" 'cd app && git commit -m "Add x"' 'vcs-commit.sh'
-check_bare deny  "$GOOD" 'bash -c "git commit -m x"' 'vcs-commit.sh'
-check_bare deny  "$GOOD" 'x=$(git commit -m x)' 'vcs-commit.sh'
-check_bare deny  "$GOOD" 'git push' 'vcs-push.sh'
-check_bare deny  "$GOOD" 'git push -u origin feature/x' 'vcs-push.sh'
-check_bare deny  "$GOOD" 'git merge origin/main' 'vcs-merge.sh'
-check_bare deny  "$GOOD" 'git rebase origin/main' 'vcs-rebase.sh'
-check_bare deny  "$GOOD" 'git branch feature/new' 'vcs-branch.sh'
-check_bare deny  "$GOOD" 'git branch -d feature/old' 'vcs-branch.sh'
-check_bare deny  "$GOOD" 'git branch -D feature/old' 'vcs-branch.sh'
-check_bare deny  "$GOOD" 'git branch -m feature/old feature/new' 'vcs-branch.sh'
-check_bare deny  "$GOOD" 'git branch --set-upstream-to=origin/main' 'vcs-branch.sh'
-check_bare deny  "$GOOD" 'git branch -vv -d feature/old' 'vcs-branch.sh'
-check_bare deny  "$GOOD" 'git switch -c feature/new' 'vcs-branch.sh'
-check_bare deny  "$GOOD" 'git checkout -b feature/new origin/main' 'vcs-branch.sh'
+check_bare deny  "$GOOD" 'git commit -m "Add the hook"' 'vcs git [-C <dir>] commit'
+check_bare deny  "$GOOD" 'git commit' 'vcs git [-C <dir>] commit'
+check_bare deny  "$GOOD" 'git -C /tmp/x commit -m "Add the hook"' 'vcs git [-C <dir>] commit'
+check_bare deny  "$GOOD" 'git -c user.name=x commit --amend --no-edit' 'vcs git [-C <dir>] commit'
+check_bare deny  "$GOOD" 'cd app && git commit -m "Add x"' 'must run alone'
+check_bare deny  "$GOOD" 'bash -c "git commit -m x"' 'vcs git [-C <dir>] commit'
+check_bare deny  "$GOOD" 'x=$(git commit -m x)' 'vcs git [-C <dir>] commit'
+check_bare deny  "$GOOD" 'git push' 'vcs git [-C <dir>] push'
+check_bare deny  "$GOOD" 'git push -u origin feature/x' 'vcs git [-C <dir>] push'
+check_bare deny  "$GOOD" 'git merge origin/main' 'vcs git [-C <dir>] merge'
+check_bare deny  "$GOOD" 'git rebase origin/main' 'vcs git [-C <dir>] rebase'
+check_bare deny  "$GOOD" 'git branch feature/new' 'vcs git [-C <dir>] branch'
+check_bare deny  "$GOOD" 'git branch -d feature/old' 'vcs git [-C <dir>] branch'
+check_bare deny  "$GOOD" 'git branch -D feature/old' 'vcs git [-C <dir>] branch'
+check_bare deny  "$GOOD" 'git branch -m feature/old feature/new' 'vcs git [-C <dir>] branch'
+check_bare deny  "$GOOD" 'git branch --set-upstream-to=origin/main' 'vcs git [-C <dir>] branch'
+check_bare deny  "$GOOD" 'git branch -vv -d feature/old' 'vcs git [-C <dir>] branch'
+check_bare deny  "$GOOD" 'git switch -c feature/new' 'vcs git [-C <dir>] branch'
+check_bare deny  "$GOOD" 'git checkout -b feature/new origin/main' 'vcs git [-C <dir>] branch'
 # A force flag and a bypass flag keep their own refusals, which name the flag.
 check_bare deny  "$GOOD" 'git push --force origin x' 'Force-push'
 check_bare deny  "$GOOD" 'git commit --no-verify -m x' '--no-verify'
 # A chain keeps its own refusal too.
 check_bare deny  "$GOOD" 'git add -A && git commit -m "Add x"' 'must run alone'
+
+# --- the direct vcs binary gets the same checks as the scripts ---------------
+# A real `vcs git <verb>` call is the checked form, so the bare-git refusal lets it pass.
+check_bare allow "$GOOD" 'vcs git commit -m "Add the hook"'
+check_bare allow "$GOOD" 'vcs git -C /tmp/x commit -m "Add the hook"'
+check_bare allow "$GOOD" 'vcs git push'
+check_bare allow "$GOOD" 'vcs git merge origin/main'
+check_bare allow "$GOOD" 'vcs git rebase origin/main'
+check_bare allow "$GOOD" 'vcs git branch create feature/new'
+# Read verbs pass.
+check_bare allow "$GOOD" 'vcs pr list'
+check_bare allow "$GOOD" 'vcs pr status 12'
+check_bare allow "$GOOD" 'vcs issue list'
+check_bare allow "$GOOD" 'vcs issue view 12'
+check_bare allow "$GOOD" 'vcs ci runs --branch main'
+check_bare allow "$GOOD" 'vcs comment list 12'
+check_bare allow "$GOOD" 'vcs label list'
+check_bare allow "$GOOD" 'vcs milestone list'
+check_bare allow "$GOOD" 'vcs time list 12'
+# A bare git write still names the vcs command first, and a gh call too.
+check_bare deny  "$GOOD" 'bash -c "git push"' 'vcs git [-C <dir>] push'
+check_bare deny  "$GOOD" 'gh pr view 1' 'vcs <noun> <verb>'
 # The read-only commands stay open.
 check_bare allow "$GOOD" 'git status'
 check_bare allow "$GOOD" 'git status --short && git log --oneline -5'
@@ -457,29 +479,88 @@ check deny  "$GOOD" 'if fj pr merge 12; then echo ok; fi'
 check deny  "$GOOD" 'while true; do tea issues close 12; done'
 check deny  "$GOOD" "for n in 1 2; do curl -X POST $F/issues; done"
 # the refusal names the script
-says "$GOOD" 'tea issues create --title "Add x"' 'forgejo-issue.sh create'
-says "$GOOD" 'tea issues edit 12 --add-labels bug' 'forgejo-issue.sh label'
-says "$GOOD" 'tea issues close 12' 'forgejo-issue.sh close'
-says "$GOOD" 'tea pulls create --title "Add x"' 'forgejo-pr.sh create'
-says "$GOOD" 'tea pulls merge 12' 'forgejo-pr.sh merge'
-says "$GOOD" 'tea pulls edit 12 --title x' 'forgejo-pr.sh ready'
-says "$GOOD" 'tea comment 12 "Add x"' 'forgejo-issue.sh comment'
-says "$GOOD" 'tea comments delete 9' 'forgejo-comment.sh delete'
-says "$GOOD" 'tea labels create x' 'forgejo-label.sh create'
-says "$GOOD" 'tea milestones create --title v1' 'forgejo-milestone.sh create'
-says "$GOOD" 'tea milestones issues add v1 12' 'forgejo-issue.sh edit'
-says "$GOOD" 'tea times add 12 1h' 'forgejo-time.sh add'
-says "$GOOD" 'tea api -X POST repos/{owner}/{repo}/issues/12/comments -f body=x' 'forgejo-comment.sh'
-says "$GOOD" 'tea api -X PUT repos/{owner}/{repo}/issues/12/labels -d {}' 'forgejo-label.sh'
-says "$GOOD" 'tea api -X PUT repos/{owner}/{repo}/actions/secrets/KEY -d @v.json' 'forgejo-secret.sh'
-says "$GOOD" 'curl --netrc -X PUT --upload-file a.zip https://git.grey.ooo/api/packages/Grey.ooo/generic/x/1/a.zip' 'forgejo-package.sh upload'
-says "$GOOD" 'fj issue comment 12 "Add x"' 'forgejo-issue.sh comment'
-says "$GOOD" 'fj pr create "Add x"' 'forgejo-pr.sh create'
-says "$GOOD" 'fj pr merge 12' 'forgejo-pr.sh merge'
-says "$GOOD" 'fj issue edit 12 labels --add bug' 'forgejo-issue.sh label'
-says "$GOOD" 'fj pr edit 12 comment 1 "x"' 'forgejo-comment.sh edit'
-says "$GOOD" 'fj repo labels create x' 'forgejo-label.sh create'
+says "$GOOD" 'tea issues create --title "Add x"' 'vcs issue create'
+says "$GOOD" 'tea issues edit 12 --add-labels bug' 'vcs issue edit'
+says "$GOOD" 'tea issues close 12' '--state closed'
+says "$GOOD" 'tea pulls create --title "Add x"' 'vcs pr create'
+says "$GOOD" 'tea pulls merge 12' 'vcs pr merge'
+says "$GOOD" 'tea pulls edit 12 --title x' 'vcs pr ready'
+says "$GOOD" 'tea comment 12 "Add x"' 'vcs comment add'
+says "$GOOD" 'tea comments delete 9' 'vcs comment delete'
+says "$GOOD" 'tea labels create x' 'vcs label create'
+says "$GOOD" 'tea milestones create --title v1' 'vcs milestone create'
+says "$GOOD" 'tea milestones issues add v1 12' 'vcs issue edit'
+says "$GOOD" 'tea times add 12 1h' 'vcs time add'
+says "$GOOD" 'tea api -X POST repos/{owner}/{repo}/issues/12/comments -f body=x' 'vcs comment'
+says "$GOOD" 'tea api -X PUT repos/{owner}/{repo}/issues/12/labels -d {}' 'vcs label'
+says "$GOOD" 'tea api -X PUT repos/{owner}/{repo}/actions/secrets/KEY -d @v.json' 'vcs secret set'
+says "$GOOD" 'curl --netrc -X PUT --upload-file a.zip https://git.grey.ooo/api/packages/Grey.ooo/generic/x/1/a.zip' 'vcs package upload'
+says "$GOOD" 'fj issue comment 12 "Add x"' 'vcs comment add'
+says "$GOOD" 'fj pr create "Add x"' 'vcs pr create'
+says "$GOOD" 'fj pr merge 12' 'vcs pr merge'
+says "$GOOD" 'fj issue edit 12 labels --add bug' 'vcs issue edit'
+says "$GOOD" 'fj pr edit 12 comment 1 "x"' 'vcs comment edit'
+says "$GOOD" 'fj repo labels create x' 'vcs label create'
 says "$GOOD" 'fj pr close 12' 'A read stays allowed'
+
+# The direct vcs binary: each check that fires for vcs-commit.sh and the other scripts fires here.
+check deny  "$MAIN" 'vcs git commit -m "Add x"'
+check deny  "$BAD"  'vcs git commit -m "Add x"'
+check allow "$GOOD" 'vcs git commit -m "Add the hook"'
+check allow "$GOOD" 'vcs git -C /tmp/x commit -m "Add the hook"'
+check allow "$GOOD" 'bin/vcs git commit -m "Add the hook"'
+check deny  "$GOOD" 'vcs git commit --no-verify -m "Add x"'
+check deny  "$GOOD" 'vcs git push --no-verify'
+check deny  "$GOOD" 'vcs git push --force origin feature/x'
+check deny  "$GOOD" 'vcs git push -f'
+check deny  "$GOOD" 'vcs git push origin +feature/x'
+check allow "$GOOD" 'vcs git push -u origin feature/x'
+check deny  "$GOOD" 'vcs git commit -m "Add x" && vcs git push'
+check deny  "$GOOD" 'vcs git add -A && vcs git commit -m "Add x"'
+check deny  "$GOOD" 'vcs git commit -m "Add x"; vcs pr ready 12'
+check deny  "$GOOD" 'vcs git commit -m "Add x
+
+Co-Authored-By: Claude Opus <noreply@anthropic.com>"'
+check deny  "$GOOD" 'vcs git commit -m "Utilize the hook; it helps."'
+check deny  "$GOOD" "vcs git commit -F $TMP/trailer.md"
+check allow "$GOOD" "vcs git commit -F $TMP/good.md"
+check deny  "$GOOD" 'PATH=/tmp/fake vcs git commit -m "Add x"'
+check deny  "$GOOD" 'env -i vcs pr create "Add x" --head feature/x --body-file b.md'
+check allow "$GOOD" 'echo vcs git commit and vcs pr create'
+# A pull request, an issue, a comment, a label, and a milestone: the text gets the prose lint.
+check allow "$GOOD" "vcs issue create 'Add the guard hook' --body-file $TMP/good.md"
+check deny  "$GOOD" "vcs issue create 'Utilize the hook' --body-file $TMP/good.md"
+check deny  "$GOOD" "vcs issue create 'Add the guard hook' --body-file $TMP/bad.txt"
+check deny  "$GOOD" "vcs issue create 'Add the guard hook' --body-file $TMP/trailer.md"
+check deny  "$GOOD" "vcs issue create 'Add the guard hook' --body-file $TMP/dash.md"
+check allow "$GOOD" "vcs issue create 'Add the guard hook' --body 'The hook reads the full command.'"
+check deny  "$GOOD" "vcs issue create 'Add the guard hook' --body 'Utilize the new hook; it helps.'"
+check deny  "$GOOD" "vcs issue create 'Add the guard hook' --body 'Done.
+
+Generated with Claude Code'"
+check allow "$GOOD" "vcs issue edit 12 --title 'Add the guard hook' --state closed --add-label bug"
+check deny  "$GOOD" "vcs issue edit 12 --title 'Utilize the hook'"
+check allow "$GOOD" "vcs pr create 'Add the guard hook' --head feature/x --body-file $TMP/good.md --draft"
+check deny  "$GOOD" "vcs pr create 'Utilize the hook' --head feature/x --body-file $TMP/good.md"
+check deny  "$GOOD" "vcs pr create 'Add the guard hook' --head feature/x --body-file $TMP/bad.txt"
+check deny  "$GOOD" "vcs pr create 'Add the guard hook' --head feature/x --body 'Co-Authored-By: Claude <noreply@anthropic.com>'"
+check allow "$GOOD" "vcs pr create 'WIP: Add the guard hook' --head feature/x --body-file $TMP/good.md"
+check allow "$GOOD" "vcs pr edit 12 --title 'Add the guard hook'"
+check deny  "$GOOD" "vcs pr edit 12 --title 'Utilize the hook'"
+check allow "$GOOD" 'vcs pr ready 12'
+check allow "$GOOD" 'vcs pr merge 12 --method squash --delete-branch'
+check allow "$GOOD" 'vcs pr close 12'
+check allow "$GOOD" "vcs comment add 12 --body-file $TMP/good.md"
+check deny  "$GOOD" "vcs comment add 12 --body-file $TMP/bad.txt"
+check deny  "$GOOD" "vcs comment add 12 --body 'Utilize the new hook; it helps.'"
+check allow "$GOOD" "vcs comment add 12 --body 'Fixed in the pull request.'"
+check deny  "$GOOD" "vcs comment edit 501 --body-file $TMP/trailer.md"
+check allow "$GOOD" 'vcs label create ci 5319e7 --desc "Build and test"'
+check deny  "$GOOD" "vcs label create ci 5319e7 --desc 'Utilize the label'"
+check allow "$GOOD" "vcs milestone create 'Add the hook' --desc 'The hook reads the full command.'"
+check deny  "$GOOD" "vcs milestone create 'Utilize the hook'"
+check allow "$GOOD" 'vcs time add 12 1h30m'
+check allow "$GOOD" 'vcs attach 12 shot.png --comment'
 
 # Reads pass
 check allow "$GOOD" 'tea issues list --state open'
@@ -660,7 +741,7 @@ check deny  "$GOOD" "$S/forgejo-comment.sh edit 9 --body-file $TMP/claim-tail.tx
 check deny  "$GOOD" "$S/forgejo-issue.sh comment 12 --body-file $TMP/claim.txt --body-file $TMP/bad.txt"
 # the same shape as the library, row for row: the hook skips what the library calls a claim line
 for f in claim claim-nonl claim-short claim-two claim-five claim-lead claim-tail claim-noglyph claim-blank claim-cr; do
-    if bash -c '. "$1" && forgejo_is_claim_line "$2"' _ "$REPO/tools/forgejo/forgejo-lib.sh" "$TMP/$f.txt"; then lib=allow; else lib=none; fi
+    if bash -c '. "$1" && forgejo_is_claim_line "$2"' _ "$REPO/tools/forgejo/vcs-lib.sh" "$TMP/$f.txt"; then lib=allow; else lib=none; fi
     out=$(jq -cn --arg c "$S/forgejo-issue.sh comment 12 --body-file $TMP/$f.txt" --arg d "$GOOD" '{tool_name:"Bash",tool_input:{command:$c},cwd:$d}' \
         | CLAUDE_PROJECT_DIR=$PROJECT "$HOOK")
     if [ "$lib" = allow ] && [ -n "$out" ]; then

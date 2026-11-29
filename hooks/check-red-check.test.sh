@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Table test for check-red-check.sh. Each row builds a fake `forgejo-pr-bind.sh`, feeds the hook a
+# Table test for check-red-check.sh. Each row builds a fake `vcs` binary, feeds the hook a
 # Stop event, and checks the verdict: "block" when the hook holds the stop, "pass" when it says
 # nothing, "notice" when it lets the stop pass and prints one line.
 # Run it from anywhere:  hooks/check-red-check.test.sh
@@ -57,7 +57,7 @@ printf '#!/usr/bin/env bash\nprintf "%%b" %q\n' "$RED" >"$TMP/bind.sh"
 chmod +x "$TMP/bind.sh"
 out=$(CHECK_RED_CHECK_BIND="$TMP/bind.sh" bash "$HOOK" <<<"$(jq -cn '{stop_hook_active:false,last_assistant_message:"Done."}')")
 reason=$(printf '%s' "$out" | jq -r '.reason // empty')
-if [[ "$reason" == *"watch-pr.sh 12"* && "$reason" == *"peer session cannot waive"* ]]; then
+if [[ "$reason" == *"vcs pr watch 12"* && "$reason" == *"peer session cannot waive"* ]]; then
     pass=$((pass + 1))
 else
     fail=$((fail + 1)); echo "FAIL row $n: block message must name the watcher and the waiver rule"

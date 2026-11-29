@@ -30,7 +30,7 @@
 # tracker cannot read only when that PR is open.
 #
 # Environment, for the test table:
-#   GREEN_CLAIMS_TOOLS  directory of the Forgejo scripts. Default: tools/forgejo beside this file.
+#   GREEN_CLAIMS_VCS    the vcs binary. Default: $VCS_BIN, else vcs on PATH.
 #   GREEN_CLAIMS_REPO   the git checkout to test merges in. Default: the current directory.
 #   GREEN_CLAIMS_BASE   the ref that stands for current main. Default: origin/main.
 #
@@ -64,8 +64,7 @@ if [ -z "$TEXT" ]; then
 fi
 [ -n "$TEXT" ] || exit 0
 
-HERE=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
-TOOLS=${GREEN_CLAIMS_TOOLS:-$HERE/../tools/forgejo}
+VCS=${GREEN_CLAIMS_VCS:-${VCS_BIN:-vcs}}
 REPO=${GREEN_CLAIMS_REPO:-.}
 BASE=${GREEN_CLAIMS_BASE:-origin/main}
 
@@ -93,7 +92,7 @@ check_main() {  # $1 = the report line
     local line=$1 cited tip row run_status run_sha
     git -C "$REPO" fetch -q origin main >/dev/null 2>&1 || true
     tip=$(git -C "$REPO" rev-parse "$BASE" 2>/dev/null) || return 0
-    row=$("$TOOLS/forgejo-ci-runs.sh" --branch main --limit 1 2>/dev/null | head -n 1) || row=""
+    row=$("$VCS" ci runs --branch main --limit 1 2>/dev/null | head -n 1) || row=""
     if [ -z "$row" ]; then
         flag "main is called green, but the tracker gives no CI run of main."
         return 0
@@ -113,7 +112,7 @@ check_main() {  # $1 = the report line
 
 check_pr() {  # $1 = PR number, $2 = the report line, $3 = green|mergeable
     local n=$1 line=$2 kind=$3 row state ci head cited
-    row=$("$TOOLS/forgejo-pr-status.sh" "$n" 2>/dev/null | head -n 1) || return 0
+    row=$("$VCS" pr status "$n" 2>/dev/null | head -n 1) || return 0
     [ -n "$row" ] || return 0
     state=$(printf '%s' "$row" | awk -F'\t' '{print $1}')
     [ "$state" = "open" ] || return 0
@@ -125,7 +124,7 @@ check_pr() {  # $1 = PR number, $2 = the report line, $3 = green|mergeable
         if [ -n "$cited" ] && ! same_commit "$cited" "$head"; then
             flag "#${n} is called green at ${cited}, but the live head is ${head:0:9}."
         elif [ "$ci" != "success" ]; then
-            flag "#${n} is called green, but CI on the live head ${head:0:9} says ${ci}. Watch the run with \`watch-pr.sh ${n}\` (tools/forgejo/watch-pr.sh, or bin/watch-pr.sh) under Monitor, until it exits 0. Don't poll by hand, and don't write the claim before it exits 0."
+            flag "#${n} is called green, but CI on the live head ${head:0:9} says ${ci}. Watch the run with \`vcs pr watch ${n}\` under Monitor, until it exits 0. Don't poll by hand, and don't write the claim before it exits 0."
         fi
     else
         git -C "$REPO" fetch -q origin "refs/pull/${n}/head" >/dev/null 2>&1 || true

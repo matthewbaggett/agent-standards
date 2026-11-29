@@ -2,7 +2,7 @@
 name: dev-land-it
 description: Draw a roadmap of the steps that still stand between the topics of this thread and landed. Read the live state first, then draw a diagram of each topic, each step, each blocker, and who owns the next move. Run it when the user asks how to land the work, or at a hand-off.
 argument-hint: "(no arguments. It reads the current thread, and the live state of each PR and issue the thread names)"
-allowed-tools: Bash(git *), Bash(bin/vcs-pr-status.sh *), Bash(bin/vcs-ci-runs.sh *), Bash(bin/vcs-issue-view.sh *), Read, mcp__ccd_session_mgmt__list_sessions, mcp__visualize__read_me, mcp__visualize__show_widget
+allowed-tools: Bash(git *), Bash(vcs pr status *), Bash(vcs ci runs *), Bash(vcs issue view *), Read, mcp__ccd_session_mgmt__list_sessions, mcp__visualize__read_me, mcp__visualize__show_widget
 ---
 
 This skill draws one picture: what stands between this thread and landed. It reads state and never writes. It reports, and it never merges,
@@ -24,9 +24,9 @@ Never draw from memory. For each topic, read the state now:
 
 | Topic | Read it with |
 |---|---|
-| A pull request | `bin/vcs-pr-status.sh <n>`. Add `--repo owner/name` for another repo. Columns: state, draft, mergeable, conflicts, CI word, head sha |
-| The CI runs of a head | `bin/vcs-ci-runs.sh`, then pick the rows with the head sha |
-| An issue | `bin/vcs-issue-view.sh <n>` |
+| A pull request | `vcs pr status <n>`. Add `--repo owner/name` for another repo. Columns: state, draft, mergeable, conflicts, CI word, head sha |
+| The CI runs of a head | `vcs ci runs`, then pick the rows with the head sha |
+| An issue | `vcs issue view <n>` |
 | A local branch | `git status`, `git log origin/<branch>..HEAD` |
 
 CI that says `pending` is pending. Never draw it green. A draft pull request isn't ready.
@@ -39,7 +39,7 @@ it. Read two sources:
 | Source | What it tells you |
 |---|---|
 | `mcp__ccd_session_mgmt__list_sessions` with `{"linked": true}` | Each linked session, its title, and its state: working, idle, or needs the user |
-| The `⏳in-progress` label and the claim comment on the PR or issue (`bin/vcs-issue-view.sh <n>`) | The session that claimed the index, and its host and session id |
+| The `⏳in-progress` label and the claim comment on the PR or issue (`vcs issue view <n>`) | The session that claimed the index, and its host and session id |
 
 Match a session to a step by the PR or issue number in its title or branch. A session in the
 `working` state on the step is **on it**. An `idle` session, a session of another topic, or no match means

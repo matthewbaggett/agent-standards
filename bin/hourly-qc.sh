@@ -14,11 +14,10 @@
 # stdout: "hourly-qc: ok" when all four checks pass. Otherwise one line for each finding, each
 #         starting with "hourly-qc: ".
 # Exit:   0 when no check found a problem. 1 when one did. 2 on a usage error.
-# env:    HOURLY_QC_TOOLS  the folder with the forgejo-*.sh scripts. Default: tools/forgejo of this
-#                          checkout, else the folder of this script (a consuming project's bin/).
+# env:    VCS_BIN          the vcs binary. Default: vcs on PATH.
 #         HOURLY_QC_SWEEP  the sweep script for check 5. Default: tools/consumers/consumers-sweep.sh
 #                          of this checkout. A missing file skips the check.
-#         FORGEJO_TOOL     passed through to the scripts. A cron runner sets it to curl.
+#         FORGEJO_TOOL     passed through to the binary. A cron runner sets it to curl.
 #
 # The script files no issue and writes no state. The caller does that. The hourly cron workflow
 # fails its run on exit 1, and the failure notice opens the issue. See docs/Topics/Checklists.md.
@@ -40,10 +39,7 @@ while [ $# -gt 0 ]; do
     esac
 done
 
-TOOLS=${HOURLY_QC_TOOLS:-}
-if [ -z "$TOOLS" ]; then
-    if [ -d "$HERE/../tools/forgejo" ]; then TOOLS="$HERE/../tools/forgejo"; else TOOLS=$HERE; fi
-fi
+VCS=${VCS_BIN:-vcs}
 
 findings=()
 note() { findings+=("$1"); }
@@ -64,7 +60,7 @@ to_epoch() {
 }
 
 # 1. The newest run on main.
-if rows=$("$TOOLS/forgejo-ci-runs.sh" --branch main --limit 1 ${repo_args[@]+"${repo_args[@]}"} 2>"$errfile"); then
+if rows=$("$VCS" ci runs --branch main --limit 1 ${repo_args[@]+"${repo_args[@]}"} 2>"$errfile"); then
     status=$(printf '%s\n' "$rows" | awk -F'\t' 'NR == 1 { print $3 }')
     url=$(printf '%s\n' "$rows" | awk -F'\t' 'NR == 1 { print $7 }')
     [ "$status" != failure ] || note "CI on main is red: $url"
@@ -73,7 +69,7 @@ else
 fi
 
 # 2. Open pull requests with a red CI or a conflict.
-if rows=$("$TOOLS/forgejo-pr-list.sh" --ci ${repo_args[@]+"${repo_args[@]}"} 2>"$errfile"); then
+if rows=$("$VCS" pr list --ci ${repo_args[@]+"${repo_args[@]}"} 2>"$errfile"); then
     while IFS=$'\t' read -r idx _ _ _ mergeable ci _; do
         [ -n "$idx" ] || continue
         [ "$ci" != failure ] || note "pull request $idx has a red CI"
@@ -84,7 +80,7 @@ else
 fi
 
 # 3. The runners. A token without the admin scope gets exit 77. That is a skipped check.
-rows=$("$TOOLS/forgejo-runners.sh" 2>"$errfile"); rc=$?
+rows=$("$VCS" runners list 2>"$errfile"); rc=$?
 if [ "$rc" -eq 0 ]; then
     live=$(printf '%s\n' "$rows" | awk -F'\t' '$3 == "active" || $3 == "idle" { n++ } END { print n + 0 }')
     [ "$live" -gt 0 ] || note "no CI runner is active or idle"

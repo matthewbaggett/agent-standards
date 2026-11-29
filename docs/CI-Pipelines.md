@@ -165,7 +165,7 @@ None. The jobs use only the default job token that `actions/checkout` reads.
 | `Pipeline docs match workflows` fails | A pull request changes a workflow and changes no doc for it | Change the section and diagrams of that workflow in this file. Run `./scripts/check-pipeline-docs.sh diff origin/main HEAD`. A Renovate branch never fails here |
 | `Markdown structure` fails | A heading or list breaks `markdownlint-cli2` | Run `npx --yes markdownlint-cli2` |
 | `Tree in sync` fails | The working tree and the index disagree on a submodule or a symlink | Run `./tools/git/lint-tree-sync.sh`. It names the fix |
-| No job starts | No runner took the run, or the event didn't match | Check the runner list with `tools/forgejo/forgejo-runners.sh` |
+| No job starts | No runner took the run, or the event didn't match | Check the runner list with `vcs runners list` |
 | A download step fails | The release host is down or slow | Run the job again. The cache keeps later runs safe |
 
 ### Main gate: Local run
@@ -515,7 +515,7 @@ None. A manual run takes no input.
 | Symptom | Cause | Fix |
 |---|---|---|
 | A red run with a `main` finding | The newest run on `main` failed | Fix `main`. See [Checklists.md](Topics/Checklists.md) |
-| A red run with a runner finding | No runner is active or idle | Check `tools/forgejo/forgejo-runners.sh` |
+| A red run with a runner finding | No runner is active or idle | Check `vcs runners list` |
 | A red run with a lock finding | A checklist crashed and left its lock | Clear the lock in the state file |
 | No run at the hour | The scheduler skipped it, or no runner took it | Start a manual run from the Actions tab |
 

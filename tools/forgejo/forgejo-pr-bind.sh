@@ -1,1 +1,0 @@
-vcs-pr-bind.sh

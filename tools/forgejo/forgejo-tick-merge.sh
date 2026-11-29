@@ -1,1 +1,0 @@
-vcs-tick-merge.sh

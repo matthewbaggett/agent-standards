@@ -2,7 +2,7 @@
 name: whats-next
 description: Answer "so, what's next?" Comb the TODO files, the memory, the Forgejo tracker, and the session transcripts. Collate the work not done yet, including red PRs and merge conflicts. Show the list. Keep a git-excluded report to compare on the next run. Ask short questions about blockers, grouped by task. Then offer tasks to start in parallel, with a session count that fits the machine.
 argument-hint: "[scope]  optional: a label, a milestone, or a path to narrow the sweep"
-allowed-tools: AskUserQuestion, Bash(forgejo-*), Bash(bin/forgejo-*), Bash(vcs-*), Bash(bin/vcs-*), Bash(tools/forgejo/*), Bash(.claude/agent-standards/tools/forgejo/*), Bash(git *), Bash(rg *), Bash(date *), Bash(sysctl *), Bash(nproc *), Bash(uptime *), Bash(vm_stat *), Bash(free *), Bash(df *), Bash(docker info *), Bash(docker ps *), Bash(mkdir *), Bash(ls *), Read, Grep, Glob, Write, Edit, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__search_session_transcripts, mcp__ccd_session__start_session
+allowed-tools: AskUserQuestion, Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(vcs-*), Bash(bin/vcs-*), Bash(tools/forgejo/*), Bash(.claude/agent-standards/tools/forgejo/*), Bash(git *), Bash(rg *), Bash(date *), Bash(sysctl *), Bash(nproc *), Bash(uptime *), Bash(vm_stat *), Bash(free *), Bash(df *), Bash(docker info *), Bash(docker ps *), Bash(mkdir *), Bash(ls *), Read, Grep, Glob, Write, Edit, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__search_session_transcripts, mcp__ccd_session__start_session
 ---
 
 Find the work that's still open and put it in front of the user. The answer to "what's next?"
@@ -19,8 +19,8 @@ so in the report. See [Find the project first](#phase-0-find-the-project-first).
 makes no commit, no branch, no PR, and no tracker write. It changes no code. It starts a
 session only after the user selects a task in Phase 6.
 
-**Forgejo (`git.grey.ooo`) is canonical. Never use `gh`.** A read goes through a script of
-`tools/forgejo/`, such as `vcs-issue-list.sh` or `vcs-pr-list.sh`. See
+**Forgejo (`git.grey.ooo`) is canonical. Never use `gh`.** A read goes through the `vcs`
+binary, such as `vcs issue list` or `vcs pr list`. See
 [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md). A project whose `origin` is
 `github.com` is the one exception, and its own `CLAUDE.md` says so.
 
@@ -45,7 +45,7 @@ Run these before anything else. Keep the answers.
 |---|---|
 | Project root | `git rev-parse --show-toplevel` |
 | Main checkout | The parent of `git rev-parse --path-format=absolute --git-common-dir`. A worktree shares the main checkout's report, so the report is the same in every worktree. |
-| Forgejo scripts | `tools/forgejo/` if it exists, else `.claude/agent-standards/tools/forgejo/`. No folder means no tracker sweep. Say so. |
+| Forgejo tool | The `vcs` binary on the `PATH`. No binary means no tracker sweep. Say so. |
 | Tracker host | `git remote get-url origin` |
 | Project rules | Read `CLAUDE.md`. It may name a different tracker, a working agreement mode, or a TODO file. |
 | Memory folder | `~/.claude/projects/<slug>/memory/`. The slug is the project root with each `/` and `.` changed to `-`. If the guess is wrong, list `~/.claude/projects/` and match on the folder name. |
@@ -79,7 +79,7 @@ link).
 |---|---|---|
 | **TODO files** | `rg --files -g '*TODO*' -g '*todo*' -g 'ROADMAP*' -g 'PLAN*' -g '*Plan*'` and `rg -n -- '- \[ \]'` over `*.md`. Skip `node_modules`, `vendor`, and `.claude/worktrees`. | An unchecked box. A line that starts with `TODO` or `FIXME` in a plan file. Don't count a `TODO` inside source code. |
 | **Memory** | Every file in the memory folder, starting from `MEMORY.md`. | A `project` memory that names pending work, a deadline, or a decision not made. A memory that records a finished fact isn't work. A memory can be old, so check the claim before you list it. |
-| **Tracker** | `vcs-issue-list.sh --state open`, then `vcs-pr-list.sh --ci --limit 100`. | Every open issue that has no `⏳in-progress` claim and no `ignore` label. Every open PR. Skip a bot-owned tracking issue. |
+| **Tracker** | `vcs issue list --state open`, then `vcs pr list --ci --limit 100`. | Every open issue that has no `⏳in-progress` claim and no `ignore` label. Every open PR. Skip a bot-owned tracking issue. |
 | **PR health** | The same PR list. | A PR with red CI. A PR that conflicts with `main`. A PR that waits on a review. A draft. Each is a task. Write the task as `fix the PR`, not `merge the PR`. |
 | **Transcripts** | `mcp__ccd_session_mgmt__list_sessions` with `include_archived: true` for this project, then `search_session_transcripts` for `TODO`, `next step`, `still need`, `blocked`, and `follow-up`. Open the last turns of any session that ended on an unfinished step. | A session that stopped mid-task. A follow-up someone named and nobody started. Skip a session whose work now sits in a merged PR. |
 
