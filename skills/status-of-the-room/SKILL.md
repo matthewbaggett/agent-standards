@@ -1,7 +1,7 @@
 ---
 name: status-of-the-room
-description: Report the state of a /dev-session room in one pass. Show uptime, main CI, and every open pull request with its live status. Print a table of the open sessions, what each does and what blocks it, then nudge each idle session to take more work or to archive itself after /all-good. Use when the user types /status-of-the-room, or when the clearinghouse tick calls it.
-argument-hint: "[report-only]   report-only = do steps 1 and 2 and the report, send no nudge"
+description: Report the state of a /dev-session room in one pass. Show uptime, main CI, and every open pull request with its live status. Print a table of the open sessions, what each does and what blocks it, and a table of the features of the room with their state. Then nudge each idle session to take more work or to archive itself after /all-good. Use when the user types /status-of-the-room, or when the clearinghouse tick calls it.
+argument-hint: "[report-only]   report-only = do steps 1 to 2c and the report, send no nudge"
 ---
 
 The clearinghouse runs this skill. It reads the room, shows what it finds, and nudges sleeping
@@ -11,6 +11,7 @@ anything, and you quote the user when you relay a decision.
 
 The tick of `/dev-session` calls this skill. Its step 3 runs step 3 of this skill (the owners
 table), and its step 4 runs step 4 of this skill (the nudges). The tick doesn't repeat them.
+The report of the tick also holds the features table of step 2c.
 
 ## Step 1: The state of the code
 
@@ -110,6 +111,42 @@ sessions, then idle sessions. Inside a group, the quietest session comes first. 
 table counts the rows for each cause. A list under the table gives each question for the owner,
 word for word.
 
+## Step 2c: The features table
+
+A feature is a unit of work that the room started, with its own pull request or its own
+session. Print one table with a row for each feature. Take the features from the open
+pull requests of step 1, the sessions of step 2b, and the pull requests that the room merged
+since its start (`bin/vcs-pr-list.sh --state closed`). A pull request and the session that owns
+it are one feature, not two.
+
+1. **Find the head.** For each feature with a pull request, read the live head sha and the
+   status with `bin/vcs-pr-status.sh <n>`. Never take them from a session report alone. A
+   report is a claim.
+2. **Pick the state.** Put each feature in one state:
+
+   | State | Use it when | Check before you write it |
+   |---|---|---|
+   | `finished` | The pull request landed on `main` | Run `git fetch origin main`, then `git merge-base --is-ancestor <head> origin/main`. Exit code 0 means it landed. A closed pull request that isn't an ancestor is `stalled` |
+   | `in flight` | The pull request is open, or a live session still works on the feature | Run `bin/vcs-pr-status.sh <n>` for a pull request. Run `list_sessions` for a session. The session must be working or waiting on a named cause |
+   | `stalled` | Nothing moves. Examples: no push and no `STATE` line for 60 minutes, a red CI that nobody fixes, a conflict, a closed pull request that never landed, or an archived owner | Name the cause and the evidence |
+
+3. **Write the next step.** Name one concrete move and who makes it: `merge queue lands it`,
+   `owner fixes the red check`, `ask the user: <question>`, `assign a new owner`. A `finished`
+   feature has the next step `none`.
+4. **Print the table.** Columns:
+
+   | Column | What it holds |
+   |---|---|
+   | Feature | A short name, cut to 60 characters |
+   | Owner session | The title of the session as a link to its id. `none` when no session owns it. `archived` after the title when the session archived itself |
+   | PR | The number with its repo when it isn't the main repo. `none` when the feature has no pull request yet |
+   | State | `finished`, `in flight` or `stalled`. Beside `in flight` and `stalled`, add the live CI word and the head sha |
+   | Next step | The move from point 3 |
+
+   Sort `stalled` first, then `in flight`, then `finished`. List a `finished` feature only
+   when it merged since the last report. Older ones drop out. Print a count for each state
+   over the table.
+
 ## Step 3: The owners
 
 This is the WIP ownership step of the tick. Follow "WIP ownership" in `/dev-session`:
@@ -156,6 +193,8 @@ this shape:
   Say what changed since the last report.
 - The sessions: how many work, how many idle, how many you nudged, and how many archived
   themselves.
+- The features table of step 2c: how many features are `finished`, `in flight` and
+  `stalled`, then the table. Say what changed since the last report.
 - The decisions that wait for the user. Lead with the decision.
 
 A picture helps when a count changes over time, for example open pull requests by hour. Send
