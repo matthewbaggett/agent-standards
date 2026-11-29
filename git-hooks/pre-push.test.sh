@@ -23,7 +23,7 @@ expect() { # <label> <status 0|1: 0 = the case held>
 # A PATH that holds only the plain tools the hook needs. A tool a case needs gets a stub.
 BASE="$TMP/base"
 mkdir -p "$BASE"
-for t in bash env git grep sed cat dirname tr mktemp; do
+for t in bash env git grep sed cat dirname tr mktemp awk; do
     src=$(command -v "$t") || continue
     ln -s "$src" "$BASE/$t"
 done
@@ -157,6 +157,35 @@ run "$TMP/w-shellcheck"
 rc=$?
 exited 0; expect "a missing shellcheck doesn't block a push with no shell file" $?
 BASE_SHA=$BASE_SHA_SAVE
+
+# A project holds the installed links bin/forgejo-package.sh and bin/vcs-package.sh. Shellcheck
+# can't follow their `source` paths, so a push that changes only links runs no shellcheck, and a
+# push that changes a link and a real script checks only the real script.
+git -C "$R" checkout -q -b links "$BASE_SHA"
+mkdir -p "$R/bin" "$R/.claude/agent-standards/tools/forgejo"
+for n in forgejo-package vcs-package; do
+    printf '#!/bin/sh\ntrue\n' >"$R/.claude/agent-standards/tools/forgejo/$n.sh"
+    ln -s "../.claude/agent-standards/tools/forgejo/$n.sh" "$R/bin/$n.sh"
+done
+git -C "$R" add -A bin
+git -C "$R" commit -q -m "Link the package scripts"
+HEAD_SHA=$(git -C "$R" rev-parse HEAD)
+BASE_SHA=$BASE_SHA_SAVE
+run "$TOOLS" STUB_SHELLCHECK=1
+rc=$?
+exited 0 && ! saw BLOCKED; expect "a push of only linked scripts runs no shellcheck" $?
+run "$TMP/w-shellcheck"
+rc=$?
+exited 0; expect "a missing shellcheck doesn't block a push of only linked scripts" $?
+
+printf '#!/bin/sh\ntrue\n' >"$R/bin/real.sh"
+git -C "$R" add -A bin
+git -C "$R" commit -q -m "Add a real script"
+HEAD_SHA=$(git -C "$R" rev-parse HEAD)
+run "$TOOLS" STUB_SHELLCHECK=1
+rc=$?
+[ "$rc" -eq 1 ] && saw "BLOCKED by shellcheck"
+expect "a real script next to the links still gets shellcheck" $?
 
 echo
 echo "pre-push.test: $pass passed, $fail failed"
