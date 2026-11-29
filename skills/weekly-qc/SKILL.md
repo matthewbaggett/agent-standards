@@ -2,7 +2,7 @@
 name: weekly-qc
 description: Run a QC pass on a fixed schedule that a per-push check doesn't cover (full test suite on main, a docs audit, a live-build check, a dependency scan, a flaky-test scan, a dead-code sweep, a check for new tea and fj features, a security and health review, and the project's own list of weekly tasks), and file each regression it finds as a new Forgejo issue
 argument-hint: "(no arguments, runs the full pass on main)"
-allowed-tools: Bash(git *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(fj *), Bash(tea --version), Bash(composer *), Bash(npm *), WebFetch, Read, Grep, Glob, Agent
+allowed-tools: Bash(git *), Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(fj *), Bash(tea --version), Bash(composer *), Bash(npm *), WebFetch, Read, Grep, Glob, Agent
 ---
 
 Run a QC pass that a check on each push doesn't cover. A per-push check only tests the change
@@ -46,7 +46,7 @@ it. Carry its drifted-fact list into Phase 10 unchanged.
 ## Phase 3: Check the live build matches `main`
 
 ```bash
-forgejo-ci-runs.sh --branch main --limit 1   # column 5 is the head sha, column 3 the status
+vcs ci runs --branch main --limit 1   # column 5 is the head sha, column 3 the status
 git rev-parse origin/main
 ```
 
@@ -69,11 +69,11 @@ A flaky test fails once, then passes on a retry, with no code change between the
 few CI runs on `main` for a test that failed on one run and passed on the next:
 
 ```bash
-forgejo-ci-runs.sh --branch main --limit 10   # run-id, index, status, branch, head-sha, title, url
+vcs ci runs --branch main --limit 10   # run-id, index, status, branch, head-sha, title, url
 ```
 
-Read the failed run's log for the test name. Take the job id from `forgejo-ci-jobs.sh <run-id>`,
-then run `forgejo-ci-log.sh <job-id> --tail 200`. Then check whether a later run, on the
+Read the failed run's log for the test name. Take the job id from `vcs ci jobs <run-id>`,
+then run `vcs ci log <job-id> --tail 200`. Then check whether a later run, on the
 same commit, passed. A test that fails and passes with no code change between the two runs is
 flaky.
 
@@ -242,9 +242,9 @@ upstream pull request under the first heading of the issue. End the issue with t
 work, such as a new command no script step can use, goes in the output line and not in an
 issue. An unchanged pass files nothing.
 
-Write the body to a file, then file it with `forgejo-issue.sh create`. The script lints the
+Write the body to a file, then file it with `vcs issue create`. The command lints the
 title and the body, and sends nothing on a finding. See
-[Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#forgejo-issuesh).
+[Forgejo-Scripts.md](../../docs/Topics/Vcs-Binary.md#run-it-directly).
 
 ```bash
 cat > "$SCRATCH/issue-body.md" <<'EOF'
@@ -258,7 +258,7 @@ cat > "$SCRATCH/issue-body.md" <<'EOF'
 
 Found 2026-09-16 by the weekly-qc pass. Not tied to any one push.
 EOF
-forgejo-issue.sh create "<the regression, as a short statement>" --body-file "$SCRATCH/issue-body.md"
+vcs issue create "<the regression, as a short statement>" --body-file "$SCRATCH/issue-body.md"
 ```
 
 Put each new issue on its story board, from the repo's `docs/story-boards.md`. Use the add
@@ -268,7 +268,7 @@ places the issue.
 
 If an issue already tracks the same regression from an earlier pass, add a comment with the
 date instead of filing a duplicate. Write the line `Still present as of <date>, in the
-weekly-qc pass.` to a file. Then run `forgejo-issue.sh comment <index> --body-file <file>`.
+weekly-qc pass.` to a file. Then run `vcs comment add <index> --body-file <file>`.
 
 ## Record the result
 

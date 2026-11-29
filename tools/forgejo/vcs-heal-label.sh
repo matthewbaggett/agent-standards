@@ -32,6 +32,11 @@
 
 set -euo pipefail
 
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+# shellcheck source=tools/forgejo/vcs-bin-lib.sh
+. "$here/vcs-bin-lib.sh"
+vcs_deprecated "vcs-heal-label.sh" pr heal
+
 # The `vcs` binary does this job: `vcs pr heal`. It reads $VCS_TOKEN, then the tea login of the
 # host. $VCS_BIN names the binary when it is not on the PATH.
 vcs_bin="${VCS_BIN:-$(command -v vcs 2>/dev/null || true)}"

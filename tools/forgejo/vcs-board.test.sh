@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Test table for tools/forgejo/forgejo-board.sh. Replaces `curl` on PATH with a stub that serves
-# board pages and API lookups. See forgejo-test-lib.sh.
+# Test table for tools/forgejo/vcs-board.sh. Replaces `curl` on PATH with a stub that serves
+# board pages and API lookups. See vcs-test-lib.sh.
 #
 # Usage: tools/forgejo/forgejo-board.test.sh
 # Exit 0 = every case passed. 1 = at least one case failed.
 
 set -euo pipefail
 
-# shellcheck source=tools/forgejo/forgejo-test-lib.sh
+# shellcheck source=tools/forgejo/vcs-test-lib.sh
 # shellcheck disable=SC1091
-. "$(dirname "${BASH_SOURCE[0]}")/forgejo-test-lib.sh"
+. "$(dirname "${BASH_SOURCE[0]}")/vcs-test-lib.sh"
 ft_init
 
-S=forgejo-board.sh
+S=vcs-board.sh
 
 ft_tools
 for t in awk cut cp; do ln -sf "$(command -v "$t")" "$FT_WORK/bin/$t"; done
@@ -109,7 +109,7 @@ ft_eq "usage" "$FT_RC" 64
 # === writes need a session ====================================================
 ft_run "add, no session" "$S" add 1 165
 ft_eq "exit 77" "$FT_RC" 77
-ft_has "names the fix" "$FT_ERR" "forgejo-session.sh login"
+ft_has "names the fix" "$FT_ERR" "vcs-session.sh login"
 ft_lacks "no request sent" "$(log)" "POST"
 
 printf 'x' >"$JAR"

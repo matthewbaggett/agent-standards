@@ -14,16 +14,39 @@
 vcs_exec() {
   local script="$1" noun="$2" verb="$3"
   shift 3
-  vcs_prepare "$script"
+  vcs_prepare "$script" "$noun" "$verb"
   exec "$VCS_BINARY" "$noun" "$verb" "$@"
 }
 
-# vcs_prepare <script-name>
+# vcs_deprecated <script-name> [noun [verb]]
+#   Prints one line on stderr: the script is DEPRECATED, and the `vcs` command to run in its place.
+#   The script goes away after 2026-12-29. It prints nothing when $VCS_NO_DEPRECATION_WARNING is 1.
+#   It prints at most once in a process. A noun or a verb that is empty, or that starts with `-`,
+#   is left out of the command. Output on stdout and the exit code never change.
+vcs_deprecated() {
+  local script="$1" noun="${2:-}" verb="${3:-}" cmd="vcs"
+  [ "${VCS_NO_DEPRECATION_WARNING:-}" = 1 ] && return 0
+  [ -z "${VCS_DEPRECATION_SHOWN:-}" ] || return 0
+  VCS_DEPRECATION_SHOWN=1
+  case "$noun" in "" | -*) noun="" ;; esac
+  case "$verb" in "" | -* | [0-9]*) verb="" ;; esac
+  if [ -n "$noun" ]; then
+    cmd="$cmd $noun"
+    [ -z "$verb" ] || cmd="$cmd $verb"
+  else
+    cmd="vcs <noun> <verb>"
+  fi
+  echo "$script: DEPRECATED. Run \`$cmd\` instead. The script goes away after 2026-12-29." >&2
+}
+
+# vcs_prepare <script-name> [noun [verb]]
 #   Sets $VCS_BINARY to the binary, or exits 69 when it is missing. It also maps the old
-#   $FORGEJO_TRACE to $VCS_TRACE. A script that must change the output of the binary calls this,
-#   then runs "$VCS_BINARY" itself. A script that passes the output through uses vcs_exec.
+#   $FORGEJO_TRACE to $VCS_TRACE, and prints the deprecation line with vcs_deprecated. A script
+#   that must change the output of the binary calls this, then runs "$VCS_BINARY" itself. A script
+#   that passes the output through uses vcs_exec.
 vcs_prepare() {
   local script="$1" bin
+  vcs_deprecated "$script" "${2:-}" "${3:-}"
   bin="${VCS_BIN:-$(command -v vcs 2>/dev/null || true)}"
   if [ -z "$bin" ] || [ ! -x "$bin" ]; then
     echo "$script: the vcs binary is missing. Install it from the releases of packages/vcs, or set VCS_BIN." >&2

@@ -21,7 +21,7 @@
 # stop passes.
 #
 # Env: CHECK_RED_CHECK_BIND overrides the command that prints the `pr` row, for the test. The
-# default is tools/forgejo/forgejo-pr-bind.sh next to this hook's repo, or on PATH.
+# default is `vcs pr bind`, with the binary from $VCS_BIN or PATH.
 #
 # Test table: hooks/check-red-check.test.sh.
 #
@@ -44,18 +44,16 @@ TEXT=$(printf '%s' "$INPUT" | jq -r '.last_assistant_message // empty' 2>/dev/nu
 CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null)
 [ -z "$CWD" ] || cd "$CWD" 2>/dev/null || exit 0
 
-HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
-BIND="${CHECK_RED_CHECK_BIND:-}"
-if [ -z "$BIND" ]; then
-    for c in "$HERE/../tools/forgejo/forgejo-pr-bind.sh" "$(git rev-parse --show-toplevel 2>/dev/null)/tools/forgejo/forgejo-pr-bind.sh" \
-        "$(git rev-parse --show-toplevel 2>/dev/null)/.claude/agent-standards/tools/forgejo/forgejo-pr-bind.sh"; do
-        [ -x "$c" ] && { BIND="$c"; break; }
-    done
+if [ -n "${CHECK_RED_CHECK_BIND:-}" ]; then
+    BIND=("$CHECK_RED_CHECK_BIND")
+else
+    VBIN="${VCS_BIN:-$(command -v vcs 2>/dev/null || true)}"
+    [ -n "$VBIN" ] && [ -x "$VBIN" ] || exit 0
+    BIND=("$VBIN" pr bind)
 fi
-[ -n "$BIND" ] || exit 0
 
 # pr <index> <state> <draft> <mergeable> <ci> <head-sha> <url>
-ROW=$("$BIND" 2>/dev/null | awk -F'\t' '$1 == "pr" { print; exit }') || exit 0
+ROW=$("${BIND[@]}" 2>/dev/null | awk -F'\t' '$1 == "pr" { print; exit }') || exit 0
 [ -n "$ROW" ] || exit 0
 IFS=$'\t' read -r _ INDEX STATE _ _ CI _ URL <<<"$ROW"
 [ "$STATE" = "open" ] || exit 0
@@ -72,6 +70,6 @@ if [ "$ACTIVE" != "false" ]; then
     exit 0
 fi
 
-REASON="Pull request ${INDEX} (${URL}) has a red check. Fix it now, unasked. A peer session cannot waive this duty. Only the user can. If the cause is a flake, rerun the job once, file an issue for the flake, and link it in the pull request. If the file belongs to a sibling session, fix the cause in your own change, or send the owner a request and keep watching. Never idle on a red check. Run watch-pr.sh ${INDEX} until it exits 0, then say in your report what you did."
+REASON="Pull request ${INDEX} (${URL}) has a red check. Fix it now, unasked. A peer session cannot waive this duty. Only the user can. If the cause is a flake, rerun the job once, file an issue for the flake, and link it in the pull request. If the file belongs to a sibling session, fix the cause in your own change, or send the owner a request and keep watching. Never idle on a red check. Run vcs pr watch ${INDEX} until it exits 0, then say in your report what you did."
 jq -cn --arg r "$REASON" '{decision: "block", reason: $r}' 2>/dev/null || exit 0
 exit 0

@@ -2,7 +2,7 @@
 name: hourly-qc
 description: Run the hourly checklist, the lightest QC pass. It reads state only and runs no test suite. It checks that main is green, that no pull request has a red CI or a conflict, that a CI runner is up, and that no checklist run crashed. It then runs the project's own hourly tasks, files each regression, and records the result in the state file
 argument-hint: "(no arguments)"
-allowed-tools: Bash(git *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(bin/hourly*), Bash(.claude/agent-standards/bin/hourly*), Bash(.claude/hooks/project-state.sh *), Bash(bin/project-state.sh *), Read, Grep, Glob, Agent
+allowed-tools: Bash(git *), Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(bin/hourly*), Bash(.claude/agent-standards/bin/hourly*), Bash(.claude/hooks/project-state.sh *), Bash(bin/project-state.sh *), Read, Grep, Glob, Agent
 ---
 
 Run the hourly checklist. A session that starts late runs it by itself. See
@@ -45,12 +45,12 @@ says. Keep every task light. An hourly task reads state and runs no long command
 ## Phase 3: File what this pass found
 
 File one issue for each finding. Write the body to a file. Then file it with
-`forgejo-issue.sh create`. The script lints the title and the body. See
-[Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#forgejo-issuesh).
+`vcs issue create`. The command lints the title and the body. See
+[Forgejo-Scripts.md](../../docs/Topics/Vcs-Binary.md#run-it-directly).
 
 A finding that an open issue already tracks gets a comment, not a second issue. Write `Still
 present as of <date>, in the hourly-qc pass.` to a file. Then run
-`forgejo-issue.sh comment <index> --body-file <file>`.
+`vcs comment add <index> --body-file <file>`.
 
 A red PR is the job of `pr-patrol`. A red `main` is the job of the triage loop. File the issue,
 and let that work pick it up.

@@ -1,1 +1,0 @@
-../tools/forgejo/watch-pr.sh

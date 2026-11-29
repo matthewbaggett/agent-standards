@@ -2,7 +2,7 @@
 name: workteam
 description: Run a mass-development effort across many repos from one coordinating (meta) session. The meta session has no repo of its own. It admits issues, starts one worker session for each task inside the target repo, relays results, merges only verified green PRs under an explicit user grant, guards the shared build host, and reports after every tick. Run it as `/loop 5m /workteam`.
 argument-hint: "[once] [max=N] [repos=a,b,c]  optional: once runs one tick with no loop. max is the most concurrent builds (default 3). repos= limits the tick to those repos"
-allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(ssh *), Bash(cc-pin *), Read, Grep, Glob, Edit, Write, Skill, Agent, ScheduleWakeup, SendMessage, AskUserQuestion, TaskCreate, TaskList, TaskUpdate
+allowed-tools: Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(ssh *), Bash(cc-pin *), Read, Grep, Glob, Edit, Write, Skill, Agent, ScheduleWakeup, SendMessage, AskUserQuestion, TaskCreate, TaskList, TaskUpdate
 ---
 
 Run many repos as one team. You are the meta session. You coordinate. You don't build.
@@ -112,17 +112,17 @@ literal path. The classifier blocks `rm` with a variable (see the log, row N10).
 
 | # | Row | How to read it |
 |---|---|---|
-| 1 | Every CI job is `success` on the **live head** | `forgejo-statuses.sh <sha> --latest`. One newest row for each context. Never call a red job green |
-| 2 | The PR is mergeable | `forgejo-pr-status.sh <n>` |
+| 1 | Every CI job is `success` on the **live head** | `vcs pr statuses <sha> --latest`. One newest row for each context. Never call a red job green |
+| 2 | The PR is mergeable | `vcs pr status <n>` |
 | 3 | No unresolved comment | Read the review comments |
 | 4 | No owner-step note, and no "nobody may self-merge" note | Read the PR body and comments |
-| 5 | The PR isn't a draft | `forgejo-pr-status.sh <n>` |
+| 5 | The PR isn't a draft | `vcs pr status <n>` |
 | 6 | A visual change has **real image evidence**, embedded with **commit-pinned links** | Open the PR body. A link to a branch path breaks when the branch moves |
 | 7 | You hold the merge grant | The user said so in chat. A grant for one run isn't a grant for the next |
 
 **Merge the head you checked.** Read the live head sha again right before the call. If it
 differs from the sha you checked, start the gate over. Pass the head commit id to the merge when
-the call takes one. `forgejo-pr.sh merge <n>` has no head flag today (see
+the call takes one. `vcs pr merge <n>` has no head flag today (see
 [the open gaps](../../docs/Topics/Meta-Project-Workteam.md#open-gaps)). A merge that names the
 head can't land a commit you didn't check.
 
@@ -186,7 +186,7 @@ Run these in order. Print one line for each step.
 | 1 | To-do | Read the to-do list. Add any new instruction |
 | 2 | Host | `cc-pin list`. Detect a suspension. Touch the meta hold. Report load and pin |
 | 3 | Sessions | `list_sessions` with `linked`. Note each worker's state. Nudge a stalled one |
-| 4 | PRs | For each open PR in scope, read `forgejo-pr-status.sh`. Sort: green, running, red, conflicted, waiting |
+| 4 | PRs | For each open PR in scope, read `vcs pr status`. Sort: green, running, red, conflicted, waiting |
 | 5 | Red or conflicted | Make sure the patrol is alive. Hand it each sick PR |
 | 6 | Merge | Walk each green PR through the [merge gate](#the-merge-gate). Merge what passes. Verify each merge |
 | 7 | Admit | Free slots and a clear admission table: start a worker. Ask before the first wake or pin |

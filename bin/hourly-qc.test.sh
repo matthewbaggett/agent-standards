@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test for bin/hourly-qc.sh. Stub forgejo scripts feed it each case. Run it from anywhere:
+# Test for bin/hourly-qc.sh. A stub `vcs` binary feeds it each case. Run it from anywhere:
 #   bin/hourly-qc.test.sh
 # Each `expect` reads the $? of the test line just before it, on purpose.
 # shellcheck disable=SC2319
@@ -13,6 +13,13 @@ unset AGENT_STANDARDS_STATE_FILE CLAUDE_PROJECT_DIR
 export AGENT_STANDARDS_STATE_FILE=$TMP/state.yml
 export HOURLY_QC_TOOLS=$TMP/tools
 mkdir -p "$HOURLY_QC_TOOLS"
+# The stub binary hands each `vcs <noun> <verb>` to the stub of that name in $HOURLY_QC_TOOLS.
+cat >"$TMP/vcs" <<STUB
+#!/usr/bin/env bash
+exec "$HOURLY_QC_TOOLS/\$1-\$2" "\$@"
+STUB
+chmod +x "$TMP/vcs"
+export VCS_BIN=$TMP/vcs
 
 export HOURLY_QC_SWEEP=$TMP/no-sweep   # a missing file skips check 5
 
@@ -21,52 +28,52 @@ ok() { pass=$((pass + 1)); }
 bad() { fail=$((fail + 1)); echo "FAIL $1"; }
 expect() { if [ "$2" -eq 0 ]; then ok; else bad "$1"; fi; }
 
-# stub <name> <exit> <stdout>: a script that prints the text and exits with the code.
+# stub <noun-verb> <exit> <stdout>: a stub command that prints the text and exits with the code.
 stub() {
     printf '#!/usr/bin/env bash\nprintf "%%b" %q\nexit %s\n' "$3" "$2" >"$HOURLY_QC_TOOLS/$1"
     chmod +x "$HOURLY_QC_TOOLS/$1"
 }
 green() {
-    stub forgejo-ci-runs.sh 0 '9\t4\tsuccess\tmain\tabc\tt\thttps://x/runs/4\n'
-    stub forgejo-pr-list.sh 0 '5\ttitle\th\tmain\ttrue\tsuccess\t\t\n'
-    stub forgejo-runners.sh 0 '1\tr1\tidle\tl\tu\tv\n'
+    stub ci-runs 0 '9\t4\tsuccess\tmain\tabc\tt\thttps://x/runs/4\n'
+    stub pr-list 0 '5\ttitle\th\tmain\ttrue\tsuccess\t\t\n'
+    stub runners-list 0 '1\tr1\tidle\tl\tu\tv\n'
 }
 
 green
 out=$("$Q"); rc=$?
 [ "$rc" -eq 0 ] && [ "$out" = "hourly-qc: ok" ]; expect "green: one ok line, exit 0" $?
 
-stub forgejo-ci-runs.sh 0 '9\t4\tfailure\tmain\tabc\tt\thttps://x/runs/4\n'
+stub ci-runs 0 '9\t4\tfailure\tmain\tabc\tt\thttps://x/runs/4\n'
 out=$("$Q"); rc=$?
 [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'CI on main is red: https://x/runs/4'; expect "red main: a finding with the run link" $?
 
 green
-stub forgejo-ci-runs.sh 0 '9\t4\trunning\tmain\tabc\tt\thttps://x/runs/4\n'
+stub ci-runs 0 '9\t4\trunning\tmain\tabc\tt\thttps://x/runs/4\n'
 "$Q" >/dev/null; expect "a running main is not a finding" $?
 
 green
-stub forgejo-pr-list.sh 0 '5\tt\th\tmain\ttrue\tfailure\t\t\n6\tt\th\tmain\tfalse\tsuccess\t\t\n'
+stub pr-list 0 '5\tt\th\tmain\ttrue\tfailure\t\t\n6\tt\th\tmain\tfalse\tsuccess\t\t\n'
 out=$("$Q"); rc=$?
 [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'pull request 5 has a red CI' && printf '%s' "$out" | grep -q 'pull request 6 has a merge conflict'; expect "prs: a red CI and a conflict are findings" $?
 
 green
-stub forgejo-runners.sh 0 '1\tr1\toffline\tl\tu\tv\n'
+stub runners-list 0 '1\tr1\toffline\tl\tu\tv\n'
 out=$("$Q"); rc=$?
 [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'no CI runner'; expect "runners: all offline is a finding" $?
 
 green
-stub forgejo-runners.sh 77 ''
+stub runners-list 77 ''
 "$Q" >/dev/null; expect "runners: exit 77 skips the check" $?
 
 green
-stub forgejo-ci-runs.sh 1 ''
+stub ci-runs 1 ''
 out=$("$Q"); rc=$?
 [ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'could not read the CI runs'; expect "a failed call is a finding" $?
 
 green
-printf '#!/usr/bin/env bash\necho "vcs-ci-runs.sh: the vcs binary is missing" >&2\nexit 1\n' >"$HOURLY_QC_TOOLS/forgejo-ci-runs.sh"
+printf '#!/usr/bin/env bash\necho "vcs: the binary is broken" >&2\nexit 1\n' >"$HOURLY_QC_TOOLS/ci-runs"
 out=$("$Q"); rc=$?
-[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'could not read the CI runs of main: vcs-ci-runs.sh: the vcs binary is missing'; expect "a failed call names its first line of stderr" $?
+[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'could not read the CI runs of main: vcs: the binary is broken'; expect "a failed call names its first line of stderr" $?
 
 green
 "$REPO/bin/project-state.sh" set checklist.daily.lock_until 2020-01-01T00:00:00Z

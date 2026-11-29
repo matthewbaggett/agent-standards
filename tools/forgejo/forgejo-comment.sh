@@ -1,1 +1,0 @@
-vcs-comment.sh

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Shared code for the Forgejo script pack. A script sources this file. Nobody runs it.
 #
-#   source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/forgejo-lib.sh"
+#   source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/vcs-lib.sh"
 #
 # See docs/Plans/forgejo-script-pack.md for the design and docs/Topics/Forgejo-Scripts.md for
 # the pack. The rules:
@@ -15,7 +15,7 @@
 #
 # Exit codes: 0 ok, 1 call failed or not found, 64 usage error, 65 the prose lint found a problem,
 # 69 no usable tool or no working linter, 77 the server refused the token (a read that sets
-# FORGEJO_ERR_FILE: forgejo-protection.sh and forgejo-runners.sh).
+# FORGEJO_ERR_FILE: vcs-protection.sh and vcs-runners.sh).
 #
 # This file sets no shell options. The script that sources it owns `set -euo pipefail`.
 
@@ -194,7 +194,7 @@ forgejo_trace_stamp() {
 # `WIP:` or `[WIP]`. The lint reads the title without that marker, because the version control
 # rules need it and the lint calls it an abbreviation with no definition (issue 406). Only a
 # leading marker is dropped. The same letters in the middle of a title get the normal check.
-# Only a pull request title takes the marker, so only forgejo-pr.sh passes `pr-title`.
+# Only a pull request title takes the marker, so only vcs-pr.sh passes `pr-title`.
 forgejo_lint_title() {
   local text="$2" kind="${3:-title}"
   if [ "$kind" = pr-title ]; then

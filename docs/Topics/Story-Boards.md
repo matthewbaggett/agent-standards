@@ -102,8 +102,8 @@ archives, and attachments. Since Forgejo 16 a web write checks the `Origin` and
 `Sec-Fetch-Site` headers (`crossOriginProtection`) and no longer checks a token. A `curl` call
 sends neither header, so a session cookie is all that a board call needs.
 
-So a script can drive a board with no browser. Run `forgejo-session.sh login` once. Then
-[`forgejo-board.sh`](Forgejo-Scripts.md#forgejo-boardsh) lists, reads, adds, and moves. The
+So a script can drive a board with no browser. Run `vcs-session.sh login` once. Then
+[`vcs-board.sh`](Forgejo-Scripts.md#vcs-boardsh) lists, reads, adds, and moves. The
 browser tab is the fallback: use Claude-in-Chrome, because the in-app Browser pane has no
 Forgejo session. Nobody has yet tested the `add` and `move` writes of the script on a live
 board.
@@ -128,7 +128,7 @@ Nobody has tested the two form routes with no token.
 | Read issues | `GET /{owner}/{repo}/issues/search?state=open&type=issues&limit=50&page=<n>` | None. `project=<id>` narrows it to one board |
 
 - **The routes take the internal id, not the `#N`.** It's the `.id` field of the issue JSON.
-  Column 6 of the header row from `forgejo-issue-view.sh <n>` gives it.
+  Column 6 of the header row from `vcs issue view <n>` gives it.
 - **A move body lists the whole column, in order.** Send the cards already there, then the
   cards you move in.
 - **A board page holds one `.project-column` for each column.** Each has the column id in

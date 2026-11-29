@@ -68,7 +68,7 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
    protection need an admin token. List those items for the user. Don't try them.
 5. **Never print or store a token.** Check that a secret exists by length, not by value.
 6. **Verify, don't trust.** A session's report is a claim. Check CI with the checked scripts
-   (`bin/vcs-ci-runs.sh`, `bin/vcs-pr-status.sh`). Read the exit code of a gate, never a count
+   (`vcs ci runs`, `vcs pr status`). Read the exit code of a gate, never a count
    or a pipe. Cancelled runs that a newer push replaced aren't failures.
 7. **One writer per file set.** Two sessions never edit the same checkout. Each writer gets
    its own worktree. Stage files by explicit path, never with `git add -A`.
@@ -108,7 +108,7 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
     `git merge-base --is-ancestor <head> origin/main`. The tracker showing "merged" doesn't
     prove it. See [Stacking](#stacking) and [Watching checks](#watching-checks).
 19. **A hold lives on the pull request itself.** To hold a pull request for a reason, put it
-    back to draft (`bin/vcs-pr.sh draft <n>`) and add a comment (`bin/vcs-pr.sh comment <n>
+    back to draft (`vcs pr draft <n>`) and add a comment (`vcs comment add <n>
     --body-file <file>`). The comment says the reason, who may lift the hold, and what lifts it.
     A hold given only by message doesn't count: another session can merge the pull request
     by mistake. See [Watching checks](#watching-checks).
@@ -311,7 +311,7 @@ one repo at a time.
 - Each round, for each repo in `repos`, in turn: if the repo has agent-standards
   (`install.sh --check` is clean and `.claude/skills/pr-patrol` exists) and the room file
   says `workers: true`, run `/pr-patrol once max=1`, then `/triage-loop 1 once`. Otherwise
-  run a read-only round with the `bin/vcs-*.sh` scripts and `--repo`, and report. A repo with
+  run a read-only round with the `vcs` commands and `--repo`, and report. A repo with
   `patrol: api-only` always gets the read-only round. `/pr-patrol once` also runs
   `/feedback-fetcher once` ([Step 4](../pr-patrol/SKILL.md#step-4-fetch-feedback)), so the round
   report lists the feedback that it found. See [Feedback](#feedback).
@@ -440,7 +440,7 @@ until the validator marks it ready.
 1. Check out the pull request head in its own worktree. Read the live head, not the reported one.
 2. Run the project's gate locally and read its exit code. Add the project's tests and the other
    local checks that the gate doesn't cover.
-3. Watch CI on the live head to the end (`watch-pr.sh <n>` under Monitor), and read the merge
+3. Watch CI on the live head to the end (`vcs pr watch <n>` under Monitor), and read the merge
    state at the same time. Triage each red check as [Triaging a red check](#triaging-a-red-check)
    says.
 4. Fix a **trivial** fault itself. Send a **non-trivial** fault back to the owner.
@@ -501,7 +501,7 @@ the worker has no wait at all.
 2. It then switches to the next task: the next issue in its queue, a junior brief, a review, or
    a doc. The report doesn't replace this. A session that says it waits on CI still takes its
    next task.
-3. It checks its pull request when it returns to it, with `bin/vcs-pr-status.sh`. Green: mark
+3. It checks its pull request when it returns to it, with `vcs pr status`. Green: mark
    it ready and report. Red: you triage it, and the owner fixes it when you say so. Conflict:
    merge `main` in.
 4. It stops to wait only when it has no other task. It then sends `STATE idle` with `next=none`
@@ -643,8 +643,8 @@ and the triage for each pull request it holds. You then watch `main`, any pull r
 validator, and the merge state of each pull request that gets `VALIDATED`.
 
 1. **One watcher for each open pull request, in every repo of the room file.** Use Monitor over
-   `.claude/agent-standards/bin/watch-pr.sh <n>`. Or run a recurring poll of
-   `bin/vcs-pr-status.sh <n>` and `bin/vcs-pr-list.sh --ci --repo <name>`. Run the poll every
+   `.claude/agent-standardsvcs pr watch <n>`. Or run a recurring poll of
+   `vcs pr status <n>` and `vcs pr list --ci --repo <name>`. Run the poll every
    `watch_interval` from the room file. The default is 10 minutes.
 2. **Read the live head commit each time.** Never use the commit a session reported. A push
    moves the head, so an old result says nothing.
@@ -663,13 +663,13 @@ validator, and the merge state of each pull request that gets `VALIDATED`.
    - **Hold on the pull request.** When you hold a pull request for a reason (a missing secret,
      a choice for the user, a user rule), put it back to draft. Then comment the reason, who
      may lift the hold, and what lifts it. Do it before you say "held" to anyone.
-     The lifter marks the pull request ready again with `bin/vcs-pr.sh ready <n>` and comments
+     The lifter marks the pull request ready again with `vcs pr ready <n>` and comments
      that the hold ended. Never merge a draft.
    - **Don't wait for CI of `main` between merges.** Merge each pull request on its own live
      checks, one after the other. There is no batch limit and no pause for the run of `main`.
      A project that wants the pause says so in `project_rules`.
    - **A watcher wakes the merger when `main` fails.** Run a background watcher on `main` (a
-     Monitor over `bin/vcs-ci-runs.sh --branch main`, or the poll of the tick). When a run
+     Monitor over `vcs ci runs --branch main`, or the poll of the tick). When a run
      of `main` goes red, it wakes you.
    - **Red `main` stops all merging.** While the newest run of `main` fails, merge nothing.
      Go to [Triaging a red check](#triaging-a-red-check) for `main`. Tell the lead and the owners of the last merged
@@ -682,7 +682,7 @@ validator, and the merge state of each pull request that gets `VALIDATED`.
 
 Do this for each red check. Do it one at a time. Never run the log commands in parallel.
 
-1. **Read the failure.** Run `bin/vcs-ci-failed.sh <pr>`. Then run `bin/vcs-ci-log.sh` for the
+1. **Read the failure.** Run `vcs ci failed <pr>`. Then run `vcs ci log` for the
    failed job. Take the first error line and the link to the log.
 2. **Classify it.**
 
@@ -736,7 +736,7 @@ Run this on every watch tick, and when you handle any session report.
    (the default is 15 minutes), with no `STATE` line and no activity. A session that stays
    stalled after its nudge counts too.
 6. **Give each stalled session work.** In this order:
-   1. Assign the next open issue, taken from the lead's plan or from `bin/vcs-issue-list.sh`.
+   1. Assign the next open issue, taken from the lead's plan or from `vcs issue list`.
       Send it with `SendMessage`. Name the issue. Check that no other session owns it and that
       its files don't overlap another session's files. With several leads, give it to the lead
       whose lane holds it (see [Several leads](#several-leads)).
@@ -785,12 +785,12 @@ request.
 
 1. **One owner for each open pull request.** The owner is a session. Git can't tell you
    which session opened a pull request, so find the owner in this order:
-   1. The line `Owner: <session name>` in the pull request body. `bin/vcs-issue-view.sh <n>`
+   1. The line `Owner: <session name>` in the pull request body. `vcs issue view <n>`
       prints the body of a pull request.
    2. Your own record of which session reported that pull request in a `STATE` line. You keep
       the record in your table (see step 2).
    3. No owner. Assign one on the same tick (see step 4), and write the `Owner:` line yourself
-      with `bin/vcs-pr.sh edit <n> --body-file <file>`.
+      with `vcs pr edit <n> --body-file <file>`.
 
    When a session owns a pull request but the line is missing, ask it to add the line.
 2. **Keep a table.** Make one row for each open pull request of every repo in the room file.
@@ -805,10 +805,10 @@ request.
       [Juniors](#juniors)).
    3. If only the user can decide, ask with `AskUserQuestion`.
 
-   Then change the `Owner:` line in the pull request body (`bin/vcs-pr.sh edit <n>
+   Then change the `Owner:` line in the pull request body (`vcs pr edit <n>
    --body-file <file>`), and update the table.
 5. **Comment on a stale draft.** A WIP draft that nobody touched for 60 minutes gets a comment
-   (`bin/vcs-pr.sh comment`). The comment names the owner and the next step. A push, a
+   (`vcs comment add`). The comment names the owner and the next step. A push, a
    comment, or a `STATE` line from the owner counts as a touch.
 6. **Never two owners.** If two sessions claim one pull request, pick one, tell both, and
    record it.

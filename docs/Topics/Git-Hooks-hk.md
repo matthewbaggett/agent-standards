@@ -40,7 +40,7 @@ change in `tools/` runs `go test ./...`. A file with no test, such as a Markdown
 nothing.
 
 ```bash
-scripts/changed-tests.sh --list tools/forgejo/forgejo-lib.sh
+scripts/changed-tests.sh --list tools/forgejo/vcs-lib.sh
 scripts/changed-tests.sh bin/install.sh
 ```
 

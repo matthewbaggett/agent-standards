@@ -24,6 +24,7 @@
 #   | A direct `tea` or `fj` tracker write   | Forgejo-Scripts.md: use a script |
 #   | A script call whose text fails the lint| Forgejo-Scripts.md: lint is forced |
 #   | `git commit` with another step         | VCS.md: run the commit alone (363) |
+#   | Any row above, as `vcs git <verb>`     | The vcs binary counts as the scripts |
 #   | A bare `git commit`, `push`, `merge`,  | Controlled-Scripts.md: use the     |
 #   | `rebase`, or a `git branch` write      | vcs-*.sh script instead (364)      |
 #
@@ -53,7 +54,7 @@
 # run for each title, description, and --body-file. A finding refuses the call, as the script's
 # exit 65 would. A body file that does not exist yet is the script's to lint. A `--body-file` of
 # a comment verb (`comment`, and `forgejo-comment.sh edit`) that holds one exact claim line skips
-# the lint. The test is `forgejo_is_claim_line` in tools/forgejo/forgejo-lib.sh, called from the
+# the lint. The test is `forgejo_is_claim_line` in tools/forgejo/vcs-lib.sh, called from the
 # hook, so the shape cannot drift. A title and a body never skip.
 #
 # Two checks read files from the consuming project, at $CLAUDE_PROJECT_DIR:
@@ -108,7 +109,7 @@ mentions() {  # $@ = glob patterns. True when the stripped command holds one of 
     done
     return 1
 }
-mentions gh git curl tea fj forgejo vcs- || exit 0
+mentions gh git curl tea fj forgejo vcs || exit 0
 
 # A linked worktree has a git dir that differs from the common git dir. In a worktree session,
 # CLAUDE_PROJECT_DIR names the main checkout. That is the wrong tree to check. Use the
@@ -162,9 +163,21 @@ has() {
     fi
 }
 
+# --- the direct vcs binary counts as the scripts ----------------------------------
+# The owner prefers `vcs <noun> <verb>` to the tools/forgejo/vcs-*.sh scripts. The two forms get
+# the same checks. ORIG_CMD keeps the command as written. CMD gets each `vcs git <verb>` read as
+# `git <verb>`, so the commit, push, force-push, --no-verify, branch, wiring, and chain checks
+# below see a direct `vcs git commit` as they see vcs-commit.sh. Only bare_git_write reads
+# ORIG_CMD, because a real `vcs git ...` call is the checked form, never a bare git write.
+ORIG_CMD=$CMD
+if mentions vcs && has "${B}(sudo[[:space:]]+)?([^[:space:];&|(\`]*/)?vcs[[:space:]]+git[[:space:]]"; then
+    # The trailing x keeps the final newline of the command through $(...).
+    NEWCMD=$(printf '%s' "$CMD" | perl -0777 -pe 's/(^|[;&|(`])(\s*(?:sudo\s+)?)(?:[^\s;&|(`]*\/)?vcs\s+git(\s)/$1$2git$3/gm'; printf x) && CMD=${NEWCMD%x}
+fi
+
 # --- fj (or tea), never gh ---------------------------------------------------------
 if mentions gh && has "${B}(sudo[[:space:]]+)?gh[[:space:]]"; then
-    deny "gh talks to the GitHub mirror. Forgejo (git.grey.ooo) is canonical: use the tools/forgejo/forgejo-*.sh scripts. They pick fj or tea for you. VCS.md § Ground rules, and docs/Topics/Forgejo-Scripts.md."
+    deny "gh talks to the GitHub mirror. Forgejo (git.grey.ooo) is canonical: run the vcs binary directly, as vcs <noun> <verb> (vcs issue, vcs pr, vcs comment, vcs ci, and so on). VCS.md § Ground rules, and docs/Topics/Forgejo-Scripts.md."
 fi
 
 # --- the Forgejo write scripts are the one way to write to the tracker -------
@@ -254,23 +267,23 @@ curl_write_to_forgejo() {
 
 if mentions curl && CURLW=$(curl_write_to_forgejo) && [ -n "$CURLW" ]; then
     case $CURLW in
-        */comments*)   USE="tools/forgejo/forgejo-comment.sh" ;;
-        */actions/secrets*) USE="tools/forgejo/forgejo-secret.sh" ;;
-        */api/packages/*) USE="tools/forgejo/forgejo-package.sh upload (it scopes the owner, the type, and the file name, and lists old versions)" ;;
-        */labels*)    USE="tools/forgejo/forgejo-label.sh" ;;
-        */milestones*) USE="tools/forgejo/forgejo-milestone.sh" ;;
-        */times*)      USE="tools/forgejo/forgejo-time.sh" ;;
-        */pulls*)      USE="tools/forgejo/forgejo-pr.sh" ;;
-        */issues*)     USE="tools/forgejo/forgejo-issue.sh" ;;
-        *)             USE="tools/forgejo/forgejo-*.sh (forgejo-issue.sh, forgejo-pr.sh, forgejo-comment.sh, forgejo-label.sh, forgejo-milestone.sh, forgejo-time.sh)" ;;
+        */comments*)   USE="vcs comment add|edit|delete" ;;
+        */actions/secrets*) USE="vcs secret set|delete" ;;
+        */api/packages/*) USE="vcs package upload (it scopes the owner, the type, and the file name, and lists old versions)" ;;
+        */labels*)    USE="vcs label create|rename" ;;
+        */milestones*) USE="vcs milestone create" ;;
+        */times*)      USE="vcs time add" ;;
+        */pulls*)      USE="vcs pr create|edit|merge|close" ;;
+        */issues*)     USE="vcs issue create|edit" ;;
+        *)             USE="the matching vcs command (vcs issue, vcs pr, vcs comment, vcs label, vcs milestone, or vcs time)" ;;
     esac
     deny "A direct curl write to git.grey.ooo skips the prose lint that the Forgejo scripts force. Use $USE instead. It lints the text, then sends it. A curl GET stays allowed. See docs/Topics/Forgejo-Scripts.md."
 fi
 
 # A forgejo script call that sets PATH in the same command. \`env -i` empties PATH, so it counts.
-SCRIPT_RE='(tools/forgejo/[A-Za-z0-9_-]+|bin/vcs-[A-Za-z0-9_-]+|forgejo-[A-Za-z0-9_-]+)\.sh'
-if mentions forgejo vcs- && has "$SCRIPT_RE" && has "(^|[^A-Za-z0-9_./-])PATH\+?=|(^|[;&|(\`[:space:]])env[[:space:]]+(-[a-zA-Z]*i|--ignore-environment)([[:space:]]|$)"; then
-    deny "This command sets PATH in the same line as a Forgejo script. The scripts find the prose linter by a path from their own folder, and a PATH override is the last way to swap in a fake tool. Run the script with no PATH change. If a tool is missing, fix the real PATH in your shell setup. See docs/Topics/Forgejo-Scripts.md."
+SCRIPT_RE='(tools/forgejo/[A-Za-z0-9_-]+|bin/vcs-[A-Za-z0-9_-]+|forgejo-[A-Za-z0-9_-]+)\.sh|(^|[;&|(`[:space:]/])vcs[[:space:]]+(git|pr|issue|comment|label|milestone|time|attach|package|secret|board|ci|workflow)([[:space:]]|$)'
+if mentions forgejo vcs && has "$SCRIPT_RE" && has "(^|[^A-Za-z0-9_./-])PATH\+?=|(^|[;&|(\`[:space:]])env[[:space:]]+(-[a-zA-Z]*i|--ignore-environment)([[:space:]]|$)"; then
+    deny "This command sets PATH in the same line as a vcs command or a Forgejo script. The tools find the prose linter by a path from their own folder, and a PATH override is the last way to swap in a fake tool. Run the command with no PATH change. If a tool is missing, fix the real PATH in your shell setup. See docs/Topics/Forgejo-Scripts.md."
 fi
 
 # --- a direct tea or fj tracker write, and the text of a script call ---------
@@ -315,36 +328,36 @@ tracker_calls() {
             $v = "" unless defined $v;
             my $w = "tea $ent $v"; $w =~ s/ $//;
             if ($ent =~ /^(?:issues?|i)$/) {
-                deny($w, "tools/forgejo/forgejo-issue.sh create <title> --body-file <file>") if $v =~ /^(?:create|c)$/;
-                deny($w, "tools/forgejo/forgejo-issue.sh edit <n> [--title <title>] [--milestone <title|none>] [--body-file <file>], or forgejo-issue.sh label <n> --add <label> --rm <label>") if $v =~ /^(?:edit|e)$/;
-                deny($w, "tools/forgejo/forgejo-issue.sh close <n>") if $v eq "close";
+                deny($w, "vcs issue create <title> --body-file <file>") if $v =~ /^(?:create|c)$/;
+                deny($w, "vcs issue edit <n> [--title <title>] [--milestone <title|none>] [--body-file <file>] [--add-label <a,b>] [--rm-label <a,b>]") if $v =~ /^(?:edit|e)$/;
+                deny($w, "vcs issue edit <n> --state closed") if $v eq "close";
             }
             elsif ($ent =~ /^(?:pulls?|pr)$/) {
-                deny($w, "tools/forgejo/forgejo-pr.sh create <title> --body-file <file> [--draft]") if $v =~ /^(?:create|c)$/;
-                deny($w, "tools/forgejo/forgejo-pr.sh edit <n> [--title <title>] [--body-file <file>], forgejo-pr.sh ready <n>, or forgejo-pr.sh draft <n>") if $v =~ /^(?:edit|e)$/;
-                deny($w, "tools/forgejo/forgejo-pr.sh close <n>") if $v eq "close";
-                deny($w, "tools/forgejo/forgejo-pr.sh merge <n> [--method <m>] [--delete-branch]") if $v =~ /^(?:merge|m)$/;
+                deny($w, "vcs pr create <title> --head <branch> --body-file <file> [--draft]") if $v =~ /^(?:create|c)$/;
+                deny($w, "vcs pr edit <n> [--title <title>] [--body-file <file>], vcs pr ready <n>, or vcs pr draft <n>") if $v =~ /^(?:edit|e)$/;
+                deny($w, "vcs pr close <n>") if $v eq "close";
+                deny($w, "vcs pr merge <n> [--method <m>] [--delete-branch]") if $v =~ /^(?:merge|m)$/;
                 rec("lint") if $v =~ /^(?:approve|lgtm|a|reject|reply|review)$/;
             }
             elsif ($ent =~ /^(?:comments?|c)$/) {
                 return if $v eq "" || $v =~ /^(?:list|ls)$/;
-                deny($w, "tools/forgejo/forgejo-comment.sh edit <comment-id> --body-file <file>") if $v =~ /^(?:edit|e)$/;
-                deny($w, "tools/forgejo/forgejo-comment.sh delete <comment-id>") if $v =~ /^(?:delete|rm)$/;
-                deny($w, "tools/forgejo/forgejo-issue.sh comment <n> --body-file <file>, or forgejo-pr.sh comment <n> --body-file <file> for a pull request");
+                deny($w, "vcs comment edit <comment-id> --body-file <file>") if $v =~ /^(?:edit|e)$/;
+                deny($w, "vcs comment delete <comment-id>") if $v =~ /^(?:delete|rm)$/;
+                deny($w, "vcs comment add <n> --body-file <file> (it works for an issue and for a pull request)");
             }
             elsif ($ent =~ /^labels?$/) {
-                deny($w, "tools/forgejo/forgejo-label.sh create <name> <color> [--desc <text>]") if $v =~ /^(?:create|c)$/;
-                deny($w, "tools/forgejo/forgejo-label.sh rename <id> <name>") if $v eq "update";
+                deny($w, "vcs label create <name> <color> [--desc <text>]") if $v =~ /^(?:create|c)$/;
+                deny($w, "vcs label rename <id> <name>") if $v eq "update";
             }
             elsif ($ent =~ /^(?:milestones?|ms)$/) {
-                deny($w, "tools/forgejo/forgejo-milestone.sh create <title> [--due <date>] [--desc <text>]") if $v =~ /^(?:create|c)$/;
+                deny($w, "vcs milestone create <title> [--due <date>] [--desc <text>]") if $v =~ /^(?:create|c)$/;
                 if ($v =~ /^(?:issues|i)$/) {
                     my ($v2) = verb_of($skip, @rest);
-                    deny("$w $v2", "tools/forgejo/forgejo-issue.sh edit <n> --milestone <title|none>") if defined $v2 && $v2 =~ /^(?:add|a|remove|r)$/;
+                    deny("$w $v2", "vcs issue edit <n> --milestone <title|none>") if defined $v2 && $v2 =~ /^(?:add|a|remove|r)$/;
                 }
             }
             elsif ($ent =~ /^(?:times?|t)$/) {
-                deny($w, "tools/forgejo/forgejo-time.sh add <n> <duration>") if $v =~ /^(?:add|a)$/;
+                deny($w, "vcs time add <n> <duration>") if $v =~ /^(?:add|a)$/;
             }
         }
 
@@ -367,13 +380,13 @@ tracker_calls() {
             return unless $method =~ /^(?:POST|PUT|PATCH|DELETE)$/ && defined $ep;
             return if $ep =~ m{/(?:assets|attachments)(?:[/?]|$)} || $ep =~ m{/actions/workflows/[^/]+/dispatches};
             my $u;
-            if    ($ep =~ m{/actions/secrets(?:[/?]|$)}) { $u = "tools/forgejo/forgejo-secret.sh set or delete (the value comes from a file, stdin, or the environment, never from an argument)" }
-            elsif ($ep =~ m{/comments(?:[/?]|$)})   { $u ="tools/forgejo/forgejo-issue.sh comment, forgejo-pr.sh comment, or forgejo-comment.sh edit and delete" }
-            elsif ($ep =~ m{/labels(?:[/?]|$)})     { $u = "tools/forgejo/forgejo-label.sh (a label of the repo) or forgejo-issue.sh label (a label on an issue)" }
-            elsif ($ep =~ m{/milestones(?:[/?]|$)}) { $u = "tools/forgejo/forgejo-milestone.sh create, or forgejo-issue.sh edit --milestone" }
-            elsif ($ep =~ m{/times(?:[/?]|$)})      { $u = "tools/forgejo/forgejo-time.sh add" }
-            elsif ($ep =~ m{/pulls(?:[/?]|$)})      { $u = "tools/forgejo/forgejo-pr.sh" }
-            elsif ($ep =~ m{/issues(?:[/?]|$)})     { $u = "tools/forgejo/forgejo-issue.sh" }
+            if    ($ep =~ m{/actions/secrets(?:[/?]|$)}) { $u = "vcs secret set or vcs secret delete (the value comes from a file, stdin, or the environment, never from an argument)" }
+            elsif ($ep =~ m{/comments(?:[/?]|$)})   { $u ="vcs comment add, vcs comment edit, or vcs comment delete" }
+            elsif ($ep =~ m{/labels(?:[/?]|$)})     { $u = "vcs label create or vcs label rename (a label of the repo), or vcs issue edit --add-label (a label on an issue)" }
+            elsif ($ep =~ m{/milestones(?:[/?]|$)}) { $u = "vcs milestone create, or vcs issue edit --milestone" }
+            elsif ($ep =~ m{/times(?:[/?]|$)})      { $u = "vcs time add" }
+            elsif ($ep =~ m{/pulls(?:[/?]|$)})      { $u = "vcs pr create, edit, ready, draft, merge, or close" }
+            elsif ($ep =~ m{/issues(?:[/?]|$)})     { $u = "vcs issue create or vcs issue edit" }
             deny("tea api -X $method $ep", $u) if defined $u;
         }
 
@@ -387,29 +400,29 @@ tracker_calls() {
             my $w = "fj $grp $v"; $w =~ s/ $//;
             my %sub = map { $_ => 1 } grep { !/^-/ } @rest;
             if ($grp eq "issue") {
-                deny($w, "tools/forgejo/forgejo-issue.sh create <title> --body-file <file>") if $v eq "create";
-                deny($w, "tools/forgejo/forgejo-issue.sh comment <n> --body-file <file>") if $v eq "comment";
-                deny($w, "tools/forgejo/forgejo-issue.sh close <n>") if $v eq "close";
+                deny($w, "vcs issue create <title> --body-file <file>") if $v eq "create";
+                deny($w, "vcs comment add <n> --body-file <file>") if $v eq "comment";
+                deny($w, "vcs issue edit <n> --state closed") if $v eq "close";
                 if ($v eq "edit") {
-                    deny("$w comment", "tools/forgejo/forgejo-comment.sh edit <comment-id> --body-file <file>") if $sub{comment};
-                    deny("$w labels", "tools/forgejo/forgejo-issue.sh label <n> --add <label> --rm <label>") if $sub{labels};
-                    deny($w, "tools/forgejo/forgejo-issue.sh edit <n> [--title <title>] [--body-file <file>]");
+                    deny("$w comment", "vcs comment edit <comment-id> --body-file <file>") if $sub{comment};
+                    deny("$w labels", "vcs issue edit <n> --add-label <a,b> --rm-label <a,b>") if $sub{labels};
+                    deny($w, "vcs issue edit <n> [--title <title>] [--body-file <file>]");
                 }
             }
             elsif ($grp eq "pr") {
-                deny($w, "tools/forgejo/forgejo-pr.sh create <title> --body-file <file> [--draft]") if $v eq "create";
-                deny($w, "tools/forgejo/forgejo-pr.sh comment <n> --body-file <file>") if $v eq "comment";
-                deny($w, "tools/forgejo/forgejo-pr.sh close <n>") if $v eq "close";
-                deny($w, "tools/forgejo/forgejo-pr.sh merge <n> [--method <m>] [--delete-branch]") if $v eq "merge";
+                deny($w, "vcs pr create <title> --head <branch> --body-file <file> [--draft]") if $v eq "create";
+                deny($w, "vcs comment add <n> --body-file <file>") if $v eq "comment";
+                deny($w, "vcs pr close <n>") if $v eq "close";
+                deny($w, "vcs pr merge <n> [--method <m>] [--delete-branch]") if $v eq "merge";
                 if ($v eq "edit") {
-                    deny("$w comment", "tools/forgejo/forgejo-comment.sh edit <comment-id> --body-file <file>") if $sub{comment};
-                    deny("$w labels", "tools/forgejo/forgejo-issue.sh label <n> --add <label> --rm <label> (a pull request takes labels as an issue does)") if $sub{labels};
-                    deny($w, "tools/forgejo/forgejo-pr.sh edit <n> [--title <title>] [--body-file <file>]");
+                    deny("$w comment", "vcs comment edit <comment-id> --body-file <file>") if $sub{comment};
+                    deny("$w labels", "vcs issue edit <n> --add-label <a,b> --rm-label <a,b> (a pull request takes labels as an issue does)") if $sub{labels};
+                    deny($w, "vcs pr edit <n> [--title <title>] [--body-file <file>]");
                 }
             }
             elsif ($grp eq "repo" && $v eq "labels") {
-                deny("$w create", "tools/forgejo/forgejo-label.sh create <name> <color> [--desc <text>]") if $sub{create};
-                deny("$w edit", "tools/forgejo/forgejo-label.sh rename <id> <name>") if $sub{edit};
+                deny("$w create", "vcs label create <name> <color> [--desc <text>]") if $sub{create};
+                deny("$w edit", "vcs label rename <id> <name>") if $sub{edit};
             }
         }
 
@@ -418,17 +431,33 @@ tracker_calls() {
             my ($name, @t) = @_;
             my ($sc) = $name =~ /^(?:forgejo|vcs)-(\w+)\.sh$/;
             my ($v, @rest) = verb_of(qr/^$/, @t); return unless defined $v;
-            my $texty = ($sc =~ /^(?:issue|pr)$/ && $v =~ /^(?:create|edit|comment)$/)
+            texts($sc, $v, @rest);
+        }
+
+        # The direct vcs binary: vcs <noun> <verb> [args]. It maps to the script it replaces, so
+        # the same texts get the same lint. Read verbs (list, view, status, ci) record nothing.
+        sub vcs {
+            my @a = @_;
+            my $gskip = qr/^(?:-C|--cwd|-R|--repo|--remote|-H|--host)$/;
+            my ($noun, @r) = verb_of($gskip, @a); return unless defined $noun;
+            my ($v, @rest) = verb_of($gskip, @r); return unless defined $v;
+            if    ($noun =~ /^(?:issue|pr|label|milestone)$/) { texts($noun, $v, @rest) }
+            elsif ($noun eq "comment" && $v =~ /^(?:add|edit)$/) { texts("comment", "edit", @rest) }
+        }
+
+        sub texts {
+            my ($sc, $v, @rest) = @_;
+            my $texty =($sc =~ /^(?:issue|pr)$/ && $v =~ /^(?:create|edit|comment)$/)
                      || ($sc eq "comment" && $v eq "edit")
                      || ($sc =~ /^(?:label|milestone)$/ && $v eq "create");
             return unless $texty;
             my $comment = ($sc =~ /^(?:issue|pr)$/ && $v eq "comment") || $sc eq "comment";
-            my $valued = qr/^--(?:body-file|title|desc|base|head|repo|milestone|due|method|add|rm|state)$/;
+            my $valued = qr/^--(?:body-file|title|desc|base|head|repo|milestone|due|method|add|rm|add-label|rm-label|state)$/;
             my $pos = 0;
             while (@rest) {
                 my $x = shift @rest; my $val;
-                if ($x =~ /^--(body-file|title|desc)=(.*)$/s) { ($x, $val) = ("--$1", $2) }
-                elsif ($x =~ /^--(?:body-file|title|desc)$/) { $val = shift(@rest) }
+                if ($x =~ /^--(body-file|title|desc|body)=(.*)$/s) { ($x, $val) = ("--$1", $2) }
+                elsif ($x =~ /^--(?:body-file|title|desc|body)$/) { $val = shift(@rest) }
                 elsif ($x =~ $valued) { shift @rest; next }
                 elsif ($x =~ /^-/) { next }
                 else {
@@ -440,6 +469,7 @@ tracker_calls() {
                 rec("text", $sc eq "pr" ? "ptitle" : "title", $val) if $x eq "--title";
                 rec("text", "desc", $val) if $x eq "--desc";
                 rec("text", $comment ? "cfile" : "file", $val) if $x eq "--body-file";
+                rec("text", "ibody", $val) if $x eq "--body";
             }
         }
 
@@ -467,6 +497,7 @@ tracker_calls() {
                 }
                 if    ($base eq "tea") { tea(@t[$i + 1 .. $#t]) }
                 elsif ($base eq "fj")  { fj(@t[$i + 1 .. $#t]) }
+                elsif ($base eq "vcs") { vcs(@t[$i + 1 .. $#t]) }
                 elsif ($base =~ /^(?:forgejo|vcs)-\w+\.sh$/) { script($base, @t[$i + 1 .. $#t]) }
             }
         }
@@ -526,7 +557,7 @@ commit_chain() {
 }
 
 if mentions git vcs-commit.sh && [ "$(commit_chain)" = chain ]; then
-    deny "A commit must run alone. This command holds \`git commit\` (or vcs-commit.sh) together with another step. A chain can skip the commit and still run a later step, such as a push. Run the commit as its own Bash call, read its full exit status and output, then run the next step in a new call. A \`tail\` of the output is not a read of the result. VCS.md § Run the commit alone."
+    deny "A commit must run alone. This command holds \`git commit\` (or \`vcs git commit\`, or vcs-commit.sh) together with another step. A chain can skip the commit and still run a later step, such as a push. Run the commit as its own Bash call, read its full exit status and output, then run the next step in a new call. A \`tail\` of the output is not a read of the result. VCS.md § Run the commit alone."
 fi
 
 # --- a write command of git goes through its checked script ------------------
@@ -581,7 +612,7 @@ bare_git_write() {
             $tag = $2 if $line =~ /(?<!<)<<(?!<)-?\s*(["\x27]?)([A-Za-z_]\w*)\1/;
         }
         my $found = check(join("\n", @keep)); print "$found\n" if $found;
-    ' <<<"$CMD"
+    ' <<<"$ORIG_CMD"
 }
 
 # --- no force-push, no hook bypass -----------------------------------------
@@ -598,13 +629,13 @@ fi
 # first, because those say more than "use the script".
 if [ "${AGENT_STANDARDS_BARE_GIT:-deny}" != allow ] && mentions git && BARE=$(bare_git_write) && [ -n "$BARE" ]; then
     case $BARE in
-        commit) USE="vcs-commit.sh [-C <dir>] <git commit arguments>. It checks the branch, the message, and the wiring, then commits" ;;
-        push)   USE="vcs-push.sh [-C <dir>] [<git push arguments>]. It refuses a force-push, checks the wiring, then pushes" ;;
-        merge)  USE="vcs-merge.sh [-C <dir>] <git merge arguments>. It refuses a merge on main, checks the message, then merges" ;;
-        rebase) USE="vcs-rebase.sh [-C <dir>] <git rebase arguments>. It refuses a rebase of a pushed branch, then rebases" ;;
-        *)      USE="vcs-branch.sh [-C <dir>] create|switch|rename|delete|list. It checks the branch name, then runs the git command" ;;
+        commit) USE="vcs git [-C <dir>] commit <git commit arguments>. It checks the branch, the message, and the wiring, then commits" ;;
+        push)   USE="vcs git [-C <dir>] push [<git push arguments>]. It refuses a force-push, checks the wiring, then pushes" ;;
+        merge)  USE="vcs git [-C <dir>] merge <git merge arguments>. It refuses a merge on main, checks the message, then merges" ;;
+        rebase) USE="vcs git [-C <dir>] rebase <git rebase arguments>. It refuses a rebase of a pushed branch, then rebases" ;;
+        *)      USE="vcs git [-C <dir>] branch create|switch|rename|delete|list. It checks the branch name, then runs the git command" ;;
     esac
-    deny "A bare git $BARE skips the checks of the checked scripts and the full result they print. Use $USE. The script sits in tools/forgejo/ of agent-standards. A project that imports it finds it at bin/ after the installer runs, or at .claude/agent-standards/tools/forgejo/. Read-only git commands (status, log, diff, show, fetch) stay open. See docs/Topics/Controlled-Scripts.md. To turn this refusal off on purpose, set AGENT_STANDARDS_BARE_GIT=allow in the settings env block."
+    deny "A bare git $BARE skips the checks of the vcs binary and the full result it prints. Use $USE. Read-only git commands (status, log, diff, show, fetch) stay open. See docs/Topics/Controlled-Scripts.md. To turn this refusal off on purpose, set AGENT_STANDARDS_BARE_GIT=allow in the settings env block."
 fi
 
 # --- helpers for the message checks ----------------------------------------
@@ -716,7 +747,7 @@ if mentions git && has "${GIT}commit([[:space:]]|$)"; then
     if [ -n "$BRANCH" ] && [ -x "$PROJECT/scripts/lint-branch-name.sh" ]; then
         if ! out=$("$PROJECT/scripts/lint-branch-name.sh" "$BRANCH" 2>&1); then
             deny "$out
-Rename the branch first: tools/forgejo/vcs-branch.sh rename <type>/<short-description>. It checks the new name, then renames. VCS.md § Branching."
+Rename the branch first: vcs git branch rename <type>/<short-description>. It checks the new name, then renames. VCS.md § Branching."
         fi
     fi
     collect '-m|--message' '-F|--file'
@@ -736,7 +767,7 @@ while IFS= read -r -d $'\x1e' rec; do
         lint) LINT_TEA=1 ;;
         text) TEXTS+=("$rest") ;;
     esac
-done < <(mentions tea fj forgejo vcs- && tracker_calls)
+done < <(mentions tea fj forgejo vcs && tracker_calls)
 
 if [ -n "$DENY_WHAT" ]; then
     deny "A direct \`$DENY_WHAT\` writes to the tracker without the prose lint that the Forgejo scripts force. Use $DENY_USE instead. It lints the text, then sends it. A read stays allowed. See docs/Topics/Forgejo-Scripts.md and docs/Topics/VCS.md § Direct tea and fj writes."
@@ -766,8 +797,8 @@ if [ "${#TEXTS[@]}" -gt 0 ]; then
         [ -x "$d/tools/vale/lint-prose.sh" ] && { AS_DIR=$d; break; }
     done
     is_claim_line() {  # $1 = file
-        [ -n "$AS_DIR" ] && [ -f "$AS_DIR/tools/forgejo/forgejo-lib.sh" ] || return 1
-        bash -c '. "$1" && forgejo_is_claim_line "$2"' _ "$AS_DIR/tools/forgejo/forgejo-lib.sh" "$1" 2>/dev/null
+        [ -n "$AS_DIR" ] && [ -f "$AS_DIR/tools/forgejo/vcs-lib.sh" ] || return 1
+        bash -c '. "$1" && forgejo_is_claim_line "$2"' _ "$AS_DIR/tools/forgejo/vcs-lib.sh" "$1" 2>/dev/null
     }
     lint_script_text() {  # $1 = file, $2 = what the text is. The attribution check, then the script's own lint.
         if grep -Eiq -- "$TRAILER_RE" "$1"; then
@@ -805,6 +836,7 @@ $out"
                         printf '%s\n' "$tval" | perl -pe 's/^\s*(?:WIP:|\[WIP\])\s*//i' >"$MSG"
                         tname=title ;;
                     desc) printf '%s\n' "$tval" >"$MSG"; tname=description ;;
+                    ibody) printf '%s\n' "$tval" >"$MSG"; tname=body ;;
                     *) printf '%s\n' "$tval" >"$MSG"; tname=title ;;
                 esac
                 lint_script_text "$MSG" "$tname"

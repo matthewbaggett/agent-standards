@@ -28,6 +28,13 @@ check deny  mcp__gitea__add_issue_labels          '{"labels":[1]}'
 check deny  mcp__gitea__create_milestone          '{"title":"m"}'
 check deny  mcp__gitea__add_time                  '{"time":60}'
 check deny  mcp__forgejo__merge_pull_request      '{"index":1}'
+# The refusal names the vcs command first.
+for pair in "mcp__forgejo__create_pull_request:vcs pr create" "mcp__forgejo__create_issue:vcs issue create" \
+    "mcp__forgejo__create_issue_comment:vcs comment add" "mcp__gitea__add_issue_labels:vcs label create" \
+    "mcp__gitea__create_milestone:vcs milestone create" "mcp__gitea__add_time:vcs time add"; do
+    out=$(jq -cn --arg t "${pair%%:*}" --argjson i "$CLEAN" '{tool_name:$t,tool_input:$i}' | "$HOOK")
+    if printf '%s' "$out" | grep -qF -- "${pair#*:}"; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL refusal of ${pair%%:*} lacks ${pair#*:}"; fi
+done
 # Reads pass.
 check allow mcp__forgejo__get_pull_request        '{"index":105}'
 check allow mcp__forgejo__list_issues             '{}'

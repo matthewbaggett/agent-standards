@@ -115,36 +115,23 @@ jq -e '[.hooks.Stop[].hooks[].command] | any(test("check-red-check"))' "$P/.clau
 [ "$(readlink "$P/.claude/skills/dev-session")" = "../agent-standards/skills/dev-session" ] && [ -f "$P/.claude/skills/dev-session/briefs.md" ] && [ -f "$P/.claude/skills/status-of-the-room/SKILL.md" ] && [ -f "$P/.claude/skills/dev-session-stop/SKILL.md" ] && [ -f "$P/.claude/skills/dev-task/SKILL.md" ] && [ -e "$P/.claude/commands/dev-task.md" ]; expect "install links the dev-session skills" $?
 [ -f "$P/.claude/agent-standards/templates/ci-pipeline-doc.md" ] && [ -f "$P/.claude/skills/ci-pipeline-docs/SKILL.md" ]; expect "a consumer reaches the pipeline doc template and skill" $?
 
-[ "$(readlink "$P/bin/forgejo-statuses.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-statuses.sh" ]; expect "install links bin/forgejo-statuses.sh into the submodule" $?
-[ -x "$P/bin/forgejo-statuses.sh" ] && [ -f "$P/.claude/agent-standards/tools/forgejo/forgejo-lib.sh" ]; expect "the pack script can run and its lib is there" $?
-[ "$(readlink "$P/bin/forgejo-issue.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-issue.sh" ]; expect "install links bin/forgejo-issue.sh into the submodule" $?
-[ "$(readlink "$P/bin/forgejo-pr.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-pr.sh" ]; expect "install links bin/forgejo-pr.sh into the submodule" $?
-[ "$(readlink "$P/bin/forgejo-comment.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-comment.sh" ]; expect "install links bin/forgejo-comment.sh into the submodule" $?
-[ "$(readlink "$P/bin/forgejo-label.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-label.sh" ]; expect "install links bin/forgejo-label.sh into the submodule" $?
-[ "$(readlink "$P/bin/forgejo-milestone.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-milestone.sh" ]; expect "install links bin/forgejo-milestone.sh into the submodule" $?
-[ "$(readlink "$P/bin/forgejo-time.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-time.sh" ]; expect "install links bin/forgejo-time.sh into the submodule" $?
-for s in secret pr-status pr-list issue-list issue-view issue-timeline ci-runs ci-jobs ci-log ci-failed stopwatch protection runners issue-new workflow; do
-    [ "$(readlink "$P/bin/forgejo-$s.sh")" = "../.claude/agent-standards/tools/forgejo/forgejo-$s.sh" ]; expect "install links bin/forgejo-$s.sh into the submodule" $?
-    [ -x "$P/bin/forgejo-$s.sh" ]; expect "bin/forgejo-$s.sh can run" $?
-done
-[ ! -e "$P/bin/forgejo-lib.sh" ]; expect "the lib gets no link" $?
-# Every pack script has a vcs- name, and the forgejo- name stays as a link for one release.
-for s in statuses issue pr comment label milestone time secret pr-status pr-list issue-list issue-view issue-timeline ci-runs ci-jobs ci-log ci-failed pr-bind stopwatch protection runners issue-new workflow board session; do
-    [ "$(readlink "$P/bin/vcs-$s.sh")" = "../.claude/agent-standards/tools/forgejo/vcs-$s.sh" ] && [ -x "$P/bin/vcs-$s.sh" ]; expect "install links bin/vcs-$s.sh into the submodule" $?
-    [ "$(readlink "$P/.claude/agent-standards/tools/forgejo/forgejo-$s.sh")" = "vcs-$s.sh" ]; expect "forgejo-$s.sh is a link to vcs-$s.sh" $?
-done
-# The checked git scripts are linked and can run from the project's bin/.
-for s in commit push branch merge rebase; do
+# The scripts that stay are linked and can run from the project's bin/.
+for s in board session heal-label attach tick-merge feedback; do
     [ "$(readlink "$P/bin/vcs-$s.sh")" = "../.claude/agent-standards/tools/forgejo/vcs-$s.sh" ] && [ -x "$P/bin/vcs-$s.sh" ]; expect "install links bin/vcs-$s.sh into the submodule" $?
 done
-[ ! -e "$P/bin/vcs-host.sh" ] && [ ! -e "$P/bin/vcs-lib.sh" ]; expect "the libs get no link" $?
+[ -f "$P/.claude/agent-standards/tools/forgejo/vcs-lib.sh" ]; expect "the lib is there for the scripts that stay" $?
+# The removed wrappers and the old forgejo- names get no link.
+for s in commit push branch merge rebase pr issue comment statuses; do
+    [ ! -e "$P/bin/vcs-$s.sh" ] && [ ! -e "$P/bin/forgejo-$s.sh" ]; expect "install links no bin/vcs-$s.sh or bin/forgejo-$s.sh" $?
+done
+[ ! -e "$P/bin/vcs-lib.sh" ] && [ ! -e "$P/bin/vcs-test-lib.sh" ] && [ ! -e "$P/bin/vcs-bin-lib.sh" ]; expect "the libs get no link" $?
 
 check "$P" >/dev/null; expect "installed: --check exits 0" $?
-rm "$P/bin/forgejo-statuses.sh"
+rm "$P/bin/vcs-board.sh"
 out=$(check "$P"); rc=$?
-[ "$rc" -eq 1 ] && grep -q 'bin/forgejo-statuses.sh is missing' <<<"$out"; expect "--check names a missing pack script link" $?
+[ "$rc" -eq 1 ] && grep -q 'bin/vcs-board.sh is missing' <<<"$out"; expect "--check names a missing pack script link" $?
 install "$P" >/dev/null
-[ -L "$P/bin/forgejo-statuses.sh" ]; expect "install restores the pack script link" $?
+[ -L "$P/bin/vcs-board.sh" ]; expect "install restores the pack script link" $?
 rm "$P/bin/ward-table.sh"
 out=$(check "$P"); rc=$?
 [ "$rc" -eq 1 ] && grep -q 'bin/ward-table.sh is missing' <<<"$out"; expect "--check names a missing ward table link" $?

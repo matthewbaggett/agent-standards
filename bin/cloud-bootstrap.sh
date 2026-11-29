@@ -124,14 +124,13 @@ for dir in "${clones[@]}"; do
 done
 say "skills: linked $linked new skills and commands into ~/.claude"
 
-# 5b. The Forgejo script pack and the ward scripts, so a skill can call them by bare name.
+# 5b. The Forgejo scripts that stay and the ward scripts, so a skill can call them by bare name.
 linked=0
 for dir in "${clones[@]}"; do
-  for f in "$dir"/tools/forgejo/forgejo-*.sh "$dir"/tools/forgejo/watch-pr.sh \
-    "$dir"/bin/forgejo-*.sh "$dir"/bin/watch-pr.sh "$dir"/bin/ward-table.sh \
+  for f in "$dir"/tools/forgejo/vcs-*.sh "$dir"/bin/ward-table.sh \
     "$dir"/bin/find-triage-loop.sh "$dir"/bin/lint-prose.sh "$dir"/bin/cloud-round-lock.sh; do
     [ -f "$f" ] || continue
-    case "$f" in *.test.sh | */forgejo-lib.sh | */forgejo-test-lib.sh) continue ;; esac
+    case "$f" in *.test.sh | */vcs-lib.sh | */vcs-test-lib.sh | */vcs-bin-lib.sh) continue ;; esac
     dest="$bindir/$(basename "$f")"
     [ -e "$dest" ] || { ln -s "$(readlink -f "$f")" "$dest"; linked=$((linked + 1)); }
   done

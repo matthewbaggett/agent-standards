@@ -1,6 +1,6 @@
 ---
 name: dev-merger
-description: Evaluate each open pull request of a /dev-session room and land the ready ones, one at a time. Check the candidate, the state of main, CI on the live head, the diff, and the order. Merge with bin/vcs-pr.sh, verify the head landed, then read main again. Use when the user types /dev-merger, or when the room starts the merge-queue session.
+description: Evaluate each open pull request of a /dev-session room and land the ready ones, one at a time. Check the candidate, the state of main, CI on the live head, the diff, and the order. Merge with vcs pr, verify the head landed, then read main again. Use when the user types /dev-merger, or when the room starts the merge-queue session.
 argument-hint: "[once]   once = run one pass and schedule no wake-up"
 ---
 
@@ -27,12 +27,12 @@ Use the checked scripts. Never use `gh`.
 
 | Need | Command |
 |---|---|
-| List open pull requests with CI | `bin/vcs-pr-list.sh --ci` |
-| Live status of a head | `bin/vcs-pr-status.sh <n>` |
-| Body and `Owner:` line | `bin/vcs-issue-view.sh <n>` |
-| Runs of a branch | `bin/vcs-ci-runs.sh --branch main` |
-| First error of a failed run | `bin/vcs-ci-failed.sh`, `bin/vcs-ci-log.sh` |
-| Merge | `bin/vcs-pr.sh merge <n> --method merge` |
+| List open pull requests with CI | `vcs pr list --ci` |
+| Live status of a head | `vcs pr status <n>` |
+| Body and `Owner:` line | `vcs issue view <n>` |
+| Runs of a branch | `vcs ci runs --branch main` |
+| First error of a failed run | `vcs ci failed`, `vcs ci log` |
+| Merge | `vcs pr merge <n> --method merge` |
 
 ## A pass
 
@@ -57,7 +57,7 @@ You never mark a draft ready. You never take a pull request whose owner still wo
 
 Read the newest finished run of **every workflow** on `main`. Not one run: each workflow. A
 green run of one workflow doesn't clear a red run of another. List them with
-`bin/vcs-ci-runs.sh --branch main`, and read each workflow name in the result.
+`vcs ci runs --branch main`, and read each workflow name in the result.
 
 While the newest finished run of any workflow on `main` fails for a reason outside the pull
 request, merging stops:
@@ -78,7 +78,7 @@ either. Judge the newest finished run of that workflow.
 
 ### Gate 3: Green
 
-Read CI on the **live head** with `bin/vcs-pr-status.sh <n>`. Never use a commit that someone
+Read CI on the **live head** with `vcs pr status <n>`. Never use a commit that someone
 reported.
 
 - `success` means every required job passed.
@@ -121,7 +121,7 @@ one again on top of the new `main`. It may now conflict or fail.
 Merge one pull request at a time:
 
 ```bash
-bin/vcs-pr.sh merge <n> --method merge
+vcs pr merge <n> --method merge
 ```
 
 Then check that the head landed:

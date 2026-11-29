@@ -39,19 +39,17 @@ git -C "$R" commit -q -am main-moves
 TIP=$(git -C "$R" rev-parse HEAD)
 OLD=$(git -C "$R" rev-parse "$TIP~1")
 
-# --- The stub tools. Each reads its canned rows from $TMP/rows/. ---------------------------
+# --- The stub binary. It reads its canned rows from $TMP/rows/. ---------------------------
 mkdir -p "$TMP/tools" "$TMP/rows"
-cat >"$TMP/tools/forgejo-pr-status.sh" <<EOF
+cat >"$TMP/tools/vcs" <<EOF
 #!/usr/bin/env bash
-f="$TMP/rows/pr-\$1"
-[ -r "\$f" ] || exit 1
-cat "\$f"
+case "\$1 \$2" in
+    "pr status") f="$TMP/rows/pr-\$3"; [ -r "\$f" ] || exit 1; cat "\$f" ;;
+    "ci runs") cat "$TMP/rows/runs" ;;
+    *) exit 1 ;;
+esac
 EOF
-cat >"$TMP/tools/forgejo-ci-runs.sh" <<EOF
-#!/usr/bin/env bash
-cat "$TMP/rows/runs"
-EOF
-chmod +x "$TMP/tools/"*.sh
+chmod +x "$TMP/tools/vcs"
 # Columns: state draft mergeable conflicted-files ci head-sha url. The files field stays empty.
 pr_row() { printf 'open\tfalse\ttrue\t\t%s\t%s\thttps://x/pulls/1\n' "$1" "$2"; }
 pr_row success "$CLEAN" >"$TMP/rows/pr-11"            # green, clean merge
@@ -63,7 +61,7 @@ pass=0 fail=0 n=0
 verdict() {  # $1 = report text
     local input
     input=$(jq -cn --arg t "$1" '{stop_hook_active:false,last_assistant_message:$t}')
-    GREEN_CLAIMS_TOOLS="$TMP/tools" GREEN_CLAIMS_REPO="$R" GREEN_CLAIMS_BASE=main \
+    GREEN_CLAIMS_VCS="$TMP/tools/vcs" GREEN_CLAIMS_REPO="$R" GREEN_CLAIMS_BASE=main \
         bash "$HOOK" <<<"$input" | jq -r '.decision // "pass"' 2>/dev/null
     return 0
 }
@@ -91,10 +89,10 @@ row "no claim at all passes" pass "I fixed the bug and ran the tests."
 
 # The block names the tool that watches the run.
 n=$((n + 1))
-out=$(GREEN_CLAIMS_TOOLS="$TMP/tools" GREEN_CLAIMS_REPO="$R" GREEN_CLAIMS_BASE=main \
+out=$(GREEN_CLAIMS_VCS="$TMP/tools/vcs" GREEN_CLAIMS_REPO="$R" GREEN_CLAIMS_BASE=main \
     bash "$HOOK" <<<"$(jq -cn '{stop_hook_active:false,last_assistant_message:"#12 is green."}')")
-if printf '%s' "$out" | jq -r '.reason' | grep -q 'watch-pr.sh 12'; then pass=$((pass + 1)); else
-    fail=$((fail + 1)); echo "FAIL row $n: a red or pending PR called green must name watch-pr.sh"
+if printf '%s' "$out" | jq -r '.reason' | grep -q 'vcs pr watch 12'; then pass=$((pass + 1)); else
+    fail=$((fail + 1)); echo "FAIL row $n: a red or pending PR called green must name vcs pr watch"
 fi
 
 # Mergeable claims
@@ -119,10 +117,10 @@ row "main with no run blocks" block "main is green"
 # Hook plumbing
 n=$((n + 1))
 out=$(jq -cn '{stop_hook_active:true,last_assistant_message:"#12 is green."}' |
-    GREEN_CLAIMS_TOOLS="$TMP/tools" GREEN_CLAIMS_REPO="$R" GREEN_CLAIMS_BASE=main bash "$HOOK")
+    GREEN_CLAIMS_VCS="$TMP/tools/vcs" GREEN_CLAIMS_REPO="$R" GREEN_CLAIMS_BASE=main bash "$HOOK")
 if [ -z "$out" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL row $n: repeat stop must pass"; fi
 n=$((n + 1))
-out=$(printf 'not json' | GREEN_CLAIMS_TOOLS="$TMP/tools" bash "$HOOK")
+out=$(printf 'not json' | GREEN_CLAIMS_VCS="$TMP/tools/vcs" bash "$HOOK")
 if [ -z "$out" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL row $n: bad stdin must pass"; fi
 
 echo "check-green-claims.test: $pass passed, $fail failed"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Test table for tools/forgejo/forgejo-lib.sh: forgejo_clean, forgejo_resolve_repo,
+# Test table for tools/forgejo/vcs-lib.sh: forgejo_clean, forgejo_resolve_repo,
 # forgejo_pick, and forgejo_tool_line. Each script has its own test for the rest.
 #
 # Usage: tools/forgejo/forgejo-lib.test.sh
@@ -7,11 +7,11 @@
 
 set -euo pipefail
 
-# shellcheck source=tools/forgejo/forgejo-test-lib.sh
-. "$(dirname "${BASH_SOURCE[0]}")/forgejo-test-lib.sh"
+# shellcheck source=tools/forgejo/vcs-test-lib.sh
+. "$(dirname "${BASH_SOURCE[0]}")/vcs-test-lib.sh"
 ft_init
-# shellcheck source=tools/forgejo/forgejo-lib.sh
-. "$FT_HERE/forgejo-lib.sh"
+# shellcheck source=tools/forgejo/vcs-lib.sh
+. "$FT_HERE/vcs-lib.sh"
 
 # --- forgejo_clean -----------------------------------------------------------------
 FT_CASE="forgejo_clean"

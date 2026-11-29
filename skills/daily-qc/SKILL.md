@@ -2,7 +2,7 @@
 name: daily-qc
 description: Run the daily checklist, a light QC pass. It runs the hourly checks, then looks for a pull request stalled for days, a state file that doesn't match the repo, and an install that doesn't match the submodule. It then runs the project's own daily tasks, files each regression, and records the result in the state file
 argument-hint: "(no arguments)"
-allowed-tools: Bash(git *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(bin/hourly*), Bash(.claude/agent-standards/bin/hourly*), Bash(bin/install.sh *), Bash(.claude/agent-standards/bin/install.sh *), Bash(.claude/hooks/project-state.sh *), Bash(bin/project-state.sh *), Read, Grep, Glob, Agent
+allowed-tools: Bash(git *), Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(bin/hourly*), Bash(.claude/agent-standards/bin/hourly*), Bash(bin/install.sh *), Bash(.claude/agent-standards/bin/install.sh *), Bash(.claude/hooks/project-state.sh *), Bash(bin/project-state.sh *), Read, Grep, Glob, Agent
 ---
 
 Run the daily checklist. A session that starts late runs it by itself. See
@@ -19,8 +19,8 @@ Phase 6.
 
 ## Phase 2: Find a stalled pull request
 
-List the open pull requests with `forgejo-pr-list.sh`. For each one, read the time of its last
-event with `forgejo-issue-timeline.sh <index>`. Column 2 is the time. A pull request with no
+List the open pull requests with `vcs pr list`. For each one, read the time of its last
+event with `vcs issue timeline <index>`. Column 2 is the time. A pull request with no
 event for 3 days has stalled. A draft counts too. A stalled pull request is a finding. Name the
 index, the title, and the days of silence.
 

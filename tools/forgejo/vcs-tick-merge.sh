@@ -27,13 +27,18 @@
 #
 # The binary runs in the git checkout of the current directory.
 #
-# Usage: forgejo-tick-merge.sh [--dry-run] [--repo owner/name]
+# Usage: vcs-tick-merge.sh [--dry-run] [--repo owner/name]
 # Exit 0  = it ran. The lines say what happened. A failed merge is a line, not an exit code.
 # Exit 1  = the list of pull requests could not be read.
 # Exit 64 = usage error.
 # Exit 69 = the vcs binary is missing, or it has no usable driver.
 
 set -euo pipefail
+
+here="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+# shellcheck source=tools/forgejo/vcs-bin-lib.sh
+. "$here/vcs-bin-lib.sh"
+vcs_deprecated "vcs-tick-merge.sh" pr tick
 
 # The `vcs` binary does this job: `vcs pr tick`. It reads $VCS_TOKEN, then the tea login of the
 # host. $VCS_BIN names the binary when it is not on the PATH.

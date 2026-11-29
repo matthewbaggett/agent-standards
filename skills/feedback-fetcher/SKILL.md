@@ -2,7 +2,7 @@
 name: feedback-fetcher
 description: The third buddy of pr-patrol. Find new feedback on open PRs, such as a comment, a review, or a request for changes. Tell the session that owns each PR. Judge each item, obvious or desirable or needs a decision. Prepare a fix for the obvious ones. Never push a change or post a reply until the user agrees. Works on Forgejo and on GitHub.
 argument-hint: "[once] [prs=7,9] [all]  optional: once is the mode pr-patrol uses, and it's the only mode. prs= limits the sweep to those PRs. all also reads PRs that other people wrote"
-allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(bin/vcs-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Read, Grep, Glob, Skill, Agent, SendMessage, AskUserQuestion, mcp__ccd_session_mgmt__list_sessions, TaskCreate, TaskList, TaskUpdate
+allowed-tools: Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(bin/vcs-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Read, Grep, Glob, Skill, Agent, SendMessage, AskUserQuestion, mcp__ccd_session_mgmt__list_sessions, TaskCreate, TaskList, TaskUpdate
 ---
 
 Find the feedback that people left on open PRs. Tell the right session. Offer the fix. Wait for
@@ -60,7 +60,7 @@ doesn't print, so a second sweep doesn't repeat the first. See
 **Scope.** Read two sets and join them:
 
 1. **PRs of this session.** The PRs this session opened. Take them from the task list, from
-   `bin/vcs-pr-bind.sh`, and from the branch of this checkout. Pass each as `--pr <n>`.
+   `vcs pr bind`, and from the branch of this checkout. Pass each as `--pr <n>`.
 2. **PRs in the user's scope.** The default of the script: open PRs that the signed-in user
    wrote, owns through an assignment, or must review. `all` in the args adds every open PR.
 
@@ -72,7 +72,7 @@ Call `list_sessions` once. For each PR with feedback, take the first match:
 
 | Order | Owner | How to find it |
 |---|---|---|
-| 1 | The session that works the PR | `prNumber` equals the PR, or its `branch` equals the PR head. `Owner: <name>` in the PR body names it too (`bin/vcs-issue-view.sh <n>`) |
+| 1 | The session that works the PR | `prNumber` equals the PR, or its `branch` equals the PR head. `Owner: <name>` in the PR body names it too (`vcs issue view <n>`) |
 | 2 | The `/dev-session` clearinghouse | A live session whose title ends `: clearinghouse` |
 | 3 | The triage-loop session | `bin/find-triage-loop.sh` on the same list |
 | 4 | This session, so the user | When no live session fits. Go to step 4 |
@@ -121,8 +121,8 @@ What the owner does with the line:
    or a lone session asks with `AskUserQuestion`. The question holds a recap of the feedback,
    the proposed change (the diff, short), and the reply text. One button for each choice:
    `Apply and reply`, `Apply, no reply`, `Reply only`, `Skip`.
-3. **Apply on a yes.** Push with `bin/vcs-push.sh`, post the reply with `bin/vcs-pr.sh comment`
-   (the script lints it), and start `watch-pr.sh <n>`. On `Skip`, do nothing more.
+3. **Apply on a yes.** Push with `vcs git push`, post the reply with `vcs comment add`
+   (the command lints it), and start `vcs pr watch <n>`. On `Skip`, do nothing more.
 
 When the owner is this session (row 4 of the table), do step 1 and step 2 yourself.
 
@@ -160,7 +160,7 @@ count of feedback items into its own pass report.
 
 | `origin` host | Client |
 |---|---|
-| A Forgejo or Gitea host | `vcs-feedback.sh` reads the API with `curl`. Every write uses the `vcs-*.sh` scripts. Never `gh` |
+| A Forgejo or Gitea host | `vcs-feedback.sh` reads the API with `curl`. Every write uses the `vcs` binary. Never `gh` |
 | `github.com` | `vcs-feedback.sh` reads with `gh api`. Writes use `gh` |
 
 ## Cookbook
@@ -171,4 +171,4 @@ count of feedback items into its own pass report.
 | All feedback on one PR, seen or not | `bin/vcs-feedback.sh list --pr 7` |
 | Mark saved rows as seen | `bin/vcs-feedback.sh seen < rows.tsv` |
 | Find the owner session | `list_sessions`, then match `prNumber` or `branch` |
-| Reply to a PR, after the user said yes | `bin/vcs-pr.sh comment <n> --body-file <file>` |
+| Reply to a PR, after the user said yes | `vcs comment add <n> --body-file <file>` |

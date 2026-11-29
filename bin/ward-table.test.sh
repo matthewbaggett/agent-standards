@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Test for bin/ward-table.sh. Run it from anywhere:  bin/ward-table.test.sh
-# The real Forgejo scripts of tools/forgejo/ run. A fake `tea` on PATH answers their `tea api`
-# calls from fixtures, so the test needs no tracker. The test runs in a temporary git repo whose
+# A fake `vcs` on PATH answers the `vcs` calls of the table
+# from fixtures, so the test needs no tracker. The test runs in a temporary git repo whose
 # `origin` names the repo the scripts read. Needs jq.
 set -uo pipefail
 
@@ -77,8 +77,8 @@ esac
 EOF
 chmod +x "$TMP/fakebin/tea"
 
-# Fake vcs binary. The pr-status, pr-list, statuses, and issue-view scripts run it. It answers `pr status <n> --pushed`,
-# `pr statuses <sha>`, `pr list`, and `issue view <n>` with the rows the old Bash scripts gave from the same fixtures. It logs
+# Fake vcs binary. The table runs it. It answers `pr status <n> --pushed`,
+# `pr statuses <sha>`, `pr list`, and `issue view <n>` with the rows of the same fixtures. It logs
 # each issue read in $TEA_LOG, so the test can count the reads.
 cat >"$TMP/fakebin/vcs" <<'EOF'
 #!/usr/bin/env bash
@@ -157,7 +157,7 @@ else
     fail=$((fail + 1)); echo "FAIL one read for each issue: issue 178 read $reads times"
 fi
 
-# The table no longer calls the tracker itself: every read goes through a Forgejo script.
+# The table no longer calls the tracker itself: every read goes through the vcs binary.
 if grep -vE '^\s*#' "$REPO/bin/ward-table.sh" | grep -qE '\b(tea|fj|curl)\b'; then
     fail=$((fail + 1)); echo "FAIL no direct tool call: bin/ward-table.sh names tea, fj, or curl outside a comment"
 else

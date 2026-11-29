@@ -32,12 +32,10 @@ expect "the pre-push hook maps to its test" "git-hooks/pre-push.test.sh" git-hoo
 expect "the installer maps to both install tests" \
     "bin/install.test.sh
 hooks/check-wiring.test.sh" bin/install.sh
-expect "the host lib maps to the git script test" "tools/forgejo/vcs-git.test.sh" tools/forgejo/vcs-host.sh
-expect "a git wrapper maps to the wrapper test" "tools/forgejo/vcs-bin-wrappers.test.sh" tools/forgejo/vcs-push.sh
-expect "the commit script maps to its own test and the wrapper test" $'tools/forgejo/vcs-commit.test.sh\ntools/forgejo/vcs-bin-wrappers.test.sh' tools/forgejo/vcs-commit.sh
+expect "the wrapper lib maps to the wrapper test" "tools/forgejo/vcs-bin-wrappers.test.sh" tools/forgejo/vcs-bin-lib.sh
 expect "a Go file maps to go test" "go test ./... (in tools/)" tools/agent-tools/main.go
 
-lib=$("$script" --list tools/forgejo/forgejo-lib.sh | grep -c '^tools/forgejo/.*\.test\.sh$')
+lib=$("$script" --list tools/forgejo/vcs-lib.sh | grep -c '^tools/forgejo/.*\.test\.sh$')
 all=$(find "$here/../tools/forgejo" -name '*.test.sh' | wc -l | tr -d ' ')
 if [ "$lib" = "$all" ]; then
     pass=$((pass + 1))

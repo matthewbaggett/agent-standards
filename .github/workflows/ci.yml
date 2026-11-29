@@ -196,27 +196,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      # The scripts need jq and perl. The tests stub fj, tea, and curl.
+      # The scripts need jq and perl. The tests stub vcs, fj, tea, and curl.
       - run: bash --version | head -n1 && jq --version && perl -v | head -n2
       - run: ./tools/forgejo/vcs-lib.test.sh
-      - run: ./tools/forgejo/vcs-git.test.sh
       - run: ./tools/consumers/consumers.test.sh
       - run: ./tools/preflight.test.sh
-      - run: ./tools/forgejo/vcs-statuses.test.sh
-      - run: ./tools/forgejo/vcs-secret.test.sh
-      - run: ./tools/forgejo/vcs-package.test.sh
       - run: ./tools/forgejo/vcs-attach.test.sh
       - run: ./tools/forgejo/vcs-tick-merge.test.sh
       - run: ./tools/forgejo/vcs-feedback.test.sh
       - run: ./tools/forgejo/vcs-bin-wrappers.test.sh
-      - run: ./tools/forgejo/vcs-commit.test.sh
-      - run: ./tools/forgejo/vcs-issue-timeline.test.sh
-      - run: ./tools/forgejo/vcs-pr-bind.test.sh
-      - run: ./tools/forgejo/vcs-stopwatch.test.sh
-      - run: ./tools/forgejo/vcs-protection.test.sh
-      - run: ./tools/forgejo/vcs-runners.test.sh
-      - run: ./tools/forgejo/vcs-issue-new.test.sh
-      - run: ./tools/forgejo/vcs-workflow.test.sh
       - run: ./tools/forgejo/vcs-board.test.sh
 
   consumer-canary:

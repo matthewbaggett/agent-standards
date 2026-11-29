@@ -2,7 +2,7 @@
 name: monthly-qc
 description: Run the monthly checklist, a deep audit. It checks for drift between the standards and the project, pinned tool versions and the latest releases, the label and milestone set and the triage rules, and the README tables and the files. It then runs the project's own monthly tasks, files each regression, and records the result in the state file
 argument-hint: "(no arguments)"
-allowed-tools: Bash(git *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(.claude/hooks/project-state.sh *), Bash(bin/project-state.sh *), Bash(bin/install.sh *), Bash(.claude/agent-standards/bin/install.sh *), WebFetch, Read, Grep, Glob, Agent
+allowed-tools: Bash(git *), Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(.claude/hooks/project-state.sh *), Bash(bin/project-state.sh *), Bash(bin/install.sh *), Bash(.claude/agent-standards/bin/install.sh *), WebFetch, Read, Grep, Glob, Agent
 ---
 
 Run the monthly checklist. A session that starts late runs it by itself. See
@@ -46,8 +46,8 @@ release.
 
 ## Phase 3: Check the labels and the milestones
 
-Read the label set with `forgejo-label.sh list` and the milestone set with
-`forgejo-milestone.sh list`. Read the rules in
+Read the label set with `vcs label list` and the milestone set with
+`vcs milestone list`. Read the rules in
 [the issue-triage skill](../issue-triage/SKILL.md). A label that a rule names and the repo lacks
 is a finding. A label that no rule names and that no open issue uses is a finding too.
 

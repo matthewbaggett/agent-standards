@@ -14,7 +14,7 @@
 #     a fix to push, and the session does it unasked.
 #   - The message names open work ("still a draft", "not complete", "unfinished", "work remains"):
 #     pass. The pull request description must name the same work.
-#   - Otherwise: block once. The session runs `forgejo-pr.sh ready <n>`, or names the open work.
+#   - Otherwise: block once. The session runs `vcs pr ready <n>`, or names the open work.
 #   - The hook blocks one time for each turn. The stop that follows a block has stop_hook_active
 #     set. The hook lets that stop pass and prints one line that says so. It cannot loop.
 #
@@ -22,7 +22,7 @@
 # stop passes.
 #
 # Env: CHECK_DRAFT_PR_BIND overrides the command that prints the `pr` row, for the test. The
-# default is tools/forgejo/forgejo-pr-bind.sh next to this hook's repo, or on PATH.
+# default is `vcs pr bind`, with the binary from $VCS_BIN or PATH.
 #
 # Test table: hooks/check-draft-pr.test.sh.
 #
@@ -45,18 +45,16 @@ TEXT=$(printf '%s' "$INPUT" | jq -r '.last_assistant_message // empty' 2>/dev/nu
 CWD=$(printf '%s' "$INPUT" | jq -r '.cwd // empty' 2>/dev/null)
 [ -z "$CWD" ] || cd "$CWD" 2>/dev/null || exit 0
 
-HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
-BIND="${CHECK_DRAFT_PR_BIND:-}"
-if [ -z "$BIND" ]; then
-    for c in "$HERE/../tools/forgejo/forgejo-pr-bind.sh" "$(git rev-parse --show-toplevel 2>/dev/null)/tools/forgejo/forgejo-pr-bind.sh" \
-        "$(git rev-parse --show-toplevel 2>/dev/null)/.claude/agent-standards/tools/forgejo/forgejo-pr-bind.sh"; do
-        [ -x "$c" ] && { BIND="$c"; break; }
-    done
+if [ -n "${CHECK_DRAFT_PR_BIND:-}" ]; then
+    BIND=("$CHECK_DRAFT_PR_BIND")
+else
+    VBIN="${VCS_BIN:-$(command -v vcs 2>/dev/null || true)}"
+    [ -n "$VBIN" ] && [ -x "$VBIN" ] || exit 0
+    BIND=("$VBIN" pr bind)
 fi
-[ -n "$BIND" ] || exit 0
 
 # pr <index> <state> <draft> <mergeable> <ci> <head-sha> <url>
-ROW=$("$BIND" 2>/dev/null | awk -F'\t' '$1 == "pr" { print; exit }') || exit 0
+ROW=$("${BIND[@]}" 2>/dev/null | awk -F'\t' '$1 == "pr" { print; exit }') || exit 0
 [ -n "$ROW" ] || exit 0
 IFS=$'\t' read -r _ INDEX STATE DRAFT _ CI _ URL <<<"$ROW"
 [ "$STATE" = "open" ] && [ "$DRAFT" = "true" ] && [ "$CI" = "success" ] || exit 0
@@ -72,6 +70,6 @@ if [ "$ACTIVE" != "false" ]; then
     exit 0
 fi
 
-REASON="Pull request ${INDEX} (${URL}) is a draft and CI is green. If the work is complete and the local gate passed, run tools/forgejo/forgejo-pr.sh ready ${INDEX} now. That step is part of the task and needs no new go-ahead. If work remains, name that work in the pull request description and in your report. Then say in the wrap-up whether the pull request is draft or ready."
+REASON="Pull request ${INDEX} (${URL}) is a draft and CI is green. If the work is complete and the local gate passed, run vcs pr ready ${INDEX} now. That step is part of the task and needs no new go-ahead. If work remains, name that work in the pull request description and in your report. Then say in the wrap-up whether the pull request is draft or ready."
 jq -cn --arg r "$REASON" '{decision: "block", reason: $r}' 2>/dev/null || exit 0
 exit 0

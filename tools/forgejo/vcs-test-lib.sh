@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The stub harness for the Forgejo script tests. A test sources this file. Nobody runs it.
 #
-#   . "$(dirname "${BASH_SOURCE[0]}")/forgejo-test-lib.sh"
+#   . "$(dirname "${BASH_SOURCE[0]}")/vcs-test-lib.sh"
 #   ft_init
 #   ft_tools fj tea curl            # which stubs exist on PATH
 #   ft_fixture 'repos_o_r_...' '[...]'
@@ -39,6 +39,9 @@ unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 ft_init() {
   FT_WORK="$(mktemp -d)"
   trap 'rm -rf "$FT_WORK"' EXIT
+  # The deprecation line stays off, so a test that reads stderr sees only its own output. A test
+  # of the line sets VCS_NO_DEPRECATION_WARNING=0 for its own call.
+  export VCS_NO_DEPRECATION_WARNING=1
   mkdir -p "$FT_WORK/bin" "$FT_WORK/fix" "$FT_WORK/repo"
   : >"$FT_WORK/calls.log"
   export FT_WORK

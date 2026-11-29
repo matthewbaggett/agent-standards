@@ -12,12 +12,12 @@
 #   | Rule                                              | Source                           |
 #   |---------------------------------------------------|----------------------------------|
 #   | Any string in the call with an AI-attribution line | VCS.md: no AI attribution        |
-#   | A write to an issue, a pull request, a comment,   | Forgejo-Scripts.md: use a script |
+#   | A write to an issue, a pull request, a comment,   | Forgejo-Scripts.md: use vcs      |
 #   | a label, a milestone, or a time entry             |                                  |
 #
 # The second rule is the same one that vcs-guard.sh applies to a direct `tea` or `fj` write. The
 # write scripts force the ASD-STE100 lint on each text. An MCP call skips that lint, so it is
-# refused and the reason names the script. A read passes (get, list, search). A write that no
+# refused and the reason names the vcs command. A read passes (get, list, search). A write that no
 # script covers also passes, such as a branch or a file. The attribution rule still checks it.
 #
 # Fails open: no jq, unparseable input. A guard that wedges every call is worse than no guard.
@@ -51,16 +51,16 @@ if printf '%s' "$TEXT" | grep -Eiq -- "$TRAILER_RE"; then
 fi
 
 VERB='(create|edit|update|patch|add|delete|remove|set|close|merge|post|comment|label|assign|lock|start|stop)'
-OBJECT_SCRIPT=""
+OBJECT_CMD=""
 case $NAME in
-    *label*)                       OBJECT_SCRIPT=forgejo-label.sh ;;
-    *milestone*)                   OBJECT_SCRIPT=forgejo-milestone.sh ;;
-    *comment*)                     OBJECT_SCRIPT=forgejo-comment.sh ;;
-    *time*|*stopwatch*)            OBJECT_SCRIPT=forgejo-time.sh ;;
-    *pull*|*_pr_*|*_pr|pr_*)       OBJECT_SCRIPT=forgejo-pr.sh ;;
-    *issue*)                       OBJECT_SCRIPT=forgejo-issue.sh ;;
+    *label*)                       OBJECT_CMD="vcs label create|rename" ;;
+    *milestone*)                   OBJECT_CMD="vcs milestone create" ;;
+    *comment*)                     OBJECT_CMD="vcs comment add|edit|delete" ;;
+    *time*|*stopwatch*)            OBJECT_CMD="vcs time add" ;;
+    *pull*|*_pr_*|*_pr|pr_*)       OBJECT_CMD="vcs pr create|edit|ready|draft|merge|close" ;;
+    *issue*)                       OBJECT_CMD="vcs issue create|edit" ;;
 esac
-if [ -n "$OBJECT_SCRIPT" ] && printf '%s' "$NAME" | grep -Eiq "(^|_)${VERB}(_|$)"; then
-    deny "Write to the tracker with tools/forgejo/$OBJECT_SCRIPT (bin/$OBJECT_SCRIPT in a project), not with the MCP tool $NAME. The script forces the ASD-STE100 lint on each text, and the MCP tool skips it. A read through the MCP server is fine. Forgejo-Scripts.md."
+if [ -n "$OBJECT_CMD" ] && printf '%s' "$NAME" | grep -Eiq "(^|_)${VERB}(_|$)"; then
+    deny "Write to the tracker with the vcs binary ($OBJECT_CMD), not with the MCP tool $NAME. The vcs command forces the ASD-STE100 lint on each text, and the MCP tool skips it. A read through the MCP server is fine. Forgejo-Scripts.md."
 fi
 exit 0

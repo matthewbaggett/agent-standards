@@ -43,24 +43,24 @@ you spawned, or a status request you sent, doesn't count twice.
    [Phase 5](SKILL.md#phase-5-the-ward-round). After any merge, read each issue the PR names,
    and reopen one that closed by mistake. See [A merge frees a
    patient](SKILL.md#a-merge-frees-a-patient-recount-in-the-same-turn). If the PR the user
-   asked to merge is still a draft, mark it ready first with `forgejo-pr.sh ready <index>`.
-   The merge itself is `forgejo-pr.sh merge <index>`. See
-   [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#forgejo-prsh).
+   asked to merge is still a draft, mark it ready first with `vcs pr ready <index>`.
+   The merge itself is `vcs pr merge <index>`. See
+   [Forgejo-Scripts.md](../../docs/Topics/Vcs-Binary.md#run-it-directly).
    A final result that reports a block, or says the worker waits for a message, marks a
    **stuck worker**. Do [A stuck worker](#a-stuck-worker) now, before bead 2. The bead reports
    **Acted** once you resume the worker, and **Waiting** on the user until then.
 1b. **New issues.** Triage each issue that arrived from outside the ward, in this turn. The ward
    keeps a high-water mark: the highest issue or PR index it has seen. It lives in
    `<scratchpad>/seen-index`. Issues and PRs share one index space. Read the mark, and list
-   open issues newer than it. `forgejo-issue-new.sh` reads newest first, one page at a time. It
+   open issues newer than it. `vcs issue newer` reads newest first, one page at a time. It
    stops at the first page that holds an index at or below the mark. So a busy tracker never makes
    it stop short, as a fixed `limit` would. It prints `index`, `kind`, `author`, and `title`. See
-   [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#forgejo-issue-newsh). This read costs
+   [Forgejo-Scripts.md](../../docs/Topics/Vcs-Binary.md#run-it-directly). This read costs
    few tokens:
 
    ```bash
    mark=$(cat "$SCRATCH/seen-index" 2>/dev/null || echo 0)
-   forgejo-issue-new.sh "$mark"
+   vcs issue newer "$mark"
    ```
 
    Every issue newer than the mark is **externally generated**, unless this ward filed it. An
@@ -69,7 +69,7 @@ you spawned, or a status request you sent, doesn't count twice.
 
    1. Read it. Compare its claim with the code, using
       the `/issue-intake` skill. That skill holds the verdict. Don't restate it.
-   2. Apply labels with `forgejo-label.sh`. Never invent a label. Leave the milestone to the
+   2. Apply labels with `vcs label`. Never invent a label. Leave the milestone to the
       `/issue-triage` waves.
    3. Put it on its story board (the nurse only). See bead 11.
    4. Decide if it's admissible now: run the cross-contamination test, and check the bed count.
@@ -80,7 +80,7 @@ you spawned, or a status request you sent, doesn't count twice.
    Raise the mark only after the triage. Write the highest index you saw, issue or PR:
 
    ```bash
-   forgejo-issue-new.sh --top > "$SCRATCH/seen-index"
+   vcs issue top > "$SCRATCH/seen-index"
    ```
 
    The bead reports **Acted** when it triaged one or more issues, and **Nothing** otherwise. If
@@ -103,7 +103,7 @@ you spawned, or a status request you sent, doesn't count twice.
    soon as a limit passes:
 
    ```bash
-   forgejo-issue-list.sh --state open
+   vcs issue list --state open
    ```
 
    It prints `index`, `title`, `state`, `labels`, and `milestone`, one row for each open issue.
@@ -113,7 +113,7 @@ you spawned, or a status request you sent, doesn't count twice.
       `blocked` label, and the issues with a claim label. These four counts fill the
       [backlog line](SKILL.md#output) of the report.
    2. **Read each unready issue.** An issue is unready when it has no chart, no
-      milestone, or a chart older than 7 days. Read it with `forgejo-issue-view.sh`. Compare its
+      milestone, or a chart older than 7 days. Read it with `vcs issue view`. Compare its
       claim with the code. Apply labels and a milestone by the `/issue-triage` waves.
    3. **Find each story.** An issue that waits on a PR or on another issue names it. Count the
       issues that wait on each parked PR. A parked PR that blocks three or more issues is a
@@ -128,10 +128,10 @@ you spawned, or a status request you sent, doesn't count twice.
    with `❓ Question:`. The user can answer on Forgejo, with no popup. This bead reads the
    comments of every open issue and every open PR, once in each round. It adds no timer. The
    rule is in [the working agreement](../../docs/Topics/VCS.md#working-agreement-mode). Take the indexes from
-   `forgejo-issue-list.sh --state open` and `forgejo-pr-list.sh`. Then read each one:
+   `vcs issue list --state open` and `vcs pr list`. Then read each one:
 
    ```bash
-   forgejo-comment.sh list <index>
+   vcs comment list <index>
    ```
 
    Column 1 is the comment id. Column 2 is the login. Column 3 is the creation time. Column 4
@@ -150,7 +150,7 @@ you spawned, or a status request you sent, doesn't count twice.
    When a reply and a marker line disagree, the newer one wins. Name both answers in the
    report, and say which one won. Then, for each answered question:
 
-   1. Edit the question comment with `forgejo-comment.sh edit <id> --body-file <file>`. Change
+   1. Edit the question comment with `vcs comment edit <id> --body-file <file>`. Change
       the first line to `✅ Answered:`, and add one `Answer: <text>` line with the date. Keep the
       other lines.
    2. Tell the one who waits. A claimed issue has a worker, so send it the answer with
@@ -313,11 +313,11 @@ you spawned, or a status request you sent, doesn't count twice.
 
    | Fact | Source |
    |---|---|
-   | Draft state, labels, and the PR it blocks | `forgejo-pr-list.sh --state open`, and the PR body |
-   | Hours since the last push | Column 8 of `forgejo-pr-status.sh <n> --pushed`. A comment never moves it |
+   | Draft state, labels, and the PR it blocks | `vcs pr list --state open`, and the PR body |
+   | Hours since the last push | Column 8 of `vcs pr status <n> --pushed`. A comment never moves it |
    | Commits behind `main` | `git rev-list --count origin/<head>..origin/main` |
    | Claim state | The label, the claim line, and bead 10's check |
-   | CI statuses on the live head | `forgejo-statuses.sh <head-sha> --latest` |
+   | CI statuses on the live head | `vcs pr statuses <head-sha> --latest` |
 
    Act on the first row that matches. Do it in this round. Reading the facts isn't the work.
 
@@ -464,18 +464,18 @@ left on device`, a checkout that stops responding in `git fetch`, or a job that 
 test output.
 
 1. Read the first line of the failing job's log. It gives the runner's `uuid` and its version
-   (`forgejo-ci-log.sh` reads it):
+   (`vcs ci log` reads it):
 
    ```bash
-   forgejo-ci-log.sh <job-id> | head -1
+   vcs ci log <job-id> | head -1
    # Runner 2cb9…7283 (version:v12.13.2) received task 90944 of job markdownlint, …
    ```
 
-2. Match that `uuid` to a runner name. `forgejo-runners.sh` gives the name, `uuid`, version,
+2. Match that `uuid` to a runner name. `vcs runners list` gives the name, `uuid`, version,
    and labels. It needs an admin token. Exit 77 means the token has too little scope:
 
    ```bash
-   forgejo-runners.sh | awk -F'\t' '{ print $2 "\t" $5 "\t" $6 "\t" $3 }'
+   vcs runners list | awk -F'\t' '{ print $2 "\t" $5 "\t" $6 "\t" $3 }'
    ```
 
 3. Compare with the other red PRs. The same runner name on unrelated PRs is bead 6. Put the
@@ -571,7 +571,7 @@ the next poll tries again. A PR moves the index forward without a line:
 ```bash
 f="$SCRATCH/seen-index"; last=$(cat "$f" 2>/dev/null || echo 0)
 while true; do
-  rows=$(forgejo-issue-new.sh "$last" --state all --kind any 2>/dev/null) || rows=""
+  rows=$(vcs issue newer "$last" --state all --kind any 2>/dev/null) || rows=""
   while IFS=$'\t' read -r n kind _ title; do
     [ -n "$n" ] && [ "$n" -gt "$last" ] || continue
     [ "$kind" = issue ] && echo "new issue $n: $title"
@@ -629,7 +629,7 @@ going.
 | The harness compacted the context, or a long side task ran | Read this page and the skill file again before the next action. Start again at bead 0 |
 | A finish signal arrives in the middle of side work | Walk the beads first. Then go back to the side work. A free bed comes before the nurse's own tasks |
 | A hook refuses a worker's commit, or the wiring check fails | The worker hands back. The nurse runs the wiring gate, and runs the installer for a stale install. It asks the user nothing. See [A stuck worker](#a-stuck-worker) |
-| `forgejo-pr.sh merge` fails | The error text can hide the cause. Read the real one (see [`VCS.md`](../../docs/Topics/VCS.md#pull-requests)). A failed required check isn't a reason to force the merge. Use `force_merge` only when the user said so for that one PR. Bead 12 never merges |
+| `vcs pr merge` fails | The error text can hide the cause. Read the real one (see [`VCS.md`](../../docs/Topics/VCS.md#pull-requests)). A failed required check isn't a reason to force the merge. Use `force_merge` only when the user said so for that one PR. Bead 12 never merges |
 | No task tool in this session | Keep one line for each bed in the report, with its `ListAgents` state. See [the obs chart](SKILL.md#the-obs-chart-keeping-it-in-auto-mode) |
 | A bead needs a decision from the user | Put it in a consult chip, and report it as **Waiting** on the user, with the question. Walk on. Don't hold the round on a popup that nobody answers. This never covers a stale claim, a held PR, or an idle PR. See [Never ask about a stuck pull request](#never-ask-about-a-stuck-pull-request) |
 | A walk ran long, and the turn must end | Say which bead came last. The next turn starts at bead 0, and the beads that already acted report **Waiting** |
@@ -696,7 +696,7 @@ keeps its own task. The fix isn't its job.
 
 Do these steps in order:
 
-1. **Check for a tracker.** Run `forgejo-issue-list.sh` for an open issue on the same fault.
+1. **Check for a tracker.** Run `vcs issue list` for an open issue on the same fault.
    Use the issues the worker names. If none is open, file one, and link the run.
 2. **Check for a live session.** Run `ListAgents`. If a session already works on this fault,
    send it the new run links. Don't start a second one.

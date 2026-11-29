@@ -5,19 +5,23 @@
   Keep anything repo-specific (stack tables, paths, commands) in the importing file, not here.
 -->
 
+> **Run `vcs` directly.** Use `vcs <noun> <verb> [args]`, for example `vcs pr create` and
+> `vcs git commit`. The repo removed the `vcs-*.sh` and `forgejo-*.sh` wrappers of
+> `tools/forgejo/`. Six scripts stay until `vcs` owns their verbs. See
+> [Vcs-Binary.md](docs/Topics/Vcs-Binary.md#removed-scripts).
+>
 > **Forgejo (`git.grey.ooo`) is canonical. GitHub is a read-only mirror.** Always use the
-> Forgejo scripts of `tools/forgejo/` to create, edit, comment on, label, milestone, time,
-> merge, or close an issue or PR (`vcs-issue.sh`, `vcs-pr.sh`, `vcs-comment.sh`,
-> `vcs-label.sh`, `vcs-milestone.sh`, `vcs-time.sh`). The old `forgejo-` name of each script
-> stays as a link for one release. Each script lints its own
-> text. See [Forgejo-Scripts.md](docs/Topics/Forgejo-Scripts.md). For a read that no script
-> covers, use `fj`. `tea` stays a fallback where `fj` has no command. Never use `gh`, not even
+> `vcs` binary to create, edit, comment on, label, milestone, time,
+> merge, or close an issue or PR (`vcs issue`, `vcs pr`, `vcs comment add`,
+> `vcs label`, `vcs milestone`, `vcs time`). Each command lints its own
+> text. See [Forgejo-Scripts.md](docs/Topics/Forgejo-Scripts.md). For a read that no `vcs`
+> command covers, use `fj`. `tea` stays a fallback where `fj` has no command. Never use `gh`, not even
 > to only read. See [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints), the Version
 > Control System (VCS) reference.
 >
-> **Write to git through the checked scripts, never bare `git`.** Use `vcs-commit.sh`,
-> `vcs-push.sh`, `vcs-branch.sh`, `vcs-merge.sh`, and `vcs-rebase.sh` of `tools/forgejo/`.
-> Run `vcs-commit.sh` as its own Bash call, and read its whole result before the next step.
+> **Write to git through the checked commands, never bare `git`.** Use `vcs git commit`,
+> `vcs git push`, `vcs git branch`, `vcs git merge`, and `vcs git rebase`.
+> Run `vcs git commit` as its own Bash call, and read its whole result before the next step.
 > `git status`, `git log`, `git diff`, `git show`, and `git fetch` stay open. See
 > [Controlled-Scripts.md](docs/Topics/Controlled-Scripts.md).
 >
@@ -27,7 +31,7 @@
 > consuming repo's `CLAUDE.md` for which mode applies.
 >
 > **Never end a turn with a finished pull request as a draft.** When work stops, CI is green,
-> and the scope is complete, run `forgejo-pr.sh ready <index>`. That step needs no new
+> and the scope is complete, run `vcs pr ready <index>`. That step needs no new
 > go-ahead. A draft that stays names its missing work in the description. Always fix a red
 > check on a team pull request, unasked. See
 > [VCS.md](docs/Topics/VCS.md#work-in-progress-commit-early-draft-early-ready-on-completion).
@@ -265,23 +269,23 @@ These habits catch a change reported as done before it actually is:
   checks are. A clean local run doesn't guarantee a healthy PR. CI runs on the freshly
   merged result and can surface integration problems with what's landed on `main` since then,
   environment differences, or checks that don't run locally. After you push, check the run
-  rather than assume it passed (`watch-pr.sh <index>`, or `forgejo-pr-status.sh <index>`), and watch it through to
+  rather than assume it passed (`vcs pr watch <index>`, or `vcs pr status <index>`), and watch it through to
   green, fixing anything red, before you hand the work off. **Reproduce it locally with
   `/ci-local` first.** The pipeline defined in `.github/workflows/*.yml` runs on Forgejo Actions
   through `act`, so a local `act` run catches most failures before you ever push. That beats
   relying on a push-and-watch loop.
 - **Chase each red at once, after every push.** This holds for a new PR and for each later
-  push to it, a fix push included. Start `watch-pr.sh <index>` as soon as the push returns.
+  push to it, a fix push included. Start `vcs pr watch <index>` as soon as the push returns.
   Don't end the turn while it runs. When a check goes red, read the log, fix it, push, and
   start the watcher again. Don't wait for a person to point at the red. Stop only on exit 0,
   or when the PR closes. See [VCS.md](docs/Topics/VCS.md#watch-it-with-the-script).
   **The desktop app can't do this for a Forgejo pull request.** Its PR monitor rejects the
   `/pulls/` address, so `bind_pr` fails. Its rule on polling CI means `gh` and the app's own
-  loop, not this script. Run `watch-pr.sh` under `Monitor`. Don't report "PR opened, CI pending" as the end,
+  loop, not this script. Run `vcs pr watch` under `Monitor`. Don't report "PR opened, CI pending" as the end,
   and don't call the PR green before the script exits 0. The Stop hook
   ([Green-Claims.md](docs/Topics/Green-Claims.md)) blocks that claim.
 - **Green CI isn't the same as mergeable.** Whenever you watch a PR for a check to resolve,
-  watch its merge state at the same time (`forgejo-pr-status.sh <index>`, or the
+  watch its merge state at the same time (`vcs pr status <index>`, or the
   PR page for conflicts, required review, or protection status). `main` can move underneath the
   branch while CI runs, turning a clean run into a conflicted PR. Keep watching both until they
   hold *at the same time*. If either regresses (new commits on `main` cause a conflict, a

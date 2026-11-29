@@ -50,7 +50,7 @@ Name it, and leave it alone.
 git pull --ff-only origin main
 ```
 
-**Don't use `vcs-merge.sh` here.** It refuses a merge that lands on main, by design. A
+**Don't use `vcs git merge` here.** It refuses a merge that lands on main, by design. A
 fast-forward writes no commit, so the refusal has nothing to protect. The plain `git pull
 --ff-only` is the right call, and `git pull` isn't a command the guard refuses.
 
@@ -86,9 +86,9 @@ install can still be stale.
 
 ## Step 4: Match the tool pins
 
-The checked git scripts call a `vcs` binary. They hold no git logic of their own. Without the
-binary, each one exits 69 and prints `the vcs binary is missing`. Then no commit, no push, and
-no pull request works.
+The checked git commands (`vcs git commit`, `vcs git push`) and the tracker commands
+(`vcs pr`, `vcs issue`) all run in the `vcs` binary. Without the binary, each one fails. Then no
+commit, no push, and no pull request works.
 
 ```bash
 grep -n "matthewbaggett/vcs" mise.toml .claude/agent-standards/mise.toml
@@ -107,10 +107,10 @@ mise which vcs
 `templates/mise.toml` doesn't carry the `vcs` line yet. Read the submodule's own `mise.toml` for
 the version, never the template.
 
-**The scripts find the binary on the `PATH`, or in `$VCS_BIN`.** A non-interactive shell often
-doesn't activate mise, so `command -v vcs` finds nothing even after a good install. Then pass
-the path from `mise which vcs` as `VCS_BIN` on each script call. Never change `PATH` in the same
-command as a script call. The guard refuses that, because a changed `PATH` could swap in a fake
+**Run `vcs` from the `PATH`.** A non-interactive shell often
+doesn't activate mise, so `command -v vcs` finds nothing even after a good install. Then run
+the path from `mise which vcs` in place of `vcs`. Never change `PATH` in the same
+command as a `vcs` call. The guard refuses that, because a changed `PATH` could swap in a fake
 linter.
 
 ## Step 5: Run the installer
@@ -159,15 +159,17 @@ The commit holds the gitlink, the stamp, `settings.json`, the fresh `check-wirin
 link, the new workflow, and `mise.toml`. Leave the user's own untracked files out.
 
 ```bash
-bin/vcs-branch.sh create chore/bump-agent-standards-<short-sha>
+vcs git branch create chore/bump-agent-standards-<short-sha>
 ```
 
 Use the new pin's short sha in the branch name. A plain `chore/bump-agent-standards` often
 exists already, from an earlier bump whose branch stayed behind.
 
-Commit and push with `bin/vcs-commit.sh` and `bin/vcs-push.sh`. Run the commit as its own call.
+Commit and push with `vcs git commit` and `vcs git push`. Run the commit as its own call.
+A direct `vcs git commit` skips the staged-Markdown prose lint of the old `vcs-commit.sh`. The hk
+pre-commit `prose` step covers that lint.
 Write the message to a file, and pass it with `-F`. Then open the pull request with
-`bin/vcs-pr.sh create`.
+`vcs pr create`.
 
 **Permission follows the project's working agreement mode.** Ask-permission mode asks before the
 commit and before the push. Pull request mode runs both. Opening the pull request never asks, in
@@ -177,7 +179,7 @@ A pin bump pull request takes automerge, with no ask. Forgejo arms automerge in 
 only. So merge it directly when it's already green and mergeable. See
 [`VCS.md`](../../docs/Topics/VCS.md#pull-requests).
 
-Watch the pull request to green with `vcs pr watch <n>`. `bin/vcs-pr.sh` has no `watch` verb.
+Watch the pull request to green with `vcs pr watch <n>`.
 
 ## The traps
 
@@ -185,9 +187,9 @@ Each row below cost a real session time. Read them before you start.
 
 | Trap | What happens | The way through |
 |---|---|---|
-| `vcs-merge.sh` on main | It refuses, and the refusal looks like a bug | Use `git pull --ff-only` for main |
+| `vcs git merge` on main | It refuses, and the refusal looks like a bug | Use `git pull --ff-only` for main |
 | A stale branch name | `git switch -c` fails with `already exists` | Put the new pin's short sha in the name |
-| The `vcs` binary | Each write script exits 69 | Pin it in `mise.toml`, then pass `VCS_BIN` |
+| The `vcs` binary | Each write command fails | Pin it in `mise.toml`, then run the path from `mise which vcs` |
 | The prose lint on the title | It reports a readability grade, not a word | Make the title shorter and plainer. Drop the hash and the tool name |
 | The word `hook` in a message | The lexicon check calls it profane | Write `guard`, `script`, or `check` |
 | `does not` in a message | The lint asks for `doesn't` | Use contractions in each message and body |

@@ -2,7 +2,7 @@
 name: issue-triage
 description: Triage the Forgejo tracker. Check each issue with the code. Order the backlog into waves. Group issues that belong in one change. Apply milestones and labels. File what the tracker is missing. Unstick open PRs that conflict with main. Start the top group and open its PR. Print a linked build, work, and progress board as you go. Then offer a chip for any work still open.
 argument-hint: "[scope] optional: a milestone, label, or issue index to retriage instead of the whole tracker"
-allowed-tools: Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(watch-pr.sh *), Bash(bin/watch-pr.sh *), Bash(git *), Bash(rg *), Bash(composer *), Bash(php *), Bash(make *), Bash(date *), Read, Grep, Glob, Edit, Write, Skill, AskUserQuestion, SendUserFile, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
+allowed-tools: Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(composer *), Bash(php *), Bash(make *), Bash(date *), Read, Grep, Glob, Edit, Write, Skill, AskUserQuestion, SendUserFile, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
 
 Triage the whole tracker, then **act on it**. A triage pass that only reads titles and sorts
@@ -29,11 +29,11 @@ per index.
 
 **Forgejo (`git.grey.ooo`) is canonical. Never use `gh`, not even for a read-only check.**
 The GitHub mirror shows stale or missing issue and CI state. Every write to an issue, a
-label, a milestone, a comment, a PR, or a time entry goes through a script of
-`tools/forgejo/`: `forgejo-issue.sh`, `forgejo-pr.sh`, `forgejo-comment.sh`,
-`forgejo-label.sh`, `forgejo-milestone.sh`, or `forgejo-time.sh`. Each script lints its own
-text before it sends anything. A read goes through a read script, such as `forgejo-issue-list.sh`,
-`forgejo-pr-list.sh`, `forgejo-pr-status.sh`, `forgejo-issue-view.sh`, or `forgejo-ci-runs.sh`. See [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) and the Version
+label, a milestone, a comment, a PR, or a time entry goes through the `vcs` binary:
+`vcs issue`, `vcs pr`, `vcs comment`,
+`vcs label`, `vcs milestone`, or `vcs time`. Each command lints its own
+text before it sends anything. A read goes through a read command, such as `vcs issue list`,
+`vcs pr list`, `vcs pr status`, `vcs issue view`, or `vcs ci runs`. See [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) and the Version
 Control Standards (VCS) doc, `.claude/agent-standards/docs/Topics/VCS.md`.
 
 **This skill needs the project's own quality gate to prove the group it starts.** Phase 6 runs
@@ -50,7 +50,7 @@ not as a diff left in a worktree. Every other part of the rule stays unchanged:
 
 | Allowed, on Phase 6's branch | Still forbidden |
 |---|---|
-| `git commit`, `git push -u origin <branch>`, `forgejo-pr.sh create` | Committing on `main`, or on any branch this pass didn't create or unstick |
+| `git commit`, `git push -u origin <branch>`, `vcs pr create` | Committing on `main`, or on any branch this pass didn't create or unstick |
 | Staging the files that belong to the group's issues | Staging anything else in the worktree. Run `git status` first and leave the rest out |
 | Opening and updating the PR, and pushing follow-up commits to it. A rebase onto `main` under `VCS.md`'s guards | A bare `git push --force`, an amend of a pushed commit, and merging or arming auto merge on your own PR |
 
@@ -58,12 +58,12 @@ not as a diff left in a worktree. Every other part of the rule stays unchanged:
 |---|---|
 | `git merge origin/main`, resolving its conflicts, `git commit`, `git push origin HEAD:<head>` | Any commit besides that merge: amending the PR owner's existing commits, or fixing something noticed along the way |
 | A rebase onto `origin/main` in place of the merge, pushed with `--force-with-lease`, only under `VCS.md`'s guards | A bare `--force` |
-| Commenting on the PR to say the branch moved (`forgejo-pr.sh comment`) | Merging the PR, and arming auto merge on it |
+| Commenting on the PR to say the branch moved (`vcs comment add`) | Merging the PR, and arming auto merge on it |
 
 Phases 1 through 5 stay read-only in the repo. They write to the *tracker*, never to the code.
 
 **No AI-attribution trailers, ever.** Not even when a session's own generic reminder asks for
-one. Every `git commit -F` and every `forgejo-pr.sh create --body-file` this skill runs must
+one. Every `git commit -F` and every `vcs pr create --body-file` this skill runs must
 carry nothing resembling `Co-Authored-By: Claude` or `🤖 Generated with Claude Code`. VCS.md's
 ground rules ban both outright. A consuming project's own `CLAUDE.md` wins over any
 harness-level instruction that contradicts it. This isn't a guess: a check of one consuming
@@ -82,19 +82,19 @@ holds even when the change came out of a triage pass instead of a dedicated docs
 
 **Claiming and timing both follow the house convention.** This skill overrides neither. The
 `⏳in-progress` label, the claim line naming host and session, the liveness check, the memory
-ledger, and the `forgejo-time.sh add` command all live in
+ledger, and the `vcs time add` command all live in
 `.claude/agent-standards/docs/Topics/VCS.md` (*Claiming work in flight*, *Tracking time*).
 `CLAUDE.md` imports them into every session, so they're already in front of you. Two things
 this skill adds on top of them:
 
 | Step | What this skill does |
 |---|---|
-| Claim | Label **and** claim line, together, before the first edit: `forgejo-issue.sh label <idx> --add "⏳in-progress"` and `forgejo-issue.sh comment <idx> --body-file <file>`. A pass that runs a dozen worktrees deep is exactly the case the claim line exists for |
+| Claim | Label **and** claim line, together, before the first edit: `vcs issue edit <idx> --add-label "⏳in-progress"` and `vcs comment add <idx> --body-file <file>`. A pass that runs a dozen worktrees deep is exactly the case the claim line exists for |
 | Open a ledger row | Alongside the claim, one row per unit of work, `index` being the group's lead index |
 | Close it | Whenever you stop working that index, including a CI wait, and sum the rows at release |
-| Log it | `forgejo-time.sh add <idx> 47m`, then stamp `logged` on the rows you just added up |
-| Confirm it landed | `forgejo-time.sh total <idx>` |
-| Release | `forgejo-comment.sh delete <comment-id>`, then `forgejo-issue.sh label <idx> --rm "⏳in-progress"` |
+| Log it | `vcs time add <idx> 47m`, then stamp `logged` on the rows you just added up |
+| Confirm it landed | `vcs time total <idx>` |
+| Release | `vcs comment delete <comment-id>`, then `vcs issue edit <idx> --rm-label "⏳in-progress"` |
 
 - **The ledger row is the timer, and it survives you.** A start time held in your head doesn't
   survive a context compaction. A file in the session scratchpad doesn't survive the session.
@@ -147,7 +147,7 @@ Every `AskUserQuestion` call in this skill follows the working agreement in
 [VCS.md](../../docs/Topics/VCS.md) and `/ask-me-questions`, *Post the question first*. Before
 the popup, post each of its questions as one comment on the issue it blocks. A question that
 spans a group goes on the lead issue of the group. A question with no issue goes on the PR. Write
-the body to a file in the scratchpad. Lint it. Send it with `forgejo-issue.sh comment <idx>
+the body to a file in the scratchpad. Lint it. Send it with `vcs comment add <idx>
 --body-file <file>`. Note the comment id.
 
 The first line starts with `❓ Question:` and holds the recap. Each option has its cost. The
@@ -160,10 +160,10 @@ After the post, open the popup. Then read the answer from the first place that h
 |---|---|
 | The popup | The option or the free text that the user gives |
 | A reply | A new comment below the question comment |
-| A marker line | A line that starts with `Answer:` in the question comment, with text after it. Read it with `forgejo-comment.sh list <idx>`. An empty `Answer:` line is no answer |
+| A marker line | A line that starts with `Answer:` in the question comment, with text after it. Read it with `vcs comment list <idx>`. An empty `Answer:` line is no answer |
 
 When two answers disagree, the newer one wins. Name both in the report. Then close the
-question. Edit the comment with `forgejo-comment.sh edit <id> --body-file <file>`. Change the
+question. Edit the comment with `vcs comment edit <id> --body-file <file>`. Change the
 first line to `✅ Answered:`. Add the line `Answer: <the answer>` and the date. When the popup
 gets no answer, leave the `❓ Question:` comment open and go on with the work that needs no
 answer.
@@ -247,14 +247,14 @@ Two things to get right, both of which produce a link that 404s or lands on the 
   `git remote -v` (`origin`, not a GitHub mirror). When in doubt, ask the API for the
   canonical address rather than assembling one:
 
-  `forgejo-issue-view.sh` prints the address in column 7 of its header row:
+  `vcs issue view` prints the address in column 7 of its header row:
 
   ```bash
-  forgejo-issue-view.sh 172
+  vcs issue view 172
   ```
 
 - **Issues and PRs share one index space but not one path.** `#297` is a PR at `/pulls/297`.
-  The same number under `/issues/` is a different page. `forgejo-issue-view.sh` takes the
+  The same number under `/issues/` is a different page. `vcs issue view` takes the
   index of either one (that's the API's shape). The *web* address you link to doesn't.
 
 Inside an *issue or PR body on Forgejo*, `#190` already autolinks. The full address is for the
@@ -283,7 +283,7 @@ rather than noise.
 | Every CI poll while watching a run | Reprint instead of emitting a bare "still running" line. |
 | End of the pass | The final board opens the report. |
 
-Nothing else earns one. A board between two `forgejo-issue.sh` calls is noise. The cadence is
+Nothing else earns one. A board between two `vcs issue` calls is noise. The cadence is
 *state changed*, not *time passed*.
 
 ### What
@@ -312,7 +312,7 @@ stops two sessions colliding, so it lists other people's claims, not only yours.
 | [#33](…/issues/33) Rate-limit the API | another session | 3h | `⏳in-progress`, skipped |
 ```
 
-**Progress**: milestone counts straight off `forgejo-milestone.sh list --state all`, plus what this pass has actually done.
+**Progress**: milestone counts straight off `vcs milestone list --state all`, plus what this pass has actually done.
 
 ```markdown
 | Milestone | Open | Closed | Δ |
@@ -327,18 +327,18 @@ This pass: 12 issues verified (7 trusted from a current comment), 3 comments add
 ### How
 
 ```bash
-forgejo-pr-list.sh --ci                    # index, title, head, base, mergeable, ci, labels, milestone
-forgejo-issue-list.sh                      # index, title, state, labels, milestone
-forgejo-milestone.sh list --state all      # id, title, state, open, closed, due
-forgejo-time.sh total --mine               # seconds, then h-m-s
+vcs pr list --ci                    # index, title, head, base, mergeable, ci, labels, milestone
+vcs issue list                      # index, title, state, labels, milestone
+vcs milestone list --state all      # id, title, state, open, closed, due
+vcs time total --mine               # seconds, then h-m-s
 ```
 
 `main`'s build state is the one thing the tracker won't give you. The Actions API answers, but
-not in the shape GitHub's docs describe. `forgejo-ci-runs.sh` reads it and hides the odd
+not in the shape GitHub's docs describe. `vcs ci runs` reads it and hides the odd
 shape:
 
 ```bash
-forgejo-ci-runs.sh --branch main --limit 1    # run-id, index, status, branch, head-sha, title, url
+vcs ci runs --branch main --limit 1    # run-id, index, status, branch, head-sha, title, url
 ```
 
 Three things about that endpoint each produce a wrong cell. The script handles the first two.
@@ -346,7 +346,7 @@ Know them when you read its columns:
 
 | | |
 |---|---|
-| **`?limit=` doesn't work** | The raw call can return hundreds of runs when you ask for a handful. `forgejo-ci-runs.sh` pages the list itself, so `--limit` works. |
+| **`?limit=` doesn't work** | The raw call can return hundreds of runs when you ask for a handful. `vcs ci runs` pages the list itself, so `--limit` works. |
 | **There is no `conclusion`, `run_number`, or `head_branch`** | `status` (column 3) *is* the verdict: `success`, `failure`, `cancelled`, `skipped`, `running`. Reaching for GitHub's key names gets `None` back, which renders as a confidently blank cell. |
 | **A pull request run has no branch name** | Column 4 holds `main` for a push to `main`, and `#328` for a PR's run. Match on it with `--branch`, rather than taking the first row. |
 
@@ -393,7 +393,7 @@ Work through this before Phase 1. If a box doesn't hold, stop and resolve it. St
 pass on an unresolved box is how this skill lands a diff it had no permission for, or misses a
 live claim and duplicates someone's work.
 
-- [ ] **Every tracker write goes through a `forgejo-*.sh` script, never `gh`, `fj`, or `tea`**.
+- [ ] **Every tracker write goes through the `vcs` binary, never `gh`, `fj`, or `tea`**.
       Never use `gh`, not even for a read-only check.
 - [ ] **You've decided the scope.** `$1` names a milestone, label, or index (a PR index
       narrows to unsticking that one PR). Otherwise the pass covers the whole tracker, open and
@@ -451,14 +451,14 @@ Pull both states. Closed issues matter: they're what makes a milestone show real
 rather than a bar stuck at zero.
 
 ```bash
-forgejo-issue-list.sh --state open      # index, title, state, labels, milestone
-forgejo-issue-list.sh --state closed    # the same columns
-forgejo-milestone.sh list --state all   # id, title, state, open, closed, due
-forgejo-label.sh list                   # id, name, color, description
+vcs issue list --state open      # index, title, state, labels, milestone
+vcs issue list --state closed    # the same columns
+vcs milestone list --state all   # id, title, state, open, closed, due
+vcs label list                   # id, name, color, description
 ```
 
-Then read every issue in full: **the body *and* its comments** (`forgejo-issue-view.sh <idx>`,
-`forgejo-comment.sh list <idx>`), not just the list output. `forgejo-comment.sh list` also
+Then read every issue in full: **the body *and* its comments** (`vcs issue view <idx>`,
+`vcs comment list <idx>`), not just the list output. `vcs comment list` also
 gives the comment ids. The comments are
 where previous passes left their verification, and Phase 2 skips work on the strength of them. Note as you go which
 issues are **title-only or underspecified**. Those get `needs-scoping` later, and sizing them,
@@ -468,7 +468,7 @@ not solving them, is the first job.
 directions: it lists issues a PR has already fixed as outstanding, and it misses a stuck PR.
 
 ```bash
-forgejo-pr-list.sh --ci --limit 100   # index, title, head, base, mergeable, ci, labels, milestone
+vcs pr list --ci --limit 100   # index, title, head, base, mergeable, ci, labels, milestone
 git fetch --prune origin
 ```
 
@@ -595,7 +595,7 @@ By *dependency and signal quality*, not by severity alone.
 The wave shape is generic. The *names* below are illustrative, not a fixed taxonomy. A repo's
 actual backlog domains should replace "dependencies and infra" and "feature work" with whatever
 it's actually building. What's load-bearing is the ordering principle, not the label text.
-Detect milestones already in use with `forgejo-milestone.sh list --state all` and **extend, never duplicate** (a
+Detect milestones already in use with `vcs milestone list --state all` and **extend, never duplicate** (a
 second milestone with a near-identical title splits the progress bar):
 
 | Wave (illustrative) | Holds |
@@ -623,13 +623,13 @@ On a repo with no milestones yet, create the numbered waves plus the parking lot
 what this repo is actually building. Add waves as the backlog earns them:
 
 ```bash
-forgejo-milestone.sh create "Wave 1: Signals and dev environment" --desc "Broken signals and dev-env friction, everything that invalidates or slows the work around it"
-forgejo-milestone.sh create "Wave X: Deferred and gated" --desc "Blocked on something external, or postponed by choice"
+vcs milestone create "Wave 1: Signals and dev environment" --desc "Broken signals and dev-env friction, everything that invalidates or slows the work around it"
+vcs milestone create "Wave X: Deferred and gated" --desc "Blocked on something external, or postponed by choice"
 ```
 
 The script reads the list first and exits 1 when the title exists. It lints the title and the
 description, and sends nothing on a finding. See
-[Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#forgejo-milestonesh).
+[Forgejo-Scripts.md](../../docs/Topics/Vcs-Binary.md#run-it-directly).
 
 ### Group issues that belong together
 
@@ -685,42 +685,42 @@ of. The type and status columns are project-agnostic:
 | Axis | Labels |
 |---|---|
 | Type | `bug`, `feature`, `docs`, `chore`, `security` |
-| Area | Whatever domains this repo's code falls into. Check `forgejo-label.sh list` for what's already in use before you mint new ones |
+| Area | Whatever domains this repo's code falls into. Check `vcs label list` for what's already in use before you mint new ones |
 | Status | `needs-scoping` (title-only or underspecified), `blocked` (waiting on something external), `⏳in-progress` (claimed by a live session, never applied in bulk here, only to the issues of the group you start in Phase 6) |
-| Bot-owned | Labels that a bot applies, such as Renovate's `dependencies`. Find them in `forgejo-label.sh list` and in the bot's config. Never add, remove, or rename them, and don't count one as the area. The bot applies them again and undoes your change |
+| Bot-owned | Labels that a bot applies, such as Renovate's `dependencies`. Find them in `vcs label list` and in the bot's config. Never add, remove, or rename them, and don't count one as the area. The bot applies them again and undoes your change |
 
-Run `forgejo-label.sh list` first. Create only what's genuinely missing. Reusing a near-match beats
+Run `vcs label list` first. Create only what's genuinely missing. Reusing a near-match beats
 minting a synonym. But a cluster of four or more issues that no existing area describes has
 earned its own label. Leaving it under a vaguer one is how a whole programme of work becomes
 findable only by reading titles.
 
 ```bash
-forgejo-label.sh create observability 1D76DB --desc "Logging, metrics, health and anything that reports state"
-forgejo-issue.sh edit 12 --milestone "Wave 1: Signals and dev environment"    # one issue for each call
-forgejo-issue.sh edit 14 --milestone "Wave 1: Signals and dev environment"
-forgejo-issue.sh label 12 --add bug --add observability                       # --add adds, never replaces
-forgejo-issue.sh label 12 --rm blocked                                        # --rm takes one off
+vcs label create observability 1D76DB --desc "Logging, metrics, health and anything that reports state"
+vcs issue edit 12 --milestone "Wave 1: Signals and dev environment"    # one issue for each call
+vcs issue edit 14 --milestone "Wave 1: Signals and dev environment"
+vcs issue edit 12 --add-label bug,observability                       # --add-label adds, never replaces
+vcs issue edit 12 --rm-label blocked                                        # --rm-label takes one off
 ```
 
-**`--add` and `--rm` repeat in one call.** `forgejo-issue.sh label` finds each name first. A
+**`--add-label` and `--rm-label` take a comma list.** `vcs issue edit` finds each name first. A
 name that doesn't exist exits 1 and changes nothing. `--milestone` takes a title, a numeric
 id, or `none` to clear it. Call `edit` once for each issue. See
-[Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#forgejo-issuesh).
+[Forgejo-Scripts.md](../../docs/Topics/Vcs-Binary.md#run-it-directly).
 
-**The scripts find the repo from `git remote get-url origin` in `$PWD`.** Run one from anywhere
+**`vcs` finds the repo from `git remote get-url origin` in `$PWD`.** Run it from anywhere
 outside the repo, such as a scratch directory you `cd`'d to because that's where the output was
 going, and it can't find the repo. Stay in the repo and redirect the output out instead, or pass
 `--repo owner/name`.
 
-**`--add` doesn't replace the set, whatever the label list you pass.** So listing an issue's
+**`--add-label` doesn't replace the set, whatever the label list you pass.** So listing an issue's
 intended final labels leaves any extras in place. Dropping a label (`blocked` once an issue
-becomes ready to act on, `needs-scoping` once it's scoped) needs `--rm`. An issue that gains one
+becomes ready to act on, `needs-scoping` once it's scoped) needs `--rm-label`. An issue that gains one
 label and loses another takes two flags, or two commands. Re-read the issue afterward with
-`forgejo-issue-view.sh <idx>` (column 4 of its header row holds the labels). The script prints
-`ok`, but only the re-read confirms the labels.
+`vcs issue view <idx>` (column 4 of its header row holds the labels). The command prints
+`edited <idx>`, but only the re-read confirms the labels.
 
 Assign **every** issue a milestone, closed ones included. That's what makes the `open` and
-`closed` columns reflect reality. Verify with `forgejo-milestone.sh list --state all` when
+`closed` columns reflect reality. Verify with `vcs milestone list --state all` when
 you're done.
 
 **A group shares one milestone.** Where the grouping crosses waves, the whole group takes the
@@ -776,8 +776,8 @@ the same `apply` run, once the claim label is on.
 **No logged-in tab is a stated outcome, not a skip.** Say in the report that the check didn't
 run, and why. The ward's next round runs it again.
 
-**Reading a failing run's log needs no browser.** `forgejo-ci-log.sh <job-id> --tail 80` reads
-it directly. Find the ids with `forgejo-ci-runs.sh` and `forgejo-ci-jobs.sh`. See VCS.md's
+**Reading a failing run's log needs no browser.** `vcs ci log <job-id> --tail 80` reads
+it directly. Find the ids with `vcs ci runs` and `vcs ci jobs`. See VCS.md's
 *Pull requests* section for the steps. Reserve `blocked` for a genuine external decision. Say
 which reason applies in a comment, so the next reader doesn't burn a cycle rediscovering the
 boundary.
@@ -808,9 +808,9 @@ Name the commit you checked (`git rev-parse --short origin/main`) and the paths 
 comment without it gets re-verified from scratch next pass. See the Phase 2 table.
 
 ```bash
-forgejo-issue.sh comment 17 --body-file "$SCRATCH/comment-17.md"       # prints the comment id and the address
-forgejo-comment.sh list 17                                             # comment-id, user, created, body
-forgejo-comment.sh edit <comment-id> --body-file "$SCRATCH/comment-17.md"
+vcs comment add 17 --body-file "$SCRATCH/comment-17.md"       # prints the comment id and the address
+vcs comment list 17                                             # comment-id, user, created, body
+vcs comment edit <comment-id> --body-file "$SCRATCH/comment-17.md"
 ```
 
 **Send every multi-line body to a file first, and pass it as `--body-file`.** Inline
@@ -868,9 +868,9 @@ reader knows they came from the person who filed it, not from the code:
 What you didn't get to ask goes under `## What stays open` as an open question, not
 as a guess. `needs-scoping` stays on until it's answered.
 
-A body rewrite uses `forgejo-issue.sh edit <idx> --body-file <file>`. It replaces the whole
+A body rewrite uses `vcs issue edit <idx> --body-file <file>`. It replaces the whole
 body and lints the file for you. Record the same decision in a comment with
-`forgejo-issue.sh comment`, which the script lints for you too.
+`vcs comment add`, which the command lints for you too.
 
 **Board here too.** The write-back is the point at which milestone counts stop being whatever a
 previous pass left and start reflecting this one, so Progress finally has a `Δ` worth reading.
@@ -952,7 +952,7 @@ What this pass narrows:
    **is** the work.
 2. **Claim every member and open the ledger row.** Put the `⏳in-progress` label *and* the
    claim line naming this host and session on each index (VCS.md, *Claiming work in flight*).
-   Use `forgejo-issue.sh label <idx> --add "⏳in-progress"` and `forgejo-issue.sh comment <idx>
+   Use `vcs issue edit <idx> --add-label "⏳in-progress"` and `vcs comment add <idx>
    --body-file <file>` for each member.
    Add one row in `time-ledger.md` for the group, under its lead index. Do both before the
    branch and before the first edit. A claim staked after the fact prevents nothing. A start
@@ -990,20 +990,20 @@ What this pass narrows:
 
    # Which of these you run is decided by the diff, not by how done it feels:
    git diff --name-only main...HEAD | ./scripts/docs-only-change.sh   # if the repo ships one; else apply VCS.md's rule by hand
-   forgejo-pr.sh create 'WIP: …' --base main --body-file "$SCRATCH/pr-body.md"
-   forgejo-pr.sh create '…'      --base main --body-file "$SCRATCH/pr-body.md"   # docs-only
+   vcs pr create 'WIP: …' --base main --body-file "$SCRATCH/pr-body.md"
+   vcs pr create '…'      --base main --body-file "$SCRATCH/pr-body.md"   # docs-only
    ```
 
-   The script lints the title and the body, and sends nothing on a finding (exit 65). See
-   [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#forgejo-prsh).
+   The command lints the title and the body, and sends nothing on a finding (exit 65). See
+   [Forgejo-Scripts.md](../../docs/Topics/Vcs-Binary.md#run-it-directly).
 
    | | |
    |---|---|
-   | Draft | Start the title with `WIP:`. `forgejo-pr.sh create` writes the title as you give it, and `forgejo-pr.sh draft <index>` puts the prefix back later. Open the draft **at the first push**, not when you finish the work. A draft parks incomplete work. A branch stays Work In Progress (WIP) until the work is complete and the local gate passes (VCS.md, *Work in progress*). **In pull request mode only:** ready is the signal that you finished the work. It doesn't wait for CI. Track CI and mergeable on their own, because they gate the merge. In ask-permission mode, the existing rule stays. Ask before every commit and push. |
+   | Draft | Start the title with `WIP:`. `vcs pr create` writes the title as you give it, and `vcs pr draft <index>` puts the prefix back later. Open the draft **at the first push**, not when you finish the work. A draft parks incomplete work. A branch stays Work In Progress (WIP) until the work is complete and the local gate passes (VCS.md, *Work in progress*). **In pull request mode only:** ready is the signal that you finished the work. It doesn't wait for CI. Track CI and mergeable on their own, because they gate the merge. In ask-permission mode, the existing rule stays. Ask before every commit and push. |
    | **Unless the diff is pure docs** | Then it can go **ready as soon as the text is complete and the lint passes locally** (VCS.md, *Pure-docs pull requests*). If it's already complete and linted at the first push, open it ready, with no `WIP:` prefix. The whole gate is a markdown lint, and CI's docs-only path runs that same lint and nothing else. Classify the diff with the repo's own script where it has one. Don't eyeball the file list. **Never pair it with `[skip ci]`**, which leaves the PR with no run, no green, and no way out of draft even if you wanted one. A scoping decision mid-implementation can turn a code PR into a docs-only one. Re-run the classifier rather than trusting the shape you started with. |
    | Title | The outcome the change delivers, in one imperative line. It becomes the squash-merge subject, not a list of the issues it closes. The body has those. |
-   | Body | **Screenshots or a recording first** if anything visual changed, at the top of the body, before the prose (*Show the work*). Then what changed and why, how you verified it, and **a `Closes #<idx>` line for every issue in the group** (one per line, since Forgejo closes only what it can parse). A grouped PR opens with one sentence on *why these landed together*, so a reviewer doesn't read the extra scope as scope creep. Write it in ASD-STE100 style and lint it before the `forgejo-pr.sh create` call, same as a comment (Phase 5). |
-   | Then | Watch the run (`watch-pr.sh <index>`) and fix what's red. **Each poll reprints the board** rather than emitting a bare "still running," so the wait is legible instead of silent. **In pull request mode, ready doesn't wait for CI.** Drop the `WIP:` prefix (`forgejo-pr.sh ready <index>`) when you finish the work, then keep watching the run. In ask-permission mode, ask first. That also starts any checks the CI config gates on `draft != true`. A leftover `WIP:` becomes the merge subject. |
+   | Body | **Screenshots or a recording first** if anything visual changed, at the top of the body, before the prose (*Show the work*). Then what changed and why, how you verified it, and **a `Closes #<idx>` line for every issue in the group** (one per line, since Forgejo closes only what it can parse). A grouped PR opens with one sentence on *why these landed together*, so a reviewer doesn't read the extra scope as scope creep. Write it in ASD-STE100 style and lint it before the `vcs pr create` call, same as a comment (Phase 5). |
+   | Then | Watch the run (`vcs pr watch <index>`) and fix what's red. **Each poll reprints the board** rather than emitting a bare "still running," so the wait is legible instead of silent. **In pull request mode, ready doesn't wait for CI.** Drop the `WIP:` prefix (`vcs pr ready <index>`) when you finish the work, then keep watching the run. In ask-permission mode, ask first. That also starts any checks the CI config gates on `draft != true`. A leftover `WIP:` becomes the merge subject. |
    | Not yours | **Merging.** Don't merge it, don't arm auto merge, and don't ask CI to do either. Review is someone else's job, and the PR is where they do it. |
 
    **Unfinished work still gets the PR.** Running out of scope, hitting a blocker, or getting
@@ -1022,13 +1022,13 @@ What this pass narrows:
 
    | Group of | Ledger |
    |---|---|
-   | One issue | The whole summed time to that index: `forgejo-time.sh add <idx> 47m`, then stamp `logged` on the rows. |
+   | One issue | The whole summed time to that index: `vcs time add <idx> 47m`, then stamp `logged` on the rows. |
    | Several | **Apportion the one measured total across the members** by the share of the work each accounts for. Floor it at `1m` so no member reads zero, and make the split add up to the total. Say in the report that you apportioned the figures from a single measured total rather than measuring them individually. This pass works a group as one thing, so per-member rows would be fiction either way. An apportioned figure you flagged is honest. An unflagged one isn't. |
 
    The `⏳in-progress` label **and its claim line** come off **every** member on every one of
    those paths. A released lead with a still-claimed sibling is the exact dead claim the
-   convention exists to prevent. Release with `forgejo-comment.sh delete <comment-id>` and
-   `forgejo-issue.sh label <idx> --rm "⏳in-progress"`. `forgejo-time.sh total <idx>` showing
+   convention exists to prevent. Release with `vcs comment delete <comment-id>` and
+   `vcs issue edit <idx> --rm-label "⏳in-progress"`. `vcs time total <idx>` showing
    the entry on each, with no ledger row left open, is what closes the pass.
 
 ## Phase 7: Offer the next pass
@@ -1038,8 +1038,8 @@ If anything worth acting on is still open, hand it forward as a background-task 
 than as a sentence in the report that nobody can select:
 
 ```bash
-forgejo-issue-list.sh --state open
-forgejo-pr-list.sh --ci --limit 100
+vcs issue list --state open
+vcs pr list --ci --limit 100
 ```
 
 Spawn **one** chip (`spawn_task`) when at least one open issue remains that this pass didn't
@@ -1063,51 +1063,51 @@ starts no second triage on its own and needs no permission. Superseding an earli
 this session means `spawn_task` first, then `dismiss_task` the old id, never the reverse, or a
 selection lands on nothing between the two.
 
-## Script cookbook
+## Command cookbook
 
-See [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) for the call form and the output
-of each script.
+Run `vcs help <noun> <verb>` for the call form and the output of each command. See
+[Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md) for the old wrapper scripts.
 
 | Task | Command |
 |---|---|
-| List issues | `forgejo-issue-list.sh --state open`. It prints index, title, state, labels, and milestone |
-| Read one issue | `forgejo-issue-view.sh <idx>` |
-| Rewrite an issue body | `forgejo-issue.sh edit <idx> --body-file <file>` |
-| Set milestone (one issue) | `forgejo-issue.sh edit <idx> --milestone "<milestone>"` |
-| Add a label (**never** replaces) | `forgejo-issue.sh label <idx> --add "bug"`. `--add` repeats |
-| Remove labels | `forgejo-issue.sh label <idx> --rm "blocked"` |
-| Create issue | `forgejo-issue.sh create "…" --body-file <file>` |
-| Close an issue | `forgejo-issue.sh close <idx>` |
-| Create milestone | `forgejo-milestone.sh create "…" --desc "…"` |
-| Milestone progress | `forgejo-milestone.sh list --state all` |
-| Create label | `forgejo-label.sh create X RRGGBB --desc "…"` |
-| List labels | `forgejo-label.sh list` |
-| Add comment | `forgejo-issue.sh comment <idx> --body-file <file>` |
-| List comments | `forgejo-comment.sh list <idx>` |
-| Edit comment | `forgejo-comment.sh edit <id> --body-file <file>` |
+| List issues | `vcs issue list --state open`. It prints index, title, state, labels, and milestone |
+| Read one issue | `vcs issue view <idx>` |
+| Rewrite an issue body | `vcs issue edit <idx> --body-file <file>` |
+| Set milestone (one issue) | `vcs issue edit <idx> --milestone "<milestone>"` |
+| Add a label (**never** replaces) | `vcs issue edit <idx> --add-label "bug"`. `--add-label` takes a comma list |
+| Remove labels | `vcs issue edit <idx> --rm-label "blocked"` |
+| Create issue | `vcs issue create "…" --body-file <file>` |
+| Close an issue | `vcs issue edit <idx>` |
+| Create milestone | `vcs milestone create "…" --desc "…"` |
+| Milestone progress | `vcs milestone list --state all` |
+| Create label | `vcs label create X RRGGBB --desc "…"` |
+| List labels | `vcs label list` |
+| Add comment | `vcs comment add <idx> --body-file <file>` |
+| List comments | `vcs comment list <idx>` |
+| Edit comment | `vcs comment edit <id> --body-file <file>` |
 | Check whether a previous verification is still current | `git log --oneline <sha-from-comment>..origin/main -- <cited paths>`. Empty means trust it, don't re-verify (Phase 2). |
 | The commit to stamp a comment with | `git rev-parse --short origin/main` |
-| Open PRs, mergeability, and claims | `forgejo-pr-list.sh --ci --limit 100`. It prints index, title, head, base, mergeable, ci, labels, and milestone |
+| Open PRs, mergeability, and claims | `vcs pr list --ci --limit 100`. It prints index, title, head, base, mergeable, ci, labels, and milestone |
 | Confirm a conflict (no checkout) | `git merge-tree --write-tree --name-only origin/<base> origin/<head>` → exit 1 means a real conflict |
 | The conflicting paths | Same, without `>/dev/null`. Names print before the blank line. |
 | Resolve one | `/resolve-pr-conflicts <index>`. Mechanics live in `.claude/skills/resolve-pr-conflicts/SKILL.md`, not here. |
-| Open the issue's PR (draft) | `forgejo-pr.sh create "WIP: …" --base main --body-file <file>` |
+| Open the issue's PR (draft) | `vcs pr create "WIP: …" --base main --body-file <file>` |
 | Check whether the diff is pure docs | `git diff --name-only main...HEAD \| ./scripts/docs-only-change.sh` (where the repo ships one) → `true` means it goes **ready** once complete and linted (VCS.md, *Pure-docs pull requests*) |
-| Promote it when the work finishes (pull request mode only) | `forgejo-pr.sh ready <index>` |
-| Wait for a PR's checks and merge state | `watch-pr.sh <index>` |
-| A PR's CI state, once | `forgejo-pr-status.sh <index>` |
-| The checks of one commit | `forgejo-statuses.sh <sha> --latest` |
-| Actions runs | `forgejo-ci-runs.sh`. `status` (column 3) is the verdict. Column 4 is the branch, or `#<n>` for a PR run. |
-| The jobs of a run | `forgejo-ci-jobs.sh <run-id>` |
-| A run's log | `forgejo-ci-log.sh <job-id> --tail 80`. Get `<run-id>` from `forgejo-ci-runs.sh` and `<job-id>` from `forgejo-ci-jobs.sh` first, see VCS.md's *Pull requests* section. |
+| Promote it when the work finishes (pull request mode only) | `vcs pr ready <index>` |
+| Wait for a PR's checks and merge state | `vcs pr watch <index>` |
+| A PR's CI state, once | `vcs pr status <index>` |
+| The checks of one commit | `vcs pr statuses <sha> --latest` |
+| Actions runs | `vcs ci runs`. `status` (column 3) is the verdict. Column 4 is the branch, or `#<n>` for a PR run. |
+| The jobs of a run | `vcs ci jobs <run-id>` |
+| A run's log | `vcs ci log <job-id> --tail 80`. Get `<run-id>` from `vcs ci runs` and `<job-id>` from `vcs ci jobs` first, see VCS.md's *Pull requests* section. |
 | Start timing a group | Open a `time-ledger.md` row under the lead index, `started` = `date -u +%FT%TZ` |
-| Log the elapsed time | `forgejo-time.sh add <idx> 47m`, then `forgejo-time.sh total <idx>`. One entry per group member (Phase 6). |
+| Log the elapsed time | `vcs time add <idx> 47m`, then `vcs time total <idx>`. One entry per group member (Phase 6). |
 | Claims, the claim line, the liveness check | VCS.md, *Claiming work in flight*. Not repeated here. |
-| Board, build state of every PR | `forgejo-pr-list.sh --ci --limit 100` |
-| Board, build state of `main` | `forgejo-ci-runs.sh --branch main --limit 20`. Say `unknown` if it doesn't answer, never blank. |
-| Board, progress | `forgejo-milestone.sh list --state all`, `forgejo-time.sh total --mine` |
+| Board, build state of every PR | `vcs pr list --ci --limit 100` |
+| Board, build state of `main` | `vcs ci runs --branch main --limit 20`. Say `unknown` if it doesn't answer, never blank. |
+| Board, progress | `vcs milestone list --state all`, `vcs time total --mine` |
 | Owner/repo for links | `git remote -v` → `origin`. Case-sensitive, and not necessarily the directory name. |
-| Canonical web address for an index | `forgejo-issue-view.sh <idx>`, column 7 of the header row. Resolves `/issues/` or `/pulls/` for you. |
+| Canonical web address for an index | `vcs issue view <idx>`, column 7 of the header row. Resolves `/issues/` or `/pulls/` for you. |
 | Attach a screenshot to a PR | No script covers an upload yet, and the guard refuses a direct `curl` write to `git.grey.ooo`. Commit the media instead (VCS.md, *Pull requests*) |
 
 ## Output
