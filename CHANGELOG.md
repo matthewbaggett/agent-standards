@@ -6,6 +6,13 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-11-29 - /status-of-the-room prints a features table
+
+**No action.** `/status-of-the-room` gains step 2c. It reviews each feature that the room
+started, and puts it in one state: `finished`, `in flight` or `stalled`. It reads the live pull
+request status, and proves a merge with `git merge-base --is-ancestor`. The report and the tick
+of `/dev-session` now print the features table.
+
 ## 2026-11-28 - /dev-with-me starts a coworking session
 
 **Action: run `.claude/agent-standards/bin/install.sh`.** It links the new skill and the new
