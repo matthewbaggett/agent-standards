@@ -33,7 +33,8 @@ expect "the installer maps to both install tests" \
     "bin/install.test.sh
 hooks/check-wiring.test.sh" bin/install.sh
 expect "the host lib maps to the git script test" "tools/forgejo/vcs-git.test.sh" tools/forgejo/vcs-host.sh
-expect "a git wrapper maps to the wrapper test" "tools/forgejo/vcs-bin-wrappers.test.sh" tools/forgejo/vcs-commit.sh tools/forgejo/vcs-push.sh
+expect "a git wrapper maps to the wrapper test" "tools/forgejo/vcs-bin-wrappers.test.sh" tools/forgejo/vcs-push.sh
+expect "the commit script maps to its own test and the wrapper test" $'tools/forgejo/vcs-commit.test.sh\ntools/forgejo/vcs-bin-wrappers.test.sh' tools/forgejo/vcs-commit.sh
 expect "a Go file maps to go test" "go test ./... (in tools/)" tools/agent-tools/main.go
 
 lib=$("$script" --list tools/forgejo/forgejo-lib.sh | grep -c '^tools/forgejo/.*\.test\.sh$')
