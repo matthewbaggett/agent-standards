@@ -102,9 +102,19 @@ while read -r local_ref local_sha _remote_ref remote_sha; do
     fi
 
     sh_files=$(printf '%s\n' "$changed" | grep -E '\.sh$' || true)
+    # Skip a symbolic link. The installer links the standards' scripts into bin/ of a project.
+    # Shellcheck can't follow their `source` paths from the link, and the standards lint the
+    # targets in their own CI. A link has git mode 120000.
+    if [ -n "$sh_files" ]; then
+        # shellcheck disable=SC2086  # one argument for each changed file, no spaces in a name
+        links=$(git ls-tree -r "$local_sha" -- $sh_files 2>/dev/null | awk '$1 == "120000" { sub(/^[^\t]*\t/, ""); print }')
+        if [ -n "$links" ]; then
+            sh_files=$(printf '%s\n' "$sh_files" | grep -vxF -f <(printf '%s\n' "$links") || true)
+        fi
+    fi
     if [ -n "$sh_files" ]; then
         if command -v shellcheck >/dev/null 2>&1; then
-            # shellcheck disable=SC2086
+            # shellcheck disable=SC2086  # one argument for each changed file, no spaces in a name
             out=$(shellcheck $sh_files 2>&1) || {
                 block "shellcheck" "$local_ref"
                 printf '%s\n' "$out" | sed 's/^/    /'
