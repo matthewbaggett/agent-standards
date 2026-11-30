@@ -571,9 +571,9 @@ function valeAliasCopies(string $root, string $dir, array $files): array
 }
 
 /**
- * The command that runs Vale: `vcs vale` when the vcs binary has that verb (vcs v0.0.12 and later,
- * as the ci-runner image ships it), else the `vale` binary. An older vcs has no such verb, so the
- * probe fails and the binary is used. The answer holds for the whole run.
+ * The command that runs Vale. The function returns `vcs vale` when the vcs binary has that verb
+ * (v0.0.12 and later, as the ci-runner image ships it). Else it returns the `vale` binary. An
+ * older vcs has no such verb, so the probe fails. The answer holds for the whole run.
  *
  * @return list<string>
  */
