@@ -34,8 +34,14 @@ set -euo pipefail
 root="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
 cd "$root"
 
-if ! command -v vale >/dev/null 2>&1; then
-    echo "lint-prose: vale is not installed (mise install) — cannot check" >&2
+# Vale comes from `vcs vale` (vcs v0.0.12 and later), else from a `vale` binary on PATH. The
+# ci-runner image ships vcs and no separate vale. An older vcs has no such verb, so the probe
+# fails and the script uses the binary.
+vale=(vale)
+if command -v vcs >/dev/null 2>&1 && vcs vale --version >/dev/null 2>&1; then
+    vale=(vcs vale)
+elif ! command -v vale >/dev/null 2>&1; then
+    echo "lint-prose: neither vcs vale nor vale is installed (mise install) — cannot check" >&2
     exit 2
 fi
 if ! command -v jq >/dev/null 2>&1; then
@@ -68,7 +74,7 @@ fi
 # Vale's own exit code is non-zero whenever it finds anything — its normal "I ran and found
 # issues" result, not a failure to run — so `|| true` keeps `set -e` from treating a finding as
 # a script error (bin/lint-prose-quality.php notes the same quirk).
-json="$(vale --config .vale.ini --output=JSON "$tmp" || true)"
+json="$("${vale[@]}" --config .vale.ini --output=JSON "$tmp" || true)"
 
 vale_findings="$(echo "$json" | jq --arg f "$tmp" '.[$f] // []')"
 

@@ -72,6 +72,26 @@ chmod +x "$work/lexi"
 mkdir "$work/lexibin"
 cp "$work/lexi" "$work/lexibin/lexi"
 
+# The vcs route. A fake vcs with a lexi verb answers `vcs lexi --version` and prints the arguments
+# of any other `vcs lexi` call. An old vcs, as v0.0.10 is, exits 1 for any lexi call.
+mkdir "$work/vcsbin" "$work/oldvcsbin"
+cat >"$work/vcsbin/vcs" <<'FAKE'
+#!/usr/bin/env bash
+[ "$1" = lexi ] || exit 2
+[ "${2:-}" = --version ] && exit 0
+shift
+echo "vcs lexi args: $*" >&2
+exit 1
+FAKE
+printf '#!/usr/bin/env bash\necho "vcs: no verb" >&2\nexit 1\n' >"$work/oldvcsbin/vcs"
+chmod +x "$work/vcsbin/vcs" "$work/oldvcsbin/vcs"
+check "vcs lexi runs with --reporter=json when no lexi is on PATH" 1 "vcs lexi args: --reporter=json $work/clean.md" \
+  env ALEX_ENGINE=auto PATH="$work/vcsbin:/usr/bin:/bin" "$run" "$work/clean.md"
+check "an old vcs with no lexi verb falls back to alex" 0 "args: --reporter=$work/hit/node_modules/vfile-reporter-json/index.js" \
+  env ALEX_ENGINE=auto FAKE_ALEX_ARGS=1 PATH="$work/oldvcsbin:/usr/bin:/bin" ALEX_ROOT="$work/hit" "$run" "$work/clean.md"
+check "LEXI_BIN naming a missing file skips vcs lexi" 3 "no lexi found" \
+  env ALEX_ENGINE=lexi LEXI_BIN="$work/nolexi" PATH="$work/vcsbin:/usr/bin:/bin" "$run" "$work/clean.md"
+
 check "an unknown ALEX_ENGINE exits 2" 2 "must be alex, lexi, or auto" env ALEX_ENGINE=bogus "$run" "$work/clean.md"
 check "LEXI_BIN runs lexi with --reporter=json" 1 "lexi args: --reporter=json $work/clean.md" \
   env ALEX_ENGINE=auto LEXI_BIN="$work/lexi" "$run" "$work/clean.md"

@@ -6,6 +6,14 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-11-30 - The prose lint can run through the vcs binary
+
+**No action.** `tools/vale/lint-prose.sh` and `tools/vale/lint-prose-quality.php` run Vale as
+`vcs vale` when the vcs binary has that verb (v0.0.12 and later). `tools/alex/run-alex.sh` runs
+the inclusive-language check as `vcs lexi` when no `lexi` binary exists and vcs has that verb
+(v0.0.11 and later). An older vcs fails the probe, and each script uses the `vale` binary or
+alex, as before. A CI image that ships vcs needs no separate vale, alex, or Node.
+
 ## 2026-11-29 - /status-of-the-room prints a features table
 
 **No action.** `/status-of-the-room` gains step 2c. It reviews each feature that the room

@@ -5,7 +5,8 @@
 #
 # The checker comes from the first of these that exists:
 #   0. lexi, the static Go port of alex (github.com/matthewbaggett/lexi). It is LEXI_BIN, else
-#      `lexi` on PATH. The script calls it with --reporter=json. ALEX_ENGINE picks the engine:
+#      `lexi` on PATH, else `vcs lexi` (vcs v0.0.11 and later). The script calls it with
+#      --reporter=json. ALEX_ENGINE picks the engine:
 #      auto (the default) tries lexi first, then alex. alex skips lexi. lexi never falls back,
 #      and exits 3 when lexi is missing.
 #   1. ALEX_ROOT, a directory that holds node_modules/. A CI job in the php8.5-tools image sets
@@ -100,8 +101,14 @@ if [ "$engine" != alex ]; then
     if [ -n "$lexi" ] && [ -x "$lexi" ]; then
         exec "$lexi" --reporter=json "$@"
     fi
+    # The vcs binary carries lexi as `vcs lexi` (v0.0.11 and later). The ci-runner image ships
+    # vcs and no separate lexi, so a CI job takes this route. An older vcs has no such verb, and
+    # the probe fails, so the script goes on to alex.
+    if [ -z "${LEXI_BIN:-}" ] && command -v vcs >/dev/null 2>&1 && vcs lexi --version >/dev/null 2>&1; then
+        exec vcs lexi --reporter=json "$@"
+    fi
     if [ "$engine" = lexi ]; then
-        echo "run-alex: ALEX_ENGINE=lexi, but no lexi found. Set LEXI_BIN or put lexi on PATH" >&2
+        echo "run-alex: ALEX_ENGINE=lexi, but no lexi found. Set LEXI_BIN, put lexi on PATH, or use vcs v0.0.11 or later" >&2
         exit 3
     fi
 fi
