@@ -571,6 +571,24 @@ function valeAliasCopies(string $root, string $dir, array $files): array
 }
 
 /**
+ * The command that runs Vale. The function returns `vcs vale` when the vcs binary has that verb
+ * (v0.0.12 and later, as the ci-runner image ships it). Else it returns the `vale` binary. An
+ * older vcs has no such verb, so the probe fails. The answer holds for the whole run.
+ *
+ * @return list<string>
+ */
+function valeCommand(): array
+{
+    static $command = null;
+    if (null === $command) {
+        exec('vcs vale --version >/dev/null 2>&1', $unused, $status);
+        $command = 0 === $status ? ['vcs', 'vale'] : ['vale'];
+    }
+
+    return $command;
+}
+
+/**
  * Runs Vale over $files (relative to $root, which is also where .vale.ini lives) and returns its
  * findings, keyed by the same relative path, less the ones dropMaskedFindings() drops. Vale's own
  * exit code is non-zero whenever it finds
@@ -593,7 +611,7 @@ function runVale(string $root, array $files): array
     [$paths, $copies] = valeAliasCopies($root, $dir, $files);
 
     $process = proc_open(
-        array_merge(['vale', '--config', '.vale.ini', '--output=JSON'], $paths),
+        array_merge(valeCommand(), ['--config', '.vale.ini', '--output=JSON'], $paths),
         [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
         $pipes,
         $root,
