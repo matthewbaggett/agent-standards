@@ -8,7 +8,7 @@ markdownlint-cli2 = "latest"
 # Add vale and php if the project adopted the prose lint.
 # The vcs binary. Every project needs it. The release files are bare binaries, so rename_exe names
 # the command `vcs`. Pin the version. See .claude/agent-standards/docs/Topics/Vcs-Binary.md.
-"github:matthewbaggett/vcs" = { version = "0.0.11", rename_exe = "vcs" }
+"github:matthewbaggett/vcs" = { version = "0.0.12", rename_exe = "vcs" }
 
 [tasks.hooks]
 description = "Install the git hooks that hk.pkl defines. Run once. The hooks cover every worktree."
