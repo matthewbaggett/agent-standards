@@ -10,7 +10,7 @@ This is the recommended setup for a project that imports agent-standards. The us
 
 | Hook | Steps | Scope |
 |---|---|---|
-| `pre-commit` | ShellCheck, markdownlint, the prose lint | The staged files |
+| `pre-commit` | ShellCheck, markdownlint, the prose lint (Markdown and code comments) | The staged files |
 | `pre-push` | The unit tests that cover the changed files | The files the push changes |
 
 No step changes a file. A step that fails blocks the commit or the push. The vcs-guard hook
