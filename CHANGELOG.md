@@ -6,6 +6,15 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-01 - The prose hook reads code comments, with the same engine as the pipeline
+
+**Action.** Copy the `prose` step and the new `vcs-vale` step of `templates/hk.pkl` into your
+`hk.pkl`. The `prose` step now lints the staged code files (`*.php`, `*.js`, `*.mjs`, `*.cjs`,
+`*.ts`, `*.go`, `*.py`, `*.rb`) with `--code`, as CI does. The `vcs-vale` step fails when vcs has
+no `vale` verb (before v0.0.12). Before this change, a code comment that broke the prose rules
+passed the hook and failed in CI. A `vale` binary on `PATH` also read comments differently from
+`vcs vale`.
+
 ## 2026-11-30 - The prose lint can run through the vcs binary
 
 **No action.** `tools/vale/lint-prose.sh` and `tools/vale/lint-prose-quality.php` run Vale as

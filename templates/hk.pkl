@@ -25,9 +25,15 @@ local lint = new Mapping<String, Step> {
     }
     // Needs the bin/lint-prose-quality.php symlink and Vale. Delete this step if the project
     // has not adopted the prose lint.
+    // CI runs Vale as `vcs vale`. This step fails when vcs has no vale verb, so the hook never
+    // uses a different engine from CI.
+    ["vcs-vale"] {
+        check = "vcs vale --version >/dev/null 2>&1 || { echo 'vcs has no vale verb. Run: mise install' >&2; exit 1; }"
+    }
     ["prose"] {
-        glob = "*.md"
-        check = "php bin/lint-prose-quality.php --base HEAD --staged"
+        // Code files too, because CI reads the comments of source files with --code.
+        glob = List("*.md", "*.php", "*.js", "*.mjs", "*.cjs", "*.ts", "*.go", "*.py", "*.rb")
+        check = "php bin/lint-prose-quality.php --code --base HEAD --staged"
     }
 }
 

@@ -22,10 +22,17 @@ local lint = new Mapping<String, Step> {
         // --no-globs keeps the config's `**/*.md` from widening the run past the staged files.
         check = "markdownlint-cli2 --no-globs {{files}}"
     }
+    // CI runs Vale as `vcs vale`. A Vale binary on PATH reads code comments differently, so a
+    // commit that passed here could fail in CI. This step fails when vcs has no vale verb, so
+    // the hook never falls back to the other engine.
+    ["vcs-vale"] {
+        check = "vcs vale --version >/dev/null 2>&1 || { echo 'vcs has no vale verb. Run: mise install' >&2; exit 1; }"
+    }
     ["prose"] {
-        glob = "*.md"
+        // Code files too, because CI reads the comments of source files with --code.
+        glob = List("*.md", "*.php", "*.js", "*.mjs", "*.cjs", "*.ts", "*.go", "*.py", "*.rb")
         // --staged reads the index, so the lint sees what the commit holds.
-        check = "php bin/lint-prose-quality.php --base HEAD --staged"
+        check = "php bin/lint-prose-quality.php --code --base HEAD --staged"
     }
 }
 
