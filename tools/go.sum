@@ -16,6 +16,8 @@ github.com/jdkato/prose/v3 v3.3.2 h1:9UQrXy0jtQvCD/flF3lDGLwI85aYPzZQK4Weo9+cF3o
 github.com/jdkato/prose/v3 v3.3.2/go.mod h1:nPWUYnf5cl04JHq+eNftwpVl7ZfMpTufT4A4QPhoWIM=
 github.com/jdkato/prose/v3 v3.3.3 h1:JUAHbE1ECucOF6ohtsUV6v9EyAupywytk1zUDE+k0aU=
 github.com/jdkato/prose/v3 v3.3.3/go.mod h1:nPWUYnf5cl04JHq+eNftwpVl7ZfMpTufT4A4QPhoWIM=
+github.com/jdkato/prose/v3 v3.3.5 h1:zVwzeA85HgLJXaYoZtAtwF4Llqw2rUmrK+bV7UoZh4c=
+github.com/jdkato/prose/v3 v3.3.5/go.mod h1:nPWUYnf5cl04JHq+eNftwpVl7ZfMpTufT4A4QPhoWIM=
 github.com/jdkato/regexp2/v2 v2.5.6 h1:h4LX8BWu+tcYxkrPplKMLufUBTMIlxzkzbbHJKAHcqA=
 github.com/jdkato/regexp2/v2 v2.5.6/go.mod h1:1n+mjFZuqC5X6WEkQsenuS9JbxTRoHL6Jzs1UzGLcPk=
 github.com/neurosnap/sentences v1.0.6 h1:iBVUivNtlwGkYsJblWV8GGVFmXzZzak907Ci8aA0VTE=
