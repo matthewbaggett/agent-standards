@@ -186,15 +186,22 @@ Do these checks before you start any session.
    - Writers' worktrees stay under each repo's own `.claude/worktrees/` folder.
 5. **The repos.** For each repo: the remote and branch, a clean tree, the latest CI runs on
    `main`, and open pull requests. Use the API. Don't scan big trees.
-6. **The working agreement.** If the project uses agent-standards, run
+6. **The vcs binary.** Run `command -v vcs && vcs --version` in each repo. A missing `vcs` is a
+   preflight fault, not a note. Follow
+   [Vcs-Binary.md](../../docs/Topics/Vcs-Binary.md#what-a-session-does-when-vcs-is-missing):
+   `mise install` when `mise.toml` pins it, else add the pin from `templates/mise.toml` and the
+   `vcs-installed` step of `hk.pkl`, on a branch. Ask the user before `mise run hooks`. Don't
+   start a writer in a repo that has no working `vcs`. The clearinghouse itself never runs a
+   bare `git` write or `gh`. It runs `vcs git <verb>`, `vcs pr`, `vcs issue`, and `vcs ci`.
+7. **The working agreement.** If the project uses agent-standards, run
    `.claude/agent-standards/bin/install.sh --check` in each repo. Note every repo where it
    fails or is missing. If the submodule is empty, run `git submodule update --init --recursive`.
-7. **Memory and the hand-off page.** Read the project's memory notes and the file named by
+8. **Memory and the hand-off page.** Read the project's memory notes and the file named by
    `handoff` in the room file. They hold earlier decisions and open items.
-8. **Existing sessions.** Call `list_sessions` with `linked: true`, then without it.
+9. **Existing sessions.** Call `list_sessions` with `linked: true`, then without it.
    A session whose title matches an entry in the room file already exists. Don't start a
    second one. Message it instead (see [Step 2](#step-2-start-the-room)).
-9. **The decision list.** Start a list of open decisions for the user. Keep it current.
+10. **The decision list.** Start a list of open decisions for the user. Keep it current.
 
 ### Split resources
 
