@@ -3,7 +3,7 @@ name: triage-loop
 description: Triage the tracker the way /issue-triage does. Then run the backlog as a ward. Measure how many beds (worktree stacks) this machine can carry, admit that many patients (issue groups) whose treatment can't touch the same files, and hand each to its own worker. Auto by default (background workers heartbeating onto the task list), or interactive (one work chip per patient). A re-run tops the ward back up.
 argument-hint: "[n] [interactive] [once]  optional: cap the beds. `interactive` admits to work chips instead of background workers. `once` runs one round with no timer, for a scheduled task"
 model: haiku
-allowed-tools: Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(bin/find-triage-loop.sh *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
+allowed-tools: Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(.claude/hooks/project-state.sh *), Bash(bin/project-state.sh *), Bash(bin/find-triage-loop.sh *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
 
 `/issue-triage` reads the tracker, orders it, starts the top group, and hands everything else
@@ -1606,16 +1606,24 @@ admission and no discharge don't make a round a no-op.** A round that finds a re
 PR it can act on stays at the base interval. So does a round that waits on a CI run or a runner
 fix. Observed directly: a timer backed off to 2 hours because a round had no admission and
 no discharge. Fixable PRs stayed red all that time. Back off on a clean doubling sequence, and
-stop doubling once you reach the 4-hour ceiling:
+stop doubling once you reach the 24-hour ceiling:
 
 | Step | Interval | Cron expression |
 |---|---|---|
 | 1 (base) | 30 minutes | `*/30 * * * *` |
 | 2 | 1 hour | `0 * * * *` |
 | 3 | 2 hours | `0 */2 * * *` |
-| 4 (ceiling) | 4 hours | `0 */4 * * *` |
+| 4 | 4 hours | `0 */4 * * *` |
+| 5 | 12 hours | `0 */12 * * *` |
+| 6 (ceiling) | 24 hours | `0 6 * * *` |
 
-Stay at the 4-hour ceiling for every further no-op round. The timer might be a plain `/loop`
+Stay at the 24-hour ceiling for every further no-op round. **At the ceiling, run the checklist
+that's due.** A ward that slow is the only thing that wakes the session, so it also does the
+periodic checks. Read `checklist.daily.last_run` and `checklist.weekly.last_run` from the state
+file with `project-state.sh`. See [Checklists.md](../../docs/Topics/Checklists.md#state-keys).
+A cadence is due when its `last_run` is unset or older than its limit. If daily is due, run
+`/daily-qc`. If weekly is due, run `/weekly-qc` after it. Run them one at a time, after the round,
+and name each result in the round report. A checklist that fails never moves the step. The timer might be a plain `/loop`
 invocation rather than a cron job this skill can re-arm with a new interval. If so, leave it
 running at its existing cadence instead of stopping it. A timer that checks more often than
 needed is still doing its job. A stopped one isn't.
