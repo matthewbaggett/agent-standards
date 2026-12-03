@@ -9,7 +9,7 @@ go = "latest"
 # Every agent runs this binary as `vcs <noun> <verb>`. The release assets are bare
 # binaries, so rename_exe names the command `vcs`. Pinned, because mise hides a release that is
 # newer than its release-age filter, so `latest` finds nothing on a fresh release.
-"github:matthewbaggett/vcs" = { version = "0.0.12", rename_exe = "vcs" }
+"github:matthewbaggett/vcs" = { version = "0.0.13", rename_exe = "vcs" }
 
 [tasks.hooks]
 description = "Install the git hooks that hk.pkl defines. Run once. The hooks cover every worktree."
