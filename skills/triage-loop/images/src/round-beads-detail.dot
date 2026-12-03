@@ -382,13 +382,13 @@ digraph round_beads_detail {
     fontname="Helvetica"; fontsize=13; margin=14;
     t1 [style="rounded,filled,dashed", label=<<b>13  Does any bead wait on a machine event?</b><br/><font point-size="11" color="#cbd5e1">a CI run, a runner fix</font>>];
     t1y [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
-         label=<<b>Keep the base interval</b><br/><font point-size="11" color="#86efac">30 minutes</font>>];
+         label=<<b>Keep the base interval</b><br/><font point-size="11" color="#86efac">6 hours</font>>];
     t1n [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
          label=<<b>Back off one step</b><br/><font point-size="11" color="#fde68a">30 min, 1 h, 2 h, then 4 h at most.</font><br/><font point-size="11" color="#fde68a">Never stop the loop.</font>>];
     rep [label=<<b>Print the report</b><br/><font point-size="11" color="#cbd5e1">the beads, and the PRs waiting on a human</font>>];
     tm  [style="rounded,filled,dashed", label=<<b>Before the turn ends: a timer runs?</b><br/><font point-size="11" color="#cbd5e1">CronList shows the job, or ScheduleWakeup was called</font>>];
     tmn [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
-         label=<<b>Start it again</b><br/><font point-size="11" color="#86efac">/loop 30m /triage-loop</font>>];
+         label=<<b>Start it again</b><br/><font point-size="11" color="#86efac">/loop 6h /triage-loop</font>>];
     end [label=<<b>End the turn</b><br/><font point-size="11" color="#cbd5e1">only the user, in chat, stops the loop</font>>];
     { rank=same; t1y; t1n; }
     { rank=same; tm; tmn; }

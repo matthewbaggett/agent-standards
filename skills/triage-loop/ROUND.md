@@ -556,7 +556,7 @@ The steps, the ceiling, and the rule that the loop never stops are in
 **In `once` mode, arm no sentinel.** The turn ends after one round, so a `Monitor` has nobody to
 wake. Bead 1b is the only intake. The rest of this section is for a looping ward.
 
-**The 30-minute timer is too slow for a new issue.** The `/file-an-issue` message is the only
+**The 6-hour timer is too slow for a new issue.** The `/file-an-issue` message is the only
 other wake-up, and it exists only for issues filed through that skill. A person in the web UI,
 another agent, an unattended pipeline, and `tea` never send it. Observed 2026-10-04: a person
 filed a feature issue between two other issues, and the ward missed it for about two hours. The
@@ -656,7 +656,7 @@ the report lists each merge, ready-mark, and image publish as waiting on a human
       each environment it couldn't reach.
 - [ ] **A timer runs.** `CronList` shows this skill's job at the interval that bead 13 picked.
       In a dynamic `/loop`, you called `ScheduleWakeup` in this turn. If neither is true, start
-      the timer again at the base interval: `/loop 30m /triage-loop`.
+      the timer again at the base interval: `/loop 6h /triage-loop`.
 
 - [ ] **The sentinel runs.** A `Monitor` from [The sentinel](#the-sentinel-between-rounds) is
       armed, and it's the one from this round. A turn that ends with no sentinel and no timer
@@ -678,7 +678,7 @@ Do these steps when a side task arrives:
 
 1. Run `CronList`. In a dynamic `/loop`, check that you called `ScheduleWakeup` in the last turn.
 2. If this skill has no timer, arm it now, before the first step of the side task. Use the last
-   interval that bead 13 picked, or `/loop 30m /triage-loop`.
+   interval that bead 13 picked, or `/loop 6h /triage-loop`.
 3. Do the side task.
 4. When it ends, walk the beads again, starting at bead 0. See [Stay on the plan](#stay-on-the-plan-and-stay-running)
    for a side task that ran long.

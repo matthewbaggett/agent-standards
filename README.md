@@ -139,7 +139,7 @@ doesn't adopt them on their own, the way it adopts the skills in the earlier tab
 
 ```mermaid
 flowchart LR
-    Loop["/loop 30m\n(generic scheduler skill)"] -.->|reruns on a timer| TL
+    Loop["/loop 6h\n(generic scheduler skill)"] -.->|reruns on a timer| TL
 
     TL["triage-loop"] -->|"Phases 1–5, unchanged"| IT["issue-triage"]
     TL -->|"before every bed count"| WC[["ward-cleanup"]]

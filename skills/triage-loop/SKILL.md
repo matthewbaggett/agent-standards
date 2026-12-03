@@ -207,7 +207,7 @@ patients end up cross-contaminating the same files.
       arms it again each round. See [`ROUND.md`](ROUND.md#the-sentinel-between-rounds). In
       `once` mode, skip this box.
 - [ ] **Make sure a timer runs.** Look for this skill's job with `CronList`. If none runs, start
-      one at the base interval: `/loop 30m /triage-loop`. Each turn ends with that check again
+      one at the base interval: `/loop 6h /triage-loop`. Each turn ends with that check again
       ([`ROUND.md`](ROUND.md#before-the-turn-ends)). In `once` mode, skip this box.
 - [ ] **In `once` mode, ask nothing, and finish nothing.** Call no `AskUserQuestion`,
       `CronCreate`, `CronDelete`, `Monitor`, or `ScheduleWakeup`. Never merge, mark ready, or
@@ -1578,7 +1578,7 @@ the thing to close, not a session.
 | **The nurse asks the user before it archives another session by id.** It names the session and the PR in the offer, not just "archive it?" The tool prompts on its own, and nobody calls it speculatively. | It ends a process and removes a worktree, in a session the nurse doesn't own |
 | **Say so once and move on.** | Repeating the offer on every round is noise. If the user wants this to happen by itself, point them at the **`Auto-archive on PR close`** preference in Settings instead of re-offering. |
 
-Pair this with `/loop` for the timer, rather than building one here: `/loop 30m /triage-loop`.
+Pair this with `/loop` for the timer, rather than building one here: `/loop 6h /triage-loop`.
 Pick the interval based on how fast this repo's CI actually turns a PR around. A round that fires
 before anything could have landed produces an identical board and no admissions.
 
@@ -1610,12 +1610,9 @@ stop doubling once you reach the 24-hour ceiling:
 
 | Step | Interval | Cron expression |
 |---|---|---|
-| 1 (base) | 30 minutes | `*/30 * * * *` |
-| 2 | 1 hour | `0 * * * *` |
-| 3 | 2 hours | `0 */2 * * *` |
-| 4 | 4 hours | `0 */4 * * *` |
-| 5 | 12 hours | `0 */12 * * *` |
-| 6 (ceiling) | 24 hours | `0 6 * * *` |
+| 1 (base) | 6 hours | `0 */6 * * *` |
+| 2 | 12 hours | `0 */12 * * *` |
+| 3 (ceiling) | 24 hours | `0 6 * * *` |
 
 Stay at the 24-hour ceiling for every further no-op round. **At the ceiling, run the checklist
 that's due.** A ward that slow is the only thing that wakes the session, so it also does the
@@ -1630,7 +1627,7 @@ needed is still doing its job. A stopped one isn't.
 
 **Reset to the base interval the moment real work appears.** On the next round that finds an
 admission, a discharge, a landed merge, a new issue, or any bead that acted, drop straight back
-to the 30-minute base cadence. A merge counts as real work, whether the user or the nurse made it. A ward that just came back to life is exactly when a short interval matters most.
+to the 6-hour base cadence. A merge counts as real work, whether the user or the nurse made it. A ward that just came back to life is exactly when a short interval matters most.
 
 **Only two reasons ever justify stopping the loop.** The user explicitly asks for it to stop, or
 the tracker is permanently empty in a way no future event can change (someone has archived the
@@ -1661,7 +1658,7 @@ the full list of rules that keep the loop on its plan and running.
 | Which beds hold live work | Whatever this project's tooling exposes: a `Makefile` target, a script, or `git worktree list` plus `docker ps` |
 | Leaked networks (closes the ward, Compose-specific) | `docker network ls`: zero-container entries left over from removed stacks |
 | Unstick a PR a patient's treatment conflicted with | `/resolve-pr-conflicts <index>` |
-| Run the ward round on a timer | `/loop 30m /triage-loop` |
+| Run the ward round on a timer | `/loop 6h /triage-loop` |
 | Walk one round, bead by bead | [`ROUND.md`](ROUND.md) |
 | Check the install before an admission | `<script> --ci`, in the nurse's checkout and the main checkout. `<script>` is the consumer path, or `hooks/check-wiring.sh` in `agent-standards`. See *The wiring gate* |
 | Read a worker that returned blocked | `ListAgents`, then `git status` and `git log` in its worktree, then its last message. Resume it with `SendMessage`. See [`ROUND.md`](ROUND.md#a-stuck-worker) |
