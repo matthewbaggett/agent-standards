@@ -1,8 +1,8 @@
 ---
 name: pr-patrol
-description: A patrol that never ends. Each pass fixes a red main first. Then it finds every open PR with red CI or a merge conflict, works each one to green and mergeable in parallel, one background worker per PR, then starts the next pass. When a pass finds nothing to fix, it sleeps, lengthens the sleep on each quiet pass up to one hour, and patrols again. Only the user can stop it.
+description: A patrol that never ends. Each pass fixes a red main first. Then it finds every open PR with red CI or a merge conflict, works each one to green and mergeable in parallel, one background worker per PR, then starts the next pass. When a pass finds nothing to fix, it sleeps, lengthens the sleep on each quiet pass up to 24 hours, and patrols again. At the 24-hour step, each quiet pass also runs the checklist that's due. Only the user can stop it.
 argument-hint: "[once] [prs=2020,2049] [max]  optional: once runs one pass with no loop. prs= limits the pass to those PRs. max is the most workers at once (default 4)"
-allowed-tools: Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(bin/vcs-feedback.sh *), Bash(gh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Read, Grep, Glob, Edit, Write, Skill, Agent, ScheduleWakeup, SendMessage, mcp__ccd_session_mgmt__list_sessions, TaskCreate, TaskList, TaskUpdate
+allowed-tools: Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(bin/vcs-feedback.sh *), Bash(gh *), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(composer *), Bash(php *), Bash(make *), Bash(npm *), Bash(.claude/hooks/project-state.sh *), Bash(bin/project-state.sh *), Read, Grep, Glob, Edit, Write, Skill, Agent, ScheduleWakeup, CronCreate, CronList, CronDelete, SendMessage, mcp__ccd_session_mgmt__list_sessions, TaskCreate, TaskList, TaskUpdate
 ---
 
 Find the open PRs that can't merge, fix them, and then look again. Forever.
@@ -112,16 +112,29 @@ park that one PR. It can't end the patrol.
 **A quiet patrol slows down. It never cancels itself.** This matches the triage nurse's timer
 (the `triage-loop` skill file, *The timer never stops itself*). A **quiet pass** is one where no PR was
 sick, or every sick PR waits on a human or on `main`. A pass that dispatched a worker isn't quiet.
-`ScheduleWakeup` clamps to 60 to 3600 seconds, so the ceiling is one hour.
+`ScheduleWakeup` clamps to 60 to 3600 seconds, so it covers steps 1 to 4. Steps 5 to 7 use a
+one-shot `CronCreate` job that fires once at the wake time and holds the same prompt,
+`/pr-patrol $ARGUMENTS`. Run `CronList` first and delete any older one-shot job of this patrol with
+`CronDelete`, so two never run.
 
-| Step | Quiet passes in a row | `delaySeconds` |
+| Step | Quiet passes in a row | Wake-up |
 |---|---|---|
-| 1 (base) | 1 | 300 |
-| 2 | 2 | 900 |
-| 3 | 3 | 1800 |
-| 4 (ceiling) | 4 or more | 3600 |
+| 1 (base) | 1 | `ScheduleWakeup` 300 |
+| 2 | 2 | `ScheduleWakeup` 900 |
+| 3 | 3 | `ScheduleWakeup` 1800 |
+| 4 | 4 | `ScheduleWakeup` 3600 |
+| 5 | 5 | `CronCreate` in 4 hours |
+| 6 | 6 | `CronCreate` in 12 hours |
+| 7 (ceiling) | 7 or more | `CronCreate` in 24 hours |
 
 - **Count the quiet passes from your own pass reports.** The report line names the count.
+- **At step 7, run the checklist that's due.** A patrol that slow is the only thing that wakes the
+  session, so it also does the periodic checks. Read `checklist.daily.last_run` and
+  `checklist.weekly.last_run` from the state file with `project-state.sh`. See
+  [Checklists.md](../../docs/Topics/Checklists.md#state-keys). A cadence is due when its `last_run` is
+  unset or older than its limit. If daily is due, run `/daily-qc`. If weekly is due, run
+  `/weekly-qc` after it. Run them after the pass, one at a time, and name each result in the pass
+  report. A checklist that fails never moves the count.
 - **Reset to step 1 when a pass finds a sick PR, or `main` red.** After a pass that did work,
   start the next pass at once, as the rules for a finished pass say. Then the count restarts.
 - **A pass that waits on a CI run isn't quiet.** Keep step 1.
