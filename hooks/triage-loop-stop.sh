@@ -133,7 +133,7 @@ if [ "$(printf '%s' "$RESULT" | jq -r '.once' 2>/dev/null)" = "false" ] &&
 fi
 if [ "$IS_PATROL" = "true" ]; then
     if [ "$NO_TIMER" = "yes" ]; then
-        PREASON='This turn ran /pr-patrol and made no timer call. A patrol with no timer ends when the turn ends. Before any other work, including a side task, arm the loop. Inside /loop, call ScheduleWakeup with the next back-off step and the prompt "/pr-patrol" and the same args. Outside /loop, invoke the loop skill with "/pr-patrol" and the args. See the Gate in skills/pr-patrol/SKILL.md. Then end the turn.'
+        PREASON='This turn ran /pr-patrol and made no timer call. A patrol with no timer ends when the turn ends. Before any other work, including a side task, arm the loop. Inside /loop, call ScheduleWakeup (or a one-shot CronCreate job, for a step over 1 hour) with the next back-off step and the prompt "/pr-patrol" and the same args. Outside /loop, invoke the loop skill with "/pr-patrol" and the args. See the Gate in skills/pr-patrol/SKILL.md. Then end the turn.'
         jq -cn --arg r "$PREASON" '{decision: "block", reason: $r}' 2>/dev/null || exit 0
     fi
     exit 0
@@ -150,7 +150,7 @@ if printf '%s\n' "$TEXT" | grep -Eiq '^[[:space:]]*\|[[:space:]]*Bed[[:space:]]*
 fi
 
 if [ "$NO_TIMER" = "yes" ]; then
-    NREASON='This turn ran /triage-loop and made no timer call. A round with no timer ends the loop, and nothing wakes the session for the next round or for a side task. Arm the loop now, before any side task. Run CronList. If this skill has no job, or a dynamic /loop has no ScheduleWakeup this turn, start the timer at the interval that bead 13 picked, or at the base interval with /loop 30m /triage-loop. See "Arm the loop before a side task" in skills/triage-loop/ROUND.md. Then keep the report as it is, with "Beads walked: " as the last line.'
+    NREASON='This turn ran /triage-loop and made no timer call. A round with no timer ends the loop, and nothing wakes the session for the next round or for a side task. Arm the loop now, before any side task. Run CronList. If this skill has no job, or a dynamic /loop has no ScheduleWakeup this turn, start the timer at the interval that bead 13 picked, or at the base interval with /loop 6h /triage-loop. See "Arm the loop before a side task" in skills/triage-loop/ROUND.md. Then keep the report as it is, with "Beads walked: " as the last line.'
     jq -cn --arg r "$NREASON" '{decision: "block", reason: $r}' 2>/dev/null || exit 0
     exit 0
 fi

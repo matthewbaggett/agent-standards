@@ -112,23 +112,19 @@ park that one PR. It can't end the patrol.
 **A quiet patrol slows down. It never cancels itself.** This matches the triage nurse's timer
 (the `triage-loop` skill file, *The timer never stops itself*). A **quiet pass** is one where no PR was
 sick, or every sick PR waits on a human or on `main`. A pass that dispatched a worker isn't quiet.
-`ScheduleWakeup` clamps to 60 to 3600 seconds, so it covers steps 1 to 4. Steps 5 to 7 use a
-one-shot `CronCreate` job that fires once at the wake time and holds the same prompt,
-`/pr-patrol $ARGUMENTS`. Run `CronList` first and delete any older one-shot job of this patrol with
-`CronDelete`, so two never run.
+`ScheduleWakeup` clamps to 60 to 3600 seconds, so it can't reach the base step of 6 hours. Every
+back-off step uses a one-shot `CronCreate` job that fires once at the wake time and holds the same
+prompt, `/pr-patrol $ARGUMENTS`. Run `CronList` first and delete any older one-shot job of this
+patrol with `CronDelete`, so two never run.
 
 | Step | Quiet passes in a row | Wake-up |
 |---|---|---|
-| 1 (base) | 1 | `ScheduleWakeup` 300 |
-| 2 | 2 | `ScheduleWakeup` 900 |
-| 3 | 3 | `ScheduleWakeup` 1800 |
-| 4 | 4 | `ScheduleWakeup` 3600 |
-| 5 | 5 | `CronCreate` in 4 hours |
-| 6 | 6 | `CronCreate` in 12 hours |
-| 7 (ceiling) | 7 or more | `CronCreate` in 24 hours |
+| 1 (base) | 1 | `CronCreate` in 6 hours |
+| 2 | 2 | `CronCreate` in 12 hours |
+| 3 (ceiling) | 3 or more | `CronCreate` in 24 hours |
 
 - **Count the quiet passes from your own pass reports.** The report line names the count.
-- **At step 7, run the checklist that's due.** A patrol that slow is the only thing that wakes the
+- **At step 3, run the checklist that's due.** A patrol that slow is the only thing that wakes the
   session, so it also does the periodic checks. Read `checklist.daily.last_run` and
   `checklist.weekly.last_run` from the state file with `project-state.sh`. See
   [Checklists.md](../../docs/Topics/Checklists.md#state-keys). A cadence is due when its `last_run` is
