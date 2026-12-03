@@ -23,6 +23,11 @@ Before you do anything else, do these steps and say in your first report that yo
    code 0.
 2. Check that your tree is clean and that you started from `{{branch}}`. Do your work on a
    `<type>/<short-description>` branch, never on `main`.
+3. Run `vcs --version`. If `vcs` is missing, run `mise install`, and read the note of the
+   session-start hook. Don't work on until it runs. Every write goes through `vcs`: `vcs git
+   commit|push|branch|merge|rebase`, `vcs pr`, `vcs issue`, `vcs comment add`, `vcs ci`. Never run a
+   bare `git` write or `gh`. The guard hook refuses them. Read-only `git` (status, log, diff,
+   show, fetch) stays open. Run `vcs <noun> <verb> --help` when you don't know a flag.
 
 Rules that never change:
 

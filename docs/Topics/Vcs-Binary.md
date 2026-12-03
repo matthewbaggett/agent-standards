@@ -39,6 +39,25 @@ The release files are bare binaries, so `rename_exe` names the command `vcs`. Pi
 mise hides a release that's newer than its release-age filter, so `latest` can find nothing on
 a fresh release. Renovate raises the pull request that moves the pin.
 
+## What a session does when `vcs` is missing
+
+A `SessionStart` hook, [`hooks/vcs-awareness.sh`](../../hooks/vcs-awareness.sh), runs in every
+session. It puts the rule in the session's context before the first tool call.
+
+| State | What the hook prints |
+|---|---|
+| `vcs` on `PATH` | The version, the verb table, and the rules: no bare git write, no `gh`, no `tea` or `fj` write |
+| mise has `vcs`, the shell doesn't activate mise | Run `mise exec -- vcs`. Ask the user to activate mise in the shell profile |
+| `mise.toml` pins `vcs`, nothing installed | Run `mise install`. Ask before `mise run hooks` |
+| `mise.toml` has no pin | Merge [templates/mise.toml](../../templates/mise.toml), add the `vcs-installed` hk step, then `mise install`. Make the change on a branch |
+| mise is missing | Tell the user. Never install mise without the user's approval |
+
+A session with no `vcs` does read-only work: `git status`, `log`, `diff`, `show`, `fetch`. It
+never falls back to a bare `git commit`, `git push`, `gh`, or `curl`. The `vcs-guard` hook refuses
+those calls in every permission mode. The off switch of the awareness note is `VCS_AWARENESS=off`.
+`bin/install.sh` links the hook and registers it. See
+[templates/vcs-awareness.settings.json](../../templates/vcs-awareness.settings.json).
+
 ## Run it directly
 
 | Task | Command |

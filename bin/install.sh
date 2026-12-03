@@ -17,6 +17,9 @@
 #   | .claude/hooks/parallel-skills.sh        | Symlinks it, and registers it as  |
 #   |                                         | a SessionStart hook. It acts only |
 #   |                                         | with a parallel-skills.conf       |
+#   | .claude/hooks/vcs-awareness.sh          | Symlinks it, and registers it as  |
+#   |                                         | a SessionStart hook. It teaches   |
+#   |                                         | vcs, or how to install it         |
 #   | .claude/hooks/heal-main.sh              | Symlinks the five session scripts |
 #   | .claude/hooks/refresh-main.sh           |                                   |
 #   | .claude/hooks/reap-stacks.sh            | from bin/. They run on            |
@@ -104,7 +107,7 @@ STAMP="$ROOT/.claude/agent-standards.stamp"
 HOOKS=(
     hooks/vcs-guard.sh hooks/mcp-write-guard.sh hooks/check-local-credentials.sh hooks/check-workroot-branch.sh
     hooks/triage-loop-stop.sh hooks/check-green-claims.sh
-    hooks/check-named-work.sh hooks/parallel-skills.sh hooks/check-start-folder.sh
+    hooks/check-named-work.sh hooks/parallel-skills.sh hooks/check-start-folder.sh hooks/vcs-awareness.sh
     hooks/check-design-shown.sh hooks/check-red-check.sh
     bin/heal-main.sh bin/refresh-main.sh bin/reap-stacks.sh bin/headroom.sh bin/stop-stack.sh
     bin/worktree-create.sh bin/worktree-remove.sh bin/worktree-fleet.sh bin/worktree-common.sh
@@ -120,7 +123,7 @@ BINS=(bin/ward-table.sh bin/find-triage-loop.sh scripts/check-pipeline-docs.sh b
 FRAGMENTS=(
     "$SUB/templates/vcs-guard.settings.json" "$SUB/templates/wiring.settings.json"
     "$SUB/templates/session.settings.json" "$SUB/templates/triage-loop.settings.json"
-    "$SUB/templates/parallel-skills.settings.json"
+    "$SUB/templates/parallel-skills.settings.json" "$SUB/templates/vcs-awareness.settings.json"
 )
 
 DRIFT=()    # each entry is one difference
