@@ -6,6 +6,13 @@ change that needs no action in a project doesn't appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-04 - New skill for topic status reports
+
+**Action.** Run `.claude/agent-standards/bin/install.sh` after the bump. It links the new skill
+`skills/tell-me-about-it` and its command `commands/tell-me-about-it.md`. Name your tracker
+command and your environment status addresses in your `CLAUDE.md`, because the skill reads
+them from there. Add nothing else.
+
 ## 2026-12-01 - The prose hook reads code comments, with the same engine as the pipeline
 
 **Action.** Copy the `prose` step and the new `vcs-vale` step of `templates/hk.pkl` into your
