@@ -17,7 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     # The scripts run the `vcs` binary. The tools image has it at /usr/local/bin/vcs. The plain
     # runner has none, so every check failed with "the vcs binary is missing". See issue 509.
-    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:5445a2e8695bd450c167044c789c5b13b07d6aa059267d54479d6e20bb79a2c0
+    container: ghcr.io/matthewbaggett/act-runner:php8.5-tools@sha256:5d14894f72845c144b751f67c695979721841ea25efb5913919cf47a6977d6aa
     permissions:
       contents: read
       issues: write
