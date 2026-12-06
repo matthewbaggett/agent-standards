@@ -24,7 +24,7 @@ git -C "$proj" init -q
 # A PATH with the basic tools and nothing else, so `vcs` and `mise` are absent unless a row adds them.
 base="$TMP/base"
 mkdir -p "$base"
-for t in bash cat grep head git dirname uname sed tr cksum date jq; do
+for t in bash cat grep head git dirname uname sed tr cksum date jq sort cut; do
     p=$(command -v "$t" 2>/dev/null) && ln -sf "$p" "$base/$t"
 done
 fakebin="$TMP/fake"
@@ -34,16 +34,61 @@ run() {  # $1 = extra PATH dir, or empty
     CLAUDE_PROJECT_DIR="$proj" PATH="${1:+$1:}$base" bash "$HOOK" </dev/null
 }
 
-# vcs present: the primer.
-printf '#!/bin/sh\necho "vcs 9.9.9"\n' >"$fakebin/vcs"
+# A fake vcs. FAKE_VCS_VERSION, FAKE_VALE, and FAKE_GIT set what it reports.
+cat >"$fakebin/vcs" <<'FAKE'
+#!/bin/sh
+case "$1" in
+    --version) echo "${FAKE_VCS_VERSION:-v0.0.13}" ;;
+    vale) exit "${FAKE_VALE:-0}" ;;
+    git) exit "${FAKE_GIT:-0}" ;;
+esac
+FAKE
 chmod +x "$fakebin/vcs"
+
+# vcs present, project unwired: the primer, and a self-test that asks for fixes.
 out=$(run "$fakebin")
-check "installed: names the version" yes "$(has "$out" "vcs 9.9.9")"
+check "installed: names the version" yes "$(has "$out" "v0.0.13")"
 check "installed: names vcs git commit" yes "$(has "$out" 'vcs git commit')"
 # shellcheck disable=SC2016
 check "installed: bans gh" yes "$(has "$out" 'Never use `gh`')"
 check "installed: no missing note" no "$(has "$out" 'NOT on PATH')"
-rm -f "$fakebin/vcs"
+check "unwired: self-test runs" yes "$(has "$out" 'VCS SELF-TEST:')"
+# shellcheck disable=SC2016
+check "unwired: flags the missing pin" yes "$(has "$out" 'has no `vcs` pin')"
+check "unwired: flags the missing hk.pkl" yes "$(has "$out" 'no hk.pkl')"
+check "unwired: flags the missing sign-in" yes "$(has "$out" 'no forge sign-in')"
+
+# A fully wired project: nothing to fix.
+healthy="$TMP/healthy"
+mkdir -p "$healthy"
+git -C "$healthy" init -q
+printf '"github:matthewbaggett/vcs" = { version = "0.0.13", rename_exe = "vcs" }\n' >"$healthy/mise.toml"
+printf 'vcs-installed\nvcs vale --version\n' >"$healthy/hk.pkl"
+printf '#!/bin/sh\n' >"$fakebin/hk"
+chmod +x "$fakebin/hk"
+hookfile=$(git -C "$healthy" rev-parse --git-path hooks/pre-commit)
+case "$hookfile" in /*) ;; *) hookfile="$healthy/$hookfile" ;; esac
+mkdir -p "$(dirname "$hookfile")"
+printf '#!/bin/sh\n' >"$hookfile"
+chmod +x "$hookfile"
+runh() {  # Run the hook in the healthy project, with a token set. Extra env goes before the call.
+    CLAUDE_PROJECT_DIR="$healthy" VCS_TOKEN=x PATH="$fakebin:$base" bash "$HOOK" </dev/null
+}
+out=$(runh)
+check "healthy: nothing to fix" yes "$(has "$out" '0 to fix')"
+check "healthy: no FIX line" no "$(has "$out" '[FIX]')"
+
+# One broken part at a time.
+out=$(FAKE_VCS_VERSION=v0.0.10 runh)
+check "old version: says mise install" yes "$(has "$out" 'pins 0.0.13')"
+out=$(FAKE_VALE=64 runh)
+check "no vale verb: flagged" yes "$(has "$out" 'has no such verb')"
+out=$(FAKE_GIT=1 runh)
+check "git verb fails: flagged" yes "$(has "$out" 'vcs fails on')"
+rm -f "$hookfile"
+out=$(runh)
+check "no git hook: asks for mise run hooks" yes "$(has "$out" 'mise run hooks')"
+rm -f "$fakebin/vcs" "$fakebin/hk"
 
 # vcs missing, no mise.
 out=$(run "")
