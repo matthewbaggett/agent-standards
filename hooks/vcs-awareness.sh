@@ -7,7 +7,10 @@
 # hook gives the rule at the start of the session.
 #
 # Stdout of a SessionStart hook is injected as context. The hook prints:
-#   - `vcs` found: a short primer, with the version, and when to use which verb.
+#   - `vcs` found: a short primer, with the version, and when to use which verb. Then a self-test
+#     of five local checks, each `[ok]` or `[FIX]` with the step to take: the binary runs, its
+#     version matches the mise.toml pin, it has the `vale` verb that hk.pkl runs, hk.pkl and the
+#     git hooks are installed, and a forge sign-in exists. The self-test makes no network call.
 #   - `vcs` missing: the steps that get it into the project's mise.toml and hk.pkl, and a ban on a
 #     fallback to bare git or gh.
 #
@@ -37,6 +40,84 @@ if command -v vcs >/dev/null 2>&1; then
     [ -n "$version" ] || version="(version unknown)"
 fi
 
+# selftest: check that the installed `vcs` works and that the project wires it in. It prints one
+# line for each check: `[ok]` or `[FIX]` with the step to take. It reads only local state and runs
+# no network call, so it is fast and works offline.
+selftest() {
+    local ok=0 fix=0 out="" pin="" want="" have="" src="" hp="" hookfile=""
+    pass() { ok=$((ok + 1)); out+="  [ok]  $1"$'\n'; }
+    need() { fix=$((fix + 1)); out+="  [FIX] $1"$'\n'; }
+
+    # 1. The binary runs, and a verb of the git noun answers.
+    src=$(command -v vcs)
+    if vcs git branch list >/dev/null 2>&1; then
+        pass "vcs runs ($src)"
+    else
+        need "vcs fails on \`vcs git branch list\` ($src). Run \`mise install\`, then \`mise exec -- vcs git branch list\`. Report the output if it still fails."
+    fi
+
+    # 2. The version matches the pin in mise.toml.
+    pin=$(grep -h 'matthewbaggett/vcs' mise.toml .mise.toml 2>/dev/null | head -n1)
+    if [ -z "$pin" ]; then
+        need "mise.toml has no \`vcs\` pin. Merge .claude/agent-standards/templates/mise.toml into it, on a branch, then run \`mise install\`."
+    else
+        want=$(printf '%s' "$pin" | sed -n 's/.*version *= *"\([^"]*\)".*/\1/p')
+        have=$(printf '%s' "$version" | sed -n 's/^[^0-9]*\([0-9][0-9.]*\).*/\1/p')
+        if [ -z "$want" ] || [ -z "$have" ]; then
+            pass "vcs version $version (no exact pin to compare)"
+        elif [ "$want" = "$have" ]; then
+            pass "vcs $have matches the mise.toml pin"
+        else
+            need "vcs $have is installed, but mise.toml pins $want. Run \`mise install\`. If \`command -v vcs\` ($src) still shows the old binary, a copy outside mise comes first on PATH. Tell the user to remove it or move mise's shims first. Use \`mise exec -- vcs\` meanwhile."
+        fi
+    fi
+
+    # 3. The verb that the hk vcs-vale step needs.
+    if [ -f hk.pkl ] && grep -q 'vcs vale' hk.pkl 2>/dev/null; then
+        if vcs vale --version >/dev/null 2>&1; then
+            pass "vcs has the vale verb that hk.pkl needs"
+        else
+            need "hk.pkl runs \`vcs vale\`, but this vcs has no such verb. The pre-commit hook would fail. Install the pinned vcs with \`mise install\`."
+        fi
+    fi
+
+    # 4. The project's hk config, and the git hooks that run it.
+    if [ ! -f hk.pkl ]; then
+        need "no hk.pkl. Copy .claude/agent-standards/templates/hk.pkl to the project root, on a branch."
+    else
+        if ! grep -q 'vcs-installed' hk.pkl 2>/dev/null; then
+            need "hk.pkl has no \`vcs-installed\` step. Add it from .claude/agent-standards/templates/hk.pkl."
+        fi
+        if ! command -v hk >/dev/null 2>&1; then
+            need "hk is not on PATH. Run \`mise install\`."
+        else
+            hp=$(git config --get core.hooksPath 2>/dev/null || true)
+            hookfile=$(git rev-parse --git-path hooks/pre-commit 2>/dev/null || true)
+            if [ -n "$hp" ]; then
+                need "core.hooksPath is '$hp', so the hk hooks never run. Ask the user to unset it, then run \`mise run hooks\`."
+            elif [ -n "$hookfile" ] && [ -x "$hookfile" ]; then
+                pass "the git pre-commit hook is installed"
+            else
+                need "the git hooks are not installed. Ask the user, then run \`mise run hooks\`. A session never installs a git hook by itself."
+            fi
+        fi
+    fi
+
+    # 5. Forge sign-in. It reads local config only, never a secret value.
+    if [ -n "${VCS_TOKEN:-}" ]; then
+        pass "VCS_TOKEN is set"
+    elif command -v tea >/dev/null 2>&1 && tea logins list 2>/dev/null | grep -q 'https\?://'; then
+        pass "a tea login exists, and vcs reads it"
+    else
+        need "no forge sign-in. The user must set VCS_TOKEN or run \`tea login add\`. Never ask the user to paste a token into chat."
+    fi
+
+    printf 'VCS SELF-TEST: %s ok, %s to fix.\n%s' "$ok" "$fix" "$out"
+    if [ "$fix" -gt 0 ]; then
+        printf 'Do each [FIX] step you may run yourself (mise install is safe). Ask the user for the rest. Say in your first reply what failed and what you did. If vcs itself fails, do read-only git only.\n'
+    fi
+}
+
 if [ -n "$version" ]; then
     cat <<EOF
 VCS: the \`vcs\` binary is installed: $version. Run it directly as \`vcs <noun> <verb> [args]\`.
@@ -56,8 +137,10 @@ Rules:
 - Never use \`gh\`. Never write to an issue or a PR with \`tea\`, \`fj\`, or \`curl\`. Use \`vcs\`.
 - Run \`vcs git commit\` as its own Bash call. Read its whole result before the next step.
 - A command that exits 65 found a prose or branch-name fault in its text. Fix the text.
-- Run \`vcs <noun> <verb> --help\` when you don't know a flag. Don't guess a bare git form.
+- A wrong call prints a \`usage:\` line. Run \`vcs\` alone for the noun list. Don't guess a bare git form.
+
 EOF
+    selftest
     exit 0
 fi
 

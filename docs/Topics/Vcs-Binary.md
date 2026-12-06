@@ -52,6 +52,21 @@ session. It puts the rule in the session's context before the first tool call.
 | `mise.toml` has no pin | Merge [templates/mise.toml](../../templates/mise.toml), add the `vcs-installed` hk step, then `mise install`. Make the change on a branch |
 | mise is missing | Tell the user. Never install mise without the user's approval |
 
+### The self-test
+
+When `vcs` is on `PATH`, the hook also runs a self-test. It reads local state only and makes no
+network call. It prints `VCS SELF-TEST: <n> ok, <m> to fix.` and one line for each check. A line
+starts with `[ok]` or `[FIX]`. A `[FIX]` line holds the step to take. The session runs each safe
+step itself and asks the user for the rest. It says in its first reply what failed.
+
+| Check | A `[FIX]` means | The step |
+|---|---|---|
+| The binary runs | `vcs git branch list` failed | `mise install`, then `mise exec -- vcs git branch list` |
+| The version matches the pin | The installed version differs from `mise.toml`, or the pin is missing | `mise install`. A copy of `vcs` outside mise that comes first on `PATH` hides the pinned one. Ask the user to remove it |
+| The `vale` verb exists | `hk.pkl` runs `vcs vale`, and this `vcs` has no such verb | `mise install` |
+| hk and the git hooks | No `hk.pkl`, no `vcs-installed` step, no `hk` on `PATH`, `core.hooksPath` has a value, or no pre-commit hook | Copy [templates/hk.pkl](../../templates/hk.pkl). Ask the user, then run `mise run hooks` |
+| A forge sign-in exists | Neither `VCS_TOKEN` nor a `tea` login is present | The user sets `VCS_TOKEN` or runs `tea login add`. Never paste a token into chat |
+
 A session with no `vcs` does read-only work: `git status`, `log`, `diff`, `show`, `fetch`. It
 never falls back to a bare `git commit`, `git push`, `gh`, or `curl`. The `vcs-guard` hook refuses
 those calls in every permission mode. The off switch of the awareness note is `VCS_AWARENESS=off`.
