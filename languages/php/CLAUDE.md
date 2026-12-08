@@ -119,6 +119,21 @@ ln -s ../.claude/agent-standards/languages/php/bin/coverage-gate.php bin/coverag
 A project with no ParaTest or Clover output doesn't have to meet this gate. It states its own
 gate in its root `CLAUDE.md`. See *Before you commit* in `docs/Topics/VCS.md`.
 
+### When 100% isn't reachable: Module floors and a patch rule
+
+A large legacy codebase can't reach 100% at once. Such a project may run two gates on the same
+Clover report, in place of the single 100% gate. It states this choice in its root `CLAUDE.md`.
+
+| Gate | It fails when | Where the limit lives |
+|---|---|---|
+| Module floors | A module sits below its line coverage floor | `modules` and `total` in a JSON file the project owns, for example `coverage-minimums.json` |
+| Patch rule | A line this branch changed has no covering test | `patch` in the same file |
+
+A red gate is a fault in the change. Add the missing test. Never lower a floor to make a change
+pass. Raise a floor when coverage goes up, so coverage only moves one way. The project keeps its
+own gate scripts and names them in its `docs/Topics/Testing.md`. Prefer the 100% gate for a new
+project.
+
 ## Speed of the test suite
 
 A slow suite is usually a suite that waits on a disk, a network, or a rebuild for each test.

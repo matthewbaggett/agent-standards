@@ -223,7 +223,9 @@ picture when the reader must take in every row at once. See [Showing
 state](#showing-state-a-picture-not-only-words).
 
 This section sets the practice. See [TaskList.md](docs/Topics/TaskList.md) for the
-`.claude/settings.json` wiring that turns the task-list tool on and checks it.
+`.claude/settings.json` wiring that turns the task-list tool on and checks it. In the Claude
+desktop app, the task-list tool is `mcp__ccd_turn__update_plan`. Call a tool by its full name.
+See [Tool-Names.md](docs/Topics/Tool-Names.md).
 
 ## Editing files: Use the file tools, not a script
 
@@ -324,8 +326,8 @@ only when asked:
   structure.
 
 - **Make swatches as portable HTML, and agree the design first.** A request for swatches gets
-  a browser presentation of self-contained HTML files, fit to commit as style and design
-  documentation. Build them, show them, and hold a few rounds of talk with the user about the
+  a browser presentation of self-contained HTML files. Each file can go into the repo as style and
+  design documentation. Build them, show them, and hold a few rounds of talk with the user about the
   design choices. Don't commit a swatch or open a PR for it until the user agrees. See
   [Swatches.md](docs/Topics/Swatches.md).
 
@@ -364,7 +366,7 @@ Draw a picture when the content has a shape:
 | **Draw the picture again when the state changes** | Don't leave an old picture on screen |
 | **Don't draw a picture for one fact** | One fact is a sentence |
 
-The last two rules come from a real fault. A tracking document said that six build steps were
+The last two rules come from a real fault. A tracking document said that six build steps had
 not started. The platform had run for days. Nobody saw the drift.
 
 The task list is the state of record. Keep it current first. See [Showing
