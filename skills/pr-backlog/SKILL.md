@@ -49,7 +49,7 @@ Read-only. Change nothing on any PR. A commit, a push, and a PR comment need the
 
    **Awaiting review list.** One line for each PR, after the tables:
 
-   ```
+   ```text
    [#343 Heal vendor/ in the vendor check](<web address>), <short description>
    ```
 
