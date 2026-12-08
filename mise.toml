@@ -1,5 +1,5 @@
 [tools]
-hk = "2.15.0"
+hk = "2.16.0"
 pkl = "0.33.1"
 shellcheck = "latest"
 markdownlint-cli2 = "latest"
