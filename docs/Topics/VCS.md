@@ -75,77 +75,21 @@ lints each script call too. See [Forgejo-Scripts.md](Forgejo-Scripts.md) for the
 Issue [#240](https://git.grey.ooo/Grey.ooo/agent-standards/issues/240) added the last two
 refusals.
 
-| The guard refuses | Why | What to do |
-|---|---|---|
-| A direct `curl` write aimed at `git.grey.ooo`. A write is `-X POST`, `-X PUT`, `-X PATCH`, `-X DELETE` (also `--request`), or any of `-d`, `--data*`, `-F`, `--form*`, `-T`, `--upload-file`, `--json` | The text skips the prose lint | Use the script for the call. The refusal names it, for example `vcs comment` for a comment address |
-| A call to a `forgejo-*.sh` or `tools/forgejo/*.sh` script in a command that also sets `PATH` (`PATH=...`, `env PATH=...`, `export PATH=...`) or runs `env -i` | The scripts find the linter by a path from their own folder. A changed `PATH` could still swap in a fake `vale`, `curl`, `fj`, or `tea` | Run the script with no `PATH` change |
-| A direct `fj` or `tea` command that writes to an issue or a pull request. The next table lists each one | The text skips the prose lint, and the two tools differ in what they print | Use the `vcs` command. The refusal names it, for example `vcs pr merge <n>` for `tea pulls merge` |
-| A call to `vcs issue`, `vcs pr`, `vcs comment`, `vcs label`, or `vcs milestone` whose text fails the prose lint | The script would exit 65 and send nothing. The guard says so before it runs | Fix the text. The refusal prints the findings |
-
-A `curl` GET to `git.grey.ooo` stays allowed. So does `curl -G -d` (the data goes in the
-query), and a `curl` write to any other host. The guard reads only the Bash command text. The
-`curl`, `fj`, and `tea` that a script runs inside its own file never reach it, so the scripts'
-own tool calls work. A script call is a Bash command. The calls inside the script file are
-not Bash commands.
-
-**What a direct write is.** The guard finds the command word of each simple command. It skips
-`sudo`, `env`, `time`, `do`, `then`, and the like, and it looks inside `bash -c`, `eval`, and
-`$(...)`. Prose that only names a command is text, not a command. A commit message, an `echo`,
-a `grep` pattern, and a heredoc body all pass.
-
-| Refused | Command that replaces it |
+| The guard refuses | What to do |
 |---|---|
-| `tea issues create`, `fj issue create` | `vcs issue create` |
-| `tea issues edit`, `fj issue edit <n> title\|body` | `vcs issue edit` |
-| `tea issues edit` for a label, `fj issue edit <n> labels`, `fj pr edit <n> labels` | `vcs issue edit --add-label` or `--rm-label` |
-| `tea issues close`, `fj issue close` | `vcs issue edit --state closed` |
-| `tea comment`, `tea comments add`, `fj issue comment` | `vcs comment add` |
-| `tea pulls create`, `fj pr create` | `vcs pr create` |
-| `tea pulls edit`, `fj pr edit <n> title\|body` | `vcs pr edit`, `ready`, or `draft` |
-| `tea pulls close`, `fj pr close` | `vcs pr close` |
-| `tea pulls merge`, `fj pr merge` | `vcs pr merge` |
-| `fj pr comment` | `vcs comment add` |
-| `tea comments edit`, `tea comments delete`, `fj issue edit <n> comment`, `fj pr edit <n> comment` | `vcs comment edit`, `delete` |
-| `tea labels create`, `tea labels update`, `fj repo labels create`, `fj repo labels edit` | `vcs label create`, `rename` |
-| `tea milestones create` | `vcs milestone create` |
-| `tea api` write to `/actions/secrets` (and a `curl` write to the same address) | `vcs secret set`, `delete` |
-| A `curl` write to `/api/packages/` | `vcs package upload`, `delete` |
-| `tea milestones issues add`, `tea milestones issues remove` | `vcs issue edit --milestone` |
-| `tea times add` | `vcs time add` |
-| `tea api` with `-X POST`, `PUT`, `PATCH`, or `DELETE` (or with `-f`, `-F`, `-d`, which default to `POST`) to an address with `/issues`, `/pulls`, `/comments`, `/labels`, `/milestones`, `/times`, or `/actions/secrets` | The script of that noun |
+| A direct `curl` write aimed at `git.grey.ooo` | Use the `vcs` command. The refusal names it |
+| A `vcs` script call in a command that also changes `PATH` or runs `env -i` | Run the script with no `PATH` change |
+| A direct `fj` or `tea` command that writes to an issue, a pull request, a comment, a label, a milestone, a time entry, or an Actions secret | Use the `vcs` command. The refusal names it |
+| A `vcs issue`, `pr`, `comment`, `label`, or `milestone` call whose text fails the prose lint | Fix the text. The refusal prints the findings |
 
-The guard refuses the shorthand forms too, such as `tea i c`, `tea pr m`, and `tea t a`.
+Every read stays allowed, and so does each write that no script covers yet. Add a script
+before you move a write into the refused list. The guard reads only the Bash command text, so
+the `curl`, `fj`, and `tea` that a script runs inside its own file never reach it.
 
-**What stays allowed.** Every read. Also each write that no script covers yet. Add a script
-before you move one of these into the refused list.
-
-| Allowed | Why |
-|---|---|
-| `tea issues list`, `tea issues <n>`, `tea pulls list`, `tea pulls <n>`, `tea comments list`, `tea labels list`, `tea milestones list`, `tea times list`, `tea times <n> --total`, `fj pr status`, `fj pr view`, `fj issue view`, `fj issue search`, and the rest of the reads | A read sends no text |
-| `tea api` GET, in every form | A read |
-| `tea actions` and `fj actions`, including `tea actions workflows dispatch` and `fj actions dispatch` | A dispatch sends no text. `vcs workflow` dispatches a workflow |
-| `tea api` write to `/assets` or `/attachments` (a file upload), or to any address with none of the six nouns in the last row of the refused table (a release, a commit status) | No script covers it |
-| `tea issues reopen`, `tea pulls reopen`, `tea pulls checkout`, `tea pulls clean`, `fj pr checkout`, `fj issue assign`, `fj pr assign` | No script covers it |
-| `tea pulls approve`, `reject`, `reply`, `review`. Their text still gets the prose lint | No script covers a review |
-| `tea labels delete`, `tea milestones close`, `reopen`, `delete`, `fj repo labels delete`, `tea times delete`, `tea times reset` | No script covers it |
-
-**The text of a script call.** The guard runs `tools/vale/lint-prose.sh`, the linter that the
-scripts run, once for each text:
-
-| Script and verb | Text that the guard lints |
-|---|---|
-| `vcs issue` and `vcs pr`, `create` | The title (the first word after the verb) and the `--body-file` |
-| The same two, `edit` | `--title` and `--body-file` |
-| The same two, `comment`. And `vcs comment edit` | `--body-file` |
-| `vcs label create` | `--desc`. The label name is a tag and gets no lint |
-| `vcs milestone create` | The title and `--desc` |
-
-A body file that doesn't exist when the guard runs is the script's to lint. A `$VAR`, `-`, or
-an unreadable path gets no lint from the guard. An AI-attribution line in any text refuses the
-call. The guard skips the lint for one text: a `--body-file` of a comment verb that holds one
-exact claim line. The guard calls `forgejo_is_claim_line` from `vcs-lib.sh`, so it uses the
-same exact shape as the scripts. A title and a body never skip, even when the text is a claim
-line. See [The claim line](#the-claim-line).
+[`hooks/vcs-guard.test.sh`](../../hooks/vcs-guard.test.sh) is the exact list. It holds one
+case for each refused command, each allowed command, and each linted text. Read it, don't
+guess. An AI-attribution line in any text refuses the call. A `--body-file` that holds one
+exact claim line skips the lint. See [The claim line](#the-claim-line).
 
 The guard can't see these things:
 
