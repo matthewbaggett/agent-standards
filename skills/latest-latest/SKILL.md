@@ -37,11 +37,11 @@ git submodule status .claude/agent-standards
 | Fact | What it means |
 |---|---|
 | A dirty tree | Stop. Name each file. Ask the user what to keep. `/all-good` sorts them |
-| A branch that isn't main | Stop. Ask the user. This skill moves main, so it needs main |
+| A branch that is not main | Stop. Ask the user. This skill moves main, so it needs main |
 | The counts from `rev-list` | The left number is ahead. The right number is behind |
 | A `-` in front of the submodule hash | The submodule never checked out. `git submodule update --init --recursive` fixes it |
 
-An untracked file that belongs to the user, such as an editor config, doesn't block the run.
+An untracked file that belongs to the user, such as an editor config, does not block the run.
 Name it, and leave it alone.
 
 ## Step 2: Fast-forward main
@@ -50,11 +50,11 @@ Name it, and leave it alone.
 git pull --ff-only origin main
 ```
 
-**Don't use `vcs git merge` here.** It refuses a merge that lands on main, by design. A
+**Do not use `vcs git merge` here.** It refuses a merge that lands on main, by design. A
 fast-forward writes no commit, so the refusal has nothing to protect. The plain `git pull
---ff-only` is the right call, and `git pull` isn't a command the guard refuses.
+--ff-only` is the right call, and `git pull` is not a command the guard refuses.
 
-A non-zero exit means local main holds a commit that origin doesn't. Stop, and name that commit.
+A non-zero exit means local main holds a commit that origin does not. Stop, and name that commit.
 
 ## Step 3: Move the pin forward
 
@@ -104,11 +104,11 @@ mise install
 mise which vcs
 ```
 
-`templates/mise.toml` doesn't carry the `vcs` line yet. Read the submodule's own `mise.toml` for
+`templates/mise.toml` does not carry the `vcs` line yet. Read the submodule's own `mise.toml` for
 the version, never the template.
 
 **Run `vcs` from the `PATH`.** A non-interactive shell often
-doesn't activate mise, so `command -v vcs` finds nothing even after a good install. Then run
+does not activate mise, so `command -v vcs` finds nothing even after a good install. Then run
 the path from `mise which vcs` in place of `vcs`. Never change `PATH` in the same
 command as a `vcs` call. The guard refuses that, because a changed `PATH` could swap in a fake
 linter.
@@ -123,8 +123,8 @@ It links each new script, skill, and command, refreshes `.claude/check-wiring.sh
 new settings fragments, copies the wiring workflow, and writes the stamp. State each line it
 prints.
 
-The installer also reports a missing `pre-commit` or `pre-push` git hook. **Don't install
-those.** A git hook is a standing change for every worktree, so it's the user's call. Report the
+The installer also reports a missing `pre-commit` or `pre-push` git hook. **Do not install
+those.** A git hook is a standing change for every worktree, so it is the user's call. Report the
 fix line and move on.
 
 ## Step 6: Prove the wiring
@@ -176,7 +176,7 @@ commit and before the push. Pull request mode runs both. Opening the pull reques
 either mode. See [`VCS.md`](../../docs/Topics/VCS.md#working-agreement-mode).
 
 A pin bump pull request takes automerge, with no ask. Forgejo arms automerge in the web page
-only. So merge it directly when it's already green and mergeable. See
+only. So merge it directly when it is already green and mergeable. See
 [`VCS.md`](../../docs/Topics/VCS.md#pull-requests).
 
 Watch the pull request to green with `vcs pr watch <n>`.
@@ -192,7 +192,7 @@ Each row below cost a real session time. Read them before you start.
 | The `vcs` binary | Each write command fails | Pin it in `mise.toml`, then run the path from `mise which vcs` |
 | The prose lint on the title | It reports a readability grade, not a word | Make the title shorter and plainer. Drop the hash and the tool name |
 | The word `hook` in a message | The lexicon check calls it profane | Write `guard`, `script`, or `check` |
-| `does not` in a message | The lint asks for `doesn't` | Use contractions in each message and body |
+| A contraction in a message | The lint bans contractions | Write each word out in full in the message and the body |
 | The pin that goes back | No conflict, and three standards changes un-ship | Prove it with `merge-base --is-ancestor`, each time |
 
 ## Step 9: Report
@@ -209,4 +209,4 @@ thing you left for the user, such as the git hooks, or a branch protection rule.
 | Change branch protection | A repository setting. The owner's call |
 | Merge a pull request | Only a user grant, or the automerge rule for a pin bump, merges one |
 | Move a pin back | The user decides which tree ships |
-| Touch an untracked file of the user's | It isn't part of the bump |
+| Touch an untracked file of the user's | It is not part of the bump |

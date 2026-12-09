@@ -88,7 +88,7 @@ that container.
 
 | Job id | Name | Image | What it does |
 |---|---|---|---|
-| `vale-ste100` | ASD-STE100 (Vale) | `php8.5-tools` | Calls `lint-prose.yml` in `full` mode. Lints every doc and source comment |
+| `vale-ste100` | ASD-STE100 (Vale) | `php8.5-tools` | Calls `lint-prose.yml` in `full` mode with the baseline `.github/prose-baseline.txt`. Lints every doc and source comment. An old contraction in the baseline does not block |
 | `markdownlint` | Markdown structure | `php8.5-tools` | Runs `npx --yes markdownlint-cli2` |
 | `shell-lint` | ShellCheck | `php8.5-tools` | Runs `shellcheck` on each tracked shell script |
 | `vcs-guard` | Guard test table | None | Runs `hooks/vcs-guard.test.sh` with a cached Vale |
@@ -134,7 +134,7 @@ shallow clone has no `main` to compare.
 
 ### Main gate: Inputs
 
-None. `ci.yml` takes no input. The `vale-ste100` job passes `mode: full` to `lint-prose.yml`.
+None. `ci.yml` takes no input. The `vale-ste100` job passes `mode: full` and `baseline: .github/prose-baseline.txt` to `lint-prose.yml`.
 
 ### Main gate: Secrets
 
@@ -159,13 +159,13 @@ None. The jobs use only the default job token that `actions/checkout` reads.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `ASD-STE100 (Vale)` fails | A doc or comment breaks a prose rule | Run `php bin/lint-prose-quality.php --all --code`. Fix each finding |
+| `ASD-STE100 (Vale)` fails | A doc or comment breaks a prose rule | Run `php bin/lint-prose-quality.php --all --code --baseline .github/prose-baseline.txt`. Fix each finding |
 | `agent-tools (Go)` fails in `TestOracle` | The Go linter and Vale differ on a new line | Make the line match, or add the difference to `oracle_test.go` |
-| `Doc link targets resolve` fails | A link points at a file that doesn't exist | Run `./scripts/check-doc-paths.sh`. Fix the path |
+| `Doc link targets resolve` fails | A link points at a file that does not exist | Run `./scripts/check-doc-paths.sh`. Fix the path |
 | `Pipeline docs match workflows` fails | A pull request changes a workflow and changes no doc for it | Change the section and diagrams of that workflow in this file. Run `./scripts/check-pipeline-docs.sh diff origin/main HEAD`. A Renovate branch never fails here |
 | `Markdown structure` fails | A heading or list breaks `markdownlint-cli2` | Run `npx --yes markdownlint-cli2` |
 | `Tree in sync` fails | The working tree and the index disagree on a submodule or a symlink | Run `./tools/git/lint-tree-sync.sh`. It names the fix |
-| No job starts | No runner took the run, or the event didn't match | Check the runner list with `vcs runners list` |
+| No job starts | No runner took the run, or the event did not match | Check the runner list with `vcs runners list` |
 | A download step fails | The release host is down or slow | Run the job again. The cache keeps later runs safe |
 
 ### Main gate: Local run
@@ -237,13 +237,13 @@ and diff steps run in `diff` mode. The last step runs in `full` mode.
 1. Check out with `fetch-depth: 0`. Diff mode needs the history.
 2. Start the consumer's submodule, only when a caller gives `submodule-path`. A consumer's
    `bin/lint-prose-quality.php` and `.vale.ini` are symlinks into that path. `actions/checkout`
-   doesn't start submodules, so without this step both links dangle. The step starts one path
+   does not start submodules, so without this step both links dangle. The step starts one path
    only. Other submodules of the consumer can be private.
 3. Print the PHP, Vale, and alex versions.
 4. In `diff` mode, fetch `main`. Run the linter with `--base` and `--code --annotate`. The
    `--code` flag reads the comment lines too.
 5. In `full` mode, run `--all --code --annotate`. With a `baseline`, the run adds
-   `--baseline <path>`, and the findings in that file don't block.
+   `--baseline <path>`, and the findings in that file do not block.
 
 ### Lint prose: Inputs
 
@@ -280,7 +280,7 @@ None.
 | Symptom | Cause | Fix |
 |---|---|---|
 | `Could not open input file` | A consumer left `submodule-path` empty, so the symlinks dangle | Set `submodule-path` |
-| A pass in diff mode, then a red `main` | The diff run missed a comment fault | The diff run uses `--code`. Check the caller didn't drop it |
+| A pass in diff mode, then a red `main` | The diff run missed a comment fault | The diff run uses `--code`. Check that the caller did not drop it |
 | alex skipped with a warning | `ALEX_ROOT` is missing | Set `ALEX_ROOT` to the folder that holds `node_modules/` |
 
 ### Lint prose: Local run
@@ -356,12 +356,12 @@ The `external` nodes call the Forgejo API through `scripts/tracker-prose-flag.sh
 
 1. **Read the event.** Read the body from the event file with `jq`. Pick the target: `pr`, or
    `comment-<id>`. Stop when the event has no body.
-2. **Skip Renovate PRs.** A `renovate/` branch is exempt, because this repo can't edit
+2. **Skip Renovate PRs.** A `renovate/` branch is exempt, because this repo can not edit
    Renovate's text. A comment event has no branch, so the step reads the PR from the API.
 3. **Skip flag comments and claim lines.** `scripts/tracker-prose-skip.sh` returns `flag` for
    a comment that holds the flag marker. Without this skip, a flag comment would flag itself
    forever. It returns `claim` for a comment that starts with the claim prefix of
-   the [claim rule](Topics/VCS.md#claiming-work-in-flight). A claim line isn't a sentence.
+   the [claim rule](Topics/VCS.md#claiming-work-in-flight). A claim line is not a sentence.
 4. **Clear the flag on a claim line.** An old flag on a claim line goes away on an edit.
 5. **Lint it.** Read the current body from the API, not from the event. Lint it with
    `bin/lint-prose.sh`. Check attribution with `scripts/check-text-attribution.sh`. Read the
@@ -381,7 +381,7 @@ None. The workflow reads the event file.
 
 | Secret | Used by | What it permits |
 |---|---|---|
-| `GREYOOO_WRITE_PAT` | Steps 4, 6, and 7 | Posts, edits, and deletes flag comments. It's an org secret |
+| `GREYOOO_WRITE_PAT` | Steps 4, 6, and 7 | Posts, edits, and deletes flag comments. It is an org secret |
 | `github.token` | Steps 2 and 5 | Reads the PR and the current body |
 
 With no `GREYOOO_WRITE_PAT`, the lint still runs. The flag steps skip. The run shows the
@@ -409,7 +409,7 @@ result in its log, but posts no comment.
 | A flag stays after someone deletes its comment | Forgejo sends no delete event | The next event on that issue prunes it |
 | A flag comment flags itself | The marker skip is missing | Keep the skip step, and the marker in each flag |
 | A flag call fails with 401 or 403 | `GREYOOO_WRITE_PAT` lacks comment permission | Use a repo-level `FORGEJO_TOKEN` instead |
-| A stale status | A late run for old text finished last | Step 5 reads the body again, so it shouldn't happen. Edit the body to start a new run |
+| A stale status | A late run for old text finished last | Step 5 reads the body again, so it should not happen. Edit the body to start a new run |
 
 ### Lint tracker prose: Local run
 
@@ -421,14 +421,14 @@ php bin/lint-prose-quality.php --file <path>
 ./scripts/check-text-attribution.sh <path>
 ```
 
-Run the script tests with `./scripts/tracker-prose.test.sh`. `act` can't replay the two event
+Run the script tests with `./scripts/tracker-prose.test.sh`. `act` can not replay the two event
 types well, so the scripts are the local check.
 
 ## Hourly checks
 
 ### Hourly checks: Purpose
 
-The hourly checklist for a quiet repo. A session-start hook can't run it, because a repo can sit
+The hourly checklist for a quiet repo. A session-start hook can not run it, because a repo can sit
 idle for days. The cron trigger runs `bin/hourly-qc.sh` on the hour. The script reads state and
 runs no test suite. A finding fails the run, and the failure notice opens one issue.
 
