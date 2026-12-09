@@ -135,7 +135,7 @@ out with `fetch-depth: 0` and fetches `origin/main`. Each script compares the br
 `main`. A shallow clone has no `main` to compare.
 
 **`changelog`: the label.** The job reads the pull request labels from the event. A label added
-after the run doesn't start a new run. Add the label `no-changelog`, then re-run the job.
+after the run starts no new run. Add the label `no-changelog`, then re-run the job.
 
 ### Main gate: Inputs
 
