@@ -17,7 +17,7 @@ Forgejo Actions at `git.grey.ooo` runs all four. GitHub only mirrors the result.
 
 ### Main gate: Purpose
 
-The main gate. It runs 20 independent checks on each pull request and each push to `main`. The
+The main gate. It runs 21 independent checks on each pull request and each push to `main`. The
 checks cover prose, Markdown, shell scripts, the Go tools, workflow files, and repo hygiene.
 
 ### Main gate: Triggers
@@ -31,7 +31,7 @@ checks cover prose, Markdown, shell scripts, the Go tools, workflow files, and r
 
 ```mermaid
 flowchart LR
-  push["Push to main"]:::trigger --> jobs["20 checks, in parallel"]:::job
+  push["Push to main"]:::trigger --> jobs["21 checks, in parallel"]:::job
   pr["Pull request to main"]:::trigger --> jobs
   jobs -- every check green --> ok["Green status, PR can merge"]:::pass
   jobs -- any check red --> bad["Red status, PR blocked"]:::fail
@@ -45,7 +45,7 @@ flowchart LR
 
 ### Main gate: Job graph
 
-No job has a `needs` link. All 20 jobs start at once, so the graph has no edges. The groups
+No job has a `needs` link. All 21 jobs start at once, so the graph has no edges. The groups
 show the theme of each job.
 
 ```mermaid
@@ -73,6 +73,7 @@ flowchart TD
     actionlint["actionlint"]:::job
     tree_sync["Tree in sync"]:::job
     commit_attribution["No AI-attribution trailers"]:::job
+    changelog["Changelog and feature list"]:::job
     submodule_pin_direction["Submodule pins move forward"]:::job
     secrets_scan["Secret scan (gitleaks)"]:::job
   end
@@ -106,6 +107,7 @@ that container.
 | `pipeline-docs` | Pipeline docs match workflows | None | Tests `scripts/check-pipeline-docs.sh`, then runs its `diff` mode. A pull request that changes a workflow must change its doc. A `renovate/` branch skips the `diff` step |
 | `tree-sync` | Tree in sync | None | Runs `tools/git/lint-tree-sync.sh` |
 | `commit-attribution` | No AI-attribution trailers | None | Runs `scripts/check-commit-attribution.sh origin/main HEAD` |
+| `changelog` | Changelog and feature list | None | Tests `scripts/check-changelog.sh`, then runs it on a pull request. A consumer-facing change adds a `CHANGELOG.md` entry. A new skill gets a README row. The label `no-changelog` skips the entry rule |
 | `submodule-pin-direction` | Submodule pins move forward | None | Runs `scripts/check-submodule-pin-direction.sh origin/main HEAD` |
 | `secrets-scan` | Secret scan (gitleaks) | None | Runs `scripts/check-secrets.sh` with a cached gitleaks |
 
@@ -128,9 +130,12 @@ difference and fail the job.
 downloads the tarball for the runner CPU, checks its checksum with the release list, and unpacks it. It runs the binary in the job. A nested `docker run -v` mounted a path from the
 host daemon, so gitleaks saw no repository.
 
-**`commit-attribution`, `submodule-pin-direction`: full history.** Both jobs check out with
-`fetch-depth: 0` and fetch `origin/main`. Each script compares the branch with `main`. A
-shallow clone has no `main` to compare.
+**`commit-attribution`, `changelog`, `submodule-pin-direction`: full history.** Each job checks
+out with `fetch-depth: 0` and fetches `origin/main`. Each script compares the branch with
+`main`. A shallow clone has no `main` to compare.
+
+**`changelog`: the label.** The job reads the pull request labels from the event. A label added
+after the run doesn't start a new run. Add the label `no-changelog`, then re-run the job.
 
 ### Main gate: Inputs
 
