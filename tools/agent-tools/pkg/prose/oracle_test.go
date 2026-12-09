@@ -142,6 +142,8 @@ var knownDifferences = map[string]string{
 	"skills/resolve-pr-conflicts/SKILL.md|Microsoft.Passive|670":   "a match that crosses a line break in a list item",
 	"skills/triage-loop/ROUND.md|Microsoft.Passive|661":            "a match that crosses a line break in a list item",
 	"skills/file-an-issue/SKILL.md|Microsoft.Quotes|323":           "a match that crosses a line break in a list item",
+	"skills/triage-loop/SKILL.md|ASD-STE100.NoContractions|1559":   "a match inside a table cell",
+	"skills/daily-qc/SKILL.md|ASD-STE100.NoContractions|3":         "the same match twice in one front matter value",
 }
 
 func key(a valeAlert) string {

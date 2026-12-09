@@ -18,6 +18,9 @@ jobs:
     uses: ./.github/workflows/lint-prose.yml
     with:
       mode: full
+      # The old text still holds contractions. The baseline lets that text pass while each new
+      # contraction blocks. The file shrinks as writers convert each file.
+      baseline: .github/prose-baseline.txt
 
   markdownlint:
     name: Markdown structure

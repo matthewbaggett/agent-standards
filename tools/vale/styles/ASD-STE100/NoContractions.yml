@@ -1,0 +1,16 @@
+extends: existence
+message: "ASD-STE100 has no contractions. Write '%s' out in full."
+level: error
+# Vale wraps each `tokens` entry in \b...\b unless told not to. `nonword: true` turns that off,
+# so each entry below carries its own \b where it needs one. Both the straight and the curly
+# apostrophe count.
+#
+# A word ending in n't covers can't, don't, isn't, won't, and the rest. The 's list is explicit,
+# because a plain 's is also a possessive ("the user's file"), and a possessive stays legal.
+ignorecase: true
+nonword: true
+tokens:
+  - '\b\w+n[''’]t\b'
+  - '\b(?:i|you|we|they)[''’](?:m|re|ve|ll|d)\b'
+  - '\b(?:he|she|it|that|there|who|what)[''’](?:ll|d)\b'
+  - '\b(?:it|that|there|here|what|who|how|where|when|let)[''’]s\b'
