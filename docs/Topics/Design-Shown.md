@@ -1,7 +1,7 @@
 # Design shown: Put the design in the chat
 
 A session must show a design in the chat before it asks the user to approve the design. A link
-to a pull request or a file isn't the design. The user reads the chat. The user doesn't open
+to a pull request or a file is not the design. The user reads the chat. The user does not open
 each link to find the design.
 
 ## The failure
@@ -10,12 +10,12 @@ A session writes a design document and opens a draft pull request. It then repor
 is in PR 125" and asks for approval. The user has never seen the design. The user must open the
 PR, read it, and rebuild the choices. This happened more than once.
 
-## Why the older rules didn't stop it
+## Why the older rules did not stop it
 
 | Rule | Why it missed |
 |---|---|
-| [Show, don't just tell](../../CLAUDE.md#show-dont-just-tell-screenshots-playthroughs-diagrams) | It covers proof of a change and a diagram of structure. It names no design approval |
-| [State the options in place](../../CLAUDE.md#say-what-the-choice-is-state-the-options-in-place) | It covers a pending decision in four named reports. A design approval isn't one of the four |
+| [Show, do not just tell](../../CLAUDE.md#show-do-not-just-tell-screenshots-playthroughs-diagrams) | It covers proof of a change and a diagram of structure. It names no design approval |
+| [State the options in place](../../CLAUDE.md#say-what-the-choice-is-state-the-options-in-place) | It covers a pending decision in four named reports. A design approval is not one of the four |
 | `check-draft-pr.sh` and `check-named-work.sh` | They test a draft PR and named open work. Neither reads for a missing design |
 | Prose only | A rule that no check enforces fails under load |
 
@@ -41,9 +41,9 @@ assistant message.
 | Anything else | The hook blocks the stop once |
 
 The hook removes each link target and bare address before it counts lines. A list of links
-adds no body. The stop that follows a block passes, so the hook can't loop.
+adds no body. The stop that follows a block passes, so the hook can not loop.
 
-The hook fails open on every fault. It can't tell a good design from a poor one. It tests only
+The hook fails open on every fault. It can not tell a good design from a poor one. It tests only
 that the message holds a body. The test table is
 [`hooks/check-design-shown.test.sh`](../../hooks/check-design-shown.test.sh).
 

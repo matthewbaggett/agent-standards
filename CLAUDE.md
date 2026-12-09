@@ -347,7 +347,7 @@ See [Showing state](#showing-state-a-picture-not-only-words).
 faster from a picture than from a paragraph. Render the picture with the harness's visual tool,
 or with whatever the harness offers. Keep the reply short.
 
-This rule is about state. The [earlier rule](#show-dont-just-tell-screenshots-playthroughs-diagrams)
+This rule is about state. The [earlier rule](#show-do-not-just-tell-screenshots-playthroughs-diagrams)
 is about proof. Proof is evidence of one change. State is the condition of a whole system. The
 two rules do not replace each other.
 
