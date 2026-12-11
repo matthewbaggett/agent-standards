@@ -349,7 +349,7 @@ push replaced is not a failure.
 
 ## Role spike
 
-You answer one question on your own branch. Start from `{{resume_branch}}` when that branch
+You answer one question on your own branch. Start from `{{resume_branch}}` when it has a value and that branch
 exists on the remote, else from `main`. You never push to `main` and you never merge.
 
 Done means: a write-up in `docs/` with the findings, the costs, and a clear recommendation, and
@@ -385,8 +385,7 @@ push, merge, or open anything. Read-only git is open: `rev-parse`, `log`, `diff`
    file. Delete the files that the new export no longer holds.
 2. Dependencies: copy the dependency folders that the project keeps out of git from a finished
    checkout. Run the project's install command only when its lock file changed since the last
-   export, and one run at a time. Skip every install script that downloads packages. Do not pull
-   container images or download anything else: a download needs the user. If a package is
+   export, and one run at a time. The install may fetch the locked packages from the registry of the project. Do not run a script that downloads anything else (importmap packages, container images, tools): a download needs the user. If a package is
    missing, tell the clearinghouse in one line and carry on.
 3. After each export, run the project's build steps and its configuration check, and clear its
    cache. Use no database where the project has fixture data or an in-memory mode.
