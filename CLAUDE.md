@@ -52,6 +52,12 @@
 > **Prefer `docker run` for one-off tooling over local installs.** Never extend a
 > project's own `docker-compose.yml` just to get a tool. See [Tooling.md](docs/Topics/Tooling.md).
 >
+> **A container reports its own health, and a stateful app applies its schema at boot.** The
+> `Dockerfile` has a `HEALTHCHECK` that runs a real self-test of the app, not a page that always
+> answers. An app with a database runs its migrations in the entrypoint, with a lock. When it
+> can not, a `# no-boot-migrations: <reason>` comment in the `Dockerfile` says why. Run
+> `bin/check-container-health.sh`. See [Container-Health.md](docs/Topics/Container-Health.md).
+>
 > **A hook enforces the VCS rules. Auto mode rules go in user settings only.**
 > [`hooks/vcs-guard.sh`](hooks/vcs-guard.sh) refuses `gh`, a force-push, `--no-verify`, a
 > commit on `main`, and an AI-attribution line, in every permission mode. The auto mode

@@ -1,10 +1,21 @@
 # Changelog
 
 Each entry names a change that asks a consuming project to act. Entries run newest first. A
-change that needs no action in a project doesn't appear here.
+change that needs no action in a project does not appear here.
 
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
+
+## 2026-12-11 - Container health rules for Symfony apps and every Dockerfile
+
+**Action: optional.** Read [Container-Health.md](docs/Topics/Container-Health.md). Then run
+`.claude/agent-standards/bin/check-container-health.sh` in a project that builds a container.
+It fails when the `Dockerfile` has no `HEALTHCHECK`. It also fails when the entrypoint does not
+run the migrations. In that case the `Dockerfile` needs a `# no-boot-migrations: <reason>`
+comment. A Symfony app also gets three new priorities
+in `frameworks/symfony/CLAUDE.md`. It gets three new boxes in the bootstrap checklist too. They
+cover a debug toolbar in dev and test only, a health endpoint with two levels, and migrations
+at boot.
 
 ## 2026-12-04 - New skill for topic status reports
 
@@ -56,7 +67,7 @@ on a branch and opens the pull request. `/latest-latest check` only reads.
 
 A project on a pin older than `1d45b41` needs the `vcs` tool pin before any write script works.
 The skill does that step. Read the version from `.claude/agent-standards/mise.toml`, because
-`templates/mise.toml` doesn't name it yet.
+`templates/mise.toml` does not name it yet.
 
 ## 2026-11-24 - /feedback-fetcher joins /pr-patrol
 
@@ -81,7 +92,7 @@ start a login, or change the sound or the backlight. The cycle of an exercise is
 **No action.** A project that must change one shared skill, command, hook, or bin script can
 now keep a real copy. It lists the path and a reason in `.claude/own-copies`. `bin/install.sh`
 never links or overwrites a listed path, and the wiring check passes for it. A real file that
-the list doesn't name still fails. See the README, *A project can own a copy*.
+the list does not name still fails. See the README, *A project can own a copy*.
 
 ## 2026-11-17 - The merge script can run a merge that fixes the wiring
 
@@ -142,7 +153,7 @@ and mergeable, when the heal stops, or when no live worker owns it. The installe
 ## 2026-11-04 - late checklists start in a new worktree
 
 **Action: required.** The SessionStart entry for `run-late-checklists.sh` is now a short command
-that repairs a dangling hook link before it runs the hook, and says so when it can't. The
+that repairs a dangling hook link before it runs the hook, and says so when it can not. The
 runner also finds the skill in the checkout where the hook ran, so `claude -p "/<cadence>-qc"` no
 longer fails with `Unknown command`. Bump the submodule, then run
 `.claude/agent-standards/bin/install.sh`. The installer replaces the old entry.
@@ -156,9 +167,9 @@ submodule to get it.
 ## 2026-11-02 - verify the git hooks work
 
 **Action: run `.claude/agent-standards/bin/install.sh`.** It now runs `bin/check-git-hooks.sh`
-and warns when `pre-commit` or `pre-push` is missing, or can't start.
+and warns when `pre-commit` or `pre-push` is missing, or can not start.
 
-A lint or test failure on CI means a hook didn't run. Installed hooks are per clone, so a new
+A lint or test failure on CI means a hook did not run. Installed hooks are per clone, so a new
 clone or machine has none. `/weekly-qc` Phase 8b and `/self-check` Step 4a run the same check.
 The fix is `mise install && mise run hooks`.
 
