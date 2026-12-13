@@ -103,7 +103,9 @@ if [ -n "$new_skills" ]; then
     [ -n "$path" ] || continue
     name=${path#skills/}
     name=${name%/SKILL.md}
-    if ! printf '%s' "$readme" | grep -qF "\`$name\`"; then
+    # A here-string, not a pipe: grep -q exits early, and printf then dies on SIGPIPE.
+    # Under pipefail that reads as a miss once the README outgrows the pipe buffer.
+    if ! grep -qF "\`$name\`" <<<"$readme"; then
       note "The new skill '$name' is not in README.md. Add a row for \`$name\` to the skills table."
     fi
   done <<<"$new_skills"
