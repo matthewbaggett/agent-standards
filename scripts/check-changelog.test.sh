@@ -2,6 +2,8 @@
 # Table test for scripts/check-changelog.sh, run against a throwaway git repo.
 # shellcheck disable=SC2016,SC2329 # Backticks in table rows. The rows call the setups by name.
 set -euo pipefail
+# A git hook sets these. Without the unset, `git init` below rewrites the real repository.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE
 here=$(cd -P -- "$(dirname -- "$0")" && pwd)
 chk="$here/check-changelog.sh"
 tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
