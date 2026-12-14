@@ -5,7 +5,7 @@ go 1.26.0
 require (
 	github.com/dlclark/regexp2/v2 v2.14.0
 	github.com/jdkato/prose/v3 v3.3.8
-	github.com/yuin/goldmark/v2 v2.1.16
+	github.com/yuin/goldmark/v2 v2.1.17
 	golang.org/x/net v0.65.0
 	gopkg.in/yaml.v3 v3.0.1
 )
