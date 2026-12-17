@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>agent-standards — one working agreement for every Claude Code repo</title>
+<meta name="description" content="Shared rules, hooks, and skills that keep Claude Code sessions safe, short-spoken, and green across every repo. Install once, stay in sync.">
+<meta property="og:title" content="agent-standards">
+<meta property="og:description" content="One working agreement for every Claude Code repo. 32 skills, 24 commands, 18 hooks, 35 topic docs.">
+<meta property="og:image" content="preview.jpg">
+<meta name="theme-color" content="#07060d">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2307060d'/%3E%3Cpath d='M8 21l6-5-6-5M17 22h8' stroke='%2339f5c0' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<div class="scroll-bar" id="scrollBar"></div>
+
+<header class="nav" id="nav">
+  <a class="brand" href="#top"><span class="logo">&gt;_</span> agent-standards</a>
+  <nav>
+    <a href="#why">Why</a>
+    <a href="#guards">Guards</a>
+    <a href="#skills">Skills</a>
+    <a href="#ward">Ward</a>
+    <a href="#layers">Layers</a>
+    <a href="#install">Install</a>
+    <a href="https://github.com/matthewbaggett/vcs" target="_blank" rel="noopener">vcs ↗</a>
+  </nav>
+</header>
+
+<main id="top">
+<!-- HERO -->
+<section class="hero">
+  <p class="eyebrow reveal">Shared working agreement for Claude Code</p>
+  <h1 class="glitch reveal" data-text="Make every agent session behave.">Make every agent session <span class="grad">behave.</span></h1>
+  <p class="lede reveal">One repo of rules, hooks, and skills. Every project that imports it gets the same short answers, the same safe git, the same green CI, and a fleet of workers that clears the backlog while you sleep.</p>
+  <div class="cta reveal">
+    <a class="btn primary" href="#install">Install in 60 seconds</a>
+    <a class="btn ghost" href="#ward">Watch the ward run</a>
+  </div>
+
+  <div class="terminal reveal" id="term" aria-label="Animated terminal demo">
+    <div class="term-bar"><i></i><i></i><i></i><span>claude — ~/Projects/your-repo</span></div>
+    <pre id="termBody" aria-live="off"></pre>
+  </div>
+
+  <div class="stats reveal">
+    <div><b data-count="32">0</b><span>skills</span></div>
+    <div><b data-count="24">0</b><span>slash commands</span></div>
+    <div><b data-count="18">0</b><span>guard hooks</span></div>
+    <div><b data-count="35">0</b><span>topic docs</span></div>
+    <div><b data-count="18">0</b><span>forge scripts</span></div>
+  </div>
+</section>
+
+<!-- WHY -->
+<section id="why" class="section">
+  <h2 class="reveal">Agents drift. <span class="grad">Standards don't.</span></h2>
+  <p class="sub reveal">Copy the rules into ten repos and you get ten slightly different agents. Import them from one place and you get one.</p>
+  <div class="grid three">
+    <article class="card tilt reveal"><div class="ico">⚡</div><h3>Short answers</h3><p>Lead with the result. No preamble, no recap. Prose written in ASD-STE100 Simplified Technical English, checked by a linter in the commit hook.</p></article>
+    <article class="card tilt reveal"><div class="ico">🛡️</div><h3>Safe by hook</h3><p>A guard refuses <code>gh</code>, force-push, <code>--no-verify</code>, a commit on <code>main</code>, and AI-credit lines. In every permission mode. Not by asking nicely.</p></article>
+    <article class="card tilt reveal"><div class="ico">🟢</div><h3>Green or it isn't done</h3><p>A Stop hook blocks the words "green" and "done" until CI really is. Watchers chase every red check and every merge conflict after each push.</p></article>
+    <article class="card tilt reveal"><div class="ico">🗂️</div><h3>A task list, always</h3><p>Multi-step work gets a live task list. A reminder fires after twelve tool calls with no update. The list is the plan of record.</p></article>
+    <article class="card tilt reveal"><div class="ico">📸</div><h3>Show, don't tell</h3><p>Visual change means a before and after screenshot, durably attached. State of many parts gets a picture. Flows get a recording.</p></article>
+    <article class="card tilt reveal"><div class="ico">🔐</div><h3>Secrets stay secret</h3><p>Never asked for in chat, never printed, never saved to an allow-list. Credentials flow through environment variables and the password manager.</p></article>
+  </div>
+</section>
+
+<!-- GUARDS -->
+<section id="guards" class="section">
+  <h2 class="reveal">Try to break a rule. <span class="grad">Go on.</span></h2>
+  <p class="sub reveal">Click a command. See what the guard hook says.</p>
+  <div class="guard reveal">
+    <div class="guard-buttons" id="guardBtns"></div>
+    <div class="guard-out">
+      <div class="guard-cmd" id="guardCmd">$ </div>
+      <div class="guard-res" id="guardRes"></div>
+    </div>
+  </div>
+  <div class="chips reveal">
+    <span>vcs-guard</span><span>check-green-claims</span><span>check-draft-pr</span><span>check-red-check</span><span>check-design-shown</span><span>check-local-credentials</span><span>check-workroot-branch</span><span>mcp-write-guard</span><span>remind-tasklist</span><span>stop-recap</span><span>vcs-awareness</span><span>triage-loop-stop</span><span>run-late-checklists</span>
+  </div>
+</section>
+
+<!-- SKILLS -->
+<section id="skills" class="section">
+  <h2 class="reveal">Thirty-two skills. <span class="grad">Zero prompt engineering.</span></h2>
+  <p class="sub reveal">Type the slash command. The skill carries the procedure.</p>
+  <div class="filters reveal" id="filters"></div>
+  <div class="grid skills" id="skillGrid"></div>
+</section>
+
+<!-- WARD -->
+<section id="ward" class="section">
+  <h2 class="reveal">Run the backlog <span class="grad">like a hospital ward.</span></h2>
+  <p class="sub reveal"><code>/triage-loop</code> measures how many beds your machine can carry, admits that many issue groups that can't touch the same files, and hands each to its own worker.</p>
+  <div class="ward reveal">
+    <div class="ward-head">
+      <div><b id="wDone">0</b> landed</div>
+      <div><b id="wRun">0</b> in treatment</div>
+      <div><b id="wWait">0</b> waiting</div>
+      <button class="btn small" id="wToggle">Pause</button>
+    </div>
+    <div class="beds" id="beds"></div>
+    <div class="queue" id="queue"></div>
+  </div>
+  <ol class="steps reveal">
+    <li><b>Triage</b> Check each issue against the code. Order into waves, group, label, milestone.</li>
+    <li><b>Measure</b> Count free beds: worktree stacks the machine can run.</li>
+    <li><b>Admit</b> Pick groups that touch disjoint files.</li>
+    <li><b>Treat</b> One worker per bed. Heartbeats land on the task list.</li>
+    <li><b>Land</b> Draft PR, green CI, mergeable, ready. Then top the ward back up.</li>
+  </ol>
+</section>
+
+<!-- LOOPS -->
+<section class="section">
+  <h2 class="reveal">It keeps watch <span class="grad">while you're gone.</span></h2>
+  <div class="grid four">
+    <article class="card reveal"><h3>pr-patrol</h3><p>Fixes a red <code>main</code> first, then every red or conflicted PR in parallel. Sleeps up to 24 hours when quiet.</p></article>
+    <article class="card reveal"><h3>QC checklists</h3><p>Hourly, daily, weekly, monthly. Each reads state, files each regression as an issue, records the result.</p></article>
+    <article class="card reveal"><h3>feedback-fetcher</h3><p>Finds new review feedback, tells the owning session, prepares the obvious fixes. Posts nothing without your yes.</p></article>
+    <article class="card reveal"><h3>dev-session</h3><p>A clearinghouse that starts and steers subsessions. Resume the whole room on another host.</p></article>
+  </div>
+</section>
+
+<!-- LAYERS -->
+<section id="layers" class="section">
+  <h2 class="reveal">Import only <span class="grad">what applies.</span></h2>
+  <div class="layers reveal" id="layers">
+    <div class="layer l3" tabindex="0"><span>Framework</span><small>frameworks/symfony</small></div>
+    <div class="layer l2" tabindex="0"><span>Language</span><small>languages/php · languages/go</small></div>
+    <div class="layer l1" tabindex="0"><span>Universal</span><small>CLAUDE.md · docs · commands · skills · hooks · actions</small></div>
+  </div>
+  <p class="sub reveal">A rule enters only after it holds across two or more repos. One project's quirk stays in that project.</p>
+</section>
+
+<!-- FORGE -->
+<section class="section">
+  <h2 class="reveal">Forgejo is canonical. <span class="grad">GitHub is the mirror.</span></h2>
+  <div class="flow reveal">
+    <div class="node">Your branch</div><div class="arrow">→</div>
+    <div class="node hot">git.grey.ooo<br><small>code · issues · PRs · CI</small></div><div class="arrow">→</div>
+    <div class="node">GitHub mirror<br><small>read-only · visibility</small></div>
+  </div>
+  <p class="sub reveal">The <code>vcs</code> binary talks to Forgejo and lints every title and body before it sends.</p>
+  <a class="card vcs-card reveal" href="https://github.com/matthewbaggett/vcs" target="_blank" rel="noopener">
+    <span class="tag">Companion project</span>
+    <h3>vcs — the binary behind every guarded command</h3>
+    <p><code>vcs git commit</code>, <code>vcs pr create</code>, <code>vcs pr watch</code>, <code>vcs vale</code>. One checked command for each write to git and the tracker. agent-standards sets the rules; vcs enforces them. Read-only mirror on GitHub →</p>
+  </a>
+</section>
+
+<!-- INSTALL -->
+<section id="install" class="section">
+  <h2 class="reveal">Install <span class="grad">in a minute.</span></h2>
+  <div class="install reveal">
+    <div class="tabs" id="tabs"><button class="on" data-t="0">Add</button><button data-t="1">Wire</button><button data-t="2">Verify</button></div>
+    <pre id="codeBox"><code id="code"></code></pre>
+    <button class="btn small" id="copyBtn">Copy</button>
+  </div>
+  <p class="sub reveal">After each bump, read the <a href="https://github.com/matthewbaggett/agent-standards/blob/main/CHANGELOG.md">CHANGELOG</a>. Each entry names an action, or says none.</p>
+</section>
+</main>
+
+<footer>
+  <div class="brand"><span class="logo">&gt;_</span> agent-standards</div>
+  <p>Built by Grey.ooo. Source of truth on <code>git.grey.ooo</code>; mirrored to <a href="https://github.com/matthewbaggett/agent-standards">GitHub</a>. Pairs with <a href="https://github.com/matthewbaggett/vcs">vcs</a>.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
