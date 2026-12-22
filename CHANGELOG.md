@@ -6,6 +6,11 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-22 - New words in the comments of two linked scripts
+
+**No action.** A project that links `lint-prose-quality.php` or `check-dev-session.py` gets
+fewer findings from its full prose lint.
+
 ## 2026-12-22 - The two workflow copies can fetch their actions from a mirror
 
 **Action.** Only for a project whose runner fetches its actions from a mirror, not from
