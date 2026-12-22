@@ -247,7 +247,7 @@ def check_juniors(room, sections, err):
 
 
 def minutes(value):
-    """Return a duration such as `10m` or `2h` as whole minutes, or None when it's not valid."""
+    """Return a duration such as `10m` or `2h` as whole minutes. Return None when it is not valid."""
     m = DURATION_RE.match(value) if isinstance(value, str) else None
     return int(m.group(1)) * (60 if m.group(2) == "h" else 1) if m else None
 

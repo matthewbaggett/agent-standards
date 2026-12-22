@@ -13,7 +13,7 @@ declare(strict_types=1);
  *
  * Enforces the mechanical half of ASD-STE100 (docs/Topics/ASD-STE100.md, in this same
  * submodule): the "words to avoid" substitution table, and the "no semicolons" rule. It covers
- * every Markdown file in the repo (see inScope()). That's the scope ASD-STE100.md's own "Scope"
+ * every Markdown file in the repo (see inScope()). That is the scope ASD-STE100.md's own "Scope"
  * section names. This skips content reached through a symlink, because the repo the link points
  * into owns it and lints it already (see isSymlinkedIn()). It also surfaces two vendored
  * community Vale packages, Microsoft and Readability, as extra coverage.
@@ -21,7 +21,7 @@ declare(strict_types=1);
  * It also runs alex (github.com/get-alex/alex, meaning retext-equality and retext-profanities)
  * as a third check for insensitive or inconsiderate language: race, gender, ableism,
  * orientation. Vale's own three styles cover word choice, sentence structure, and readability.
- * None of them read for bias. `--code` doesn't widen alex's scope: alex has no per-language
+ * None of them read for bias. `--code` does not widen alex's scope: alex has no per-language
  * comment extractor the way Vale does, so running it over a whole source file would read code
  * syntax as prose. See ALEX_ALLOWED_RULE_IDS below for the false-positive cost measured on this
  * repo's own docs, and why this script drops those specific rule IDs and the profanity source
@@ -32,30 +32,30 @@ declare(strict_types=1);
  * noise (measured, not guessed) goes away outright instead, rather than landing as a note nobody acts on.
  * See alexDroppedSources() and alexAllowedRuleIds().
  *
- * `--code` widens Vale's scope to source-code comments (see its own usage note below). It's
- * opt-in. A repo that hasn't read its comments to this standard before shouldn't have them
+ * `--code` widens Vale's scope to source-code comments (see its own usage note below). It is
+ * opt-in. A repo that has not read its comments to this standard before should not have them
  * gate CI the first time someone adds `--code` to a diff-scoped run elsewhere.
  *
  * The word matching itself is Vale (github.com/vale-cli/vale), not a hand-rolled regex,
  * configured by the shared .vale.ini, with the actual rules in tools/vale/styles/ASD-STE100/.
  * Vale is Markdown-aware on its own. Fenced code, inline code spans, link destinations, and,
- * importantly, table *cells* parse as what they are. Vale doesn't skip them wholesale, the way
+ * importantly, table *cells* parse as what they are. Vale does not skip them wholesale, the way
  * a naive "any line with a `|` is data" heuristic would. A hand-rolled first pass at this script
  * (in its originating project) did exactly that. It missed hundreds of genuine
  * semicolons sitting in a schema-reference doc's own table cells, which were prose, just
- * formatted densely. That's a mistake worth knowing about before reaching for the same shortcut
+ * formatted densely. That is a mistake worth knowing about before reaching for the same shortcut
  * again. This script's own job is only the diff-scoping below. The checking is Vale's.
  *
  * Sentence length, noun-cluster length, passive voice, and the rest of ASD-STE100's rule table
  * are real writing judgement, not something a style rule enforces without drowning the signal
  * in false positives. A project whose own docs lean on long, information-dense sentences on
- * purpose will find a sentence-length rule flags constantly. What's left is the
+ * purpose will find a sentence-length rule flags constantly. What remains is the
  * word-substitution table and the semicolon rule. Both are unambiguous, each has one clear fix,
- * and they're what tools/vale/styles/ASD-STE100/ checks. Two entries
+ * and they are what tools/vale/styles/ASD-STE100/ checks. Two entries
  * from the table stay out of it on purpose:
- *   - "since" (to mean "because") isn't checked: telling its causal sense from its ordinary
+ *   - "since" (to mean "because") is not checked: telling its causal sense from its ordinary
  *     temporal one ("since Tuesday") needs reading the sentence, not matching it.
- *   - "terminate" isn't checked: it collides with "terminate" as a Technical Verb (ASD-STE100.md's
+ *   - "terminate" is not checked: it collides with "terminate" as a Technical Verb (ASD-STE100.md's
  *     own carve-out) more often than with the general dictionary sense the table means to
  *     replace with "stop" or "end." Transport Layer Security (TLS) termination and container
  *     termination are the common cases. That holds in enough of the projects this style has
@@ -64,25 +64,25 @@ declare(strict_types=1);
  * `--base` stays diff-scoped for a consuming project that wants a cheap PR check, or for a
  * manual look at just what a branch adds. This repo's own CI (`.github/workflows/ci.yml`) does
  * not use it: `ci.yml` runs `--all --code` on every PR and every push to `main`, so a file's
- * pre-existing prose is never exempt once it's tracked here. See ASD-STE100.md's Scope section
+ * pre-existing prose is never exempt once this repo tracks it. See ASD-STE100.md's Scope section
  * for the policy this enforces.
  *
  * `--base` diffs the merge base of <ref> and HEAD with the working tree, not `<ref>...HEAD`.
  * On a clean tree, as in CI, the two give the same diff. A pre-commit hook is different. There,
- * HEAD doesn't hold the new commit yet, so `<ref>...HEAD` can't see the staged prose at all. The
+ * HEAD does not hold the new commit yet, so `<ref>...HEAD` cannot see the staged prose at all. The
  * diff reads the working tree and not the index, because Vale reads the file on disk. So the line
  * numbers in the diff match the line numbers in Vale's findings.
  *
  * `--staged` makes `--base` read the index instead of the working tree. Use it in a pre-commit
  * hook. The index holds exactly what the commit records. The working tree can differ from it:
- * a file can be only partly staged, and a hook that doesn't stash (hk's `stash = "none"`) leaves
+ * a file can be only partly staged, and a hook that does not stash (hk's `stash = "none"`) leaves
  * the unstaged edits on disk. Without `--staged`, a staged fault with an unstaged fix on top
  * passes, and an unstaged fault that the commit leaves out blocks. With `--staged`, the diff is
  * `git diff --cached`, and Vale reads a scratch copy of each file's staged blob. The copy keeps
  * the file's path and extension, so `--code` still reads its comments. The baseline and the
  * report read the same copy, so their line text is the staged text. The check skips a staged
  * file that git records as a symlink, because the repo it points into owns it (see isSymlinkedIn()).
- * A file that isn't staged isn't in the commit, so the check skips it.
+ * A file that is not staged is not in the commit, so the check skips it.
  *
  * A merge in progress needs one more step. During a merge commit, HEAD is still the branch tip,
  * so the merge base of <ref> and HEAD is the old fork point of the branch. A diff from that
@@ -101,9 +101,9 @@ declare(strict_types=1);
  * it with `--file`, fix every finding, then pass it to `tea`.
  *
  * `--baseline <file>` lets a repo adopt the whole-tree mode before its old prose is clean. The
- * file lists the findings the repo already has. A finding in the file doesn't block. A finding
- * that isn't in the file blocks as usual. Each entry keys on the path, the rule, and a hash of
- * the line's text, not on the line number, so an edit elsewhere in the file doesn't turn an
+ * file lists the findings the repo already has. A finding in the file does not block. A finding
+ * that is not in the file blocks as usual. Each entry keys on the path, the rule, and a hash of
+ * the line's text, not on the line number, so an edit elsewhere in the file does not turn an
  * old finding into a new one. Counts cover the same finding on two identical lines. Fixing a
  * baselined finding never fails the build. The run only says how many entries no longer match, so the
  * file can shrink. `--write-baseline <file>` writes the current findings in the same format.
@@ -122,10 +122,10 @@ declare(strict_types=1);
  *   --file <path>  Check this one file in full, in or out of the repo's own scope. It suits a
  *                  scratch file a skill drafted (an issue/PR/comment body) before submitting it.
  *                  The linter reads a `.txt`, `.text`, or extensionless file as Markdown. Any other
- *                  extension that `.vale.ini` doesn't name exits 2, not a silent pass.
+ *                  extension that `.vale.ini` does not name exits 2, not a silent pass.
  *   --code         Widen scope to source-code comments too (`.vale.ini`'s code-extension
  *                  section, covering php/js/mjs/cjs/ts/go/py/rb by default, but not `sh`, since
- *                  Vale can't read comments out of it), on top of whichever of
+ *                  Vale cannot read comments out of it), on top of whichever of
  *                  --base/--all is in effect. `git ls-files` finds the tracked files, so
  *                  this respects .gitignore the same way the rest of the repo does. Off by
  *                  default: ASD-STE100.md's own "Scope" section names Markdown files as
@@ -133,15 +133,15 @@ declare(strict_types=1);
  *                  source comments were never written to it. So this flag is for a repo that
  *                  has opted in, not a silent scope change for everyone already using --all.
  *                  A finding in a code span, a fenced block, an address, or a `@see` target
- *                  doesn't count (see maskedCodeLines()).
+ *                  does not count (see maskedCodeLines()).
  *   --annotate     Also print each blocking violation as a `::error file=…,line=…::…` line
  *                  (the GitHub/Forgejo Actions workflow-command format), so it surfaces as an
  *                  inline annotation on the file instead of only in the raw job log.
- *   --baseline <file>        Don't block on a finding this file lists. See the `--baseline` paragraph.
+ *   --baseline <file>        Do not block on a finding this file lists. See the `--baseline` paragraph.
  *   --write-baseline <file>  Write every current finding to this file, then exit 0.
  *
  * Exit 0 = no finding from ASD-STE100, Microsoft, Readability, or alex. Exit 1 = at least one
- * finding, and every finding this script reports blocks. Exit 2 = couldn't run the check.
+ * finding, and every finding this script reports blocks. Exit 2 = could not run the check.
  */
 
 /**
@@ -234,7 +234,7 @@ function inScope(string $path): bool
 
 /**
  * @return list<string> every in-scope path for --all: each Markdown file git tracks, plus each
- * untracked one that .gitignore doesn't exclude, so the check reads a new doc before its first `git
+ * untracked one that .gitignore does not exclude, so the check reads a new doc before its first `git
  * add`. Git lists neither the files inside a submodule nor the files below a symlinked
  * directory. A tracked symlink to a Markdown file is still listed, so isSymlinkedIn() drops it.
  */
@@ -263,12 +263,12 @@ function everyInScopeFile(string $root): array
  * consuming project so the two share one canonical copy. **A consuming project must not lint it.**
  * The owning repo lints it already, so a second pass reports the same findings twice, and it
  * reports them somewhere nobody can fix them. The consumer's side holds the file read-only,
- * so a `--all` audit would fail on prose that project never wrote and can't edit. `--all` is the
+ * so a `--all` audit would fail on prose that project never wrote and cannot edit. `--all` is the
  * only mode that can reach one at all, because git records a symlink as the link itself, so a
  * diff never names a path underneath one.
  *
  * `is_dir()` and `glob()` both follow symlinks, so neither can draw this distinction on its own.
- * That's the point of checking here rather than leaning on either.
+ * That is the point of checking here rather than leaning on either.
  */
 function isSymlinkedIn(string $path, string $root): bool
 {
@@ -373,7 +373,7 @@ function maskSpan(string $text): string
 }
 
 /**
- * A copy of a source file's lines in which each character that isn't prose is a NUL byte. Vale
+ * A copy of a source file's lines in which each character that is not prose is a NUL byte. Vale
  * reads a code comment as plain text, not as Markdown, so a code span, an address, or a `@see`
  * target in a comment reaches every rule as if it were prose. A failure code such as
  * `F-9AMCVNQ9` then trips Microsoft.AMPM, the `-1` in a git command trips Microsoft.Negative,
@@ -383,7 +383,7 @@ function maskSpan(string $text): string
  * Vale's own `TokenIgnores` and `BlockIgnores` apply only to markup formats. Probed on Vale 3.21:
  * they have no effect on a `.php` file's comments. So dropMaskedFindings() drops each finding
  * whose match touches a masked character. Vale still reads the real file. So the mask can only
- * remove a finding. It can't add one, and it can't change what Vale takes as a comment. The mask
+ * remove a finding. It cannot add one, and it cannot change what Vale takes as a comment. The mask
  * covers these:
  *
  *   - A code span, with its backticks. A span opens with a run of backticks and closes at the
@@ -397,7 +397,7 @@ function maskSpan(string $text): string
  *   - A URL (`scheme://...`, less a last punctuation mark) and an email address.
  *   - The target of `@see` and `@link`, with or without the braces.
  *
- * An exact quote in double quotes isn't masked. Its words are prose, and a mask would hide real
+ * An exact quote in double quotes is not masked. Its words are prose, and a mask would hide real
  * faults in the prose around it. A quote that gives a finding stays in the baseline. See
  * docs/Topics/Prose-Quality.md.
  *
@@ -426,7 +426,7 @@ function maskedCodeLines(string $text): array
         }
     }
 
-    // Then code spans, one paragraph at a time. A line that isn't a comment line is a
+    // Then code spans, one paragraph at a time. A line that is not a comment line is a
     // paragraph of its own.
     $paragraphs = [];
     $current = [];
@@ -487,9 +487,9 @@ function maskedCodeLines(string $text): array
  * Drops each finding in a source file whose match touches a character that maskedCodeLines()
  * masks. A Markdown file keeps every finding, because Vale already skips code there.
  *
- * Vale's `Span` isn't exact in a code file. On a one-line docblock it's two columns too far
+ * Vale's `Span` is not exact in a code file. On a one-line docblock it is two columns too far
  * left. So this function finds the `Match` text in the real line, at the place nearest to the
- * `Span` start, and reads the mask there. A finding whose `Match` isn't on its line stays.
+ * `Span` start, and reads the mask there. A finding whose `Match` is not on its line stays.
  *
  * @param array<string, list<array{Line: int, Span?: array{0: int, 1: int}, Check: string, Message: string, Match: string}>> $byFile
  *
@@ -527,7 +527,7 @@ function dropMaskedFindings(string $root, array $byFile): array
 /**
  * Vale 3.21.0 has no comment lexer for `.mjs` and `.cjs`. It reads the whole file as prose, so
  * every `;` that ends a code line trips ASD-STE100.NoSemicolons (#146). A `[formats]` mapping
- * of `mjs = js` doesn't fix this. With that mapping Vale reports nothing at all for the file,
+ * of `mjs = js` does not fix this. With that mapping Vale reports nothing at all for the file,
  * comments included. So runVale() hands Vale a temporary copy that has the `.js` extension and
  * maps each finding back to the real path. The copy has the same text, so every line number
  * stays right.
@@ -592,9 +592,9 @@ function valeCommand(): array
  * Runs Vale over $files (relative to $root, which is also where .vale.ini lives) and returns its
  * findings, keyed by the same relative path, less the ones dropMaskedFindings() drops. Vale's own
  * exit code is non-zero whenever it finds
- * anything. That's its normal "I ran and found issues" result, not a failure to run it, so only
- * a stdout that isn't the JSON array Vale always emits (even for a clean run: `{}`) means it
- * didn't run at all.
+ * anything. That is its normal "I ran and found issues" result, not a failure to run it, so only
+ * a stdout that is not the JSON array Vale always emits (even for a clean run: `{}`) means it
+ * did not run at all.
  *
  * @param list<string> $files
  *
@@ -653,8 +653,8 @@ function runVale(string $root, array $files): array
  * alex's own retext-profanities module warns that a word "might be profane sometimes." A run
  * over every in-scope file in this repo (25 files), at the point this check went in, produced 132 findings, all false positives (`dead`, `fire`, `kill`, `attack`, `trap`,
  * `execute`, `failure`, and the like, which are ordinary CI, security and git vocabulary rather
- * than profanity). Zero of them were a real lead. That isn't "advisory, read with judgement."
- * It's pure noise with no signal in it, so this script drops the source outright.
+ * than profanity). Zero of them were a real lead. That is not "advisory, read with judgement."
+ * It is pure noise with no signal in it, so this script drops the source outright.
  *
  * @return list<string>
  */
@@ -689,7 +689,7 @@ function alexFilter(): array
  * `just` alone was 73 of the 125 retext-equality findings across those same 25 files. `host`
  * (Docker/CI usage), `obvious`/`simple`/`clearly`/`easy` (condescension-adjacent, but about
  * tone, not bias, and already covered by Microsoft's own condescension rules where it
- * matters) made up most of the rest. What's left after dropping these is exactly the
+ * matters) made up most of the rest. What remains after dropping these is exactly the
  * "a hit is a lead a human confirms" case advisory output is for: three findings across the
  * whole corpus at the time of measurement, one ableist noun and twice `invalid`.
  *
@@ -803,13 +803,13 @@ function runAlex(string $root, array $files): array
     }
 
     // vfile-reporter-json (like unified-engine's other bundled reporters) writes its report to
-    // STDERR, by unified's own convention of keeping STDOUT free for piped file content. It's
+    // STDERR, by unified's own convention of keeping STDOUT free for piped file content. It is
     // undocumented on alex's own --help, so drainPipes() below reads both rather than assuming
     // which one has it. Draining them one at a time (`stream_get_contents($pipes[1])` in full,
     // then `$pipes[2]`) is the classic proc_open deadlock: past a few dozen files, alex's JSON
     // report exceeds the OS pipe buffer (~64KB), and it blocks trying to write the rest of it
     // to STDERR, which nothing is reading yet, because this process is still blocked reading
-    // STDOUT to the end, which alex won't reach until it finishes writing STDERR. Both sides
+    // STDOUT to the end, which alex will not reach until it finishes writing STDERR. Both sides
     // wait on each other forever. drainPipes() reads whichever pipe has data as it arrives.
     [$stdout, $stderr] = drainPipes($pipes);
     fclose($pipes[1]);
@@ -1022,7 +1022,7 @@ function writeBaseline(string $file, array $keys): void
 }
 
 /**
- * @return array<string, int>|null null when PHP can't read the file
+ * @return array<string, int>|null null when PHP cannot read the file
  */
 function readBaseline(string $file): ?array
 {
@@ -1150,7 +1150,7 @@ if ('all' === $mode) {
     // Vale reads only the extensions `.vale.ini` names, and skips every other file with no
     // finding and exit 0. A skill that drafts a body into `notes.txt` got a false green that way.
     // Vale reads plain text (`.txt`, `.text`, or no extension) as Markdown through a scratch `.md`
-    // copy. The script refuses any other extension Vale won't read. It doesn't pass it.
+    // copy. The script refuses any other extension Vale will not read. It does not pass it.
     $ext = strtolower(pathinfo($resolved, PATHINFO_EXTENSION));
     $scratch = null;
     if (\in_array($ext, ['txt', 'text', ''], true)) {
@@ -1310,7 +1310,7 @@ if ([] === $byFile) {
 // advisory-only any more. A hit from ASD-STE100, the vendored Microsoft/Readability styles,
 // or alex is a violation to fix, not a note to read and weigh. (alexDroppedSources() and
 // alexAllowedRuleIds() still filter out zero-signal noise before a finding ever reaches this
-// point. That's not a blocking or advisory tier, it's not reporting the finding at all.)
+// point. That is not a blocking or advisory tier, it is not reporting the finding at all.)
 $violationCount = 0;
 fwrite(STDOUT, "\n");
 foreach ($byFile as $path => $items) {
@@ -1323,7 +1323,7 @@ foreach ($byFile as $path => $items) {
         // GitHub/Forgejo Actions workflow-command syntax: a `::error file=…,line=…::…` line
         // makes the runner attach this as an inline annotation on the file, not just a line
         // buried in the job log. `--annotate` is the loud mode a CI job opts into,
-        // left off by default since it's meaningless noise outside a workflow's own log parser.
+        // left off by default since it is meaningless noise outside a workflow's own log parser.
         if ($annotate) {
             $annotationMessage = str_replace(["\r", "\n", '%'], ['', ' ', '%25'], $it['Message']);
             fwrite(STDOUT, sprintf("::error file=%s,line=%d::%s\n", $path, $it['Line'], $annotationMessage));
