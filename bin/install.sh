@@ -67,6 +67,13 @@
 # a listed path the installer doesn't manage are differences that block. A real file that the list
 # doesn't name stays a difference, as before.
 #
+# ACTIONS ADDRESS. The two workflow templates name their actions in the short form,
+# `uses: actions/checkout@v7`, which a runner fetches from its default actions address. A project
+# whose runner fetches its actions from a mirror writes the address in .claude/actions-url, one
+# line, for example `https://git.grey.ooo`. The installer then copies each template with that
+# address in front of each short form (bin/render-workflow.sh), and it compares a copy with that
+# rendered form. With no file, the copies match the templates byte for byte, as before.
+#
 # Usage: .claude/agent-standards/bin/install.sh [--check] [target-repo-root]
 # Exit:  0 when installed (or, without --check, when it made everything match)
 #        1 when --check found a difference, or when a file blocks the install
@@ -302,16 +309,39 @@ fi
 # A pin bump leaves the stamp, and sometimes the copied check-wiring.sh, behind. The workflow
 # runs this installer on the bump PR and commits the result, so no one opens a wiring fix PR.
 # A project with no .github/workflows has no CI to heal, and this repo has no pin to bump.
+# The actions address of the project (see ACTIONS ADDRESS in the header). The first line that is not
+# blank and not a comment counts. Each template is rendered once into a temporary file, and every
+# compare and copy below uses that file in place of the template.
+ACTIONS_URL=""
+if [ -f "$ROOT/.claude/actions-url" ]; then
+    ACTIONS_URL=$(grep -v -E '^[[:space:]]*(#|$)' "$ROOT/.claude/actions-url" | head -n 1 | tr -d '[:space:]')
+fi
+RENDER_DIR=$(mktemp -d)
+trap 'rm -rf "$RENDER_DIR"' EXIT
+# render <template>: prints the path of the rendered copy, or nothing when the address is not valid.
+render() {
+    local out
+    out="$RENDER_DIR/$(basename "$1")"
+    if "$SUB/bin/render-workflow.sh" "$1" "$ACTIONS_URL" >"$out" 2>/dev/null; then
+        printf '%s\n' "$out"
+    fi
+}
+
 wsrc="$SUB/templates/workflows/restamp-agent-standards.yml"
 wdst="$ROOT/.github/workflows/restamp-agent-standards.yml"
 if [ "$SELF" -eq 0 ] && [ -d "$ROOT/.github/workflows" ] && [ -f "$wsrc" ]; then
+    wsrc_rendered=$(render "$wsrc")
+    if [ -z "$wsrc_rendered" ]; then
+        drift ".claude/actions-url holds '$ACTIONS_URL', which is not a plain https address. Fix it by hand"
+        wsrc_rendered=$wsrc
+    fi
     if [ ! -f "$wdst" ]; then
         drift ".github/workflows/restamp-agent-standards.yml is missing, so a pin bump needs a hand-made wiring fix PR"
-    elif ! cmp -s "$wsrc" "$wdst"; then
+    elif ! cmp -s "$wsrc_rendered" "$wdst"; then
         drift ".github/workflows/restamp-agent-standards.yml is a stale copy of templates/workflows/restamp-agent-standards.yml"
     fi
-    if [ "$MODE" = install ] && { [ ! -f "$wdst" ] || ! cmp -s "$wsrc" "$wdst"; }; then
-        cp "$wsrc" "$wdst" && did "copied templates/workflows/restamp-agent-standards.yml to .github/workflows/"
+    if [ "$MODE" = install ] && { [ ! -f "$wdst" ] || ! cmp -s "$wsrc_rendered" "$wdst"; }; then
+        cp "$wsrc_rendered" "$wdst" && did "copied templates/workflows/restamp-agent-standards.yml to .github/workflows/"
     fi
 
     # --- 2c. The wiring check in CI ---
@@ -330,12 +360,14 @@ if [ "$SELF" -eq 0 ] && [ -d "$ROOT/.github/workflows" ] && [ -f "$wsrc" ]; then
     gsrc="$SUB/templates/workflows/check-agent-standards-wiring.yml"
     gdst="$ROOT/.github/workflows/check-agent-standards-wiring.yml"
     if [ "$other" -eq 1 ] && [ -f "$gsrc" ]; then
-        if [ -f "$gdst" ] && ! cmp -s "$gsrc" "$gdst"; then
+        gsrc_rendered=$(render "$gsrc")
+        [ -n "$gsrc_rendered" ] || gsrc_rendered=$gsrc
+        if [ -f "$gdst" ] && ! cmp -s "$gsrc_rendered" "$gdst"; then
             drift ".github/workflows/check-agent-standards-wiring.yml is a stale copy of templates/workflows/check-agent-standards-wiring.yml"
-            [ "$MODE" = install ] && cp "$gsrc" "$gdst" && did "refreshed .github/workflows/check-agent-standards-wiring.yml"
+            [ "$MODE" = install ] && cp "$gsrc_rendered" "$gdst" && did "refreshed .github/workflows/check-agent-standards-wiring.yml"
         elif [ ! -f "$gdst" ] && { [ "$has_sub" -eq 0 ] || [ "$has_step" -eq 0 ]; }; then
             drift "no workflow checks out the submodule with submodules: true and runs check-wiring.sh --ci, so a stale stamp passes CI"
-            [ "$MODE" = install ] && cp "$gsrc" "$gdst" && did "copied templates/workflows/check-agent-standards-wiring.yml to .github/workflows/"
+            [ "$MODE" = install ] && cp "$gsrc_rendered" "$gdst" && did "copied templates/workflows/check-agent-standards-wiring.yml to .github/workflows/"
         fi
     fi
 fi
