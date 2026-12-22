@@ -35,14 +35,14 @@ consumer through the API. It clones nothing and changes nothing.
 | `pin` | The gitlink commit of the submodule |
 | `behind` | The commits between the pin and the default branch of agent-standards |
 | `stamp` | `ok` when `.claude/agent-standards.stamp` equals the pin. Else `stale` or `missing` |
-| `hooks` | The count of expected `.claude/hooks` entries that aren't a symlink |
+| `hooks` | The count of expected `.claude/hooks` entries that are not a symlink |
 | `wiring` | `ok` when `.claude/check-wiring.sh` and `.claude/settings.json` both exist |
 | `restamp` | `ok` when `.github/workflows/restamp-agent-standards.yml` equals the template. Else `missing` or `stale`. `n/a` when the consumer has no workflow folder |
 | `ci` | `ok` when a workflow checks out with `submodules: true` and runs `check-wiring.sh --ci`. Else `no-submodules`, `no-step`, or `none`. `n/a` when the consumer has no workflow besides the restamp one |
 | `verdict` | `ok`, `behind`, or `incomplete`. `incomplete` wins over `behind`. A `restamp` or `ci` fault is `incomplete` |
 | `own` | The count of paths that `.claude/own-copies` lists. `0` when the file is absent. It never changes the `verdict` |
 
-The script exits 1 when any consumer isn't `ok`. The flag `--ci-gaps` prints only the rows with a
+The script exits 1 when any consumer is not `ok`. The flag `--ci-gaps` prints only the rows with a
 `restamp` or `ci` fault, and exits 1 only for those. The hourly checklist uses it.
 
 ```bash
@@ -92,8 +92,8 @@ exit 0 with stderr output is a warning. The script names both.
 | `ok` | Both checks pass, with no output on stderr | No |
 | `warn` | Both checks pass, and one wrote to stderr | No |
 | `breaks` | A check fails at the new pin, and passed at the current pin | Yes |
-| `broken` | A check fails at both pins. The change isn't to blame | No |
-| `unknown` | A check fails, and the script couldn't test the current pin | Yes |
+| `broken` | A check fails at both pins. The change is not to blame | No |
+| `unknown` | A check fails, and the script could not test the current pin | Yes |
 | `skipped` | The clone failed, for example on a fork PR with no token | No |
 
 The commit hash sets the first row of the pick. Each commit tests different consumers, so the
@@ -126,11 +126,36 @@ nothing and opens nothing. Run the printed steps only after the owner agrees. Th
 `RESTAMP_TOKEN` is an org-level secret, so the consumer needs no setup. See
 [Session-Scripts.md](Session-Scripts.md#a-pin-bump-with-a-stale-stamp).
 
+### Fetch the actions of the two workflows from a mirror
+
+The two templates name each action in the short form, `uses: actions/checkout@v7`. A runner
+fetches that form from its default actions address, which is often github.com. When the runner
+can not reach github.com, each job stops before its first step.
+
+A consumer that keeps mirrors of the actions on its own forge writes the address of that forge in
+`.claude/actions-url`. The file holds one line. A blank line and a line that starts with `#` do not
+count.
+
+```text
+https://git.grey.ooo
+```
+
+| Part | What it does with the address |
+|---|---|
+| `bin/render-workflow.sh` | Prints a template with `uses: https://git.grey.ooo/actions/checkout@v7` in place of each short form |
+| `bin/install.sh` | Copies the rendered form, and reports a copy that differs from it as stale |
+| `tools/consumers/consumers-sweep.sh` | Reads the file through the API, and compares the restamp job with the rendered form |
+
+The address must be a plain https address: no query, no fragment. A bad address is a difference
+that `bin/install.sh --check` reports. With no file, the copies match the templates byte for byte.
+The mirror must hold each action at the tag that the template names. `templates/workflows/pr-body-rules.yml`
+is a copy that a project makes by hand, so the installer does not render it.
+
 The sweep is the cheap, remote half. `bin/install.sh --check` is the exact test, and it also reads
 the `settings.json` keys. The hook list in the sweep mirrors the table at the top of
 `bin/install.sh`. Update both when the installer gains a hook.
 
-Pin lag isn't always drift. See `/self-check` for the full wiring check of one consumer.
+Pin lag is not always drift. See `/self-check` for the full wiring check of one consumer.
 
 ## What the pipeline wiring check fails on
 

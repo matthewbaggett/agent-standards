@@ -177,6 +177,18 @@ rc=0; out=$("$HERE/consumers-sweep.sh" --registry "$REG" --ci-gaps 2>/dev/null) 
 eq "sweep --ci-gaps prints no row when clean" "$(tail -n +2 <<<"$out" | wc -l | tr -d ' ')" "0"
 eq "sweep --ci-gaps exits 0 when clean" "$rc" "0"
 
+# The actions address. With .claude/actions-url, the current copy names the mirror, as
+# bin/install.sh renders it, and a raw copy of the template is stale.
+fix '/repos/o/app/raw/.claude/actions-url?ref=main' '# the mirror
+https://git.example.invalid'
+out=$("$HERE/consumers-sweep.sh" --registry "$REG" 2>/dev/null) || true
+eq "sweep: with an actions address, a raw template copy is stale" "$(tail -n 1 <<<"$out" | cut -f7)" "stale"
+fix '/repos/o/app/raw/.github/workflows/restamp-agent-standards.yml?ref=main' "$("$HERE/../../bin/render-workflow.sh" "$TPL" https://git.example.invalid)"
+out=$("$HERE/consumers-sweep.sh" --registry "$REG" 2>/dev/null) || true
+eq "sweep: with an actions address, the rendered copy is ok" "$(tail -n 1 <<<"$out" | cut -f7)" "ok"
+rm -f "$WORK/fix/$(printf '%s' '/repos/o/app/raw/.claude/actions-url?ref=main' | sed 's/[^A-Za-z0-9][^A-Za-z0-9]*/_/g')"
+fix '/repos/o/app/raw/.github/workflows/restamp-agent-standards.yml?ref=main' "$(cat "$TPL")"
+
 # Own copies. The list comes through the API. A comment, a blank line, and a CRLF end are handled.
 out=$("$HERE/consumers-sweep.sh" --registry "$REG" 2>/dev/null) || true
 eq "sweep: no own-copies file counts 0" "$(tail -n 1 <<<"$out" | cut -f10)" "0"
