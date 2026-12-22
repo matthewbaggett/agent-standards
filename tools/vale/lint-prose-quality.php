@@ -803,8 +803,8 @@ function runAlex(string $root, array $files): array
     }
 
     // vfile-reporter-json (like unified-engine's other bundled reporters) writes its report to
-    // STDERR, by unified's own convention of keeping STDOUT free for piped file content. It is
-    // undocumented on alex's own --help, so drainPipes() below reads both rather than assuming
+    // STDERR, by unified's own convention of keeping STDOUT free for piped file content. The
+    // alex --help text does not say so. drainPipes() below reads both rather than assuming
     // which one has it. Draining them one at a time (`stream_get_contents($pipes[1])` in full,
     // then `$pipes[2]`) is the classic proc_open deadlock: past a few dozen files, alex's JSON
     // report exceeds the OS pipe buffer (~64KB), and it blocks trying to write the rest of it
