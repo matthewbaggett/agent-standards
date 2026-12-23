@@ -24,7 +24,8 @@
 #      fields. A warning goes to stderr.
 #
 # A candidate matches when ALL hold:
-#   1. its title or branch matches /triage.?loop/i, and
+#   1. its title or branch matches /triage.?loop/i outside the words "failure-triage loop",
+#      which name the session of /failure-triage, and
 #   2. its project root (its cwd, reduced) equals the caller's project root, and
 #   3. its isArchived field is not "true". `send_message` refuses an archived session.
 # The repository slug of `git remote get-url origin` is a second check. It must agree. It is
@@ -102,7 +103,8 @@ while IFS= read -r line || [ -n "$line" ]; do
     IFS=$'\t' read -r id cwd title branch last archived _rest <<<"$line"
     [ -n "${id:-}" ] || continue
     case "$(printf '%s' "${archived:-}" | tr '[:upper:]' '[:lower:]')" in true | 1) continue ;; esac
-    printf '%s\n%s\n' "${title:-}" "${branch:-}" | grep -Eiq 'triage.?loop' || continue
+    printf '%s\n%s\n' "${title:-}" "${branch:-}" | tr '[:upper:]' '[:lower:]' |
+        sed -E 's/failure.?triage.?loop//g' | grep -Eq 'triage.?loop' || continue
     [ -n "${cwd:-}" ] || continue
     root=$(reduce "$cwd")
     [ "$root" = "$CALLER" ] || continue

@@ -6,6 +6,11 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-23 - The loop finder leaves out the failure-triage loop
+
+**No action.** `bin/find-triage-loop.sh` no longer treats a session named `failure-triage loop`
+as the triage loop.
+
 ## 2026-12-23 - The standing loops run in full auto
 
 **Action:** check your gates. `triage-loop`, `pr-patrol`, and `failure-triage` now commit, push, open a
