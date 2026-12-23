@@ -636,7 +636,7 @@ branch. A bare `git branch -m` stays refused by the hook. A refused commit print
 To create a branch yourself:
 
 ```bash
-git switch -c <type>/<short-description> main
+vcs git branch create <type>/<short-description> main
 ```
 
 Name branches `type/short-description` with a `/` separator. Common types: `feature/`,
@@ -730,7 +730,7 @@ lints the title and the body before it sends them. See
 [Forgejo-Scripts.md](Vcs-Binary.md#run-it-directly).
 
 ```bash
-git push -u origin <branch>                                          # only with permission (see ground rules)
+vcs git push                                                         # only with permission (see ground rules)
 vcs pr create "<title>" --base main --body-file <file>
 ```
 
@@ -839,7 +839,9 @@ A conflict found this way is not a finding to report. It is work to do, immediat
 **Start `vcs pr watch` the moment `vcs pr create` returns. Start it again after each
 push to the pull request, a fix push included. Do not wait for someone to ask.** A red check
 is yours to fix at once. Do not end the turn while the watcher runs. Stop only on exit 0, or
-on exit 3. On exit 4, name the pending checks. Then start the watcher again. The desktop app's automatic CI fixer can not do this job. Its pull request monitor reads a pull
+on exit 3. On exit 4, name the pending checks. Then start the watcher again. Exit 0 ends this
+watcher, not the task. See [Follow it to the merge](#follow-it-to-the-merge-green-is-not-the-end).
+The desktop app's automatic CI fixer can not do this job. Its pull request monitor reads a pull
 request through `gh`, and it rejects a `git.grey.ooo` address. So nothing wakes the session
 when a check goes red or when `main` moves. The script is the replacement.
 
@@ -853,14 +855,38 @@ line each time the state changes, then one `RESULT:` line.
 
 | Exit | Means | Do next |
 |---|---|---|
-| 0 | Every check passed, every required check is present, no conflict | Report green and mergeable |
+| 0 | Every check passed, every required check is present, no conflict | Report green and mergeable. Then [follow it to the merge](#follow-it-to-the-merge-green-is-not-the-end) |
 | 1 | A check failed. The script names it and gives its link | Read the log, fix it, push, and start the script again |
 | 2 | A conflict with the base branch. The script names the files | Merge `origin/main`, resolve, push, and start the script again |
-| 3 | Someone closed or merged the pull request | Stop |
+| 3 | Someone closed or merged the pull request | Do the [steps after the merge](#follow-it-to-the-merge-green-is-not-the-end) |
 | 4 | The timeout came first (default 3600 seconds) | Say which checks are still pending or have no status |
 
 Options: `--repo owner/name` (default: from the `origin` remote), `--interval` seconds
 (default 30), and `--timeout` seconds. The script needs `jq`, and git 2.38 or later.
+
+#### Follow it to the merge: Green is not the end
+
+**The session that opened a pull request follows it until it merges or closes.** `vcs pr watch`
+ends at green, so start this second watch under `Monitor` next. It prints one line when the
+pull request leaves the `open` state:
+
+```bash
+while :; do s=$(vcs pr status <index> | head -n 1 | cut -f1); case "$s" in merged|closed) echo "$s"; break ;; esac; sleep 300; done
+```
+
+Start it again when the `Monitor` expires. While it runs, a red check or a new conflict is
+still yours. Check `vcs pr status <index>` at each expiry. When the state is `merged`:
+
+1. Read each issue that the pull request closes, with `vcs issue view <n>`. A closing word can
+   fail to fire. Close the issue by hand when it is still open.
+2. Find the runs of the merge commit with `vcs ci runs --branch main`. Watch them to the end.
+   Send a red run that your change did not cause to its owner.
+3. Run `/all-good`. On a clean verdict, archive the session. Do not wait for someone to ask.
+   See [all-good](../../skills/all-good/SKILL.md#archive-the-session-after-a-clean-verdict).
+
+**Two sessions can stop earlier.** A background worker returns at green, and its parent follows
+the pull request. A session also stops when another session took the pull request over in
+writing, such as the merge queue of a room.
 
 #### Bind a Forgejo pull request: Do not call `bind_pr`
 
@@ -896,7 +922,7 @@ The loop, whenever you are watching a pull request at all:
 
 1. **Read conflicts on every poll, beside CI, not once at the start.** A branch that was
    clean when you armed the watcher conflicts the moment anything lands on `main`.
-2. **On a conflict, run `git fetch origin main`, then `git merge origin/main`, resolve,
+2. **On a conflict, run `git fetch origin main`, then `vcs git merge origin/main`, resolve,
    and push.** Merge by default. Rebase only under the guards in [Updating a
    branch from `main`](#updating-a-branch-from-main-merge-first-rebase-allowed). Never a
    bare `--force`. In pull request mode this is automatic: it is the task's
@@ -970,24 +996,12 @@ vcs pr statuses <sha> --latest
 transition, so a naive dedup on status and context leaves stale `pending` rows sitting
 next to the real outcome. See [Forgejo-Scripts.md](Vcs-Binary.md#run-it-directly).)
 
-**Re-running one red job does not need a new commit, or even the whole run.** Neither the
-API nor `tea` can trigger a re-run at all on this Forgejo (`POST
-.../actions/runs/{id}/rerun` and `.../rerun-failed-jobs` both 404, and `tea actions runs`
-has no rerun verb). The run's own page does, at two granularities. `Re-run all jobs` (top
-right) restarts the whole pipeline. Less obviously, **every job in the left-hand list
-carries its own small circular-arrow icon.** Select it to re-run *only that job*. Every
-job downstream of it (for example, `Ship` behind `E2E`) re-evaluates once it finishes,
-without re-running everything that already passed. Both land on a fresh
-`.../jobs/{n}/attempt/{k}` address, which is how you confirm it actually fired. This
-needs a page that is actually authenticated. Use Claude-in-Chrome, not the in-app Browser
-pane, which has no session on a private Forgejo and renders "Page not found" instead of
-the run, without saying why. That authenticated-browser requirement is only for
-*selecting the re-run button*. It does not apply to *reading* the log. Diagnose before
-re-running rather than reflexively retrying. Read the failing step's log first, with
-`vcs ci log` (see the entry below), so a genuine regression does not get waved off as a
-flake. A `net/http: TLS handshake timeout` fetching an anonymous Docker Hub token, or
-anything else that is plainly the runner's network rather than the diff, is exactly what
-re-running one job is for.
+**Re-run a red job with `vcs ci rerun`. It needs no browser.** Run
+`vcs ci rerun <run-id> --failed` to restart only the failed jobs. The verb needs a web session,
+so run `vcs session login` once. Exit 77 means that no session exists or the server refused
+it. Ask the user to sign in. Read the failing step's log first, with `vcs ci log` (see the
+entry below), so a real regression does not pass as a flake. A network fault of the runner is
+what a rerun is for.
 
 **A Renovate pull request needs no browser.** Run `vcs pr rebase <n>`. It ticks the
 rebase box, and Renovate pushes again, so the whole run starts again. A cloud session has no
@@ -1030,20 +1044,6 @@ Five facts about these reads:
 | **Read logs one at a time.** Five log reads at the same time all returned `504 Gateway Timeout`. The same reads one after another worked, with one retry | Make up to three tries for each read, one after the other. `vcs ci log` builds the retry in. Never start log reads in parallel |
 | **Read the first `::error::` line before you name a cause.** A job named `E2E (Playwright)` can fail before a test runs. Its log then says `E2E_STOPPED: Test or Lint failed on this commit before the suite started. This is not an E2E failure.` | Column 4 of `vcs ci failed` holds the line. Fix the upstream job first |
 
-**The per-job button genuinely needs a selection in the browser, not a scriptable call.**
-Network-inspected it. The icon fires `POST
-/{owner}/{repo}/actions/runs/{run}/jobs/{job}/rerun`, a *web* route (no `/api/v1/`
-prefix), distinct from the earlier API path that 404s. Confirmed it is session-gated, not
-token-gated. `tea api -X POST
-'/{owner}/{repo}/actions/runs/<run>/jobs/<job>/rerun'` 404s (`tea` always prefixes
-`/api/v1/`), and feeding `tea api` the same address as `https://…` to bypass that prefix
-gets a bare `Not found.` from Forgejo's own web router instead of a 401. That is
-consistent with a route guarded by session cookie and Cross-Site Request Forgery (CSRF)
-token, not a bug a token could route around. There is no scripted shortcut here. The
-browser selection is the mechanism, not an implementation detail of one. The icon itself also
-is not hover-gated in this Forgejo version. It sits visibly right where the job's duration
-is, not revealed only on hover.
-
 **A queued run can jump the queue, from the run list.** Every row on a repo's Actions
 list carries an `Options` dropdown with two entries: `Prioritize run` and `Do not
 prioritize run`. Selecting the first shows the banner `Workflow run #N is now being
@@ -1061,7 +1061,7 @@ minute after someone prioritized it, while all three kept going.
 | **When not to** | By habit. Every prioritized run delays everybody else's, and a flag on every run means a flag on none. Clear the flag with `Do not prioritize run` once the reason goes away |
 | **Which run number** | The run index the list and the address show (`#10603`), not the instance-wide `run-id` in column 1 of `vcs ci runs`. Column 2 holds the run index |
 
-It is a web route, and a token can not reach it, the same as the per-job re-run. Selecting
+It is a web route, and a token can not reach it. Selecting
 `Prioritize run` fires `POST /{owner}/{repo}/actions/runs/{run-index}/prioritize`. `tea api
 -X POST` on that path 404s (`tea` prefixes `/api/v1/`), and the full `https://` address
 gets a bare `Not found.` instead of a 401. It needs an authenticated browser, so use
@@ -1155,7 +1155,7 @@ Expectations:
        storage.
     2. **Upload it as a pull request attachment** via the Forgejo API
        (`POST /repos/{owner}/{repo}/issues/{index}/assets`. `tea` has no attachment
-       command. Use `vcs-attach.sh <index> <file>... --comment`) when the media is not worth keeping in the
+       command. Use `vcs attach`) when the media is not worth keeping in the
        repo long-term. Still durable (it is part of the pull request's permanent record
        on Forgejo), just not version-controlled.
   - **Before calling a visual task done, check this list:**
@@ -1646,14 +1646,14 @@ this section.
 
 | Task                                   | Command                                    |
 |----------------------------------------|--------------------------------------------|
-| New branch off main                    | `git switch -c fix/thing main`             |
+| New branch off main                    | `vcs git branch create fix/thing main`     |
 | Rename a non-conforming branch         | `vcs git branch rename fix/thing`           |
 | Title a session                        | Always `#<issue>` or `PR#<idx>`, then the branch. See [Session titles](#session-titles-mirror-the-branch) |
 | Stage a file                           | `git add path/to/file`                     |
 | Review staged diff                     | `git diff --staged`                        |
 | Check which mode is active             | Check the repo's `CLAUDE.md`. See [Working agreement mode](#working-agreement-mode) |
 | Commit (permission per [mode](#working-agreement-mode)) | `git commit` |
-| Push branch (permission per [mode](#working-agreement-mode)) | `git push -u origin fix/thing` |
+| Push branch (permission per [mode](#working-agreement-mode)) | `vcs git push` |
 | Open a pull request                    | `vcs pr create '<title>' --base main --body-file <file>` |
 | Open a draft pull request (at the first push) | `vcs pr create 'WIP: <title>' --base main --body-file <file>` |
 | Open a pure-docs pull request that is already complete and linted | `vcs pr create '<title>' --base main --body-file <file>`. See [Pure-docs pull requests](#pure-docs-pull-requests-ready-once-the-lint-passes) |
@@ -1667,7 +1667,7 @@ this section.
 | Find why it is unmergeable: draft, conflict, or review | `vcs pr status <index>` (columns 2, 3, and 4: draft, mergeable, conflicted files) |
 | List the open pull requests            | `vcs pr list`                        |
 | Find the CI run, jobs, and log of a pull request | `vcs ci runs --branch '#<index>'`, `vcs ci jobs <run-id>`, `vcs ci log <job-id> --tail 80` |
-| Fix your own conflict                  | `git fetch origin main && git merge origin/main`, resolve, push. See [Fix your own conflicts](#fix-your-own-conflicts-proactively-not-when-someone-points-at-them) |
+| Fix your own conflict                  | `git fetch origin main`, then `vcs git merge origin/main`, resolve, push. See [Fix your own conflicts](#fix-your-own-conflicts-proactively-not-when-someone-points-at-them) |
 | Reproduce CI locally                   | `/ci-local` (`act`)                        |
 | Move a queued run to the front         | Actions list, the row's `Options`, then `Prioritize run`. Browser only, no `tea` path |
 | Open a ledger row (note the clock)     | `date -u +%FT%TZ`. See [Tracking time](#tracking-time) |

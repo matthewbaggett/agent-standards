@@ -6,6 +6,12 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-23 - Sessions follow a pull request to the merge, then archive
+
+**No action.** A session now watches its pull request with `vcs` until it merges or closes. Then
+it checks the issue and `main`, runs `/all-good`, and archives itself. Sessions also look in
+`vcs` before they use any other tool.
+
 ## 2026-12-23 - The preflight asks for no fj or tea on a host with vcs
 
 **No action.** On a host with `vcs` on `PATH`, the session start check no longer reports a
