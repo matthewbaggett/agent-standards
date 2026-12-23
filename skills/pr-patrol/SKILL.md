@@ -84,6 +84,13 @@ mechanics:
 | `/feedback-fetcher` | A person's comment, review, or request for changes: tell the owner session, offer a fix, and wait for the user. See [Step 4](#step-4-fetch-feedback) |
 | `/pr-patrol` (this file) | Find every sick PR, run one worker per PR at the same time, never stop |
 
+## Full auto: Do not stop to ask
+
+**The patrol runs in [full auto](../../docs/Topics/VCS.md#full-auto-the-standing-loops).** It
+files the issue, fixes the fault, opens the pull request, and marks it ready. It does not ask
+first. No turn of the patrol ends with a question, and no turn asks for a merge. A step that
+needs a yes goes in the [pass report](#the-pass-report) with its options. The patrol goes on.
+
 ## The patrol never ends
 
 **This is the rule the rest of the file serves.** A pass that fixes everything is not the end
@@ -300,7 +307,7 @@ prompt](#the-worker-prompt)), with `main` in place of a PR. It reads the failing
 
 | The failure on `main` is | The worker does |
 |---|---|
-| A regression: one commit broke it, and it fails the same way each run | Branch `fix/<short-description>` off `origin/main`, fix it, prove it with the gate, open a draft PR, watch it to green. It never merges |
+| A regression: one commit broke it, and it fails the same way each run | Branch `fix/<short-description>` off `origin/main`, fix it, prove it with the gate, open a draft PR, watch it with `vcs pr watch`, mark it ready when the fix is complete. It never merges, and never asks for a merge |
 | Flaky: it fails on some `main` commits and passes on others, with no code change between | Find or file one issue for the flaky job, with the failing run links. Report `flaky` |
 | Infra: a runner, a network, a full disk | Report `infra: <what>`, so the pass report names it. Do not file an issue on every pass for the same fault. Check for an open one first |
 
@@ -447,7 +454,7 @@ that nobody else holds a live claim on. It covers nothing more.
 | A fix for a regression the PR's own diff caused, in files the PR already changes, at most two attempts | A change to files the PR does not touch, or a change to what the PR sets out to do |
 | A fix to its own merge resolution, within `/resolve-pr-conflicts` Phase 8's cap | Merging the PR. The patrol never merges |
 | One PR comment that says what it did and why | Closing a PR, editing its title or body, touching its reviews |
-| The main worker only: a new `fix/` branch off `main`, and a draft PR for a job red on `main` | A push to `main` itself |
+| The main worker only: a new `fix/` branch off `main`, a PR for a job red on `main`, and `vcs pr ready` on that PR | A push to `main` itself |
 
 A fix that needs more than this is the owner's call. The worker parks the PR.
 

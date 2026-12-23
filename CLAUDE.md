@@ -33,7 +33,8 @@
 > **Commit and push permission depends on the repo's [working agreement
 > mode](docs/Topics/VCS.md#working-agreement-mode).** Ask-permission mode (the default) asks
 > before every commit and push. PR mode automates them for the task's own PR. Check the
-> consuming repo's `CLAUDE.md` for which mode applies.
+> consuming repo's `CLAUDE.md` for which mode applies. A standing loop runs in [full
+> auto](docs/Topics/VCS.md#full-auto-the-standing-loops).
 >
 > **Never end a turn with a finished pull request as a draft.** When work stops, CI is green,
 > and the scope is complete, run `vcs pr ready <index>`. That step needs no new
@@ -108,6 +109,13 @@ recap](#end-each-turn-with-a-recap-a-question-only-for-a-real-decision).
 [#311](https://git.grey.ooo/Grey.ooo/agent-standards/issues/311) (sessions stop offering
 next-step prompts) decided the first part only.
 
+**A standing loop asks no question at the end of a turn.** This covers `triage-loop`,
+`pr-patrol`, `failure-triage`, their workers, and a session that the user calls full auto. It
+does the routine steps, and then reports them. It writes no next-step question, shows no
+button, and never asks for a merge. A step that needs a yes goes in the report with its
+options, and the loop goes on. See [Full
+auto](docs/Topics/VCS.md#full-auto-the-standing-loops).
+
 ### Say what the choice is: State the options in place
 
 A report, a hand-back, or a status line that names a pending decision states the decision
@@ -155,6 +163,9 @@ message. You can not set it. You can make it likely. So end the closing message 
 line that asks, as a yes or no question, whether to do the next step. Name the step in full, so
 the reply is "Yes, do X," or "No, do not do X." Example: "Next: open the PR for this branch?"
 Write it as text. Do not put it in `ask` or `actions`.
+
+A [full auto](docs/Topics/VCS.md#full-auto-the-standing-loops) session writes no such line. It
+does the step.
 
 When a real next step exists, write that line. Do it every time, even when no decision waits. A
 next step is real when the user would likely ask for it. Examples: a check you did not run, a PR
