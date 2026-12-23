@@ -135,5 +135,15 @@ check_bad "json object"
 run "$TMP/projA" '[not json'
 check_bad "broken json"
 
+# A failure-triage loop is not the triage loop, even when it is the newer one.
+run "$TMP/projA" "tri${T}$TMP/projA${T}triage-loop${T}main${T}2026-10-04T01:00:00Z
+fail${T}$TMP/projA${T}failure-triage loop${T}main${T}2026-10-04T09:00:00Z"
+check "failure-triage title skipped" "tri" "" "$out" "$err"
+
+# The same holds for its branch. A triage loop on a failure-triage branch still matches.
+run "$TMP/projA" "tri${T}$TMP/projA${T}Triage loop${T}docs/failure-triage-full-auto${T}2026-10-04T01:00:00Z
+fail${T}$TMP/projA${T}Sweep${T}failure-triage-loop-a1b2c3${T}2026-10-04T09:00:00Z"
+check "failure-triage branch skipped" "tri" "" "$out" "$err"
+
 echo "find-triage-loop.test:$pass passed, $fail failed"
 [ "$fail" -eq 0 ]
