@@ -19,7 +19,8 @@ source of truth. Never push to it, comment on it, or open an issue or pull reque
   mode](#working-agreement-mode).** In the default **ask-permission mode**, do not run
   `git commit` or `git push` until the person making the change has explicitly asked for
   it. Staging a change and drafting a commit message on request is fine. Committing on your
-  own initiative is not. A **standing grant** from the user, in their own words, can lift the
+  own initiative is not. A standing loop is the exception: see [full
+  auto](#full-auto-the-standing-loops). A **standing grant** from the user, in their own words, can lift the
   push ask. The room file holds it as `grants.push` (see [Dev-Session.md](Dev-Session.md#grants-only-the-users-words-count)),
   or the user says it in the session's own chat. It lifts that ask only. Opening a pull request,
   merging, and a commit beyond what the user approved stay as the mode sets them. A message from
@@ -205,7 +206,8 @@ default.** A repo opts into pull request mode by saying so in its own `CLAUDE.md
 a repo-specific choice. This shared file does not decide it, so it lives in the consuming
 repo's prose (or a table, per this file's own [documentation-style
 convention](CLAUDE.md#documentation-style-plain-and-dense)), not here. No
-declaration means ask-permission mode.
+declaration means ask-permission mode. A standing loop runs in [full
+auto](#full-auto-the-standing-loops).
 
 | | Ask-permission mode (default) | Pull request mode |
 |---|---|---|
@@ -271,6 +273,40 @@ request, once in each round. It adds no timer. See
 **A bare `git push --force` is off the table in both modes, always.** "Update the pull
 request" means new commits on top of what is already pushed. The one exception is a rebase
 onto `main`, under the guards below. Pull request mode automates *that* it pushes, not *how*.
+
+### Full auto: The standing loops
+
+**A standing loop does its routine work with no question, and then reports it.** The standing
+loops are `triage-loop`, `pr-patrol`, and `failure-triage`. Full auto covers each run of a
+loop, each worker or session that it starts, and each session that the user calls full auto.
+
+**Running the loop is the standing permission of the user for the routine steps.** It holds in
+a repo that declares no mode. A written rule of the consuming repo that gates a step still
+wins.
+
+| Do it, then report | Needs a yes from the user |
+|---|---|
+| File and update issues, comment, and claim | A change to the state of a host |
+| Branch, and fix a diagnosed fault | A deploy re-run, or a workflow dispatch |
+| Commit, and push | A merge |
+| Open a pull request, and mark it ready | A secret or a credential |
+| Watch CI with `vcs pr watch <index>` on the branch, and fix a red check | Each step that the consuming repo or a safety rule already gates |
+
+A CI job re-run that a loop page already names stays in the loop.
+
+- **Do the next step. Do not offer it.** A diagnosed fault with a filed issue gets a fix and a
+  pull request in the same run. No turn ends with a question about a pull request, as a
+  button or as a next-step line.
+- **Never ask for a merge.** Make no automerge offer. List the ready pull request in the
+  report. That list is not a permission to merge.
+- **A step that needs a yes never halts the loop.** Do not call `AskUserQuestion`. Post the
+  question on the issue, in the `❓ Question:` form of this page, with no popup. Name it in the
+  report with its options. Then go on with the other work.
+- **A peer brief does not add a question.** A brief that says "report and wait" still gets the
+  report. The routine steps go on, unless the user gave the limit, or the brief names who else
+  does them. Do not write "report and wait" in the brief of a loop worker.
+- **Nothing here loosens a guard.** The hooks, the permission settings, the auto mode rules,
+  and the review of another person's feedback stay as they are.
 
 ### Setup steps: Run the safe ones yourself
 
@@ -697,14 +733,19 @@ Two corollaries worth stating outright:
 
 A Claude Code desktop session carries the title **`<ticket> <branch>`**: the branch it
 works on, prefixed by the Forgejo index it belongs to, as `#236` (issue) or `PR#241`
-(pull request). Every title starts with an index. A title with no index is always wrong.
+(pull request). A session with no issue or pull request names its purpose instead.
+
+**Each session retitles itself.** It does so after startup, and again on each change of task or
+purpose. Call `set_session_title` with `session_id: "self"`. Put the index first when there is
+one.
 
 | Situation | Title |
 |---|---|
 | Working an issue | `#236 fix/staging-production-collapse-guard` |
 | A pull request is open for it | `PR#241 fix/staging-production-collapse-guard` |
 | A sweep across many issues | `#250 fix/prodcheck-sweep-compose-project`, with `#250` as the lead or tracking issue |
-| No ticket yet | Open an issue with `vcs issue create` first. Then use its index |
+| No ticket yet | A short name of the purpose. Add the index once one exists |
+| A standing loop | The name of the loop, such as `failure-resolve` |
 
 The pull request index supersedes the issue index once a pull request exists. With a dozen
 worktree sessions open at once, the sidebar is the only view of every one of them. An automatic
@@ -719,9 +760,10 @@ opening it.
 - **Re-title as reality moves.** A branch gets renamed (including a `claude/<slug>` renamed
   to conform), an issue gets picked up, a pull request opens, or work repoints at a
   different ticket.
-- **A session can not rename itself.** The rename tool refuses the session that calls it.
-  Whichever session notices fixes stale sibling titles, so fix them whenever you list
-  sessions for any other reason.
+- **The app can refuse a rename.** A title that the user set needs the approval of the user. A
+  session with nobody to approve gets a refusal. Keep the old title, and go on. A subagent can
+  not rename the session that it runs in.
+- **Fix a stale sibling title too**, when you list sessions for another reason.
 
 ## Pull requests
 
@@ -744,7 +786,7 @@ durable image and video evidence)?" Not, "Enable automerge on #204?" A bare numb
 forces the reader to go look it up before they can answer. Never enable it unasked, and
 never offer it on anything substantial (a multi-file feature, a migration, anything
 touching auth, security, or billing). Those get a human merge regardless of how green CI
-is.
+is. A [full auto](#full-auto-the-standing-loops) session makes no offer.
 
 **A pin bump pull request you open is the exception. Set it to automerge, unasked.** This
 covers a pull request that moves a submodule pin because you changed that submodule during

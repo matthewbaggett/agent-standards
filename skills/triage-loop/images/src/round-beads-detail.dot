@@ -347,7 +347,7 @@ digraph round_beads_detail {
     sb2y [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
           label=<<b>Place it, or move it</b><br/><font point-size="11" color="#86efac">the add route, then apply: true.</font><br/><font point-size="11" color="#86efac">Only the nurse moves a card.</font>>];
     sb2n [fillcolor="#2a230a", color="#facc15", fontcolor="#fef08a",
-          label=<<b>Ask the human</b><br/><font point-size="11" color="#fde68a">a button, with a one-line recap</font>>];
+          label=<<b>Post a question</b><br/><font point-size="11" color="#fde68a">on the issue, and report it</font>>];
     { rank=same; sb2y; sb2n; }
   }
   o1 -> sb1  [label="  no"];

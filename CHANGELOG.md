@@ -6,6 +6,13 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-23 - The standing loops run in full auto
+
+**Action:** check your gates. `triage-loop`, `pr-patrol`, and `failure-triage` now commit, push, open a
+pull request, and mark it ready with no question. This holds also in a repo that declares no
+mode. A merge still needs a yes. To gate a step, write the rule in your `CLAUDE.md`.
+Sessions also retitle themselves at start, and on each change of task.
+
 ## 2026-12-23 - Sessions follow a pull request to the merge, then archive
 
 **No action.** A session now watches its pull request with `vcs` until it merges or closes. Then
