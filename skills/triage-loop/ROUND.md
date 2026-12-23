@@ -195,7 +195,7 @@ you spawned, or a status request you sent, does not count twice.
    fits (Phases 3 and 4), one worker at a time. If no bed is free, or nobody is admissible,
    this bead reports **Waiting** or **Nothing**, and the walk goes on to bead 5.
 
-   **Run the overlap test in this bead.** The test is [Phase 3](SKILL.md#phase-3-admit-only-patients-who-cant-cross-contaminate).
+   **Run the overlap test in this bead.** The test is [Phase 3](SKILL.md#phase-3-admit-only-patients-who-can-not-cross-contaminate).
    Do these steps in order:
 
    1. **Write the file set of each patient first.** Do this for every patient, before you admit
@@ -368,7 +368,7 @@ you spawned, or a status request you sent, does not count twice.
     | `unboarded` | Put each issue on the story it moves forward, by `/issue-triage` Phase 4, *Put every issue on a story board* | **Acted** |
     | `misplaced` | Run it again with `apply: true`. It moves each card by the stage rules | **Acted** |
     | `noNextChunk` | Pick the next chunk, and move it to To Do | **Acted** |
-    | An issue that fits no story | Ask the human, with the button question | **Waiting** on the human |
+    | An issue that fits no story | Post a `❓ Question:` comment on the issue, and name it in the report | **Waiting** on the human |
     | A list about `docs/story-boards.md` | Name it in the report, and fix the file in a PR | **Acted** once the PR opens |
     | No logged-in tab | Say so in the report | **Waiting** on a login |
 
@@ -380,7 +380,7 @@ you spawned, or a status request you sent, does not count twice.
     per round. An item with an open decision carries its options, as in
     [State a pending decision in place](SKILL.md#state-a-pending-decision-in-place). This bead never reports
     **Acted**. It reports **Waiting**, on the human. A bed that waits on a timed run reports
-    **Waiting** on that run, after you start a safe manual run (bead 5). Where the harness has a
+    **Waiting** on that run, after you start a safe manual run (bead 5). Ask no question about a merge. Where the harness has a
     widget, render the list as a widget with `Merge` and `Open PR` buttons. See
     [Widgets](SKILL.md#widgets-buttons-send-requests). Take the PRs from the bed table, which
     holds every open PR, with or without a bed (`bin/ward-table.sh`). Repeat each ready PR, even
@@ -437,7 +437,7 @@ flowchart TD
     B9 -->|no| B10{10 Claim from a closed session?}
     B10 -->|yes| A10[Liveness check, clock rule, release, admit a worker] --> B11
     B10 -->|no| B11{11 Issue on no board, or card in the wrong column?}
-    B11 -->|yes| A11[Place it or move it, or ask the human] --> B12
+    B11 -->|yes| A11[Place it or move it, or post a question] --> B12
     B11 -->|no| B12[12 List green PRs waiting on a human]
     B12 --> Q{Any bead Acted?}
     Q -->|yes| B1
@@ -502,8 +502,8 @@ Do these steps in order:
    | It waits on | Do this | Result |
    |---|---|---|
    | A wiring fault from the commit guard | Run the [wiring gate](SKILL.md#the-wiring-gate-before-any-admission) in the directory the message names. A stale install: run the installer there, then run the gate again. Ask the user nothing, and do not ask a worker to run it. Report only a fault that survives the installer | **Waiting** on the user, only when the gate still fails |
-   | A decision only the user can make | Put it to the user as a button question, with a recap | **Waiting** on the user |
-   | A permission the nurse lacks | Ask the user. A request your own permissions block, sent to a peer, is permission laundering | **Waiting** on the user |
+   | A decision only the user can make | Post a `❓ Question:` comment on the issue, and put it in a consult chip. Show no popup | **Waiting** on the user |
+   | A permission the nurse lacks | Report it, with the exact command. Show no popup. A request your own permissions block, sent to a peer, is permission laundering | **Waiting** on the user |
    | A fault the nurse can fix, such as a stale check or a lock | Fix it | Go to step 5 |
 
 5. **Check that the cause no longer holds, then resume it.** Run the failing check yourself first. A
@@ -522,7 +522,7 @@ these beads change. See [Once](SKILL.md#once-one-round-for-a-scheduled-task) for
 
 | Bead | What changes in `once` mode |
 |---|---|
-| 1 | A stuck worker that needs a decision from the user reports **Waiting** on a human. Merge nothing, and mark no PR ready, even when a handover asks for it. |
+| 1 | A stuck worker that needs a decision from the user reports **Waiting** on a human. Merge nothing, even when a handover asks for it. |
 | 1b | Unchanged. Read the mark file, triage each new issue, and raise the mark. Bead 1b is the only intake of new issues, because no sentinel runs. |
 | 4 | Admit auto workers only, up to `n`, or 2 with no `n`. A stale install gets the installer, run by the nurse. A gate that still fails reports **Waiting** on the user. Ask no button question. |
 | 6b | Unchanged. Run `/failure-triage once`. It asks no question and starts no timer. An unreachable environment reports **Waiting** on access. |
