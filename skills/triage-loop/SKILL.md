@@ -234,9 +234,9 @@ patients end up cross-contaminating the same files.
 ![Phase 1: Assess, in detail](images/assess-phase-detail.svg)
 
 **Note this session's own working directory first.** Every admission card in Phase 4 carries it
-as the handover address, because **a session can not learn its own id.** `get_session` and
-`set_session_title` both refuse `session_id: "self"`, and `list_sessions` excludes the caller.
-No call returns it. (`archive_session` *does* take `"self"`. It is the exception, not the rule.)
+as the handover address, because **a session can not learn its own id.** `get_session`
+refuses `session_id: "self"`, and `list_sessions` excludes the caller. No call returns it.
+(`archive_session` and `set_session_title` do take `"self"`, and give no id.)
 
 **`$CLAUDE_CODE_SESSION_ID` looks like the answer, but it is not.** That is the *transcript* id:
 the `<uuid>.jsonl` filename under `~/.claude/projects/`, and the id a `VCS.md` claim line
@@ -789,12 +789,10 @@ selected, so they start no treatment on their own and need no permission.
 
 The notes tell an interactive session three more things:
 
-- **That it can not title itself, so it should not try.** `set_session_title` refuses
-  `session_id: "self"`. **The nurse titles the beds, from outside**: `#<idx> <branch>` at
-  admission, and `PR#<idx> <branch>` once a PR exists, which is the naming Phase 3 assigned.
-  Re-title on every ward round as PRs open. A worker that opens one has no way to reflect that in
-  its own title, so the round is the only place it can happen. Say this in the notes, or every
-  worker spends a call discovering the refusal.
+- **That it retitles itself.** It calls `set_session_title` with `session_id: "self"` at start,
+  and again when a PR opens. The title is `#<idx> <branch>`, then `PR#<idx> <branch>`. The nurse
+  still fixes a stale title on each ward round. A background worker is a subagent, and can not
+  rename a session.
 - **The handover address, as a worktree path rather than an id** (Phase 1 says why), **and when
   to use it.** On finishing (draft PR opened, blocked, or handed back), the worker runs
   `list_sessions` and gives the JSON to `bin/find-triage-loop.sh "<the nurse's pwd>"`
@@ -1675,8 +1673,8 @@ the full list of rules that keep the loop on its plan and running.
 | Read a worker that returned blocked | `ListAgents`, then `git status` and `git log` in its worktree, then its last message. Resume it with `SendMessage`. See [`ROUND.md`](ROUND.md#a-stuck-worker) |
 | Why a round stalled, and what stops it | [Triage-Loop-Stalls.md](../../docs/Topics/Triage-Loop-Stalls.md) |
 | Name the runner that ran a failed job | `vcs ci log <job-id> \| head -1`, then match the `uuid` in `vcs runners list` |
-| Get the handover address | `pwd`. A session can not learn its own id. `get_session` and `set_session_title` both refuse `"self"`, and `$CLAUDE_CODE_SESSION_ID` is the *transcript* id, a different namespace. |
-| Title a bed (**the nurse does this, not the bed**) | `mcp__ccd_session_mgmt__set_session_title` by id. It refuses `"self"`, so a worker can not title itself. |
+| Get the handover address | `pwd`. A session can not learn its own id. `get_session` refuses `"self"`, and `$CLAUDE_CODE_SESSION_ID` is the *transcript* id, a different namespace. |
+| Title a bed | The treating session uses `mcp__ccd_session_mgmt__set_session_title` with `"self"`. The nurse fixes a stale title by id. |
 | A treating session: hand over on finishing | `mcp__ccd_session_mgmt__list_sessions`, give its JSON unchanged to `bin/find-triage-loop.sh "<the nurse's pwd>"`, then `mcp__ccd_session_mgmt__send_message` to the one id it prints |
 | Open a bed unattended (auto) | `Agent` with `isolation: "worktree"`, `run_in_background: true`, `model: "sonnet"` |
 | A background worker: heartbeat | `SendMessage` to `"main"`. `summary` is the five words. |

@@ -166,7 +166,7 @@ you spawned, or a status request you sent, does not count twice.
    obs-chart row. Then check the title of every child session. Run `list_sessions`. Match each
    child to its bed by `cwd` or by branch. Its title must read `#<idx> <branch>` before a PR
    exists, and `PR#<idx> <branch>` after. Fix each wrong or stale title with `set_session_title`.
-   A child can not title itself, so only this bead does it. A fix reports **Acted**.
+   A child titles itself, and this bead fixes what it missed. A fix reports **Acted**.
    The ward status ends with a list of every open, mergeable PR in a suggested merge order. It
    includes a PR from outside the ward. Keep it in the print. See
    [`/ward-status`](../ward-status/SKILL.md).

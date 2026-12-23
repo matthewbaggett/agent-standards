@@ -11,6 +11,7 @@ After you bump the submodule, read each entry newer than your last bump. Then ru
 **Action:** check your gates. `triage-loop`, `pr-patrol`, and `failure-triage` now commit, push, open a
 pull request, and mark it ready with no question. This holds also in a repo that declares no
 mode. A merge still needs a yes. To gate a step, write the rule in your `CLAUDE.md`.
+Sessions also retitle themselves at start, and on each change of task.
 
 ## 2026-12-23 - Sessions follow a pull request to the merge, then archive
 

@@ -733,14 +733,19 @@ Two corollaries worth stating outright:
 
 A Claude Code desktop session carries the title **`<ticket> <branch>`**: the branch it
 works on, prefixed by the Forgejo index it belongs to, as `#236` (issue) or `PR#241`
-(pull request). Every title starts with an index. A title with no index is always wrong.
+(pull request). A session with no issue or pull request names its purpose instead.
+
+**Each session retitles itself.** It does so after startup, and again on each change of task or
+purpose. Call `set_session_title` with `session_id: "self"`. Put the index first when there is
+one.
 
 | Situation | Title |
 |---|---|
 | Working an issue | `#236 fix/staging-production-collapse-guard` |
 | A pull request is open for it | `PR#241 fix/staging-production-collapse-guard` |
 | A sweep across many issues | `#250 fix/prodcheck-sweep-compose-project`, with `#250` as the lead or tracking issue |
-| No ticket yet | Open an issue with `vcs issue create` first. Then use its index |
+| No ticket yet | A short name of the purpose. Add the index once one exists |
+| A standing loop | The name of the loop, such as `failure-resolve` |
 
 The pull request index supersedes the issue index once a pull request exists. With a dozen
 worktree sessions open at once, the sidebar is the only view of every one of them. An automatic
@@ -755,9 +760,10 @@ opening it.
 - **Re-title as reality moves.** A branch gets renamed (including a `claude/<slug>` renamed
   to conform), an issue gets picked up, a pull request opens, or work repoints at a
   different ticket.
-- **A session can not rename itself.** The rename tool refuses the session that calls it.
-  Whichever session notices fixes stale sibling titles, so fix them whenever you list
-  sessions for any other reason.
+- **The app can refuse a rename.** A title that the user set needs the approval of the user. A
+  session with nobody to approve gets a refusal. Keep the old title, and go on. A subagent can
+  not rename the session that it runs in.
+- **Fix a stale sibling title too**, when you list sessions for another reason.
 
 ## Pull requests
 
