@@ -6,6 +6,12 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-23 - The preflight asks for no fj or tea on a host with vcs
+
+**No action.** On a host with `vcs` on `PATH`, the session start check no longer reports a
+missing `fj` or `tea`, or a missing login of the two. It still reports a missing `jq`. A host
+with no `vcs` gets the same faults as before.
+
 ## 2026-12-22 - New words in the comments of two linked scripts
 
 **No action.** A project that links `lint-prose-quality.php` or `check-dev-session.py` gets
