@@ -15,8 +15,10 @@ ok() { pass=$((pass + 1)); }
 bad() { fail=$((fail + 1)); echo "FAIL $1"; }
 expect() { if [ "$2" -eq 0 ]; then ok; else bad "$1"; fi; }
 
-BASHDIR="$(dirname "$BASH")"
-mkdir -p "$TMP/good" "$TMP/bad" "$TMP/none"
+# A folder with bash alone. The folder of the real bash can hold ssh too.
+BASHDIR="$TMP/bash"
+mkdir -p "$TMP/good" "$TMP/bad" "$TMP/none" "$BASHDIR"
+ln -s "$BASH" "$BASHDIR/bash"
 printf '#!/bin/sh\necho "$@" >"%s/args"\nexit 0\n' "$TMP" >"$TMP/good/ssh"
 printf '#!/bin/sh\nexit 255\n' >"$TMP/bad/ssh"
 chmod +x "$TMP/good/ssh" "$TMP/bad/ssh"
