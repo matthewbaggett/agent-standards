@@ -17,6 +17,7 @@ as the triage loop.
 pull request, and mark it ready with no question. This holds also in a repo that declares no
 mode. A merge still needs a yes. To gate a step, write the rule in your `CLAUDE.md`.
 Sessions also retitle themselves at start, and on each change of task.
+
 ## 2026-12-23 - Sessions follow a pull request to the merge, then archive
 
 **No action.** A session now watches its pull request with `vcs` until it merges or closes. Then
