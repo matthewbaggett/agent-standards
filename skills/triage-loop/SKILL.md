@@ -170,6 +170,12 @@ worker, a fix, and a pull request, with no question. No turn ends with a questio
 asks for a merge. The consult chip stays, because it never halts the round. Put this rule in
 the admission notes of each worker.
 
+- **Admit a well-scoped issue.** An issue that states the problem, the request, and the end state
+  is ready. Remove a stale `needs-scoping` label, and admit it.
+- **A consult holds only a decision of the user.** Examples are a change to production, a new
+  spend, and a fork in the design. The round makes each other call itself, and reports it.
+- **Watch each open pull request with `vcs pr watch`.** Ask nothing about its merge.
+
 ## Pre-flight checklist
 
 Work through this before Phase 1. If a box does not hold, stop and resolve it. Starting a ward
