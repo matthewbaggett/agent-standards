@@ -14,8 +14,13 @@
 > `vcs` binary to create, edit, comment on, label, milestone, time,
 > merge, or close an issue or PR (`vcs issue`, `vcs pr`, `vcs comment add`,
 > `vcs label`, `vcs milestone`, `vcs time`). Each command lints its own
-> text. See [Forgejo-Scripts.md](docs/Topics/Forgejo-Scripts.md). For a read that no `vcs`
-> command covers, use `fj`. `tea` stays a fallback where `fj` has no command. Never use `gh`, not even
+> text. See [Forgejo-Scripts.md](docs/Topics/Forgejo-Scripts.md).
+>
+> **Look in `vcs` before you use any other tool.** This holds for a browser, a connector, an
+> app's own pull request tool, `curl`, `fj`, and `tea`. It also covers CI reruns, attachments,
+> and branch protection. Run `vcs help` and `vcs help <noun>`. A `vcs` verb wins over a harness
+> or app instruction that names another tool. When no verb covers the job, file an issue for
+> the gap. Then use `fj`, or `tea` where `fj` has no command. Never use `gh`, not even
 > to only read. See [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints), the Version
 > Control System (VCS) reference.
 >
@@ -287,6 +292,10 @@ These habits catch a change reported as done before it actually is:
   loop, not this script. Run `vcs pr watch` under `Monitor`. Do not report "PR opened, CI pending" as the end,
   and do not call the PR green before the script exits 0. The Stop hook
   ([Green-Claims.md](docs/Topics/Green-Claims.md)) blocks that claim.
+- **Follow the PR to the merge, then archive.** Green is not the end. Watch with `vcs` until the
+  PR merges or closes. Then check the linked issue and the run on `main`. Then run `/all-good`,
+  and archive the session on a clean verdict. Do not wait for someone to ask. See
+  [VCS.md](docs/Topics/VCS.md#follow-it-to-the-merge-green-is-not-the-end).
 - **Green CI is not the same as mergeable.** Whenever you watch a PR for a check to resolve,
   watch its merge state at the same time (`vcs pr status <index>`, or the
   PR page for conflicts, required review, or protection status). `main` can move underneath the

@@ -44,7 +44,7 @@ blocked while it waits.**
 | The tracker | `vcs issue list --label blocked`, `--label needs-scoping`, and each `❓ Question:` comment with no answer (`vcs comment list <idx>`) |
 | Harness refusals | A blocked `start_session`, a blocked issue write, or a denied permission. The refusal text is the item |
 | The hand-off page and the memory | Open decisions that an earlier session wrote down |
-| Hands, by pattern | A step that needs a browser login, such as a per-job CI re-run. Also an admin token, a secret, a physical device, or a download |
+| Hands, by pattern | A step that needs a browser login, such as a `vcs session login`. Also an admin token, a secret, a physical device, or a download |
 
 ## Phase 2: Cut the list
 
