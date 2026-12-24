@@ -118,15 +118,16 @@ reviewer sees it without the Actions page. `tea` and `fj` cannot upload a file.
 vcs-attach.sh <index> <file>... [--repo owner/name] [--comment] [--title <text>]
 ```
 
-**Output:** Tab-separated, no header. One row for each file: the name and the download address.
-With `--comment`, a last line, `comment posted`. The comment holds the title and one image link
-for each file, so it has no prose to lint.
+**Output:** The script runs `vcs attach` on `git.grey.ooo`. Tab-separated, no header. One row
+for each file: the name and the download address. With `--comment`, a last line,
+`comment posted`. The comment holds the title and one image link for each file. The binary
+lints the title and exits 65 on a prose fault.
 
-**Login:** The token of the `tea` login in `FORGEJO_TEA_LOGIN` (default `forgejo-mcp`, the
-`robot` user), or the first line of the file in `FORGEJO_TOKEN_FILE`. The token goes to `curl`
-in a private config file. It never goes in an argument, and it never prints. With no token, the
-script exits 69 before it sends anything. The web page of a comment takes five attachments at
-most. The API has no such limit.
+**Login:** `VCS_TOKEN` wins. Next comes the file in `FORGEJO_TOKEN_FILE`. Next comes the `tea`
+login in `FORGEJO_TEA_LOGIN` (default `forgejo-mcp`, the `robot` user). Without that login, the
+binary takes another `tea` login of the host. With no token, it exits 69 before it sends
+anything. The web page of a comment takes five attachments at most. The API has no such limit.
+The test table is `vcs-bin-wrappers.test.sh`.
 
 **Use it when:** A pull request changes anything visual. Attach the screenshots with
 `--comment`. The attachments are part of the record on Forgejo, and the repo stays free of
