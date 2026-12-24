@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Test table for the deprecation line of the scripts that stay while `vcs` has no verb for them:
-# vcs-attach.sh, vcs-board.sh, vcs-session.sh, vcs-heal-label.sh, and vcs-tick-merge.sh. Each prints
+# Test table for the deprecation line of the scripts that stay: vcs-attach.sh, vcs-board.sh,
+# vcs-session.sh, vcs-heal-label.sh, vcs-tick-merge.sh, and vcs-feedback.sh. Each prints
 # one DEPRECATED line on stderr, once. VCS_NO_DEPRECATION_WARNING=1 silences it. The other wrapper
 # scripts are gone. Run `vcs <noun> <verb>` for them.
 #
@@ -40,6 +40,13 @@ dep vcs-board.sh "vcs board" --help
 dep vcs-session.sh "vcs session" --help
 dep vcs-heal-label.sh "vcs pr heal" 7
 dep vcs-tick-merge.sh "vcs pr tick" --dry-run
+dep vcs-feedback.sh "vcs pr feedback list" list --pr 7
+dep vcs-feedback.sh "vcs pr feedback seen" seen
+
+VCS_NO_DEPRECATION_WARNING=1 ft_run "feedback passes its arguments on" vcs-feedback.sh list --pr 7 --pr 8 --new
+ft_eq "feedback call" "$FT_OUT" "stub: pr feedback list --pr 7 --pr 8 --new"
+STUB_EXIT=1 VCS_NO_DEPRECATION_WARNING=1 ft_run "feedback keeps the exit code" vcs-feedback.sh list
+ft_eq "feedback exit" "$FT_RC" 1
 
 # A script that needs the binary exits 69 when it is missing, and names the fix.
 export VCS_BIN="$FT_WORK/missing"
