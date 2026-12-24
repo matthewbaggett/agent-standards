@@ -115,6 +115,6 @@ right column. The guard hook still refuses a call to an old name.
 
 Six scripts stay until the binary owns their verbs: `vcs-board.sh`, `vcs-session.sh`,
 `vcs-attach.sh`, `vcs-heal-label.sh`, `vcs-tick-merge.sh`, and `vcs-feedback.sh`. Each one
-prints one deprecation line. `vcs-heal-label.sh`, `vcs-tick-merge.sh`, and `vcs-feedback.sh` hand
-their whole job to the binary. See
+prints one deprecation line. `vcs-attach.sh`, `vcs-heal-label.sh`, `vcs-tick-merge.sh`, and
+`vcs-feedback.sh` hand their whole job to the binary. See
 [Forgejo-Scripts.md](Forgejo-Scripts.md#scripts-that-stay).
