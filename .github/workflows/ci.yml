@@ -206,7 +206,6 @@ jobs:
       - run: ./tools/preflight.test.sh
       - run: ./tools/forgejo/vcs-attach.test.sh
       - run: ./tools/forgejo/vcs-tick-merge.test.sh
-      - run: ./tools/forgejo/vcs-feedback.test.sh
       - run: ./tools/forgejo/vcs-bin-wrappers.test.sh
       - run: ./tools/forgejo/vcs-board.test.sh
 

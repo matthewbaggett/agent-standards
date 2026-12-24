@@ -6,6 +6,13 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-24 - The feedback script runs through the vcs binary
+
+**Action:** check your sign-in. `vcs-feedback.sh` now runs `vcs pr feedback`. It reads
+`$VCS_TOKEN`, then the `tea` login of the host. It no longer reads `~/.netrc` or
+`$FORGEJO_TOKEN`, and it does not call `gh`. A row of `list` has two more columns at the end:
+the review thread and resolved.
+
 ## 2026-12-23 - The loop finder leaves out the failure-triage loop
 
 **No action.** `bin/find-triage-loop.sh` no longer treats a session named `failure-triage loop`

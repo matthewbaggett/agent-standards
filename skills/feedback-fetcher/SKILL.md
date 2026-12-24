@@ -53,7 +53,7 @@ bin/vcs-feedback.sh list --new --all-authors
 
 `vcs-feedback.sh` works on Forgejo and on GitHub. It picks the forge from `origin`. The columns
 are the PR, the kind (`comment`, `review`, `inline`), the id, the user, the time, the review
-state, the place in the diff, and the text. A row that the script already recorded as seen
+state, the place in the diff, the text, the review thread, and resolved. A row that the script already recorded as seen
 does not print, so a second sweep does not repeat the first. See
 [Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#vcs-feedbacksh).
 
@@ -163,8 +163,8 @@ count of feedback items into its own pass report.
 
 | `origin` host | Client |
 |---|---|
-| A Forgejo or Gitea host | `vcs-feedback.sh` reads the API with `curl`. Every write uses the `vcs` binary. Never `gh` |
-| `github.com` | `vcs-feedback.sh` reads with `gh api`. Writes use `gh` |
+| A Forgejo or Gitea host | `vcs-feedback.sh` reads through the `vcs` binary. Every write uses the `vcs` binary. Never `gh` |
+| `github.com` | `vcs-feedback.sh` reads through the `vcs` binary. Writes use the `vcs` binary. Never `gh` |
 
 ## Cookbook
 
