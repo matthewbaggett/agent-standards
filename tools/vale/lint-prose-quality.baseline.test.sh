@@ -174,13 +174,23 @@ printf '<?php\n\nfinal class Fixture\n{\n    /** `postgres 17`, `mysql 8.0` — 
 raw_case one-line-docblock-dash 1 "Remove the spaces around"
 printf '<?php\n\nfinal class Fixture\n{\n    /** No dots, and `@` is spelled `%s` here. */\n    public string $name = %s;\n}\n' "''" "''" >"$fixture"
 raw_case one-line-docblock-passive 1 "passive voice"
-# `vcs vale` has no comment grammar, so a `vale` binary on PATH must win over it. This fake
-# `vcs` has a vale verb that finds nothing.
+# `vcs vale` has no grammar until `vale sync` fetches it. This fake `vcs` warns until a sync
+# leaves its mark. FAKE_SYNC_FAILS makes the sync leave no mark.
 mkdir "$work/fakevcs"
-printf '#!/bin/sh\necho "{}"\n' >"$work/fakevcs/vcs"
+cat >"$work/fakevcs/vcs" <<'FAKE'
+#!/bin/sh
+case " $* " in
+    *" --version "*) exit 0 ;;
+    *" sync "*) [ -n "${FAKE_SYNC_FAILS:-}" ] || : >"$FAKE_MARK" ;;
+    *) [ -f "$FAKE_MARK" ] || echo 'W101 grammar "php" is not installed' >&2
+       echo '{}' ;;
+esac
+FAKE
 chmod +x "$work/fakevcs/vcs"
-printf '<?php\n\n/** This line is flagged by us. */\n$a = 1;\n' >"$fixture"
-PATH="$work/fakevcs:$PATH" raw_case vale-binary-wins 1 "passive voice"
+printf '<?php\n\n$a = 1;\n' >"$fixture"
+FAKE_MARK="$work/mark-a" PATH="$work/fakevcs:$PATH" raw_case grammar-synced 0 "fetching the Vale grammars"
+printf '<?php\n\n$a = 1;\n' >"$fixture"
+FAKE_MARK="$work/mark-b" FAKE_SYNC_FAILS=1 PATH="$work/fakevcs:$PATH" raw_case grammar-still-missing 2 "still missing"
 
 # An exact quote isn't masked, because its words are prose. It stays in the baseline. The quote
 # row in the issue passes this way, and only this way.

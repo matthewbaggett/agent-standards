@@ -6,11 +6,15 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
-## 2026-12-25 - The prose lint prefers the `vale` binary for code comments
+## 2026-12-25 - The prose lint fetches the grammars that `vcs vale` needs
 
-**No action.** `lint-prose-quality.php` runs `vale` when `PATH` has one, and else `vcs vale`.
-`vcs vale` misses a one-line block comment and reads some strings as comments. Keep the `vale`
-entry in `mise.toml` to get the full check.
+**Action:** let the machine download one file for each language. The Vale in `vcs` builds in no code grammar. When one is
+missing, `lint-prose-quality.php` runs `vale sync`, which fetches it from the Vale releases on
+GitHub. Set `VALE_GRAMMARS_URL` to use a mirror. The files go to `config/grammars` under your
+`StylesPath`. Add that path to `.gitignore` if your `StylesPath` is outside the submodule.
+
+The newer Vale reads a sentence that runs over several comment lines as one sentence. It can
+find long sentences that passed before. Regenerate your baseline if you keep one.
 
 ## 2026-12-25 - `/need-your-input` is now `/unblock`
 
