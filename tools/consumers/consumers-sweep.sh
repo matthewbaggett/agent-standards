@@ -56,6 +56,7 @@ GAPS=0
 OWNS=0
 OWN_ROWS=""
 TEMPLATE="$(dirname "${BASH_SOURCE[0]}")/../../templates/workflows/restamp-agent-standards.yml"
+RENDER="$(dirname "${BASH_SOURCE[0]}")/../../bin/render-workflow.sh"
 
 # The recommended baseline from bin/install.sh. Each one is a symlink in .claude/hooks/.
 EXPECTED_HOOKS="vcs-guard.sh check-local-credentials.sh check-workroot-branch.sh triage-loop-stop.sh
@@ -170,11 +171,15 @@ while IFS=$'\t' read -r repo branch archived path _ status; do
   restamp=n/a ci=n/a
   if wfs=$(api "/repos/$repo/contents/.github/workflows?ref=$branch"); then
     restamp=missing
+    # The project's actions address, read as bin/install.sh reads it. The template is rendered with
+    # it, so a copy that names a mirror counts as current. A bad address leaves the raw template.
+    actions_url=$(api "/repos/$repo/raw/.claude/actions-url?ref=$branch" 2>/dev/null | grep -v -E '^[[:space:]]*(#|$)' | head -n 1 | tr -d '[:space:]' || true)
+    want=$("$RENDER" "$TEMPLATE" "$actions_url" 2>/dev/null || cat "$TEMPLATE")
     other=0 has_sub=0 has_step=0
     for f in $(jq -r '.[] | select(.type == "file") | .name | select(test("\\.ya?ml$"))' <<<"$wfs"); do
       body=$(api "/repos/$repo/raw/.github/workflows/$f?ref=$branch") || continue
       if [ "$f" = restamp-agent-standards.yml ]; then
-        if [ "$body" = "$(cat "$TEMPLATE")" ]; then restamp=ok; else restamp=stale; fi
+        if [ "$body" = "$want" ]; then restamp=ok; else restamp=stale; fi
         continue
       fi
       other=1

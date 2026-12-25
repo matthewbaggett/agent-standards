@@ -1,14 +1,14 @@
 # Merge these entries into the project's mise.toml. See
 # .claude/agent-standards/docs/Topics/Git-Hooks-hk.md.
 [tools]
-hk = "2.17.0"
+hk = "2.18.0"
 pkl = "0.33.1"
 shellcheck = "latest"
 markdownlint-cli2 = "latest"
 # Add vale and php if the project adopted the prose lint.
 # The vcs binary. Every project needs it. The release files are bare binaries, so rename_exe names
 # the command `vcs`. Pin the version. See .claude/agent-standards/docs/Topics/Vcs-Binary.md.
-"github:matthewbaggett/vcs" = { version = "0.0.14", rename_exe = "vcs" }
+"github:matthewbaggett/vcs" = { version = "0.0.18", rename_exe = "vcs" }
 
 [tasks.hooks]
 description = "Install the git hooks that hk.pkl defines. Run once. The hooks cover every worktree."

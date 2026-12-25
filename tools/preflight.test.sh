@@ -6,6 +6,8 @@
 # Each `expect` reads the $? of the test line just before it, on purpose.
 # shellcheck disable=SC2319
 set -uo pipefail
+# A BASH_ENV file runs in each child shell and can put the real tools back on PATH.
+unset BASH_ENV
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 SCRIPT="$HERE/preflight.sh"
@@ -86,6 +88,28 @@ stub "$b" fj "No logins"
 stub "$b" tea ""
 run "$b" PREFLIGHT_PKG=brew
 printf '%s' "$out" | grep -q 'neither fj nor tea holds a login'; expect "'No logins' text counts as empty" $?
+
+# --- With vcs, fj and tea are not needed -----------------------------------------------
+b=$(newbin vcsonly)
+stub "$b" jq ""
+stub "$b" vcs ""
+run "$b" PREFLIGHT_PKG=brew
+[ "$rc" -eq 0 ]; expect "vcs, no fj or tea: exit 0" $?
+[ -z "$out" ]; expect "vcs, no fj or tea: silent" $?
+
+# --- With vcs, an empty fj and tea login is no fault -----------------------------------
+stub "$b" fj ""
+stub "$b" tea ""
+run "$b" PREFLIGHT_PKG=brew
+[ "$rc" -eq 0 ]; expect "vcs, no login: exit 0" $?
+[ -z "$out" ]; expect "vcs, no login: silent" $?
+
+# --- With vcs, a missing jq is still a fault -------------------------------------------
+b=$(newbin vcsnojq)
+stub "$b" vcs ""
+run "$b" PREFLIGHT_PKG=brew
+[ "$rc" -eq 1 ]; expect "vcs, no jq: exit 1" $?
+[ "$out" = "jq is not installed. Run: brew install jq" ]; expect "vcs, no jq: names jq only" $?
 
 # --- The clone-address test rides here, because CI already runs this file ---------------
 "$HERE/clone-address.test.sh"; expect "clone-address.test.sh passes" $?

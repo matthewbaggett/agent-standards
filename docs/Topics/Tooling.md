@@ -72,9 +72,10 @@ the host and its prose rows skip alex.
 
 `tools/alex/run-alex.sh` runs alex for both `lint-prose-quality.php` and `lint-prose.sh`. It
 takes the checker from `lexi` first. lexi is the static Go port of alex
-([Grey.ooo/lexi](https://git.grey.ooo/Grey.ooo/lexi)). The script uses `LEXI_BIN`, else `lexi` on
-`PATH`, and calls it with `--reporter=json`. Without lexi, it takes alex from `ALEX_ROOT`, then
-from `tools/alex/node_modules`, then from the `php8.5-tools` image with `docker run`. A local run
+([Grey.ooo/lexi](https://git.grey.ooo/Grey.ooo/lexi)). The script uses `vcs lexi`, else `lexi` on
+`PATH`, and calls it with `--reporter=json`. `LEXI_BIN` names one binary instead. Without lexi,
+it takes alex from `ALEX_ROOT`, then from `tools/alex/node_modules`, then from the
+`php8.5-tools` image with `docker run`. A local run
 needs no `npm` install on the host. The first run pulls the image. Set `ALEX_IMAGE` to use
 another image. With none of these, the lint skips the check, and it prints a note.
 
