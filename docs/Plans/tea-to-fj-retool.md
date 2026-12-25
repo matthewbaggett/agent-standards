@@ -4,9 +4,9 @@ This plan answers [issue #89](https://git.grey.ooo/Grey.ooo/agent-standards/issu
 makes no code change. It maps each `tea` reference to a replacement. It splits the work into
 two child issues.
 
-Checked on 2026-10-04 on `origin/main` at `cd971ad`. The `fj` command isn't installed on
+Checked on 2026-10-04 on `origin/main` at `cd971ad`. The `fj` command is not installed on
 the machine that wrote this plan. Every `fj` command below comes from the issue and from
-the `tea` vs `fj` section of [the version control guide](../Topics/VCS.md#tea-vs-fj-forgejo-cli). Each slice must confirm the exact flags with
+the forge command section of [the version control guide](../Topics/VCS.md#vcs-first-the-command-for-each-task). Each slice must confirm the exact flags with
 `fj <command> --help` before it edits a file. A command marked "verify" is a guess from the
 `fj` command tree, not a tested line.
 
@@ -43,9 +43,9 @@ The issue says 9 files. It names 12 files, and the real list is longer. A search
 `tea` finds 30 files and 413 lines. Some lines are prose, not commands.
 
 The issue names `docs/Topics/VCS.md`, `CLAUDE.md`, `README.md`, `ASD-STE100.md`, and eight
-skills. That's 12 files. The count of 9 in the issue is wrong. The `VCS.md` count of "about 40"
+skills. That is 12 files. The count of 9 in the issue is wrong. The `VCS.md` count of "about 40"
 is wrong too. The file has 114 lines. Also, 18 files
-that the issue doesn't name use `tea` too.
+that the issue does not name use `tea` too.
 
 ### Files the issue names
 
@@ -65,7 +65,7 @@ that the issue doesn't name use `tea` too.
 | `docs/Topics/ASD-STE100.md` | 2 |
 | Total | 334 |
 
-### Files the issue doesn't name
+### Files the issue does not name
 
 | File | Lines with `tea` | Kind |
 |---|---|---|
@@ -120,15 +120,15 @@ Findings from `fj --help` on 2026-10-04, before any login:
 
 - `fj` has no `--fields` and no JSON output. A skill that reads `tea issues list --fields index,title,labels` must read the `fj issue search` text instead. Check the real output after `fj auth login`.
 - `fj issue edit <n> comment` and `fj pr edit <n> comment` exist. Slice 2 can test them for comment edit.
-- `tools/forgejo/watch-pr.sh` calls `tea api` for the pull request, its commit statuses, and the branch protection rule. Those are slice 2 calls. `fj pr status --wait` doesn't give the required-check logic or the exit codes the script gives. Slice 2 owns that script.
+- `tools/forgejo/watch-pr.sh` calls `tea api` for the pull request, its commit statuses, and the branch protection rule. Those are slice 2 calls. `fj pr status --wait` does not give the required-check logic or the exit codes the script gives. Slice 2 owns that script.
 - Live run on 2026-10-04: `fj pr status 181 --wait` works after `fj auth login`. It prints one line for the state, `Open — Can be merged`, then one line for each check: `- Success — CI / ShellCheck (pull_request)`. Its exit code was 0 on a green PR. Nobody has checked the code for a red PR. It prints no head sha.
-- Piped output has no style codes in it, but it has two faults. Each value sits inside the Unicode isolate marks U+2068 and U+2069. The text `STYLE()` appears in front of each state word. `--style minimal` and `NO_COLOR` don't remove either one. Strip both with `perl -CS -pe 's/[\x{2068}\x{2069}]//g; s/STYLE\(\)//g'`. `fj repo labels view` prints terminal colour codes even in a pipe. Strip them with `s/\e\[[0-9;]*m//g`.
+- Piped output has no style codes in it, but it has two faults. Each value sits inside the Unicode isolate marks U+2068 and U+2069. The text `STYLE()` appears in front of each state word. `--style minimal` and `NO_COLOR` do not remove either one. Strip both with `perl -CS -pe 's/[\x{2068}\x{2069}]//g; s/STYLE\(\)//g'`. `fj repo labels view` prints terminal colour codes even in a pipe. Strip them with `s/\e\[[0-9;]*m//g`.
 - `fj issue view <n> comments` prints each comment body in full. It prints no comment id. `tea comments delete <id>` stays for a claim release, until slice 2 moves it.
 - `fj pr search` and `fj issue search` print a count line, then `#<n>: <title> (by <user>)`. They print no labels, head, base, mergeable state, CI state, or milestone. The skills that read those fields keep `tea pulls list --fields ...` and `tea issues list --fields ...`. Slice 2 decides how to replace them. A reader that needs only labels runs `fj issue view <n>`.
 - `fj issue edit <n> labels --add` takes one label. Nobody has tested a comma list or a repeated flag.
 - `fj issue edit <n> body` takes the new body as a positional argument. It has no `--body-file`. Use `"$(cat file)"`.
 
-Slice 1 also needs these guard changes. They aren't `tea` references, but the move breaks them
+Slice 1 also needs these guard changes. They are not `tea` references, but the move breaks them
 if they stay.
 
 | File | Change |
@@ -160,7 +160,7 @@ if they stay.
 | `tea api /admin/actions/runners` | `GET /admin/actions/runners` | `triage-loop` |
 | `tea milestones list`, `tea milestones create` | `GET` and `POST /repos/{o}/{r}/milestones` | `issue-triage` |
 
-Two findings are new. The issue doesn't list milestones as an `fj` gap, but its "covers well"
+Two findings are new. The issue does not list milestones as an `fj` gap, but its "covers well"
 list has no milestone command. Slice 2 treats milestones as a gap until `fj milestone --help`
 proves it wrong. The issue lists comment edit and delete in the group of commands that match `tea`. It names only
 comment creation, so slice 2 also treats edit and delete as gaps until `fj` proves it wrong.
@@ -196,4 +196,4 @@ The design of the scripts that carry slice 2 is in [the script pack plan](forgej
 ## Out of scope
 
 An upstream change to `fj` that adds the log reader is separate work. The `forgejo-api` crate
-already has the log functions. This repo doesn't track that work.
+already has the log functions. This repo does not track that work.

@@ -47,12 +47,11 @@ Name it, and leave it alone.
 ## Step 2: Fast-forward main
 
 ```bash
-git pull --ff-only origin main
+vcs git pull
 ```
 
-**Do not use `vcs git merge` here.** It refuses a merge that lands on main, by design. A
-fast-forward writes no commit, so the refusal has nothing to protect. The plain `git pull
---ff-only` is the right call, and `git pull` is not a command the guard refuses.
+**Do not use `vcs git merge` here.** It refuses a merge that lands on main, by design.
+`vcs git pull` only moves the branch forward and writes no commit, main included.
 
 A non-zero exit means local main holds a commit that origin does not. Stop, and name that commit.
 
@@ -187,8 +186,8 @@ Each row below cost a real session time. Read them before you start.
 
 | Trap | What happens | The way through |
 |---|---|---|
-| `vcs git merge` on main | It refuses, and the refusal looks like a bug | Use `git pull --ff-only` for main |
-| A stale branch name | `git switch -c` fails with `already exists` | Put the new pin's short sha in the name |
+| `vcs git merge` on main | It refuses, and the refusal looks like a bug | Use `vcs git pull` for main |
+| A stale branch name | `vcs git branch create` fails with `already exists` | Put the new pin's short sha in the name |
 | The `vcs` binary | Each write command fails | Pin it in `mise.toml`, then run the path from `mise which vcs` |
 | The prose lint on the title | It reports a readability grade, not a word | Make the title shorter and plainer. Drop the hash and the tool name |
 | The word `hook` in a message | The lexicon check calls it profane | Write `guard`, `script`, or `check` |

@@ -127,7 +127,7 @@ own `bin/` symlink. Two other modes help while you work:
 | `./bin/lint-prose-quality.php --file <path>` | One file, in full. Use it for a scratch file |
 
 Tracker prose needs the `--file` mode. Write the issue body, the PR body, or the comment to a
-scratch file first. Lint it. Fix every finding. Then give the file to `tea`. The body never
+scratch file first. Lint it. Fix every finding. Then give the file to `vcs` with `--body-file`. The body never
 becomes a tracked file, so no other mode reaches it.
 
 `alex` needs one install before the first run:

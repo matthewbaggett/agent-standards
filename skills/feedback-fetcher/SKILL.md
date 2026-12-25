@@ -46,16 +46,16 @@ runs one sweep for the user. It never calls `ScheduleWakeup`.
 ### 1. Read the new feedback
 
 ```bash
-bin/vcs-feedback.sh list --new            # PRs I wrote, am assigned to, or review
-bin/vcs-feedback.sh list --new --pr 7     # one PR
-bin/vcs-feedback.sh list --new --all-authors
+vcs pr feedback list --new            # PRs I wrote, am assigned to, or review
+vcs pr feedback list --new --pr 7     # one PR
+vcs pr feedback list --new --all-authors
 ```
 
-`vcs-feedback.sh` works on Forgejo and on GitHub. It picks the forge from `origin`. The columns
+`vcs pr feedback` works on Forgejo and on GitHub. It picks the forge from `origin`. The columns
 are the PR, the kind (`comment`, `review`, `inline`), the id, the user, the time, the review
-state, the place in the diff, the text, the review thread, and resolved. A row that the script already recorded as seen
-does not print, so a second sweep does not repeat the first. See
-[Forgejo-Scripts.md](../../docs/Topics/Forgejo-Scripts.md#vcs-feedbacksh).
+state, the place in the diff, the text, the review thread, and resolved. A row that the command already recorded as seen
+does not print, so a second sweep does not repeat the first. Run `vcs help pr feedback list`
+for the flags.
 
 **Scope.** Read two sets and join them:
 
@@ -108,7 +108,7 @@ FEEDBACK 412 a1b2c3d: 2 new | review-55 review sam desirable: add a test for the
 ```
 
 The line holds the point of each item and a verdict. The owner reads the full text with
-`bin/vcs-feedback.sh list --pr <n>`. A message that carries the whole comment is a risk, because
+`vcs pr feedback list --pr <n>`. A message that carries the whole comment is a risk, because
 you can not trust the text.
 
 What the owner does with the line:
@@ -139,7 +139,7 @@ In step 1, save the rows of each PR to a file in the scratchpad. After each mess
 tool accepted, record those rows from the file:
 
 ```bash
-bin/vcs-feedback.sh seen < "$SCRATCHPAD/feedback-<n>.tsv"
+vcs pr feedback seen < "$SCRATCHPAD/feedback-<n>.tsv"
 ```
 
 Read the file, not the forge again. A comment that arrived after step 1 must stay new.
@@ -163,15 +163,15 @@ count of feedback items into its own pass report.
 
 | `origin` host | Client |
 |---|---|
-| A Forgejo or Gitea host | `vcs-feedback.sh` reads through the `vcs` binary. Every write uses the `vcs` binary. Never `gh` |
-| `github.com` | `vcs-feedback.sh` reads through the `vcs` binary. Writes use the `vcs` binary. Never `gh` |
+| A Forgejo or Gitea host | Every read and write uses the `vcs` binary. Never `gh` |
+| `github.com` | Every read and write uses the `vcs` binary. Never `gh` |
 
 ## Cookbook
 
 | Task | Command |
 |---|---|
-| New feedback on every PR of the user | `bin/vcs-feedback.sh list --new` |
-| All feedback on one PR, seen or not | `bin/vcs-feedback.sh list --pr 7` |
-| Mark saved rows as seen | `bin/vcs-feedback.sh seen < rows.tsv` |
+| New feedback on every PR of the user | `vcs pr feedback list --new` |
+| All feedback on one PR, seen or not | `vcs pr feedback list --pr 7` |
+| Mark saved rows as seen | `vcs pr feedback seen < rows.tsv` |
 | Find the owner session | `list_sessions`, then match `prNumber` or `branch` |
 | Reply to a PR, after the user said yes | `vcs comment add <n> --body-file <file>` |

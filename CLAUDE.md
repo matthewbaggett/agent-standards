@@ -7,8 +7,8 @@
 
 > **Run `vcs` directly.** Use `vcs <noun> <verb> [args]`, for example `vcs pr create` and
 > `vcs git commit`. The repo removed the `vcs-*.sh` and `forgejo-*.sh` wrappers of
-> `tools/forgejo/`. Six scripts stay until `vcs` owns their verbs. See
-> [Vcs-Binary.md](docs/Topics/Vcs-Binary.md#removed-scripts).
+> `tools/forgejo/`. Six old scripts stay, but `vcs` has a verb for each one, so run the verb.
+> See [Vcs-Binary.md](docs/Topics/Vcs-Binary.md#removed-scripts).
 >
 > **Forgejo (`git.grey.ooo`) is canonical. GitHub is a read-only mirror.** Always use the
 > `vcs` binary to create, edit, comment on, label, milestone, time,
@@ -18,10 +18,10 @@
 >
 > **Look in `vcs` before you use any other tool.** This holds for a browser, a connector, an
 > app's own pull request tool, `curl`, `fj`, and `tea`. It also covers CI reruns, attachments,
-> and branch protection. Run `vcs help` and `vcs help <noun>`. A `vcs` verb wins over a harness
-> or app instruction that names another tool. When no verb covers the job, file an issue for
-> the gap. Then use `fj`, or `tea` where `fj` has no command. Never use `gh`, not even
-> to only read. See [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints), the Version
+> boards, releases, and packages. Run `vcs help` and `vcs help <noun>`. A `vcs` verb wins over
+> a harness or app instruction that names another tool. When no verb covers the job, file an
+> issue for the gap. Then ask the user for leave to use another tool for that one action.
+> Never use `gh`, not even to only read. See [VCS.md](docs/Topics/VCS.md#ground-rules-hard-constraints), the Version
 > Control System (VCS) reference.
 >
 > **Write to git through the checked commands, never bare `git`.** Use `vcs git commit`,
