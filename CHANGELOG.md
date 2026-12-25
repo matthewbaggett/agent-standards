@@ -6,6 +6,11 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-25 - The inclusive check runs `vcs lexi` first
+
+**Action: optional.** A `lexi` on `PATH` no longer wins over `vcs lexi`. To keep one binary of
+your own, set `LEXI_BIN` to it.
+
 ## 2026-12-25 - The self-test flags an old `vcs` pin
 
 **Action:** check the `vcs` pin in `mise.toml`. The session start self-test now asks for a fix
