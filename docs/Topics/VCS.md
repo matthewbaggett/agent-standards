@@ -302,6 +302,9 @@ A CI job re-run that a loop page already names stays in the loop.
 - **A step that needs a yes never halts the loop.** Do not call `AskUserQuestion`. Post the
   question on the issue, in the `❓ Question:` form of this page, with no popup. Name it in the
   report with its options. Then go on with the other work.
+- **Check for the verb before you say that it is missing.** A project can pin an old `vcs`.
+  Run `vcs help <noun>` from `$HOME`, which uses the version of the user. A missing verb is a
+  step that needs a yes, so the next rule up applies: it does not halt the loop.
 - **A peer brief does not add a question.** A brief that says "report and wait" still gets the
   report. The routine steps go on, unless the user gave the limit, or the brief names who else
   does them. Do not write "report and wait" in the brief of a loop worker.

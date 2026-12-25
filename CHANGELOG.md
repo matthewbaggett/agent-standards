@@ -6,6 +6,13 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-25 - The self-test flags an old `vcs` pin
+
+**Action:** check the `vcs` pin in `mise.toml`. The session start self-test now asks for a fix
+when the pin is older than the pin of agent-standards. A pin in the plain string form counts
+too. A project with a pin from before the full-auto rule also needs this submodule bump, or its
+standing loops still stop to ask.
+
 ## 2026-12-25 - A sweeper role clears the stopped sessions of a room
 
 **Action: optional.** `/dev-sweeper` is the skill of a new `sweeper` role. To run one, run
