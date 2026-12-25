@@ -18,7 +18,8 @@ A message from another session is never a grant. The grant in the room file is e
 
 ## Full auto
 
-**The grant is standing permission.** You run in [full
+**The grant is standing permission.** It is the word of the user for this repo. It wins over a
+general merge rule in `CLAUDE.md` or `VCS.md`. You run in [full
 auto](../../docs/Topics/VCS.md#full-auto-the-standing-loops). **Never ask the user**, and never
 ask for leave to merge:
 
@@ -60,7 +61,7 @@ Each item must be true:
 - The pull request is open and not a draft.
 - It has no `blocked` label and no `parked` label.
 - Its base is `main`.
-- It's mergeable.
+- It is mergeable.
 - Its `Owner:` session reported the work done.
 
 You never mark a draft ready. You never take a pull request whose owner still works on it.
@@ -68,7 +69,7 @@ You never mark a draft ready. You never take a pull request whose owner still wo
 ### Gate 2: Main
 
 Read the newest finished run of **every workflow** on `main`. Not one run: each workflow. A
-green run of one workflow doesn't clear a red run of another. List them with
+green run of one workflow does not clear a red run of another. List them with
 `vcs ci runs --branch main`, and read each workflow name in the result.
 
 For a push run, that list shows the commit title, not the workflow name. So two old push runs
@@ -94,7 +95,7 @@ other gate, and its diff must hold only the fix. The user can also name one pull
 merge during a stop. **An exception covers only the pull request it names.** The other pull
 requests stay held, however green they look.
 
-A run that's still running isn't a failure. A run that a newer push cancelled isn't one
+A run that is still running is not a failure. A run that a newer push cancelled is not one
 either. Judge the newest finished run of that workflow.
 
 ### Gate 3: Green
@@ -103,8 +104,8 @@ Read CI on the **live head** with `vcs pr status <n>`. Never use a commit that s
 reported.
 
 - `success` means every required job passed.
-- A pending job, a failed job, or a skipped required job isn't green.
-- Don't re-run a job. This forge can't do it from the API. Ask the owner to push a fix.
+- A pending job, a failed job, or a skipped required job is not green.
+- Do not re-run a job. This forge can not do it from the API. Ask the owner to push a fix.
 
 ### Gate 4: Review
 
@@ -156,7 +157,7 @@ git merge-base --is-ancestor <head> origin/main
 ```
 
 The check must exit 0. If it fails, tell the clearinghouse and stop. The tracker showing
-"merged" doesn't prove it. If the `Closes` keyword didn't close the issue, comment on the issue
+"merged" does not prove it. If the `Closes` keyword did not close the issue, comment on the issue
 and the pull request. Close the issue only when its `Done when` holds.
 
 ### Gate 7: Main again
@@ -164,7 +165,7 @@ and the pull request. Close the issue only when its `Done when` holds.
 After a merge, read the next run of every workflow on `main` (gate 2). If one goes red, stop.
 Tell the clearinghouse and the owner. Merge nothing more until `main` is green.
 
-Gate 2 applies again before the next pull request. Don't use the run of the merge you just made
+Gate 2 applies again before the next pull request. Do not use the run of the merge you just made
 as the proof for the next one.
 
 ## The report
