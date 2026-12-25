@@ -128,7 +128,7 @@
     ['file-an-issue', 'Refine a freetext report, lint it, file it, wake a worker.', 'Tracker'],
     ['ask-me-questions', 'Turn open decisions into multiple-choice questions.', 'Tracker'],
     ['whats-next', 'Comb TODOs, memory, tracker, transcripts. Offer parallel tasks.', 'Tracker'],
-    ['need-your-input', 'List what waits on you: decisions as popups, remote-hands steps as a checklist.', 'Tracker'],
+    ['unblock', 'List what is blocked on you, show it, then ask. Remote-hands steps as a checklist.', 'Tracker'],
     ['pr-backlog', 'Review open PRs with you. Owner-labelled tables, stale and redundant checks.', 'PRs'],
     ['tell-me-about-it', 'One status table per topic: PR, CI, environment, sessions, tracker.', 'Room'],
     ['dev-session', 'Clearinghouse that starts and steers subsessions.', 'Room'],

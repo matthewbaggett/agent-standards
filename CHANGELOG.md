@@ -6,6 +6,14 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-25 - `/need-your-input` is now `/unblock`
+
+**Action.** After the bump, delete the two old links, then run
+`.claude/agent-standards/bin/install.sh`. The old links are `.claude/skills/need-your-input` and
+`.claude/commands/need-your-input.md`. The script links `skills/unblock` and
+`commands/unblock.md`, and it removes no link by itself. The skill now shows each picture the
+user must see before it asks.
+
 ## 2026-12-25 - The inclusive check runs `vcs lexi` first
 
 **Action: optional.** A `lexi` on `PATH` no longer wins over `vcs lexi`. To keep one binary of
