@@ -2,8 +2,8 @@
 
 Agents ask the tracker through the `vcs` binary: `vcs <noun> <verb> [args]`. See
 [Vcs-Binary.md](Vcs-Binary.md) for where it lives and how to install it. This page covers the
-six scripts that stay in `tools/forgejo/` until the binary gains their verbs, and the rules that
-hold for any text a script sends.
+six old scripts that stay in `tools/forgejo/`, and the rules that hold for any text that goes
+to the forge. The binary has a verb for each one, so run the verb.
 
 ## Removed: Run `vcs` directly
 
@@ -14,7 +14,7 @@ table. The guard hook still refuses a call to an old script name.
 
 ## Scripts that stay
 
-| Script | Why it stays | Moves to |
+| Script | What it does | Run instead |
 |---|---|---|
 | `vcs-board.sh` | Forgejo has no board API. The script calls the web routes | `vcs board` |
 | `vcs-session.sh` | The web session that `vcs-board.sh` needs | `vcs session` |

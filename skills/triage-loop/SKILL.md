@@ -566,7 +566,7 @@ PR does not close its files.
 **The stacking rule.** A patient whose files overlap a waiting PR (CI-wait or discharged) starts stacked on that PR:
 
 1. Cut the patient's branch from the head branch of the waiting PR, not from `main`. Fetch
-   first, then run `git switch -c <branch> origin/<head-branch>`.
+   first, then run `vcs git branch create <branch> origin/<head-branch>`.
 2. The worker opens its own PR for `main`. It says in the PR body that the diff includes the
    first PR's commits until that PR merges. It never edits the first PR's branch.
 3. After the first PR lands, the worker merges `origin/main` into its branch. It never
@@ -859,7 +859,7 @@ the guard lets through. Spawn the `Agent` with no `isolation`, and tell it to ma
 | Route | Command | Notes |
 |---|---|---|
 | Worktree outside `.claude/worktrees` (**preferred**) | `git worktree add -b <branch> <scratchpad>/<name> origin/main` | Shares `.git`, so it is fast and small. `git worktree list` still sees it. Parallel `git worktree add` calls can fail on `.git/config` lock. Retry once |
-| Local clone | `git clone --local --no-checkout . <scratchpad>/<name>`, then point `origin` at the Forgejo address and `git checkout -b <branch> origin/main` | About 3 seconds and 450MB. No shared lock. Use it when the worktree route races |
+| Local clone | `git clone --local --no-checkout . <scratchpad>/<name>`, then point `origin` at the Forgejo address and `vcs git branch create <branch> origin/main` | About 3 seconds and 450MB. No shared lock. Use it when the worktree route races |
 
 Neither route runs `scripts/worktree/create.sh`, so tell the worker to do any submodule or env
 setup it needs. The nurse reaps the scratchpad copy at discharge. `/ward-cleanup` does not look there. See *Discharge*. Workers start treating immediately. There is no selection step, so write
