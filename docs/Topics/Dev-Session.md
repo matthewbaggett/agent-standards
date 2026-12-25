@@ -75,6 +75,7 @@ fails a room that sets `juniors` or a merge queue without one.
 | spike | Yes, on its branch. Ends in a write-up | On request |
 | merge-queue | No. It runs [`/dev-merger`](#the-merger) | Always, under a grant |
 | sweeper | No. It saves the work of others. See [The sweeper](#the-sweeper) | Always. It reports only, with no grant |
+| metatron | No. It asks the user. See [dev-metatron](../../skills/dev-metatron/SKILL.md) | Always |
 | patrol | No. Its workers do | Always |
 | custom | Set by its brief | Set by the entry |
 

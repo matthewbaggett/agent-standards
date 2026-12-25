@@ -124,7 +124,7 @@ HOOKS=(
 #
 # The scripts that stay while `vcs` has no verb for them. Every other wrapper is gone. Run
 # `vcs <noun> <verb>` for those. See docs/Topics/Vcs-Binary.md. The libs stay in place.
-BINS=(bin/ward-table.sh bin/find-triage-loop.sh scripts/check-pipeline-docs.sh bin/check-dev-session.py
+BINS=(bin/ward-table.sh bin/find-triage-loop.sh scripts/check-pipeline-docs.sh bin/check-dev-session.py bin/metatron.sh
     tools/forgejo/vcs-board.sh tools/forgejo/vcs-session.sh tools/forgejo/vcs-heal-label.sh
     tools/forgejo/vcs-attach.sh tools/forgejo/vcs-tick-merge.sh tools/forgejo/vcs-feedback.sh)
 FRAGMENTS=(

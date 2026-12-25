@@ -13,6 +13,14 @@ when the pin is older than the pin of agent-standards. A pin in the plain string
 too. A project with a pin from before the full-auto rule also needs this submodule bump, or its
 standing loops still stop to ask.
 
+## 2026-12-25 - A metatron asks the user for the sessions that must not block
+
+**Action: run `.claude/agent-standards/bin/install.sh`** to link `bin/metatron.sh` and the
+`/dev-metatron` skill. A room that wants the role copies the `metatron` entry from
+`templates/dev-session.yaml`. A project with its own `briefs.md` adds the `Role metatron`
+section. Standing loops now record a question and send it on, where they posted it on the issue
+only.
+
 ## 2026-12-25 - A sweeper role clears the stopped sessions of a room
 
 **Action: optional.** `/dev-sweeper` is the skill of a new `sweeper` role. To run one, run
