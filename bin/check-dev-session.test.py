@@ -239,6 +239,17 @@ class Briefs(unittest.TestCase):
         for phrase, _ in chk.MERGE_QUEUE_PHRASES:
             self.assertIn(phrase, body)
 
+    def test_the_merge_queue_brief_quotes_the_merge_queue_grant(self):
+        room = template()
+        room["merger"] = {"enabled": True}
+        room["grants"] = {
+            "merge_queue": {"quote": "Run the queue.", "date": "2026-01-01"},
+            "merge": {"quote": "Merge by hand.", "date": "2026-01-01"},
+        }
+        out = "\n".join(chk.dry_run(room, BRIEFS, ["merger"], "", False))
+        self.assertIn("Run the queue.", out)
+        self.assertNotIn("Merge by hand.", out)
+
     def test_the_merger_skill_holds_its_rules(self):
         body = chk.squash((ROOT / "skills" / "dev-merger" / "SKILL.md").read_text()).lower()
         for phrase, _ in chk.MERGER_PHRASES:
