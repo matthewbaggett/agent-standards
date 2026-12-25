@@ -4,8 +4,8 @@
 # tools/vale/lint-prose.sh both call it, so a tracked file and a tracker body get the same check.
 #
 # The checker comes from the first of these that exists:
-#   0. lexi, the static Go port of alex (github.com/matthewbaggett/lexi). It is LEXI_BIN, else
-#      `lexi` on PATH, else `vcs lexi` (vcs v0.0.11 and later). The script calls it with
+#   0. lexi, the static Go port of alex (github.com/matthewbaggett/lexi). It is `vcs lexi` (vcs
+#      v0.0.11 and later), else `lexi` on PATH. LEXI_BIN names one binary instead. The script calls it with
 #      --reporter=json. ALEX_ENGINE picks the engine:
 #      auto (the default) tries lexi first, then alex. alex skips lexi. lexi never falls back,
 #      and exits 3 when lexi is missing.
@@ -91,24 +91,25 @@ case "$engine" in
 esac
 
 # lexi, the static Go port of alex, needs no Node and no Docker. It takes the report format from
-# --reporter=json, the same JSON as vfile-reporter-json. LEXI_BIN names the binary. Without it,
-# lexi comes from PATH. ALEX_ENGINE=alex skips lexi. ALEX_ENGINE=lexi never falls back to alex.
+# --reporter=json, the same JSON as vfile-reporter-json. The order is `vcs lexi`, then `lexi` on
+# PATH, then alex. The vcs binary carries lexi (v0.0.11 and later), and a project pins vcs, so
+# each machine and each CI job runs the same checker. An older vcs has no such verb, and the probe
+# fails. LEXI_BIN names one binary, and then only that one runs. ALEX_ENGINE=alex skips lexi.
+# ALEX_ENGINE=lexi never falls back to alex.
 if [ "$engine" != alex ]; then
-    lexi="${LEXI_BIN:-}"
-    if [ -z "$lexi" ]; then
+    if [ -z "${LEXI_BIN:-}" ]; then
+        if command -v vcs >/dev/null 2>&1 && vcs lexi --version >/dev/null 2>&1; then
+            exec vcs lexi --reporter=json "$@"
+        fi
         lexi="$(command -v lexi 2>/dev/null || true)"
+    else
+        lexi="$LEXI_BIN"
     fi
     if [ -n "$lexi" ] && [ -x "$lexi" ]; then
         exec "$lexi" --reporter=json "$@"
     fi
-    # The vcs binary carries lexi as `vcs lexi` (v0.0.11 and later). The ci-runner image ships
-    # vcs and no separate lexi, so a CI job takes this route. An older vcs has no such verb, and
-    # the probe fails, so the script goes on to alex.
-    if [ -z "${LEXI_BIN:-}" ] && command -v vcs >/dev/null 2>&1 && vcs lexi --version >/dev/null 2>&1; then
-        exec vcs lexi --reporter=json "$@"
-    fi
     if [ "$engine" = lexi ]; then
-        echo "run-alex: ALEX_ENGINE=lexi, but no lexi found. Set LEXI_BIN, put lexi on PATH, or use vcs v0.0.11 or later" >&2
+        echo "run-alex: ALEX_ENGINE=lexi, but no lexi found. Use vcs v0.0.11 or later, put lexi on PATH, or set LEXI_BIN" >&2
         exit 3
     fi
 fi
