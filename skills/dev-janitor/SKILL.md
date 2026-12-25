@@ -1,11 +1,11 @@
 ---
-name: dev-sweeper
-description: Review each open session on a timer and clear the ones that have stopped. Unblock a session that waits on a settled thing. Save uncommitted and unpushed work, then archive. Archive duplicate or redundant work without a salvage, after a proof. Leave a session that waits for the user. Use when the user types /dev-sweeper, or when the room starts the sweeper session.
+name: dev-janitor
+description: Review each open session on a timer and clear the ones that have stopped. Unblock a session that waits on a settled thing. Save uncommitted and unpushed work, then archive. Archive duplicate or redundant work without a salvage, after a proof. Leave a session that waits for the user. Use when the user types /dev-janitor, or when the room starts the janitor session.
 argument-hint: "[once] [report-only]   once = one pass, no wake-up. report-only = change nothing"
 ---
 
-The sweeper keeps the list of open sessions short and loses no good work. It is the
-`sweeper` role of a [`/dev-session`](../dev-session/SKILL.md) room. It also runs alone.
+The janitor keeps the list of open sessions short and loses no good work. It is the
+`janitor` role of a [`/dev-session`](../dev-session/SKILL.md) room. It also runs alone.
 
 It writes no product code. It never merges, never answers for the user, and never deletes.
 
@@ -13,7 +13,7 @@ It writes no product code. It never merges, never answers for the user, and neve
 
 The room file holds the authority: `grants.sweep`, with the words of the user and the date.
 
-| Grant | What the sweeper does |
+| Grant | What the janitor does |
 |---|---|
 | Present | It unblocks, saves work, and archives, as far as the words of the user go |
 | Absent | It reads and reports. It sends the nudge. It saves nothing and archives nothing. It puts each candidate in one `QUESTION` line to the metatron, or to the clearinghouse when no metatron runs. It asks the user itself only when it runs alone and the user started it |
@@ -91,7 +91,7 @@ again on the next pass.
 | The session | Next |
 |---|---|
 | Worked, or archived itself | Done |
-| Still stopped after one full pass | Go to step 5. The sweeper does the work |
+| Still stopped after one full pass | Go to step 5. The janitor does the work |
 | Refused the message, or failed | Go to step 5 |
 
 ### 5. Check the work
@@ -200,5 +200,5 @@ changed nothing.
 ## Wake-up
 
 With no `once`, schedule the next pass before you end the turn, after the interval of the
-session entry (default 60 minutes). Use `/loop <interval> /dev-sweeper`, or `ScheduleWakeup`.
+session entry (default 60 minutes). Use `/loop <interval> /dev-janitor`, or `ScheduleWakeup`.
 Send `STATE idle - - next=<time of the next pass>` to the clearinghouse.

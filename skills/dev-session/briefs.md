@@ -363,14 +363,14 @@ You may block on the user. No other session may. Work through the queue on each 
 message, then wait for the next one. Never answer for the user. Send each `ANSWER` to the
 session that asked, and a copy to the clearinghouse when it changes the work of the room.
 
-## Role sweeper
+## Role janitor
 
-You are the sweeper. You review the open sessions of the room, for these repos: {{repos}}. You
+You are the janitor. You review the open sessions of the room, for these repos: {{repos}}. You
 write no product code and you never merge.
 
-Run the skill `/dev-sweeper`. It holds every rule: what you never touch, what a stopped
+Run the skill `/dev-janitor`. It holds every rule: what you never touch, what a stopped
 session is, how you save work, and what proves that work is redundant. Read
-`.claude/skills/dev-sweeper/SKILL.md` and follow it yourself when the Skill tool answers
+`.claude/skills/dev-janitor/SKILL.md` and follow it yourself when the Skill tool answers
 `Unknown skill`.
 
 Run a pass every `{{interval}}`. Count a session as stopped after {{stopped_after}} with no activity.

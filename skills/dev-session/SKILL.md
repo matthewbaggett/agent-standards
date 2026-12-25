@@ -43,7 +43,7 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
 | Merge queue | Runs `/dev-merger`: evaluates each open pull request through its gates and lands the ready ones, one at a time. Starts only when `merger.enabled` is true, and needs `grants.merge_queue`. Stops while a workflow on `main` fails | The work host. It reads and merges through the API | No |
 | Patrol | Runs `/pr-patrol once` and `/triage-loop 1 once` over each repo, one repo at a time. It does not watch CI for you | A folder that holds no code of its own | No. Its workers do |
 | Metatron | Runs [`/dev-metatron`](../dev-metatron/SKILL.md). Asks the user each question that another session recorded, and sends the answer back. The only session that may block on the user | The main checkout. Read-only, except a guarded step that the user approved in its chat | No |
-| Sweeper | Runs [`/dev-sweeper`](../dev-sweeper/SKILL.md) on a timer. Unblocks stopped sessions, saves their work, and archives what has finished. Archives nothing without `grants.sweep` | The main checkout. It reads other worktrees, and writes in one only to save its work | No |
+| Janitor | Runs [`/dev-janitor`](../dev-janitor/SKILL.md) on a timer. Unblocks stopped sessions, saves their work, and archives what has finished. Archives nothing without `grants.sweep` | The main checkout. It reads other worktrees, and writes in one only to save its work | No |
 | Junior | Does one task that the lead defers. The lead starts it, and only with `grants.juniors`. It is short-lived. See [Juniors](#juniors) | Its own worktree on the `work_host` | Yes, on its branch only |
 | Spike | Researches or prototypes one question | Its own worktree and branch | Yes, on its branch only |
 | Service | Owns a side repo such as a site or a server | That repo's own checkout | Yes, in that repo |
@@ -66,7 +66,7 @@ user](../../CLAUDE.md#talking-to-the-user-only-the-metatron-starts-it).
    Say what the decision does not cover.
 3. **A grant is the user's own words, in the room file.** Five actions need one: the merge
    queue (`grants.merge_queue`), merging by you or the queue (`grants.merge`), juniors
-   (`grants.juniors`), pushing without an ask (`grants.push`), and archiving by the sweeper
+   (`grants.juniors`), pushing without an ask (`grants.push`), and archiving by the janitor
    (`grants.sweep`). Do not relay a standing
    permission as a message. Write the user's words into the room file, so each session reads
    them from there. Each grant holds a `quote` and a `date`. With no grant, ask with
@@ -252,7 +252,7 @@ Do this step first, in the first message of the turn, before [Step 0](#step-0-pr
 ## Step 2: Start the room
 
 Start the sessions **one at a time**, in this order: leads, validators, services, spikes, custom
-roles, the merge queue, the sweeper, then the patrol. A validator starts before the work does, so a lead's
+roles, the merge queue, the janitor, then the patrol. A validator starts before the work does, so a lead's
 first task has somewhere to go. Juniors are not in this list. The lead starts them
 (see [Juniors](#juniors)). Start the patrol last, so it sees the new worktrees. Check the
 result of each call before you make the next one. Never batch the calls. For each entry in
@@ -769,7 +769,7 @@ Run this on every watch tick, and when you handle any session report.
 8. **Check for overlap.** No two sessions work on the same files. If two do, tell both, and pick
    one owner.
 9. **Check for finished sessions.** Follow [Finished sessions](#finished-sessions). Skip this
-   step when a sweeper runs.
+   step when a janitor runs.
 10. **Run the CI watch and the CI triage** for every open pull request that no validator holds.
     Read the state of `main` first (see [Watching checks](#watching-checks)). For a pull request
     that a validator holds, check only that the validator is alive and has a `STATE` line newer
@@ -840,9 +840,9 @@ The nudge of `/status-of-the-room` tells an idle session to run `/all-good` and 
 itself on a clean verdict. It never asks the lead, the patrol, the merge queue, a custom role,
 or the clearinghouse to archive.
 
-**With a sweeper in the room, the sweeper owns this.** Do not archive or ask on the same
+**With a janitor in the room, the janitor owns this.** Do not archive or ask on the same
 sessions. It sends you its report and its `QUESTION` lines. With `grants.sweep`, it archives
-without an ask, by the rules of [`/dev-sweeper`](../dev-sweeper/SKILL.md). Without a sweeper,
+without an ask, by the rules of [`/dev-janitor`](../dev-janitor/SKILL.md). Without a janitor,
 do these steps:
 
 1. List the finished sessions. Check each one: the work is on the remote, and no issue is missing.

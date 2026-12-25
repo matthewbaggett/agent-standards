@@ -195,11 +195,11 @@ verdict, so it archives itself. It asks no one, and it does not wait for its par
   shows the parent link.
 - The test is the same: `All good`, no waiting question, nothing to save. A finding keeps the
   subsession open. It fixes the finding, or reports it to its parent.
-- A standing role never archives itself: the lead, the patrol, the merge queue, the sweeper, or
+- A standing role never archives itself: the lead, the patrol, the merge queue, the janitor, or
   a custom role of the room file. Its work does not end. See [the dev-session skill](../dev-session/SKILL.md).
 - The parent never archives a subsession on the child's behalf at a clean verdict. The child
   does it, once, as its last step. The one exception is the
-  [`/dev-sweeper`](../dev-sweeper/SKILL.md), for a child that stopped and did not.
+  [`/dev-janitor`](../dev-janitor/SKILL.md), for a child that stopped and did not.
 
 | Session | On a clean verdict |
 |---|---|

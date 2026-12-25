@@ -6,6 +6,13 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-25 - The `sweeper` role is now the `janitor`
+
+**Action:** remove the dead links `.claude/skills/dev-sweeper` and
+`.claude/commands/dev-sweeper.md`, then run `install.sh` to link `dev-janitor`. In
+`.claude/dev-session.yaml`, change `role: sweeper` and `brief: sweeper` to `janitor`. The checker
+still accepts the old name. The grant key stays `grants.sweep`.
+
 ## 2026-12-25 - Only the metatron starts a conversation with the user
 
 **Action:** find each rule in your own `CLAUDE.md` that tells a session to ask the user with a

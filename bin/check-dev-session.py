@@ -19,7 +19,7 @@ from pathlib import Path
 
 # The core roles, in start order. A project may add its own role: give a session `role: <name>`
 # and write a `## Role <name>` section in briefs.md. A custom role starts after the spikes.
-ROLES = ["metatron", "lead", "validator", "service", "spike", "(custom)", "merge-queue", "sweeper", "patrol"]
+ROLES = ["metatron", "lead", "validator", "service", "spike", "(custom)", "merge-queue", "janitor", "patrol"]
 CUSTOM_AT = ROLES.index("(custom)")
 
 
@@ -297,16 +297,16 @@ MERGE_QUEUE_PHRASES = [
     ("exceptions", "the exceptions that stay with the user"),
     ("Never ask for leave", "the rule that a merge under the grant needs no ask"),
 ]
-# The sweeper brief must hold these sentences. Each one has its rule beside it.
-SWEEPER_BRIEF_PHRASES = [
-    ("/dev-sweeper", "It calls the dev-sweeper skill."),
+# The janitor brief must hold these sentences. Each one has its rule beside it.
+JANITOR_BRIEF_PHRASES = [
+    ("/dev-janitor", "It calls the dev-janitor skill."),
     ("{{sweep_grant}}", "It holds the user's sweep grant."),
     ("Without a grant, report only", "No grant means no archive."),
     ("A session that waits for the user stays as it is", "A waiting session stays."),
     ("Save uncommitted and unpushed work before you archive", "Save work first."),
 ]
-# The skill /dev-sweeper must hold these sentences. Each one has its rule beside it.
-SWEEPER_PHRASES = [
+# The skill /dev-janitor must hold these sentences. Each one has its rule beside it.
+JANITOR_PHRASES = [
     ("What it never touches", "It lists what it leaves alone."),
     ("Do not answer it, nudge it, stop it, or archive it", "A waiting session stays."),
     ("--not --remotes", "It checks for unpushed commits."),
@@ -350,21 +350,29 @@ def check_merger(briefs_path, err):
             err(f"the skill dev-merger must hold {what}: {phrase!r}")
 
 
-def check_sweeper(briefs_path, err):
-    """When the sweeper brief calls /dev-sweeper, the skill must exist and hold its rules."""
-    skill = Path(briefs_path).parent.parent / "dev-sweeper" / "SKILL.md"  # Beside the room skill.
+def check_janitor(briefs_path, err):
+    """When the janitor brief calls /dev-janitor, the skill must exist and hold its rules."""
+    skill = Path(briefs_path).parent.parent / "dev-janitor" / "SKILL.md"  # Beside the room skill.
     if not (Path(briefs_path).parent / "SKILL.md").exists():  # No room skill, no check.
         return
     brief = squash(Path(briefs_path).read_text())  # Read the brief.
-    if "Role sweeper" not in brief or "/dev-sweeper" not in brief:  # No sweeper here.
+    if "Role janitor" not in brief or "/dev-janitor" not in brief:  # No janitor here.
         return
     if not skill.exists():
-        err("the sweeper brief calls /dev-sweeper, but .claude/skills/dev-sweeper/SKILL.md is missing.")
+        err("the janitor brief calls /dev-janitor, but .claude/skills/dev-janitor/SKILL.md is missing.")
         return
     body = squash(skill.read_text())  # Read the skill.
-    for phrase, what in SWEEPER_PHRASES:
+    for phrase, what in JANITOR_PHRASES:
         if phrase not in body:
-            err(f"the skill dev-sweeper must hold {phrase!r}. {what}")
+            err(f"the skill dev-janitor must hold {phrase!r}. {what}")
+
+
+def current_names(room):
+    """A room file written before the rename says `sweeper`. Read it as `janitor`."""
+    for s in room.get("sessions") or []:
+        for field in ("role", "brief"):
+            if s.get(field) == "sweeper":
+                s[field] = "janitor"
 
 
 def check_status(briefs_path, err):
@@ -475,10 +483,11 @@ def check(room, briefs_path):
     def err(msg):
         errors.append(msg)
 
+    current_names(room)
     listed, used, sections = read_briefs(briefs_path)
     check_status(briefs_path, err)
     check_merger(briefs_path, err)
-    check_sweeper(briefs_path, err)
+    check_janitor(briefs_path, err)
     for p in sorted(used - listed):
         err(f"briefs.md uses {{{{{p}}}}}, which its Placeholders list does not define")
     for p in sorted(listed - used):
@@ -505,11 +514,11 @@ def check(room, briefs_path):
         for phrase, what in MERGE_QUEUE_PHRASES:
             if phrase not in body:
                 err(f"the merge-queue brief of briefs.md must hold {what}: {phrase!r}")
-    if "Role sweeper" in sections:
-        body = squash(sections["Role sweeper"])
-        for phrase, what in SWEEPER_BRIEF_PHRASES:
+    if "Role janitor" in sections:
+        body = squash(sections["Role janitor"])
+        for phrase, what in JANITOR_BRIEF_PHRASES:
             if phrase not in body:
-                err(f"the sweeper brief of briefs.md must hold {what}: {phrase!r}")
+                err(f"the janitor brief of briefs.md must hold {what}: {phrase!r}")
     workspace = room.get("workspace")
     if not isinstance(workspace, str) or not workspace:
         err("the room file has no `workspace`")
@@ -593,14 +602,14 @@ def check(room, briefs_path):
         for pr in (s.get("repos") or []) if role == "merge-queue" else []:
             if pr not in names:
                 err(f"{where}: merge-queue repo {pr!r} is not declared in `repos`")
-        if role == "sweeper":
+        if role == "janitor":
             for pr in s.get("repos") or []:
                 if pr not in names:
-                    err(f"{where}: sweeper repo {pr!r} is not declared in `repos`")
+                    err(f"{where}: janitor repo {pr!r} is not declared in `repos`")
             if not s.get("repos"):
-                err(f"{where}: the sweeper has no `repos`")
+                err(f"{where}: the janitor has no `repos`")
             if minutes(s.get("interval")) is None:
-                err(f"{where}: the sweeper needs an `interval` such as 60m")
+                err(f"{where}: the janitor needs an `interval` such as 60m")
             if "stopped_after" in s and minutes(s["stopped_after"]) is None:
                 err(f"{where}: `stopped_after` must be a whole number and m or h, such as 60m")
         if role == "patrol":
@@ -631,6 +640,7 @@ def fill(template, values):
 
 
 def dry_run(room, briefs_path, only, spike, no_patrol):
+    current_names(room)
     _, _, sections = read_briefs(briefs_path)
     ws = room["workspace"]
     repos = {r["name"]: r for r in room.get("repos") or []}
