@@ -89,7 +89,8 @@ mechanics:
 **The patrol runs in [full auto](../../docs/Topics/VCS.md#full-auto-the-standing-loops).** It
 files the issue, fixes the fault, opens the pull request, and marks it ready. It does not ask
 first. No turn of the patrol ends with a question, and no turn asks for a merge. A step that
-needs a yes goes in the [pass report](#the-pass-report) with its options. The patrol goes on.
+needs a yes goes to the [metatron](../dev-metatron/SKILL.md#how-another-session-asks) and into the
+[pass report](#the-pass-report) with its options. The patrol goes on.
 
 ## The patrol never ends
 

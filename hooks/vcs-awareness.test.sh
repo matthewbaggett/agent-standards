@@ -58,6 +58,9 @@ check "unwired: flags the missing pin" yes "$(has "$out" 'has no `vcs` pin')"
 check "unwired: flags the missing hk.pkl" yes "$(has "$out" 'no hk.pkl')"
 check "unwired: flags the missing sign-in" yes "$(has "$out" 'no forge sign-in')"
 
+# The fake binary reports old versions, so turn the version floor off until its own cases.
+export VCS_STANDARDS_MISE=/dev/null
+
 # A fully wired project: nothing to fix.
 healthy="$TMP/healthy"
 mkdir -p "$healthy"
@@ -77,6 +80,19 @@ runh() {  # Run the hook in the healthy project, with a token set. Extra env goe
 out=$(runh)
 check "healthy: nothing to fix" yes "$(has "$out" '0 to fix')"
 check "healthy: no FIX line" no "$(has "$out" '[FIX]')"
+
+# A pin older than the pin of agent-standards, in each of the two forms.
+floorfile="$TMP/floor.toml"
+printf '"github:matthewbaggett/vcs" = { version = "0.0.18", rename_exe = "vcs" }\n' >"$floorfile"
+out=$(VCS_STANDARDS_MISE="$floorfile" runh)
+check "old pin, table form: flagged" yes "$(has "$out" 'expect 0.0.18 or newer')"
+cp "$healthy/mise.toml" "$TMP/pin.bak"
+printf '"github:matthewbaggett/vcs" = "0.0.9"\n' >"$healthy/mise.toml"
+out=$(VCS_STANDARDS_MISE="$floorfile" FAKE_VCS_VERSION=v0.0.9 runh)
+check "old pin, string form: flagged" yes "$(has "$out" 'pins vcs 0.0.9')"
+out=$(VCS_STANDARDS_MISE=/dev/null runh)
+check "string form: compared with the installed version" yes "$(has "$out" 'pins 0.0.9')"
+cp "$TMP/pin.bak" "$healthy/mise.toml"
 
 # One broken part at a time.
 out=$(FAKE_VCS_VERSION=v0.0.10 runh)

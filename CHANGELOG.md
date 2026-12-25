@@ -6,6 +6,21 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-25 - The self-test flags an old `vcs` pin
+
+**Action:** check the `vcs` pin in `mise.toml`. The session start self-test now asks for a fix
+when the pin is older than the pin of agent-standards. A pin in the plain string form counts
+too. A project with a pin from before the full-auto rule also needs this submodule bump, or its
+standing loops still stop to ask.
+
+## 2026-12-25 - A metatron asks the user for the sessions that must not block
+
+**Action: run `.claude/agent-standards/bin/install.sh`** to link `bin/metatron.sh` and the
+`/dev-metatron` skill. A room that wants the role copies the `metatron` entry from
+`templates/dev-session.yaml`. A project with its own `briefs.md` adds the `Role metatron`
+section. Standing loops now record a question and send it on, where they posted it on the issue
+only.
+
 ## 2026-12-25 - The merger of a room runs in full auto
 
 **Action:** check `grants.merge_queue` in the room file. With that grant, the merger merges

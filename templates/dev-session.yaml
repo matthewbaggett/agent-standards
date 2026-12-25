@@ -67,7 +67,7 @@ repos:
 # starts its own juniors. Add a lead only while the machine has the cores and the memory.
 #
 # Session fields: key (unique, a-z 0-9 and -, at most 24 characters), role (lead, validator, service, spike,
-# merge-queue, sweeper, patrol, or a custom role with its own `## Role <name>` section in briefs.md),
+# merge-queue, metatron, sweeper, patrol, or a custom role with its own `## Role <name>` section in briefs.md),
 # title (unique), repo, cwd or use_worktree, source_branch, resume_branch, context, start
 # (always or on-request), brief (a section of briefs.md), notes, and for the patrol: interval,
 # workers and repos. Optional, and left out to inherit: effort, model, permission_mode.
@@ -113,6 +113,18 @@ sessions:
     brief: merge-queue
     repos:
       - Org/example
+
+  # The metatron runs the skill /dev-metatron. It asks the user each question that a session
+  # which must not block has recorded. It is the only session that waits on the user. Delete this
+  # entry to run without one: the clearinghouse then asks.
+  - key: metatron
+    role: metatron
+    title: "Example: metatron (/dev-metatron)"
+    cwd: <workspace>/example
+    use_worktree: false
+    context: fresh
+    start: always
+    brief: metatron
 
   # The sweeper runs the skill /dev-sweeper. It reviews the stopped sessions on a timer. With no
   # `grants.sweep` it only reports. Delete this entry to run without one.

@@ -42,6 +42,7 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
 | Validator | Takes each finished task from a lead or a junior. Runs the gate locally, watches CI, and fixes a trivial fault. Sends a non-trivial fault back to the owner. Can serve the whole room. See [Validation](#validation) | Its own worktree. It checks out each pull request head | Trivial fixes only, on the pull request branch |
 | Merge queue | Runs `/dev-merger`: evaluates each open pull request through its gates and lands the ready ones, one at a time. Starts only when `merger.enabled` is true, and needs `grants.merge_queue`. Stops while a workflow on `main` fails | The work host. It reads and merges through the API | No |
 | Patrol | Runs `/pr-patrol once` and `/triage-loop 1 once` over each repo, one repo at a time. It does not watch CI for you | A folder that holds no code of its own | No. Its workers do |
+| Metatron | Runs [`/dev-metatron`](../dev-metatron/SKILL.md). Asks the user each question that another session recorded, and sends the answer back. The only session that may block on the user | The main checkout. Read-only, except a guarded step that the user approved in its chat | No |
 | Sweeper | Runs [`/dev-sweeper`](../dev-sweeper/SKILL.md) on a timer. Unblocks stopped sessions, saves their work, and archives what has finished. Archives nothing without `grants.sweep` | The main checkout. It reads other worktrees, and writes in one only to save its work | No |
 | Junior | Does one task that the lead defers. The lead starts it, and only with `grants.juniors`. It is short-lived. See [Juniors](#juniors) | Its own worktree on the `work_host` | Yes, on its branch only |
 | Spike | Researches or prototypes one question | Its own worktree and branch | Yes, on its branch only |
@@ -888,6 +889,9 @@ Use `status` to compare the room file with the live sessions. It only reads.
   goes to its owner.
 - **Questions come to you.** Answer each `QUESTION` line yourself, or ask the user and relay
   the answer. Your answer is final for the session. See [Questions](#questions).
+  With a metatron in the room, do not ask the user yourself. Record the decision with
+  `bin/metatron.sh add`, send `QUESTION <id>` to the metatron, and relay its `ANSWER`. See
+  [dev-metatron](../dev-metatron/SKILL.md).
 - **Keep the decision list short.** At the end of each turn, tell the user what you need
   from them. Lead with the decision.
 - **Watch CI.** You do it, through the [Watching checks](#watching-checks). Triage red runs the same day (see

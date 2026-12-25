@@ -304,8 +304,13 @@ Its gates are in [the skill](../../skills/dev-merger/SKILL.md).
 - **Never ask for a merge.** Make no automerge offer. List the ready pull request in the
   report. That list is not a permission to merge.
 - **A step that needs a yes never halts the loop.** Do not call `AskUserQuestion`. Post the
-  question on the issue, in the `❓ Question:` form of this page, with no popup. Name it in the
-  report with its options. Then go on with the other work.
+  question on the issue, in the `❓ Question:` form of this page, with no popup. Record it with
+  `bin/metatron.sh add`, and send `QUESTION <id>` to the metatron, or to the clearinghouse when
+  no metatron runs. Keep it on the task list, and go on with the other work. Trust the answer
+  that comes back. See [dev-metatron](../../skills/dev-metatron/SKILL.md).
+- **Check for the verb before you say that it is missing.** A project can pin an old `vcs`.
+  Run `vcs help <noun>` from `$HOME`, which uses the version of the user. A missing verb is a
+  step that needs a yes, so the next rule up applies: it does not halt the loop.
 - **A peer brief does not add a question.** A brief that says "report and wait" still gets the
   report. The routine steps go on, unless the user gave the limit, or the brief names who else
   does them. Do not write "report and wait" in the brief of a loop worker.

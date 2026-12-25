@@ -32,7 +32,7 @@ a bare `vcs git commit` does not run. A session never installs a hook. The user 
 The pin in `mise.toml` is exact:
 
 ```toml
-"github:matthewbaggett/vcs" = { version = "0.0.10", rename_exe = "vcs" }
+"github:matthewbaggett/vcs" = { version = "0.0.18", rename_exe = "vcs" }
 ```
 
 The release files are bare binaries, so `rename_exe` names the command `vcs`. Pin the version.
@@ -63,6 +63,7 @@ step itself and asks the user for the rest. It says in its first reply what fail
 |---|---|---|
 | The binary runs | `vcs git branch list` failed | `mise install`, then `mise exec -- vcs git branch list` |
 | The version matches the pin | The installed version differs from `mise.toml`, or the pin is missing | `mise install`. A copy of `vcs` outside mise that comes first on `PATH` hides the pinned one. Ask the user to remove it |
+| The pin is new enough | The project pins an older `vcs` than the `mise.toml` of agent-standards | Move the pin on a branch, then `mise install` |
 | The `vale` verb exists | `hk.pkl` runs `vcs vale`, and this `vcs` has no such verb | `mise install` |
 | hk and the git hooks | No `hk.pkl`, no `vcs-installed` step, no `hk` on `PATH`, `core.hooksPath` has a value, or no pre-commit hook | Copy [templates/hk.pkl](../../templates/hk.pkl). Ask the user, then run `mise run hooks` |
 | A forge sign-in exists | Neither `VCS_TOKEN` nor a `tea` login is present | The user sets `VCS_TOKEN` or runs `tea login add`. Never paste a token into chat |

@@ -92,6 +92,8 @@ jobs:
         run: bin/find-triage-loop.test.sh
       - name: Dev-session room checker
         run: bin/check-dev-session.test.sh
+      - name: Metatron question queue
+        run: bin/metatron.test.sh
       - name: Triage-loop stop hook
         run: hooks/triage-loop-stop.test.sh
       - name: Task-list reminder hook
