@@ -175,13 +175,19 @@ raw_case one-line-docblock-dash 1 "Remove the spaces around"
 printf '<?php\n\nfinal class Fixture\n{\n    /** No dots, and `@` is spelled `%s` here. */\n    public string $name = %s;\n}\n' "''" "''" >"$fixture"
 raw_case one-line-docblock-passive 1 "passive voice"
 # `vcs vale` has no grammar until `vale sync` fetches it. This fake `vcs` warns until a sync
-# leaves its mark. FAKE_SYNC_FAILS makes the sync leave no mark.
+# leaves its mark. FAKE_SYNC_FAILS makes each sync leave no mark. FAKE_SYNC_TIMEOUTS makes the
+# first sync leave no mark, as a download that times out does.
 mkdir "$work/fakevcs"
 cat >"$work/fakevcs/vcs" <<'FAKE'
 #!/bin/sh
 case " $* " in
     *" --version "*) exit 0 ;;
-    *" sync "*) [ -n "${FAKE_SYNC_FAILS:-}" ] || : >"$FAKE_MARK" ;;
+    *" sync "*)
+        if [ -n "${FAKE_SYNC_TIMEOUTS:-}" ] && [ ! -f "$FAKE_MARK.first" ]; then
+            : >"$FAKE_MARK.first"
+        elif [ -z "${FAKE_SYNC_FAILS:-}" ]; then
+            : >"$FAKE_MARK"
+        fi ;;
     *) [ -f "$FAKE_MARK" ] || echo 'W101 grammar "php" is not installed' >&2
        echo '{}' ;;
 esac
@@ -189,6 +195,8 @@ FAKE
 chmod +x "$work/fakevcs/vcs"
 printf '<?php\n\n$a = 1;\n' >"$fixture"
 FAKE_MARK="$work/mark-a" PATH="$work/fakevcs:$PATH" raw_case grammar-synced 0 "fetching the Vale grammars"
+printf '<?php\n\n$a = 1;\n' >"$fixture"
+FAKE_MARK="$work/mark-c" FAKE_SYNC_TIMEOUTS=1 PATH="$work/fakevcs:$PATH" raw_case grammar-retried 0 "$clean"
 printf '<?php\n\n$a = 1;\n' >"$fixture"
 FAKE_MARK="$work/mark-b" FAKE_SYNC_FAILS=1 PATH="$work/fakevcs:$PATH" raw_case grammar-still-missing 2 "still missing"
 
