@@ -213,6 +213,33 @@ printf 'jobs:\n  t:\n    steps:\n      - uses: actions/checkout@v7\n        with
 install "$P" >/dev/null
 [ ! -e "$P/.github/workflows/check-agent-standards-wiring.yml" ]; expect "wiring ci: a project that runs the check gets no template" $?
 
+# --- The actions address of the project ---------------------------------------
+P=$(new_project actionsurl)
+mkdir -p "$P/.github/workflows"
+printf 'name: ci\njobs:\n  t:\n    steps:\n      - run: true\n' >"$P/.github/workflows/ci.yml"
+printf '# The runner fetches its actions from this forge.\nhttps://git.example.invalid/\n' >"$P/.claude/actions-url"
+install "$P" >/dev/null
+out=$(check "$P"); rc=$?
+[ "$rc" -eq 0 ]; expect "actions url: install renders both workflows, then --check is clean" $?
+for wf in restamp-agent-standards.yml check-agent-standards-wiring.yml; do
+    grep -q 'uses: https://git.example.invalid/actions/checkout@' "$P/.github/workflows/$wf"; expect "actions url: $wf names the mirror" $?
+    ! grep -q 'uses: actions/' "$P/.github/workflows/$wf"; expect "actions url: $wf keeps no short form" $?
+done
+cp "$REPO/templates/workflows/restamp-agent-standards.yml" "$P/.github/workflows/restamp-agent-standards.yml"
+out=$(check "$P"); rc=$?
+grep -q 'restamp-agent-standards.yml is a stale copy' <<<"$out"; expect "actions url: a raw copy of the template is stale" $?
+printf '\n# old\n' >>"$P/.github/workflows/check-agent-standards-wiring.yml"
+out=$(check "$P"); grep -q 'check-agent-standards-wiring.yml is a stale copy' <<<"$out"; expect "actions url: an edited rendered copy is stale" $?
+install "$P" >/dev/null
+check "$P" >/dev/null; expect "actions url: install repairs both copies" $?
+printf 'git.example.invalid\n' >"$P/.claude/actions-url"
+out=$(check "$P"); rc=$?
+expect "actions url: a bad address fails --check" $((rc == 1 ? 0 : 1))
+grep -q 'actions-url holds .git.example.invalid., which is not a plain https address' <<<"$out"; expect "actions url: the report names the bad address" $?
+rm "$P/.claude/actions-url"
+install "$P" >/dev/null
+cmp -s "$P/.github/workflows/restamp-agent-standards.yml" "$REPO/templates/workflows/restamp-agent-standards.yml"; expect "actions url: with no file, the copy is the template again" $?
+
 # --- A real file where a symlink belongs is never overwritten ----------------
 P=$(new_project conflict)
 mkdir -p "$P/.claude/hooks"

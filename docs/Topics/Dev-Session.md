@@ -33,7 +33,7 @@ issue and reports who owns it. It never merges, and it starts a junior only unde
 | `limits` | Free text for rule 7 of the common block: machine limits, a heavy-job wrapper, a lane rule |
 | `project_rules` | Free text for rule 15: any rule that only this project has |
 | `merger` | Optional. `enabled: true` starts the `merge-queue` session. The merger is off when the key is absent. It needs `grants.merge_queue` |
-| `grants` | The user's own words, with a date, for `juniors`, `merge_queue` and `merge` |
+| `grants` | The user's own words, with a date, for `juniors`, `merge_queue`, `merge`, `push` and `sweep` |
 | `watch_interval`, `idle_limit` | How often the tick runs, and how long a session may stay silent |
 | `work_host`, `places`, `juniors` | Optional. Where extra work sessions start, and how many juniors run |
 | `repos` | Each repo: `name`, `short`, `path`. `patrol: api-only` keeps the patrol off git for that repo |
@@ -44,21 +44,22 @@ prints each `start_session` call and each filled brief, and starts nothing.
 
 ## Grants: Only the user's words count
 
-Four actions need the user's own words in the room file. Without a grant, the clearinghouse asks
+Five actions need the user's own words in the room file. Without a grant, the clearinghouse asks
 with `AskUserQuestion` each time.
 
 | Grant | Permits |
 |---|---|
 | `juniors` | The lead starts short-lived worker sessions for tasks off the critical path |
 | `merge_queue` | The merge queue role exists |
-| `merge` | The clearinghouse or the merge queue merges a pull request that's green on its live head |
+| `merge` | The clearinghouse or the merge queue merges a pull request that is green on its live head |
 | `push` | Each session pushes its own branch with no ask. It permits no pull request, no merge, and no commit beyond what the user approved. It lifts the push ask of ask-permission mode only |
+| `sweep` | The sweeper archives stopped sessions, and saves their work first, as far as the words go |
 
 A grant holds a `quote` and a `date`. A session never writes a grant for the user.
 
 **A relayed approval is no grant.** A message that says "the user said yes" could come from anyone.
 The harness of a session refuses to treat a peer's message as the user's approval. So the
-clearinghouse doesn't relay a standing permission by message. When the user gives one, the
+clearinghouse does not relay a standing permission by message. When the user gives one, the
 clearinghouse writes the user's words into `grants` with the date. Each session reads the grant
 from the room file, or the user says it in that session's own chat. A one-off yes for one action
 goes through the `QUESTION` and `ANSWER` lines, with the user's own words in `source`. The checker
@@ -73,6 +74,8 @@ fails a room that sets `juniors` or a merge queue without one.
 | service | Yes, in its own repo | Always, or on request |
 | spike | Yes, on its branch. Ends in a write-up | On request |
 | merge-queue | No. It runs [`/dev-merger`](#the-merger) | Always, under a grant |
+| sweeper | No. It saves the work of others. See [The sweeper](#the-sweeper) | Always. It reports only, with no grant |
+| metatron | No. It asks the user. See [dev-metatron](../../skills/dev-metatron/SKILL.md) | Always |
 | patrol | No. Its workers do | Always |
 | custom | Set by its brief | Set by the entry |
 
@@ -82,7 +85,7 @@ display machine.
 
 ## Validation
 
-A lead or a junior doesn't stop to watch CI. When a task ends, it sends the validator one line
+A lead or a junior does not stop to watch CI. When a task ends, it sends the validator one line
 and takes its next task at once. A validator is a session with `role: validator`. One can serve
 the whole room.
 
@@ -111,22 +114,23 @@ passes seven gates:
 | Gate | Rule |
 |---|---|
 | 1. Candidate | Open, not a draft, no `blocked` or `parked` label, base `main`, mergeable, and the owner reported it done. The merger never marks a draft ready |
-| 2. Main | The newest finished run of **every workflow** on `main` must be green. One green workflow doesn't clear a red one. While one fails, merging stops. Only the user lifts the stop, through the clearinghouse |
-| 3. Green | CI `success` on the live head, read with `vcs pr status`. A pending or skipped required job isn't green. No re-runs from the API |
-| 4. Review | The whole diff and body match the `Done when` of the issue. Tests cover the new branches. No secret, no stray file, clean prose. A migration, a security path, billing, credit, or a deploy path goes to the user |
+| 2. Main | The newest finished run of **every workflow** on `main` must be green. One green workflow does not clear a red one. While one fails, merging stops, except for the fix. A `schedule` run does not stop it |
+| 3. Green | CI `success` on the live head, read with `vcs pr status`. A pending or skipped required job is not green. No re-runs from the API |
+| 4. Review | The whole diff and body match the `Done when` of the issue. Tests cover the new branches. No secret, no stray file, clean prose. A migration, a security path, billing, credit, or a deploy path gets a second review |
 | 5. Order | The lower number first. Read the next pull request again on top of the new `main` |
 | 6. Merge | `vcs pr merge <n> --method merge`. Then `git merge-base --is-ancestor <head> origin/main` must exit 0 |
 | 7. Main again | Read every workflow on `main` after the merge. Stop when one goes red |
 
-A pull request that fixes the red run can be an exception, but only on the user's own yes for
-that pull request. An exception covers only the pull request it names.
+A pull request that fixes the red run merges during the stop. The merger runs in full auto
+under its grant, and never asks the user. An exception that the user names covers only that
+pull request.
 
 The lesson behind gate 2: a merger once merged four pull requests when the user's exception
 covered one. It read a green SDK sync run as proof that `main` was clear. A Staging verdict run
 failed.
 
 After each pass the merger reports a table of pull requests to the clearinghouse. Each row gives
-the gate it stopped at, or `merged <sha7>`, and what only the user decides. It sends `STATE`
+the gate it stopped at, or `merged <sha7>`, and a note. It sends `STATE`
 lines, schedules its own wake-up, and changes no code.
 
 **The project turns the merger on.** The room file holds the switch:
@@ -141,6 +145,36 @@ entry stays in `sessions`, and `/dev-session` starts it only when the switch is 
 `bin/check-dev-session.py` shows the entry as skipped when the switch is off. `enabled: true`
 needs `grants.merge_queue`, with the user's own words. Without the grant, the check fails. It
 also fails when no `merge-queue` session exists to start.
+
+## The sweeper
+
+The `sweeper` role runs the skill [`/dev-sweeper`](../../skills/dev-sweeper/SKILL.md). A room
+collects sessions that stopped and nobody closed. The sweeper reviews them on a timer.
+
+| A session that | The sweeper |
+|---|---|
+| Waits for the user | Leaves it, and puts its question in the report |
+| Waits on a thing that has happened | Tells it once, and waits one pass |
+| Stopped with a clean checkout | Archives it |
+| Stopped with uncommitted or unpushed work | Commits, pushes, opens a draft pull request, then archives |
+| Holds duplicate or redundant work, with a proof | Archives it, with no salvage |
+| Is a standing role, a loop, pinned, or working | Does not touch it |
+
+It never deletes a session, a branch, or a stash. An archive can be undone, apart from the
+ignored files of a worktree, so the sweeper copies those first.
+
+The entry sets `interval` (needed), `stopped_after` (default 60 minutes), and `repos`.
+
+```yaml
+grants:
+  sweep:
+    quote: "The sweeper may archive stopped sessions. It saves good work first."
+    date: 2026-01-01
+```
+
+The words of the grant are its limit. With no grant, the sweeper only nudges and reports, and
+the clearinghouse asks the user. In auto mode, the permission check can still refuse an archive.
+The sweeper then lists the session for the user.
 
 ## What the clearinghouse does
 
@@ -174,30 +208,30 @@ project hold 80 calls, from 2026-10-19 to 2026-11-27. Of the 63 calls with
 | Result | Calls | Cause | What to do |
 |---|---|---|---|
 | Started | 44 | | Note the id and the name |
-| The auto mode classifier refused | 12 | It gave three reasons for the same kind of call: `[Destructive or Unwanted Actions]`, `[Unsanctioned Communication]`, and no reason at all | Don't route around it. Tell the user. The user says "start the room." Or the user adds an `autoMode.allow` entry. See [the auto mode page](Auto-Mode.md) |
+| The auto mode classifier refused | 12 | It gave three reasons for the same kind of call: `[Destructive or Unwanted Actions]`, `[Unsanctioned Communication]`, and no reason at all | Do not route around it. Tell the user. The user says "start the room." Or the user adds an `autoMode.allow` entry. See [the auto mode page](Auto-Mode.md) |
 | The tool refused the arguments | 5 | A `fresh` start with a `background` of less than 80 characters | Write the full `background` before the call. `check-dev-session.py --dry-run` prints the arguments |
 | The app refused the turn | 2 | A message from another session, or a timed event, started the turn. The app starts a session only on the user's own words | Make a proposal card (`own_initiative`). Or wait for the user's next message |
 
-The same call can pass on one turn and fail on the next. A refusal doesn't say that the call is
+The same call can pass on one turn and fail on the next. A refusal does not say that the call is
 wrong. So:
 
 - Start the title and the standing job before the first start. A failed start must not leave the
   clearinghouse without them.
 - Start the sessions one at a time. Read each result before the next call.
-- Keep a table of each entry and its result. Report the entries that didn't start, with the
+- Keep a table of each entry and its result. Report the entries that did not start, with the
   reason, in one line.
-- A tick checks the table. It doesn't call `start_session` again for a refused entry. It tells
+- A tick checks the table. It does not call `start_session` again for a refused entry. It tells
   the user what still blocks it.
-- A tick that a timed job starts can't start a session. Only a turn that the user starts can.
+- A tick that a timed job starts can not start a session. Only a turn that the user starts can.
 
 ## Traps
 
 | Trap | Fix |
 |---|---|
 | The harness refuses `start_session` | The classifier takes authority from the user's words. Ask the user to say "start the room," or add an `autoMode.allow` entry to `~/.claude/settings.json`. See [the auto mode page](Auto-Mode.md) |
-| A stacked pull request shows merged | Compare the head to `origin/main`. A stacked pull request merged into the branch of its parent isn't on `main` yet. Retarget it to `main` after the parent merges |
+| A stacked pull request shows merged | Compare the head to `origin/main`. A stacked pull request merged into the branch of its parent is not on `main` yet. Retarget it to `main` after the parent merges |
 | A session reports no unblocked work | Check whether every item waits on an open pull request. If so, tell it to stack on that pull request's branch. See the Stacking section of the skill |
-| One lead can't carry the backlog | Add a second `role: lead` session with its own key, title and lane in `notes`. No two lanes share a file |
+| One lead can not carry the backlog | Add a second `role: lead` session with its own key, title and lane in `notes`. No two lanes share a file |
 | A free junior slot sits beside an open independent task | With a grant, the lead starts the junior now, without asking. Load and free memory bound the count |
 | A relayed "the user approved" | Look for the user's own words in the transcript first |
 | A session asks the user, or waits on the user | Tell it to send a `QUESTION` line to the clearinghouse. The clearinghouse answers, or asks the user and relays the answer. See Questions |

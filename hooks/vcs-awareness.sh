@@ -44,7 +44,7 @@ fi
 # line for each check: `[ok]` or `[FIX]` with the step to take. It reads only local state and runs
 # no network call, so it is fast and works offline.
 selftest() {
-    local ok=0 fix=0 out="" pin="" want="" have="" src="" hp="" hookfile=""
+    local ok=0 fix=0 out="" pin="" want="" have="" floor="" src="" hp="" hookfile=""
     pass() { ok=$((ok + 1)); out+="  [ok]  $1"$'\n'; }
     need() { fix=$((fix + 1)); out+="  [FIX] $1"$'\n'; }
 
@@ -61,8 +61,18 @@ selftest() {
     if [ -z "$pin" ]; then
         need "mise.toml has no \`vcs\` pin. Merge .claude/agent-standards/templates/mise.toml into it, on a branch, then run \`mise install\`."
     else
+        # A pin has two forms: `= { version = "1.2.3", ... }` and `= "1.2.3"`.
         want=$(printf '%s' "$pin" | sed -n 's/.*version *= *"\([^"]*\)".*/\1/p')
+        [ -n "$want" ] || want=$(printf '%s' "$pin" | sed -n 's/.*vcs"\{0,1\} *= *"\([0-9][^"]*\)".*/\1/p')
         have=$(printf '%s' "$version" | sed -n 's/^[^0-9]*\([0-9][0-9.]*\).*/\1/p')
+        # The floor is the pin of agent-standards itself. The skills use the verbs of that
+        # release, so an older project pin hides verbs from each session in the project.
+        floor=$(grep -h 'matthewbaggett/vcs' "${VCS_STANDARDS_MISE:-$(dirname "$(readlink -f "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "${BASH_SOURCE[0]}")")/../mise.toml}" 2>/dev/null |
+            head -n1 | sed -n 's/.*version *= *"\([^"]*\)".*/\1/p')
+        if [ -n "$want" ] && [ -n "$floor" ] && [ "$want" != "$floor" ] &&
+            [ "$(printf '%s\n%s\n' "$want" "$floor" | sort -t. -k1,1n -k2,2n -k3,3n | head -n1)" = "$want" ]; then
+            need "mise.toml pins vcs $want, and the skills expect $floor or newer. A verb such as \`vcs ci dispatch\` can be missing. Move the pin on a branch, then run \`mise install\`. Meanwhile, run \`vcs help <noun>\` from \$HOME before you say that \`vcs\` cannot do a step."
+        fi
         if [ -z "$want" ] || [ -z "$have" ]; then
             pass "vcs version $version (no exact pin to compare)"
         elif [ "$want" = "$have" ]; then

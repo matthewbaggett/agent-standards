@@ -27,13 +27,16 @@ user asked for it, and quote the user's words. Ask each session to do these step
 
 1. Stop new work. Finish at a safe point.
 2. Commit and push with the checked commands (`vcs git commit`, `vcs git push`). Open a
-   pull request from `main` for each piece of work that's worth keeping.
+   pull request from `main` for each piece of work that is worth keeping.
 3. File each unfinished piece as a tracker issue in the repo that owns it. Write no backlog
    into a document.
 4. Attach the evidence that each pull request owes, as the project's rules say.
 5. Run `/all-good`. Fix what it finds, or file it.
-6. Cancel its own wake-ups and watchers. A session with live work can't archive.
+6. Cancel its own wake-ups and watchers. A session with live work can not archive.
 7. Archive itself. Send `STATE final <PRs> <issues filed> archived=yes|no`.
+
+A sweeper goes first. It cancels its wake-up and ends, so it archives no session during the
+wind-down.
 
 The merge queue stays until every other session has ended. The lead ends last. It writes the
 hand-off page named by `handoff` in the room file, and opens a pull request for it.
@@ -42,7 +45,7 @@ hand-off page named by `handoff` in the room file, and opens a pull request for 
 
 Repeat on each tick until each pull request has a final state (closed, held, or merged):
 
-- **Merge** only through the merge queue, only under a grant, and only a pull request that's
+- **Merge** only through the merge queue, only under a grant, and only a pull request that is
   open, not a draft, mergeable, and green on its live head. With no grant, ask the user.
 - **Hold** a pull request that waits on the user. Put it back to draft first, then post one
   comment with the reason, who lifts the hold, and what lifts it.
@@ -50,7 +53,7 @@ Repeat on each tick until each pull request has a final state (closed, held, or 
   A session never pushes to the branch of another session.
 - **Never** merge a secret route, a repo setting, or a release without the user.
 - Answer each `QUESTION` line of a session. Your answer is final for that session. A session
-  that waits for an answer isn't idle. When the decision is the user's, add it to the decision
+  that waits for an answer is not idle. When the decision is the user's, add it to the decision
   list and ask the user.
 
 ## Step 4: Archive
@@ -58,7 +61,7 @@ Repeat on each tick until each pull request has a final state (closed, held, or 
 1. Call `archive_session` for each session that sent `archived=no` and now holds no live work.
 2. A refusal of "live work" means the session armed a watcher or wake-up. Ask the session to cancel it.
    Never stop its task for it.
-3. A refusal from auto mode is final. Don't retry in a loop, and don't look for another
+3. A refusal from auto mode is final. Do not retry in a loop, and do not look for another
    route. List the session for the user to archive from the sidebar.
 4. Archive the merge queue and the lead last. Never archive the clearinghouse. It ends when
    the user ends it.
@@ -80,7 +83,7 @@ Send one report. Lead with what only the user can do. Give these parts:
 | Sessions | Archived, and still open with the reason |
 | User actions | Held pull requests and what lifts each one, tokens, live checks, branches that need a delete or an owner, local-only branches with commits that no remote holds |
 
-Say plainly what you didn't verify.
+Say plainly what you did not verify.
 
 ## What this skill never does
 

@@ -85,18 +85,24 @@ exit 1
 FAKE
 printf '#!/usr/bin/env bash\necho "vcs: no verb" >&2\nexit 1\n' >"$work/oldvcsbin/vcs"
 chmod +x "$work/vcsbin/vcs" "$work/oldvcsbin/vcs"
-check "vcs lexi runs with --reporter=json when no lexi is on PATH" 1 "vcs lexi args: --reporter=json $work/clean.md" \
+check "vcs lexi runs with --reporter=json in auto mode" 1 "vcs lexi args: --reporter=json $work/clean.md" \
   env ALEX_ENGINE=auto PATH="$work/vcsbin:/usr/bin:/bin" "$run" "$work/clean.md"
 check "an old vcs with no lexi verb falls back to alex" 0 "args: --reporter=$work/hit/node_modules/vfile-reporter-json/index.js" \
   env ALEX_ENGINE=auto FAKE_ALEX_ARGS=1 PATH="$work/oldvcsbin:/usr/bin:/bin" ALEX_ROOT="$work/hit" "$run" "$work/clean.md"
+check "vcs lexi wins over a lexi on PATH" 1 "vcs lexi args:" \
+  env ALEX_ENGINE=auto PATH="$work/vcsbin:$work/lexibin:/usr/bin:/bin" "$run" "$work/clean.md"
+check "an old vcs with no lexi verb falls back to lexi on PATH" 1 "lexi args:" \
+  env ALEX_ENGINE=auto PATH="$work/oldvcsbin:$work/lexibin:/usr/bin:/bin" "$run" "$work/clean.md"
+check "LEXI_BIN wins over vcs lexi" 1 "lexi args: --reporter=json" \
+  env ALEX_ENGINE=auto LEXI_BIN="$work/lexi" PATH="$work/vcsbin:/usr/bin:/bin" "$run" "$work/clean.md"
 check "LEXI_BIN naming a missing file skips vcs lexi" 3 "no lexi found" \
   env ALEX_ENGINE=lexi LEXI_BIN="$work/nolexi" PATH="$work/vcsbin:/usr/bin:/bin" "$run" "$work/clean.md"
 
 check "an unknown ALEX_ENGINE exits 2" 2 "must be alex, lexi, or auto" env ALEX_ENGINE=bogus "$run" "$work/clean.md"
 check "LEXI_BIN runs lexi with --reporter=json" 1 "lexi args: --reporter=json $work/clean.md" \
   env ALEX_ENGINE=auto LEXI_BIN="$work/lexi" "$run" "$work/clean.md"
-check "lexi on PATH runs in auto mode" 1 "lexi args: --reporter=json" \
-  env ALEX_ENGINE=auto PATH="$work/lexibin:$PATH" "$run" "$work/clean.md"
+check "lexi on PATH runs when vcs has no lexi verb" 1 "lexi args: --reporter=json" \
+  env ALEX_ENGINE=auto PATH="$work/oldvcsbin:$work/lexibin:/usr/bin:/bin" "$run" "$work/clean.md"
 check "auto prefers lexi over ALEX_ROOT" 1 "lexi args:" \
   env ALEX_ENGINE=auto LEXI_BIN="$work/lexi" ALEX_ROOT="$work/hit" "$run" "$work/clean.md"
 check "auto falls back to alex when lexi is missing" 0 "args: --reporter=$work/hit/node_modules/vfile-reporter-json/index.js" \

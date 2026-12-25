@@ -7,6 +7,9 @@
 #   - a missing tool: jq, fj, or tea, with the install command for this host
 #   - no login: fj and tea are both without a login (`fj auth list`, `tea login list`)
 #
+# With `vcs` on PATH, only jq counts. `vcs` is the forge tool of that host, and the host can
+# refuse fj and tea. hooks/vcs-awareness.sh checks the sign-in of `vcs`.
+#
 # It prints nothing and exits 0 when the tools are fine. It exits 1 when it printed a fault.
 # The SessionStart hook hooks/check-wiring.sh calls it and folds the lines into its list.
 # docs/Topics/Forgejo-Scripts.md, section "Preflight", names the checks.
@@ -60,10 +63,20 @@ have_login() {  # <tool> <list command...>: true when the command prints a login
     "$@" 2>/dev/null | sed 's/\x1b\[[0-9;]*m//g' | grep -qvEi '^[[:space:]]*$|no (logins|accounts)'
 }
 
-for tool in jq fj tea; do
-    command -v "$tool" >/dev/null 2>&1 ||
-        fault "$tool is not installed. Run: $(install_cmd "$tool")"
-done
+need() {  # <tool>: a fault when the tool is absent
+    command -v "$1" >/dev/null 2>&1 ||
+        fault "$1 is not installed. Run: $(install_cmd "$1")"
+}
+
+need jq
+
+if command -v vcs >/dev/null 2>&1; then
+    [ "$faults" -eq 0 ]
+    exit
+fi
+
+need fj
+need tea
 
 fj_login=0
 tea_login=0

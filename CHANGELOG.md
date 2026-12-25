@@ -6,6 +6,106 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-25 - `/need-your-input` is now `/unblock`
+
+**Action.** After the bump, delete the two old links, then run
+`.claude/agent-standards/bin/install.sh`. The old links are `.claude/skills/need-your-input` and
+`.claude/commands/need-your-input.md`. The script links `skills/unblock` and
+`commands/unblock.md`, and it removes no link by itself. The skill now shows each picture the
+user must see before it asks.
+
+## 2026-12-25 - The inclusive check runs `vcs lexi` first
+
+**Action: optional.** A `lexi` on `PATH` no longer wins over `vcs lexi`. To keep one binary of
+your own, set `LEXI_BIN` to it.
+
+## 2026-12-25 - The self-test flags an old `vcs` pin
+
+**Action:** check the `vcs` pin in `mise.toml`. The session start self-test now asks for a fix
+when the pin is older than the pin of agent-standards. A pin in the plain string form counts
+too. A project with a pin from before the full-auto rule also needs this submodule bump, or its
+standing loops still stop to ask.
+
+## 2026-12-25 - A metatron asks the user for the sessions that must not block
+
+**Action: run `.claude/agent-standards/bin/install.sh`** to link `bin/metatron.sh` and the
+`/dev-metatron` skill. A room that wants the role copies the `metatron` entry from
+`templates/dev-session.yaml`. A project with its own `briefs.md` adds the `Role metatron`
+section. Standing loops now record a question and send it on, where they posted it on the issue
+only.
+
+## 2026-12-25 - The merger of a room runs in full auto
+
+**Action:** check `grants.merge_queue` in the room file. With that grant, the merger merges
+with no ask. That includes migrations, sign-in paths, billing, credit, and deploy code, after
+a second review. A red `schedule` run no longer stops it. Remove the grant to keep the merger
+off.
+
+## 2026-12-25 - A sweeper role clears the stopped sessions of a room
+
+**Action: optional.** `/dev-sweeper` is the skill of a new `sweeper` role. To run one, run
+`.claude/agent-standards/bin/install.sh`. Then copy the `sweeper` entry from
+`templates/dev-session.yaml` into your room file. It only reports until the room file holds
+`grants.sweep` with your own words. A project with its own copy of `briefs.md` must add the
+`Role sweeper` section, and the placeholders `sweep_grant` and `stopped_after`.
+
+## 2026-12-25 - A red pull request no longer fails the hourly checks
+
+**Action:** check each caller of `bin/hourly-qc.sh`. A red or conflicted pull request now prints
+its line and exits 0. A caller that reads only the exit code misses it. Read the printed lines.
+Each other finding, and each failed call, still exits 1.
+
+## 2026-12-24 - The attach script runs through the vcs binary
+
+**Action:** check your title text. `vcs-attach.sh` now runs `vcs attach`. A title that fails
+the prose lint exits 65 and sends nothing. `VCS_TOKEN` now wins over the `tea` login. The
+script no longer reads `FORGEJO_CURL`.
+
+## 2026-12-24 - The feedback script runs through the vcs binary
+
+**Action:** check your sign-in. `vcs-feedback.sh` now runs `vcs pr feedback`. It reads
+`$VCS_TOKEN`, then the `tea` login of the host. It no longer reads `~/.netrc` or
+`$FORGEJO_TOKEN`, and it does not call `gh`. A row of `list` has two more columns at the end:
+the review thread and resolved.
+
+## 2026-12-23 - The loop finder leaves out the failure-triage loop
+
+**No action.** `bin/find-triage-loop.sh` no longer treats a session named `failure-triage loop`
+as the triage loop.
+
+## 2026-12-23 - The standing loops run in full auto
+
+**Action:** check your gates. `triage-loop`, `pr-patrol`, and `failure-triage` now commit, push, open a
+pull request, and mark it ready with no question. This holds also in a repo that declares no
+mode. A merge still needs a yes. To gate a step, write the rule in your `CLAUDE.md`.
+Sessions also retitle themselves at start, and on each change of task.
+
+## 2026-12-23 - Sessions follow a pull request to the merge, then archive
+
+**No action.** A session now watches its pull request with `vcs` until it merges or closes. Then
+it checks the issue and `main`, runs `/all-good`, and archives itself. Sessions also look in
+`vcs` before they use any other tool.
+
+## 2026-12-23 - The preflight asks for no fj or tea on a host with vcs
+
+**No action.** On a host with `vcs` on `PATH`, the session start check no longer reports a
+missing `fj` or `tea`, or a missing login of the two. It still reports a missing `jq`. A host
+with no `vcs` gets the same faults as before.
+
+## 2026-12-22 - New words in the comments of two linked scripts
+
+**No action.** A project that links `lint-prose-quality.php` or `check-dev-session.py` gets
+fewer findings from its full prose lint.
+
+## 2026-12-22 - The two workflow copies can fetch their actions from a mirror
+
+**Action.** Only for a project whose runner fetches its actions from a mirror, not from
+github.com. Write the address of the mirror in `.claude/actions-url`, for example
+`https://git.grey.ooo`. Then run `.claude/agent-standards/bin/install.sh`. It writes that address
+into `.github/workflows/restamp-agent-standards.yml` and
+`.github/workflows/check-agent-standards-wiring.yml`. A project with no such file needs to do
+nothing. See [Consumers.md](docs/Topics/Consumers.md#fetch-the-actions-of-the-two-workflows-from-a-mirror).
+
 ## 2026-12-13 - New skill for what waits on the user
 
 **Action.** Run `.claude/agent-standards/bin/install.sh` after the bump. It links the new skill
