@@ -45,7 +45,7 @@ prints each `start_session` call and each filled brief, and starts nothing.
 ## Grants: Only the user's words count
 
 Five actions need the user's own words in the room file. Without a grant, the clearinghouse asks
-with `AskUserQuestion` each time.
+each time, through the metatron when the room has one.
 
 | Grant | Permits |
 |---|---|

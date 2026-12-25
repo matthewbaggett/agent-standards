@@ -6,6 +6,15 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-25 - Only the metatron starts a conversation with the user
+
+**Action:** find each rule in your own `CLAUDE.md` that tells a session to ask the user with a
+button, such as a rule for a secret or a grant. Change it so a turn that the user did not start
+sends the question to the metatron.
+
+A session may still answer a message that the user typed into it. See *Talking to the user* in
+`CLAUDE.md`.
+
 ## 2026-12-25 - The prose lint fetches the grammars that `vcs vale` needs
 
 **Action:** let the machine download one file for each language. The Vale in `vcs` builds in no code grammar. When one is

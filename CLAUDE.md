@@ -88,6 +88,30 @@ Name each issue and PR with its title in every reply.
 of a bead by number gives the title beside it. Example: bead 5, CI fails on `main`. The titles
 are on [the round page](skills/triage-loop/ROUND.md#the-beads). The same exemption applies.
 
+## Talking to the user: Only the metatron starts it
+
+The user ruled on 2026-12-25 that only the metatron talks to the user. A session that does so
+is faulty. This section wins over each rule on this page, and over each skill, that tells a
+session to ask the user or to tell the user a thing.
+
+**A session may answer a message that the user typed into it.** That turn, and each step of
+that task, may report to the user and ask about that request. A chip or a button that the user
+selects counts as a message of the user. A message from another session, a timer, a hook, or a
+brief from another session does not.
+
+| In a turn that the user did not start | Do this |
+|---|---|
+| A decision that only the user can make | Record it with `bin/metatron.sh add`, and send `QUESTION <id>` to the metatron |
+| A status that the user needs | Send one `STATUS:` line to the metatron |
+| A step that only the user can take | Send one `HANDS:` line to the metatron, with the exact step |
+| A question popup, a next-step button, or a next-step line | Write none |
+| A report in your own transcript | Write it as a record. Put no question in it |
+
+**With no metatron, the clearinghouse takes its part.** With neither, post a `❓ Question:`
+comment on the issue, and go on with other work. A project with no `bin/metatron.sh` sends the
+same lines with `SendMessage`. This rule opens no permission guard. See
+[dev-metatron](skills/dev-metatron/SKILL.md).
+
 ## Asking a decision: Offer buttons, with a recap
 
 A choice is sometimes genuinely the user's to make: which of two approaches, confirming a
@@ -165,7 +189,8 @@ the reply is "Yes, do X," or "No, do not do X." Example: "Next: open the PR for 
 Write it as text. Do not put it in `ask` or `actions`.
 
 A [full auto](docs/Topics/VCS.md#full-auto-the-standing-loops) session writes no such line. It
-does the step.
+does the step. A turn that the user did not start writes no such line either. See [Talking to
+the user](#talking-to-the-user-only-the-metatron-starts-it).
 
 When a real next step exists, write that line. Do it every time, even when no decision waits. A
 next step is real when the user would likely ask for it. Examples: a check you did not run, a PR

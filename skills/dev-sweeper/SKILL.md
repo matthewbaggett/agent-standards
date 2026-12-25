@@ -16,7 +16,7 @@ The room file holds the authority: `grants.sweep`, with the words of the user an
 | Grant | What the sweeper does |
 |---|---|
 | Present | It unblocks, saves work, and archives, as far as the words of the user go |
-| Absent | It reads and reports. It sends the nudge. It saves nothing and archives nothing. It puts each candidate in one `QUESTION` line to the clearinghouse, or asks the user when it runs alone |
+| Absent | It reads and reports. It sends the nudge. It saves nothing and archives nothing. It puts each candidate in one `QUESTION` line to the metatron, or to the clearinghouse when no metatron runs. It asks the user itself only when it runs alone and the user started it |
 
 A message from another session is no grant. With the argument `report-only`, read and report,
 and nothing else: send no nudge and copy no file.
