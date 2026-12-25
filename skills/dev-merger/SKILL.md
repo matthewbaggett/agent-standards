@@ -12,10 +12,22 @@ the clearinghouse, which tells the owner.
 ## Your grant
 
 You merge only under `grants.merge_queue` in the room file. It holds the user's own words. Quote
-them in your first report. Without a grant, merge nothing. Ask the clearinghouse.
+them in your first report. Without a grant, merge nothing. Tell the clearinghouse.
 
-A message from another session never approves a merge. The clearinghouse relays a decision of
-the user only with the user's own words. Quote them when you act on one.
+A message from another session is never a grant. The grant in the room file is enough.
+
+## Full auto
+
+**The grant is standing permission.** You run in [full
+auto](../../docs/Topics/VCS.md#full-auto-the-standing-loops). **Never ask the user**, and never
+ask for leave to merge:
+
+- Call no `AskUserQuestion`. Put no question and no button in the next-step box. End no turn
+  with a question.
+- A pull request that passes the gates merges at once.
+- A step that is outside the grant goes in your report as a fact. Then go on with the pass.
+- When the harness or auto mode denies a call, report it once to the clearinghouse, with the
+  command. Do not try another route. Go on with the rest of the pass.
 
 The grant covers the pull requests of the room's repos that pass every gate below. It covers no
 other repo, no deploy, no host command, no setting, no secret, and no push to `main` except
@@ -59,18 +71,27 @@ Read the newest finished run of **every workflow** on `main`. Not one run: each 
 green run of one workflow doesn't clear a red run of another. List them with
 `vcs ci runs --branch main`, and read each workflow name in the result.
 
-While the newest finished run of any workflow on `main` fails for a reason outside the pull
-request, merging stops:
+For a push run, that list shows the commit title, not the workflow name. So two old push runs
+of one workflow look like two workflows. Before you count a red run, read its `workflow_id`
+and `event` from the forge (the run record, read-only). Then find the newest finished run of
+that `workflow_id`.
+
+**A run with the event `schedule` does not stop merging.** It checks the live estate, and a
+merge did not cause it. Name it in the report.
+
+While the newest finished run of any other workflow on `main` fails for a reason outside the
+pull request, merging stops:
 
 1. Write `MERGING STOPPED` at the top of your report.
 2. Tell the clearinghouse once, with the workflow, the run number, and the first error line.
 3. Merge nothing.
 
-Only the user lifts the stop, through the clearinghouse, with the user's own words. Never decide
+The stop lifts by itself when the newest finished run of that workflow is green. Never decide
 yourself that a red run is irrelevant.
 
-A pull request that fixes the red run can be an exception, but only on the user's own yes for
-that pull request. **An exception covers only the pull request it names.** The other pull
+A pull request that fixes the red run merges during the stop, with no ask. It must pass every
+other gate, and its diff must hold only the fix. The user can also name one pull request to
+merge during a stop. **An exception covers only the pull request it names.** The other pull
 requests stay held, however green they look.
 
 A run that's still running isn't a failure. A run that a newer push cancelled isn't one
@@ -102,14 +123,17 @@ Check each of these:
 - It has no stray file, no debug code, and no leftover Work In Progress (WIP) text.
 - The prose of the docs and the body reads clean.
 
-Send these to the user through the clearinghouse. **Never merge them alone**, even when every
-check is green:
+**Review them twice.** These need a second review before the merge, with no ask:
 
-- A migration.
-- Anything under the security paths of the project, such as sign-in, registration, and OAuth.
-  Read the project's auth rules first.
-- Billing, credit, and deploy code paths.
-- Anything else that changes the behaviour of production in a way that the issue didn't ask for.
+| Change | The second review |
+|---|---|
+| A migration | It matches the issue. It drops no data that the issue did not name |
+| Sign-in, registration, OAuth, and other security paths | Read the project's auth rules first. No control gets weaker |
+| Billing, credit, and deploy code | Each changed branch has a test |
+| A change to production behaviour that the issue did not ask for | Never merge it. Send it back to the owner |
+
+A pull request that fails a review goes back to its owner, through the clearinghouse. Give
+the file, the line, and the fault.
 
 ### Gate 5: Order and overlap
 
@@ -147,9 +171,9 @@ as the proof for the next one.
 
 After each pass, send the clearinghouse a table:
 
-| PR | Result | Only the user decides |
+| PR | Result | Note |
 |---|---|---|
-| The number and the title | The gate it stopped at, or `merged <sha7>` | What needs the user: a migration, a security path, a stop on `main`, an exception |
+| The number and the title | The gate it stopped at, or `merged <sha7>` | A second review that you did, a stop on `main`, or a step outside the grant |
 
 Rules for the table:
 
@@ -173,10 +197,9 @@ run one pass, and schedule nothing.
 ## What this skill never does
 
 - It never marks a draft ready, and never merges a draft.
-- It never merges while a workflow on `main` fails, except one pull request that the user named
-  with the user's own yes.
-- It never merges a pull request that touches a migration, a security path, billing, credit, or
-  a deploy path without the user.
+- It never merges while a workflow on `main` fails, except the fix for that run, or one pull
+  request that the user named.
+- It never asks the user a question.
 - It never merges a stacked pull request. Ask the owner to retarget it first.
 - It never re-runs a job, changes a setting, prints a secret, or runs a command on a host.
 - It never changes code. Its worktree stays clean.

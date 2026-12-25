@@ -295,6 +295,7 @@ MERGE_QUEUE_PHRASES = [
     ("{{merge_grant}}", "the place for the user's merge grant"),
     ("Without a grant, merge nothing", "the rule that no grant means no merge"),
     ("exceptions", "the exceptions that stay with the user"),
+    ("Never ask for leave", "the rule that a merge under the grant needs no ask"),
 ]
 # The skill /dev-merger must hold these sentences.
 MERGER_PHRASES = [
@@ -303,7 +304,8 @@ MERGER_PHRASES = [
     ("covers only the pull request it names", "the rule that an exception covers one pull request"),
     ("live head", "the rule to read CI on the live head"),
     ("git merge-base --is-ancestor", "the check that a merge landed"),
-    ("Never merge them alone", "the rule that migrations and security paths go to the user"),
+    ("Review them twice", "the rule that migrations and security paths get a second review"),
+    ("Never ask the user", "the rule that the merger runs in full auto"),
     ("never marks a draft ready", "the rule that a draft is never marked ready"),
 ]
 MERGE_PHRASES = [
@@ -636,7 +638,7 @@ def dry_run(room, briefs_path, only, spike, no_patrol):
             "limits": text_or(room, "limits", DEFAULT_LIMITS),
             "project_rules": text_or(room, "project_rules", DEFAULT_RULES),
             "juniors_grant": grant_text(room, "juniors"),
-            "merge_grant": grant_text(room, "merge"),
+            "merge_grant": grant_text(room, "merge_queue" if s["role"] == "merge-queue" else "merge"),
             "api_only_repos": ", ".join(r["name"] for r in repos.values() if r.get("patrol") == "api-only")
             or "none",
         }
