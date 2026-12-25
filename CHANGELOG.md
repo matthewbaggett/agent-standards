@@ -6,6 +6,12 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-25 - A red pull request no longer fails the hourly checks
+
+**Action:** check each caller of `bin/hourly-qc.sh`. A red or conflicted pull request now prints
+its line and exits 0. A caller that reads only the exit code misses it. Read the printed lines.
+Each other finding, and each failed call, still exits 1.
+
 ## 2026-12-24 - The attach script runs through the vcs binary
 
 **Action:** check your title text. `vcs-attach.sh` now runs `vcs attach`. A title that fails

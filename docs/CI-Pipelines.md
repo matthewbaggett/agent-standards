@@ -435,7 +435,8 @@ types well, so the scripts are the local check.
 
 The hourly checklist for a quiet repo. A session-start hook can not run it, because a repo can sit
 idle for days. The cron trigger runs `bin/hourly-qc.sh` on the hour. The script reads state and
-runs no test suite. A finding fails the run, and the failure notice opens one issue.
+runs no test suite. A red or conflicted pull request shows in the log, and the run passes. Each
+other finding, and each failed call, fails the run, and the failure notice opens one issue.
 
 ### Hourly checks: Triggers
 
@@ -450,8 +451,8 @@ runs no test suite. A finding fails the run, and the failure notice opens one is
 flowchart LR
   cron["Hourly schedule"]:::trigger --> checks["Four state checks"]:::job
   manual["Manual run"]:::trigger --> checks
-  checks -- no finding --> ok["Green run, no issue"]:::pass
-  checks -- finding --> bad["Red run"]:::fail
+  checks -- "no finding, or only pull request findings" --> ok["Green run, no issue"]:::pass
+  checks -- "other finding or failed call" --> bad["Red run"]:::fail
   bad --> issue["One failure issue"]:::external
   classDef trigger fill:#cfe8ff,stroke:#0b3a66,color:#0b3a66
   classDef job fill:#eeeeee,stroke:#222222,color:#222222

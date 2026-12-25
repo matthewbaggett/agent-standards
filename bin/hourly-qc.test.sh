@@ -45,7 +45,7 @@ out=$("$Q"); rc=$?
 
 stub ci-runs 0 '9\t4\tfailure\tmain\tabc\tt\thttps://x/runs/4\n'
 out=$("$Q"); rc=$?
-[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'CI on main is red: https://x/runs/4'; expect "red main: a finding with the run link" $?
+[ "$rc" -eq 1 ] && grep -q 'CI on main is red: https://x/runs/4' <<<"$out"; expect "red main: a finding with the run link" $?
 
 green
 stub ci-runs 0 '9\t4\trunning\tmain\tabc\tt\thttps://x/runs/4\n'
@@ -54,12 +54,22 @@ stub ci-runs 0 '9\t4\trunning\tmain\tabc\tt\thttps://x/runs/4\n'
 green
 stub pr-list 0 '5\tt\th\tmain\ttrue\tfailure\t\t\n6\tt\th\tmain\tfalse\tsuccess\t\t\n'
 out=$("$Q"); rc=$?
-[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'pull request 5 has a red CI' && printf '%s' "$out" | grep -q 'pull request 6 has a merge conflict'; expect "prs: a red CI and a conflict are findings" $?
+[ "$rc" -eq 0 ] && grep -q 'pull request 5 has a red CI' <<<"$out" && grep -q 'pull request 6 has a merge conflict' <<<"$out"; expect "prs: a red CI and a conflict show, exit 0" $?
+! grep -q 'hourly-qc: ok' <<<"$out"; expect "prs: a run with findings prints no ok line" $?
+
+stub ci-runs 0 '9\t4\tfailure\tmain\tabc\tt\thttps://x/runs/4\n'
+out=$("$Q"); rc=$?
+[ "$rc" -eq 1 ] && grep -q 'CI on main is red' <<<"$out" && grep -q 'pull request 5 has a red CI' <<<"$out"; expect "prs: another finding still fails, and both show" $?
+
+green
+stub pr-list 1 ''
+out=$("$Q"); rc=$?
+[ "$rc" -eq 1 ] && grep -q 'could not list the open pull requests' <<<"$out"; expect "prs: a failed list call fails the run" $?
 
 green
 stub runners-list 0 '1\tr1\toffline\tl\tu\tv\n'
 out=$("$Q"); rc=$?
-[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'no CI runner'; expect "runners: all offline is a finding" $?
+[ "$rc" -eq 1 ] && grep -q 'no CI runner' <<<"$out"; expect "runners: all offline is a finding" $?
 
 green
 stub runners-list 77 ''
@@ -68,17 +78,17 @@ stub runners-list 77 ''
 green
 stub ci-runs 1 ''
 out=$("$Q"); rc=$?
-[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'could not read the CI runs'; expect "a failed call is a finding" $?
+[ "$rc" -eq 1 ] && grep -q 'could not read the CI runs' <<<"$out"; expect "a failed call is a finding" $?
 
 green
 printf '#!/usr/bin/env bash\necho "vcs: the binary is broken" >&2\nexit 1\n' >"$HOURLY_QC_TOOLS/ci-runs"
 out=$("$Q"); rc=$?
-[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'could not read the CI runs of main: vcs: the binary is broken'; expect "a failed call names its first line of stderr" $?
+[ "$rc" -eq 1 ] && grep -q 'could not read the CI runs of main: vcs: the binary is broken' <<<"$out"; expect "a failed call names its first line of stderr" $?
 
 green
 "$REPO/bin/project-state.sh" set checklist.daily.lock_until 2020-01-01T00:00:00Z
 out=$("$Q"); rc=$?
-[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'checklist.daily.lock_until ran out'; expect "locks: an expired lock that stays is a finding" $?
+[ "$rc" -eq 1 ] && grep -q 'checklist.daily.lock_until ran out' <<<"$out"; expect "locks: an expired lock that stays is a finding" $?
 "$REPO/bin/project-state.sh" claim checklist.daily.lock_until 600
 "$Q" >/dev/null; expect "locks: a live lock is not a finding" $?
 
@@ -87,13 +97,13 @@ green
 printf '#!/usr/bin/env bash\nprintf "repo\\n"\nprintf "o/app\\ta\\t0\\tok\\t0\\tok\\tmissing\\tnone\\tincomplete\\n"\nexit 1\n' >"$TMP/sweep-gap"
 chmod +x "$TMP/sweep-gap"
 out=$(HOURLY_QC_SWEEP="$TMP/sweep-gap" "$Q"); rc=$?
-[ "$rc" -eq 1 ] && printf '%s' "$out" | grep -q 'consumer o/app lacks the restamp job (restamp=missing, ci=none)'; expect "consumers: a gap is a finding" $?
+[ "$rc" -eq 1 ] && grep -q 'consumer o/app lacks the restamp job (restamp=missing, ci=none)' <<<"$out"; expect "consumers: a gap is a finding" $?
 printf '#!/usr/bin/env bash\nprintf "repo\\n"\nexit 0\n' >"$TMP/sweep-ok"
 chmod +x "$TMP/sweep-ok"
 HOURLY_QC_SWEEP="$TMP/sweep-ok" "$Q" >/dev/null; expect "consumers: no gap is no finding" $?
 printf '#!/usr/bin/env bash\nexit 1\n' >"$TMP/sweep-fail"
 chmod +x "$TMP/sweep-fail"
-out=$(HOURLY_QC_SWEEP="$TMP/sweep-fail" "$Q"); printf '%s' "$out" | grep -q 'could not sweep the consumers'; expect "consumers: a failed sweep is a finding" $?
+out=$(HOURLY_QC_SWEEP="$TMP/sweep-fail" "$Q"); grep -q 'could not sweep the consumers' <<<"$out"; expect "consumers: a failed sweep is a finding" $?
 
 "$Q" --bad 2>/dev/null; [ $? -eq 2 ]; expect "usage: a bad flag exits 2" $?
 
