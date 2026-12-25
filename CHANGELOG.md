@@ -6,6 +6,10 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-25 - The prose lint retries the grammar download
+
+**No action.** `lint-prose-quality.php` tries `vale sync` up to three times before it stops.
+
 ## 2026-12-25 - The prose lint fetches the grammars that `vcs vale` needs
 
 **Action:** let the machine download one file for each language. The Vale in `vcs` builds in no code grammar. When one is
