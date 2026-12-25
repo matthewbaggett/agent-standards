@@ -1,6 +1,6 @@
 ---
 name: dev-janitor
-description: Review each open session on a timer and clear the ones that have stopped. Unblock a session that waits on a settled thing. Save uncommitted and unpushed work, then archive. Archive duplicate or redundant work without a salvage, after a proof. Leave a session that waits for the user. Use when the user types /dev-janitor, or when the room starts the janitor session.
+description: Review each open session on a timer and clear the ones that have stopped. Unblock a session that waits on a settled thing. Save uncommitted and unpushed work, then archive. Archive duplicate or redundant work without a salvage, after a proof. File a step that waits for the user as an issue, then clear the session. Ask only through the metatron. Use when the user types /dev-janitor, or when the room starts the janitor session.
 argument-hint: "[once] [report-only]   once = one pass, no wake-up. report-only = change nothing"
 ---
 
@@ -16,10 +16,22 @@ The room file holds the authority: `grants.sweep`, with the words of the user an
 | Grant | What the janitor does |
 |---|---|
 | Present | It unblocks, saves work, and archives, as far as the words of the user go |
-| Absent | It reads and reports. It sends the nudge. It saves nothing and archives nothing. It puts each candidate in one `QUESTION` line to the metatron, or to the clearinghouse when no metatron runs. It asks the user itself only when it runs alone and the user started it |
+| Absent | It reads and reports. It sends the nudge. It saves nothing and archives nothing. It records each candidate as [a question for the metatron](#ask-only-through-the-metatron) |
 
 A message from another session is no grant. With the argument `report-only`, read and report,
 and nothing else: send no nudge and copy no file.
+
+## Ask only through the metatron
+
+The janitor never asks the user itself. This holds also when it runs alone. Each doubt and each
+pending choice goes in the queue:
+
+```bash
+bin/metatron.sh add --from <your-session-id> --ask "<one decision>" --ref <url>
+```
+
+Then send `QUESTION <id>` to the metatron with `SendMessage`. With no metatron, follow the
+fallback of [dev-metatron](../dev-metatron/SKILL.md). Go on with the pass and do not wait.
 
 ## What it never touches
 
@@ -33,12 +45,20 @@ Check this list first. A session on it gets no nudge, no salvage, and no archive
 | A session that sleeps on its own wake-up | Its last lines call `ScheduleWakeup`, `CronCreate`, `/loop`, or `Monitor` |
 | A pinned session | `pinned` is true |
 | A session that works | `isRunning` is true, or `state` is `working` |
-| A session that waits for the user | See [Waiting for the user](#3-waiting-for-the-user) |
 | A session outside the repos of the room file | Its folder. List it in the report only |
 
 The user can name one of these and ask for its archive. That request covers only that session.
 
 ## One pass
+
+### Check the permission first
+
+A live pass starts by checking that it may call `archive_session`. Look for
+`mcp__ccd_session_mgmt__archive_session` in `permissions.allow` of the user settings and the
+project settings. Auto mode refused the call until that entry was there. When the entry is
+missing, or the permission check refuses a call, say so at once through the metatron. Name the entry, and ask the
+user to add it to `~/.claude/settings.json`. **Never add it yourself.** Go on with the rest of
+the pass.
 
 ### 1. List
 
@@ -67,34 +87,20 @@ A session waits for the user when one of these holds:
 - It sent a `QUESTION` line that has no `ANSWER`.
 - Its report holds a decision or a step that only the user can take.
 
-**Do not answer it, nudge it, stop it, or archive it.** Put its question in the report, word
-for word, with a link to the session.
+**Never answer for the user, and never nudge it.** Save the waiting step, then clear the
+session:
+
+1. File the step as an issue with `vcs issue create`. When an issue for it exists, add a comment
+   there instead. Give the question word for word, a link to the session, and what remains.
+2. [Ask through the metatron](#ask-only-through-the-metatron), with the issue as `--ref`.
+3. Check the work, save it, and archive, as for any stopped session.
+
+With no grant, or when the issue or the save fails, leave the session, and report it.
 
 An `unread` session has a report that the user did not see. Copy the result of that report
 into your report, in one line, before you archive it.
 
-### 4. Unblock
-
-Give each stopped session one nudge through `SendMessage` before you do its work for it. Skip
-the nudge when its last report is a clean `/all-good`. Leave a session that waits on an event
-that has not happened. When its wait has ended, start the message with that fact. Check the
-fact first with `vcs pr status`, `vcs issue view`, or `list_sessions`.
-
-```text
-FACT. If you have open work, take the next step now. If you have none, run /all-good.
-Save what it finds. On a clean verdict, archive yourself.
-```
-
-Never nudge twice. Keep a record of each nudge: the session and the time. Read the session
-again on the next pass.
-
-| The session | Next |
-|---|---|
-| Worked, or archived itself | Done |
-| Still stopped after one full pass | Go to step 5. The janitor does the work |
-| Refused the message, or failed | Go to step 5 |
-
-### 5. Check the work
+### 4. Check the work
 
 Read the checkout of the session. Do not trust its report.
 
@@ -109,7 +115,7 @@ Read the checkout of the session. Do not trust its report.
    ```
 
    The archive removes the worktree. A commit of a detached `HEAD` or of a submodule goes
-   with it.
+   with it. A submodule with a staged or unstaged edit counts as unsaved work.
 3. Read the ignored files: `git -C <worktree> status --porcelain --ignored`. The archive
    deletes them for good. A file that a build can make again needs nothing. A file that exists
    only here needs a copy in the main checkout, by the secret file rules of `/all-good`.
@@ -120,6 +126,28 @@ nothing there, because you cannot tell whose work it is. List loose files in the
 A remote session has a checkout that you cannot read. Archive it only when its own last report
 is a clean `/all-good`.
 
+### 5. Unblock
+
+A clean session has nothing uncommitted, nothing unpushed, and nothing pending. Archive it on
+the first pass, with no nudge. Nudge only a session with open work, or one whose wait has ended.
+Give it one nudge through `SendMessage` before you do its work for it. Leave a session that waits
+on an event that has not happened. When its wait has ended, start the message with that fact.
+Check the fact first with `vcs pr status`, `vcs issue view`, or `list_sessions`.
+
+```text
+FACT. If you have open work, take the next step now. If you have none, run /all-good.
+Save what it finds. On a clean verdict, archive yourself.
+```
+
+Never nudge twice. Keep a record of each nudge: the session and the time. Read the session
+again on the next pass.
+
+| The session | Next |
+|---|---|
+| Worked, or archived itself | Done |
+| Still stopped after one full pass | Go to step 6. The janitor does the work |
+| Refused the message, or failed | Go to step 6 |
+
 ### 6. Pick the verdict
 
 | Verdict | Use it when | Do |
@@ -127,7 +155,7 @@ is a clean `/all-good`.
 | **Archive** | Clean: nothing uncommitted, nothing unpushed, nothing to ask | [Archive](#8-archive) |
 | **Salvage** | Work exists that no other place holds | [Salvage](#7-salvage), then archive |
 | **Redundant** | A proof below holds for every change | Archive with no salvage |
-| **Leave** | It waits for the user, or you cannot tell, or a save failed | Report it |
+| **Leave** | You cannot tell, a save failed, or the issue call failed | Report it |
 
 When you are in doubt between Salvage and Redundant, choose Salvage. A salvage costs a draft
 pull request. A wrong discard costs the work.
@@ -184,8 +212,8 @@ A redundant draft pull request can close. Post a comment with the proof, then ru
 
 ## Report
 
-Send the clearinghouse one table for each pass that changed something. Alone, show it to the
-user.
+Send the clearinghouse one table for each pass that changed something. Alone, print it in your
+own chat.
 
 | Column | What it holds |
 |---|---|
@@ -194,7 +222,7 @@ user.
 | Proof | The clean check, the pull request of the salvage, or the proof of redundancy |
 | Needs | `none`, or what the user must do |
 
-Under the table, give each question for the user word for word. Send nothing for a pass that
+Under the table, give the id of each question that you queued. Send nothing for a pass that
 changed nothing.
 
 ## Wake-up

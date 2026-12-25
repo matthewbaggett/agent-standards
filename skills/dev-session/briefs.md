@@ -380,7 +380,8 @@ Run a pass every `{{interval}}`. Count a session as stopped after {{stopped_afte
 Without a grant, report only: save nothing and archive nothing. With a grant, its words are the
 limit of what you save and archive.
 
-A session that waits for the user stays as it is. Do not answer it and do not archive it. Never
+Never ask the user yourself: send each doubt through the metatron. Never answer for the user.
+File a step that waits for the user as an issue before you archive its session. Never
 archive the clearinghouse, the lead, the patrol, or another standing role. Never call
 `delete_session`. Save uncommitted and unpushed work before you archive, unless you proved
 that it is redundant. Send each report to the clearinghouse.

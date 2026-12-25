@@ -6,6 +6,12 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-26 - The janitor clears waiting sessions and asks through the metatron
+
+**Action:** read your `grants.sweep` words again. A janitor with a grant now archives a clean
+session with no nudge. It also files a step that waits for the user as an issue, then clears the
+session. In auto mode, add `mcp__ccd_session_mgmt__archive_session` to `permissions.allow`.
+
 ## 2026-12-25 - The `sweeper` role is now the `janitor`
 
 **Action:** remove the dead links `.claude/skills/dev-sweeper` and

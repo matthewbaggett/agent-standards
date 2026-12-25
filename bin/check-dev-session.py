@@ -302,13 +302,14 @@ JANITOR_BRIEF_PHRASES = [
     ("/dev-janitor", "It calls the dev-janitor skill."),
     ("{{sweep_grant}}", "It holds the user's sweep grant."),
     ("Without a grant, report only", "No grant means no archive."),
-    ("A session that waits for the user stays as it is", "A waiting session stays."),
+    ("Never ask the user yourself", "Questions go through the metatron."),
+    ("Never answer for the user", "The janitor decides nothing for the user."),
     ("Save uncommitted and unpushed work before you archive", "Save work first."),
 ]
 # The skill /dev-janitor must hold these sentences. Each one has its rule beside it.
 JANITOR_PHRASES = [
     ("What it never touches", "It lists what it leaves alone."),
-    ("Do not answer it, nudge it, stop it, or archive it", "A waiting session stays."),
+    ("Never answer for the user, and never nudge it", "The janitor decides nothing for the user."),
     ("--not --remotes", "It checks for unpushed commits."),
     ("choose Salvage", "Doubt saves the work."),
     ("Never call `delete_session`", "It deletes nothing."),

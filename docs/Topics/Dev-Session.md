@@ -155,9 +155,9 @@ file that says `sweeper`.
 
 | A session that | The janitor |
 |---|---|
-| Waits for the user | Leaves it, and puts its question in the report |
+| Waits for the user | Files the step as an issue, asks through the metatron, saves the work, then archives |
 | Waits on a thing that has happened | Tells it once, and waits one pass |
-| Stopped with a clean checkout | Archives it |
+| Stopped with a clean checkout, and nothing pending | Archives it at once, with no nudge |
 | Stopped with uncommitted or unpushed work | Commits, pushes, opens a draft pull request, then archives |
 | Holds duplicate or redundant work, with a proof | Archives it, with no salvage |
 | Is a standing role, a loop, pinned, or working | Does not touch it |
@@ -175,8 +175,9 @@ grants:
 ```
 
 The words of the grant are its limit. With no grant, the janitor only nudges and reports, and
-the clearinghouse asks the user. In auto mode, the permission check can still refuse an archive.
-The janitor then lists the session for the user.
+queues each candidate for the metatron. A live pass first checks that it may call
+`archive_session`. In auto mode, that needs `mcp__ccd_session_mgmt__archive_session` in
+`permissions.allow`. The user adds it. The janitor never does.
 
 ## What the clearinghouse does
 
