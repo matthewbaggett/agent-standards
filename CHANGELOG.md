@@ -6,6 +6,12 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-25 - The prose lint prefers the `vale` binary for code comments
+
+**No action.** `lint-prose-quality.php` runs `vale` when `PATH` has one, and else `vcs vale`.
+`vcs vale` misses a one-line block comment and reads some strings as comments. Keep the `vale`
+entry in `mise.toml` to get the full check.
+
 ## 2026-12-25 - `/need-your-input` is now `/unblock`
 
 **Action.** After the bump, delete the two old links, then run
