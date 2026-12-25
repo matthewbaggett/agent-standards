@@ -118,11 +118,13 @@ show)
 answer)
     [ $# -eq 3 ] && [ "$2" = --text ] && [ -n "$3" ] || usage
     lock
+    # shellcheck disable=SC2016  # jq reads these variables, not the shell.
     rewrite "$1" '.state = "answered" | .answer = $text | .answered_at = $at' --arg text "$3" --arg at "$(now)"
     ;;
 close)
     [ $# -eq 1 ] || { [ $# -eq 3 ] && [ "$2" = --reason ]; } || usage
     lock
+    # shellcheck disable=SC2016  # jq reads these variables, not the shell.
     rewrite "$1" '.state = "closed" | .reason = $reason' --arg reason "${3:-}"
     ;;
 path)
