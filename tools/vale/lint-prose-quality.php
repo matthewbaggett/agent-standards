@@ -571,10 +571,9 @@ function valeAliasCopies(string $root, string $dir, array $files): array
 }
 
 /**
- * The command that runs Vale. The function returns the `vale` binary when PATH has one, and
- * else `vcs vale`. This script reads code comments, and `vcs vale` has no grammar for them. It
- * finds comments by their delimiters. So it misses a one-line block comment, and reads some
- * strings as comments. The answer holds for the whole run.
+ * The command that runs Vale. The function returns `vcs vale` when the vcs binary has that verb
+ * (v0.0.12 and later, as the ci-runner image ships it). Else it returns the `vale` binary. An
+ * older vcs has no such verb, so the probe fails. The answer holds for the whole run.
  *
  * @return list<string>
  */
@@ -582,11 +581,61 @@ function valeCommand(): array
 {
     static $command = null;
     if (null === $command) {
-        exec('command -v vale >/dev/null 2>&1', $unused, $status);
-        $command = 0 === $status ? ['vale'] : ['vcs', 'vale'];
+        exec('vcs vale --version >/dev/null 2>&1', $unused, $status);
+        $command = 0 === $status ? ['vcs', 'vale'] : ['vale'];
     }
 
     return $command;
+}
+
+/** True when Vale says that it has no grammar for a language it reads. */
+function missingGrammar(string $stderr): bool
+{
+    return 1 === preg_match('/grammar "[^"]+" is not installed/', $stderr);
+}
+
+/**
+ * Runs the Vale command in $root.
+ *
+ * @param list<string> $args
+ *
+ * @return array{0: string, 1: string} STDOUT and STDERR
+ */
+function callVale(string $root, array $args): array
+{
+    $process = proc_open(
+        array_merge(valeCommand(), $args),
+        [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+        $pipes,
+        $root,
+    );
+    if (false === $process) {
+        fwrite(STDERR, "lint-prose-quality: could not run vale. Is it installed? (mise install)\n");
+
+        exit(2);
+    }
+    [$stdout, $stderr] = drainPipes($pipes);
+    fclose($pipes[1]);
+    fclose($pipes[2]);
+    proc_close($process);
+
+    return [$stdout, $stderr];
+}
+
+/**
+ * Downloads the tree-sitter grammars that the sections of .vale.ini need, into its StylesPath.
+ * Vale 3.28 does not build them in. The fork in `vcs` has no release number, so this function says
+ * where to fetch from. Upstream has no 3.28.2 release, so the default is 3.28.1. Set
+ * VALE_GRAMMARS_URL to use another source.
+ */
+function syncGrammars(string $root): void
+{
+    if (false === getenv('VALE_GRAMMARS_URL')) {
+        putenv('VALE_GRAMMARS_URL=https://github.com/vale-cli/vale/releases/download/v3.28.1');
+    }
+    fwrite(STDERR, "lint-prose-quality: fetching the Vale grammars (vale sync)\n");
+    [$stdout, $stderr] = callVale($root, ['--config', '.vale.ini', 'sync']);
+    fwrite(STDERR, $stderr);
 }
 
 /**
@@ -611,23 +660,19 @@ function runVale(string $root, array $files): array
     mkdir($dir, 0700);
     [$paths, $copies] = valeAliasCopies($root, $dir, $files);
 
-    $process = proc_open(
-        array_merge(valeCommand(), ['--config', '.vale.ini', '--output=JSON'], $paths),
-        [1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
-        $pipes,
-        $root,
-    );
-    if (false === $process) {
-        fwrite(STDERR, "lint-prose-quality: could not run vale. Is it installed? (mise install vale)\n");
+    $args = array_merge(['--config', '.vale.ini', '--output=JSON'], $paths);
+    [$stdout, $stderr] = callVale($root, $args);
+    if (missingGrammar($stderr)) {
+        syncGrammars($root);
+        [$stdout, $stderr] = callVale($root, $args);
+        // Without the grammar, Vale guesses where the comments are. It reads code lines as
+        // prose, and it misses one-line block comments. So do not report its findings.
+        if (missingGrammar($stderr)) {
+            fwrite(STDERR, "lint-prose-quality: a Vale grammar is still missing after vale sync.\n" . $stderr);
 
-        exit(2);
+            exit(2);
+        }
     }
-
-    $stdout = stream_get_contents($pipes[1]) ?: '';
-    $stderr = stream_get_contents($pipes[2]) ?: '';
-    fclose($pipes[1]);
-    fclose($pipes[2]);
-    proc_close($process);
 
     array_map('unlink', $copies ? array_keys($copies) : []);
     @rmdir($dir);

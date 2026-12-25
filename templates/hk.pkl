@@ -25,8 +25,8 @@ local lint = new Mapping<String, Step> {
     }
     // Needs the bin/lint-prose-quality.php symlink and Vale. Delete this step if the project
     // has not adopted the prose lint.
-    // The prose step runs the `vale` binary when PATH has one, as CI does, and else `vcs vale`.
-    // This step fails when vcs has no vale verb, so the fallback is always there.
+    // CI runs Vale as `vcs vale`. This step fails when vcs has no vale verb, so the hook never
+    // uses a different engine from CI.
     ["vcs-vale"] {
         check = "vcs vale --version >/dev/null 2>&1 || { echo 'vcs has no vale verb. Run: mise install' >&2; exit 1; }"
     }
