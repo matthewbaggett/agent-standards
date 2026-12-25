@@ -2,7 +2,7 @@
 # .claude/agent-standards/docs/Topics/Git-Hooks-hk.md.
 [tools]
 hk = "2.18.0"
-pkl = "0.33.1"
+pkl = "0.33.2"
 shellcheck = "latest"
 markdownlint-cli2 = "latest"
 # Add vale and php if the project adopted the prose lint.
