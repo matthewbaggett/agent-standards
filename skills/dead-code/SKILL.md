@@ -8,8 +8,8 @@ allowed-tools: Bash(git *), Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), B
 Find the dead code in this project, and decide what to do with each finding. The gates in
 [languages/php/CLAUDE.md](../../languages/php/CLAUDE.md#quality-gate-dead-code) and
 [languages/go/CLAUDE.md](../../languages/go/CLAUDE.md#quality-gate-dead-code) block new dead
-code on each change. They can't make the old dead code in a baseline go away. This skill does
-that work. It also gives the judgement that a gate can't give, because a dead-code tool is
+code on each change. They cannot make the old dead code in a baseline go away. This skill does
+that work. It also gives the judgement that a gate cannot give, because a dead-code tool is
 sometimes wrong.
 
 | Mode | What it does |
@@ -33,8 +33,8 @@ Add whatever the gate needs to the `allowed-tools` line at the top of this file.
 
 A project can have both. Run the phases below for each language.
 
-A tool that isn't installed is a finding too. Report that the gate is missing, and give the
-setup step from the language file. Don't install it in `report` mode.
+A tool that is not installed is a finding too. Report that the gate is missing, and give the
+setup step from the language file. Do not install it in `report` mode.
 
 ## Phase 2: Collect every finding, with the baselined ones
 
@@ -62,11 +62,11 @@ go mod tidy -diff
 ```
 
 Each `deadcode.baseline` line is one old finding. A line with a `# <reason>` has a known reason
-to stay. Check that the reason is still true. Don't take it on trust.
+to stay. Check that the reason is still true. Do not take it on trust.
 
 ## Phase 3: Sort each finding into a group
 
-A dead-code tool reports what it can't prove live. That isn't the same as dead. Check each
+A dead-code tool reports what it cannot prove live. That is not the same as dead. Check each
 finding before you put it in a group:
 
 | Language | Check |
@@ -81,9 +81,9 @@ Then put each finding in one group:
 |---|---|---|
 | Delete | No check found a caller | Delete it in `fix` mode |
 | Keep, with a reason | A real caller exists, but no tool can see it | PHP: add `@api`, or write a usage provider. Go: add `# <reason>` to the baseline line |
-| False positive | A framework entry point that the tool doesn't know | Write a usage provider (PHP). File an issue on the tool if the case is common |
+| False positive | A framework entry point that the tool does not know | Write a usage provider (PHP). File an issue on the tool if the case is common |
 
-When a check can't decide, the finding goes in the Keep group. Give it the reason
+When a check cannot decide, the finding goes in the Keep group. Give it the reason
 `unconfirmed`. A wrong deletion costs more than a dead method that stays.
 
 ## Phase 4: Act on the groups
@@ -94,7 +94,7 @@ When a check can't decide, the finding goes in the Keep group. Give it the reaso
 checklist](../../docs/Topics/VCS.md#the-pull-request-checklist). The project's working
 agreement mode decides whether to ask before a commit or a push.
 
-1. Make a branch: `git switch -c refactor/remove-dead-code`.
+1. Make a branch: `vcs git branch create refactor/remove-dead-code`.
 2. Delete the "Delete" group in small batches. One batch is one package or one directory. For
    PHP, `vendor/bin/phpstan analyse --error-format removeDeadCode` can do the deletion. Read its
    diff before you keep it.
