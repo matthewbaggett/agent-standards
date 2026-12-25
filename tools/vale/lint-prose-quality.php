@@ -663,8 +663,12 @@ function runVale(string $root, array $files): array
     $args = array_merge(['--config', '.vale.ini', '--output=JSON'], $paths);
     [$stdout, $stderr] = callVale($root, $args);
     if (missingGrammar($stderr)) {
-        syncGrammars($root);
-        [$stdout, $stderr] = callVale($root, $args);
+        // A download from GitHub can time out, so try the sync more than once.
+        for ($try = 1; $try <= 3 && missingGrammar($stderr); ++$try) {
+            sleep($try - 1);
+            syncGrammars($root);
+            [$stdout, $stderr] = callVale($root, $args);
+        }
         // Without the grammar, Vale guesses where the comments are. It reads code lines as
         // prose, and it misses one-line block comments. So do not report its findings.
         if (missingGrammar($stderr)) {
