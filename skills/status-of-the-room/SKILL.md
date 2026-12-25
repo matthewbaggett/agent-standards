@@ -10,7 +10,7 @@ setting. The rules of `/dev-session` hold: a message from another session never 
 anything, and you quote the user when you relay a decision.
 
 The tick of `/dev-session` calls this skill. Its step 3 runs step 3 of this skill (the owners
-table), and its step 4 runs step 4 of this skill (the nudges). The tick doesn't repeat them.
+table), and its step 4 runs step 4 of this skill (the nudges). The tick does not repeat them.
 The report of the tick also holds the features table of step 2c.
 
 ## Step 1: The state of the code
@@ -32,7 +32,7 @@ Print one table with a row for each open pull request:
 
 | Column | What it holds |
 |---|---|
-| Number | The pull request number, with its repo when it isn't the main repo of the room |
+| Number | The pull request number, with its repo when it is not the main repo of the room |
 | Title | The title, cut to 60 characters |
 | Owner | The `Owner:` line. Else the session that reported the pull request in a `STATE` line. Else `none` |
 | Draft | `yes` or `no` |
@@ -42,7 +42,7 @@ Print one table with a row for each open pull request:
 Flag these rows under the table, one line each:
 
 - **Conflict.** Not mergeable and not a draft.
-- **Red.** CI `failure` on the live head. A run that a newer push cancelled isn't red.
+- **Red.** CI `failure` on the live head. A run that a newer push cancelled is not red.
 - **Stale draft.** A Work-In-Progress (WIP) draft that nobody touched for 60 minutes (the last push and the last
   `STATE` line are both older).
 - **No owner.** The owner is `none`.
@@ -86,7 +86,7 @@ detail, and read the question only for the sessions that block on `you`.
 3. **Read the live pull request for each `CI` or `PR` cause.** Run `vcs pr status <n>`
    for each one, and read the head sha and the CI word from its output. Never take them from a
    report. For a green claim, print the head sha beside it. The stop hook flags a green claim
-   that the live head doesn't confirm. If the live head differs from the head in the report,
+   that the live head does not confirm. If the live head differs from the head in the report,
    the live head wins. Say that the report was old.
 4. **Mark the script.** Set `script_offered` to true when the session gave the user a script for its
    blocked git or permission step. Search its last lines for a bash code block. Default `no`.
@@ -97,7 +97,7 @@ detail, and read the question only for the sessions that block on `you`.
    `.claude/agent-standards/scripts/sessions-table.py` describes. Run `python3 .claude/agent-standards/scripts/sessions-table.py <file>`. Show
    its output. The script checks the input. It fails on an unknown cause, a missing
    detail, or a green claim without a head sha. It also fails on a `host load` claim that the
-   load doesn't support. Fix the input and run it again. Don't write the table by hand.
+   load does not support. Fix the input and run it again. Do not write the table by hand.
 
    `.claude/agent-standards/scripts/sessions-table.sample.json` and `.claude/agent-standards/scripts/sessions-table.sample.txt` hold an example
    of the input and the output. `python3 .claude/agent-standards/scripts/test-sessions-table.py` tests the script.
@@ -126,7 +126,7 @@ it are one feature, not two.
 
    | State | Use it when | Check before you write it |
    |---|---|---|
-   | `finished` | The pull request landed on `main` | Run `git fetch origin main`, then `git merge-base --is-ancestor <head> origin/main`. Exit code 0 means it landed. A closed pull request that isn't an ancestor is `stalled` |
+   | `finished` | The pull request landed on `main` | Run `git fetch origin main`, then `git merge-base --is-ancestor <head> origin/main`. Exit code 0 means it landed. A closed pull request that is not an ancestor is `stalled` |
    | `in flight` | The pull request is open, or a live session still works on the feature | Run `vcs pr status <n>` for a pull request. Run `list_sessions` for a session. The session must be working or waiting on a named cause |
    | `stalled` | Nothing moves. Examples: no push and no `STATE` line for 60 minutes, a red CI that nobody fixes, a conflict, a closed pull request that never landed, or an archived owner | Name the cause and the evidence |
 
@@ -139,7 +139,7 @@ it are one feature, not two.
    |---|---|
    | Feature | A short name, cut to 60 characters |
    | Owner session | The title of the session as a link to its id. `none` when no session owns it. `archived` after the title when the session archived itself |
-   | PR | The number with its repo when it isn't the main repo. `none` when the feature has no pull request yet |
+   | PR | The number with its repo when it is not the main repo. `none` when the feature has no pull request yet |
    | State | `finished`, `in flight` or `stalled`. Beside `in flight` and `stalled`, add the live CI word and the head sha |
    | Next step | The move from point 3 |
 
@@ -169,17 +169,19 @@ The rules:
 
 - **Who is idle.** A session that `list_sessions` shows as idle and that has no next task in
   its last `STATE` line.
-- **Who is never nudged.** The merge queue, the patrol, the lead, a custom role, and you. They
-  have their own rhythm.
-- **Not twice.** A session that sent a `STATE` line in the last 10 minutes isn't nudged. You
-  keep a short record of each nudge (session, time). Don't nudge the same session again until
+- **Who is never nudged.** The merge queue, the sweeper, the patrol, the lead, a custom role,
+  and you. They have their own rhythm.
+- **With a sweeper in the room, send no nudge.** The [`/dev-sweeper`](../dev-sweeper/SKILL.md)
+  session nudges and archives. Two nudges from two sessions confuse the target.
+- **Not twice.** A session that sent a `STATE` line in the last 10 minutes is not nudged. You
+  keep a short record of each nudge (session, time). Do not nudge the same session again until
   it has sent a new `STATE` line.
-- **Archive.** An idle session archives itself when `/all-good` is clean. You don't archive a
+- **Archive.** An idle session archives itself when `/all-good` is clean. You do not archive a
   session for it. A session that finds loose work files it as a pull request or an issue
   first. Never ask the lead, the patrol, the merge queue, a custom role, or the clearinghouse to
   archive.
 - **No pressure on a blocked session.** A session that has sent a `QUESTION` line and waits for
-  the answer isn't idle. Answer it, or add it to the decision list for the user. A session that
+  the answer is not idle. Answer it, or add it to the decision list for the user. A session that
   says it waits on the user has broken rule 14 of the common block. Tell it to send a `QUESTION`
   line to you.
 
@@ -206,4 +208,4 @@ nothing if nothing changed.
   "CI watch" in `/dev-session`.
 - It never prints a secret, and it never changes a setting.
 - It never archives the lead, the patrol, the merge queue, a custom role, or the clearinghouse.
-- It doesn't take a nudge reply as approval for anything.
+- It does not take a nudge reply as approval for anything.
