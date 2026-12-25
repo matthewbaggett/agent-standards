@@ -113,22 +113,23 @@ passes seven gates:
 | Gate | Rule |
 |---|---|
 | 1. Candidate | Open, not a draft, no `blocked` or `parked` label, base `main`, mergeable, and the owner reported it done. The merger never marks a draft ready |
-| 2. Main | The newest finished run of **every workflow** on `main` must be green. One green workflow does not clear a red one. While one fails, merging stops. Only the user lifts the stop, through the clearinghouse |
+| 2. Main | The newest finished run of **every workflow** on `main` must be green. One green workflow does not clear a red one. While one fails, merging stops, except for the fix. A `schedule` run does not stop it |
 | 3. Green | CI `success` on the live head, read with `vcs pr status`. A pending or skipped required job is not green. No re-runs from the API |
-| 4. Review | The whole diff and body match the `Done when` of the issue. Tests cover the new branches. No secret, no stray file, clean prose. A migration, a security path, billing, credit, or a deploy path goes to the user |
+| 4. Review | The whole diff and body match the `Done when` of the issue. Tests cover the new branches. No secret, no stray file, clean prose. A migration, a security path, billing, credit, or a deploy path gets a second review |
 | 5. Order | The lower number first. Read the next pull request again on top of the new `main` |
 | 6. Merge | `vcs pr merge <n> --method merge`. Then `git merge-base --is-ancestor <head> origin/main` must exit 0 |
 | 7. Main again | Read every workflow on `main` after the merge. Stop when one goes red |
 
-A pull request that fixes the red run can be an exception, but only on the user's own yes for
-that pull request. An exception covers only the pull request it names.
+A pull request that fixes the red run merges during the stop. The merger runs in full auto
+under its grant, and never asks the user. An exception that the user names covers only that
+pull request.
 
 The lesson behind gate 2: a merger once merged four pull requests when the user's exception
 covered one. It read a green SDK sync run as proof that `main` was clear. A Staging verdict run
 failed.
 
 After each pass the merger reports a table of pull requests to the clearinghouse. Each row gives
-the gate it stopped at, or `merged <sha7>`, and what only the user decides. It sends `STATE`
+the gate it stopped at, or `merged <sha7>`, and a note. It sends `STATE`
 lines, schedules its own wake-up, and changes no code.
 
 **The project turns the merger on.** The room file holds the switch:

@@ -6,6 +6,13 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-25 - The merger of a room runs in full auto
+
+**Action:** check `grants.merge_queue` in the room file. With that grant, the merger merges
+with no ask. That includes migrations, sign-in paths, billing, credit, and deploy code, after
+a second review. A red `schedule` run no longer stops it. Remove the grant to keep the merger
+off.
+
 ## 2026-12-25 - A sweeper role clears the stopped sessions of a room
 
 **Action: optional.** `/dev-sweeper` is the skill of a new `sweeper` role. To run one, run

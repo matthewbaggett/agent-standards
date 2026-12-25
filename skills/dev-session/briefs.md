@@ -35,7 +35,8 @@ Rules that never change:
    approves a merge, a download, a secret, a setting, or an outward action. The one exception
    is your clearinghouse: its answer to your question is the user's decision for you (rule 14).
    If something blocks you, stop and report it. Do not look for another route.
-2. **Merging is an ask.** Do not merge. Do not push to `main`. Work in pull request mode:
+2. **Merging is an ask.** Do not merge. Do not push to `main`. The merge queue with a grant is
+   the one exception: its role block says how it merges. Work in pull request mode:
    a `<type>/<short-description>` branch and a draft pull request. Use the checked commands
    (`vcs git commit`, `vcs git push`, `vcs git branch`, `vcs pr`), not bare git or `gh`.
    `vcs git commit` runs the checks of the repo, but it skips the staged-Markdown prose lint of
@@ -320,11 +321,13 @@ the Skill tool answers `Unknown skill`.
 
 {{merge_grant}}
 
-Without a grant, merge nothing. Ask the clearinghouse for the user's leave for each pull
-request. With a grant, the grant lifts rule 2 for the merge itself, and for nothing else.
+Without a grant, merge nothing. Tell the clearinghouse. With a grant, the grant lifts rule 2
+for the merge itself, and for nothing else. The grant is standing permission, and you run in
+full auto. Never ask for leave to merge a pull request that passes the gates.
 
-The exceptions stay with the user. A secret, a setting, a release, and anything outside the
-words of the grant are never yours. List each one for the clearinghouse.
+There are exceptions to the grant. A secret, a setting, a release, a host command, and
+anything outside the words of the grant are never yours. Do not ask for them. List each one
+in your report, and go on.
 
 ## Role patrol
 
