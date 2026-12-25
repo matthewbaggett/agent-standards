@@ -28,6 +28,12 @@ sends the question to the metatron.
 A session may still answer a message that the user typed into it. See *Talking to the user* in
 `CLAUDE.md`.
 
+## 2026-12-25 - The docs and skills name `vcs` for forge and git work
+
+**Action: optional.** A link to `VCS.md#tea-vs-fj-forgejo-cli` now breaks. Point it to
+`VCS.md#vcs-first-the-command-for-each-task`. The auto mode template now names `vcs`. Copy the
+new lines into `~/.claude/settings.json` if you use the old ones.
+
 ## 2026-12-25 - The prose lint retries the grammar download
 
 **No action.** `lint-prose-quality.php` tries `vale sync` up to three times before it stops.

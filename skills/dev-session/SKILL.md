@@ -777,7 +777,7 @@ Run this on every watch tick, and when you handle any session report.
     stall: nudge the validator, and give the pull request to another one if it stays silent.
 11. **Run the feedback sweep.** For each repo of the room file that has agent-standards, run
     `/feedback-fetcher once` once for each tick. Route each item as
-    [Feedback](#feedback) says. A repo with `patrol: api-only` gets `bin/vcs-feedback.sh list --new --repo <repo>`
+    [Feedback](#feedback) says. A repo with `patrol: api-only` gets `vcs pr feedback list --new --repo <repo>`
     only, with no worktree.
 
 Keep the tick short. A tick that finds nothing to do ends with no message.

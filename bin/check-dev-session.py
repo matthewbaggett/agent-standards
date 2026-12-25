@@ -309,7 +309,9 @@ JANITOR_BRIEF_PHRASES = [
 # The skill /dev-janitor must hold these sentences. Each one has its rule beside it.
 JANITOR_PHRASES = [
     ("What it never touches", "It lists what it leaves alone."),
-    ("Never answer for the user, and never nudge it", "The janitor decides nothing for the user."),
+    ("Never answer for the user, and never nudge it for an answer", "The janitor decides nothing for the user."),
+    ("first tell it once to use the metatron", "A pending question goes to the metatron."),
+    ("The janitor shows the user nothing itself", "Each message goes through the metatron."),
     ("--not --remotes", "It checks for unpushed commits."),
     ("choose Salvage", "Doubt saves the work."),
     ("Never call `delete_session`", "It deletes nothing."),

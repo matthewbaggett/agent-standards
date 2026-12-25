@@ -710,7 +710,7 @@ ledger, from the open row where there is one. Flag it as estimated where there i
 | Commits from each side | `git log --merge -p -- <path>` |
 | Marker sweep | `rg -n '^(<{7}\|={7}\|>{7})' -- .` |
 | Abandon a bad merge | `git merge --abort` |
-| Push to the PR branch | `git push origin HEAD:<head>` |
+| Push to the PR branch | `vcs git push origin HEAD:<head>` |
 | PR's CI state, once | `vcs pr status <index>` |
 | Wait until the checks end | `vcs pr watch <index>` |
 | Statuses on one commit (catches a run that never queued) | `vcs pr statuses <sha> --latest` |

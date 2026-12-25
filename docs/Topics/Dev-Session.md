@@ -155,7 +155,7 @@ file that says `sweeper`.
 
 | A session that | The janitor |
 |---|---|
-| Waits for the user | Files the step as an issue, asks through the metatron, saves the work, then archives |
+| Waits for the user | Tells it to use the metatron, files the step as an issue, saves the work, then archives |
 | Waits on a thing that has happened | Tells it once, and waits one pass |
 | Stopped with a clean checkout, and nothing pending | Archives it at once, with no nudge |
 | Stopped with uncommitted or unpushed work | Commits, pushes, opens a draft pull request, then archives |
@@ -164,6 +164,8 @@ file that says `sweeper`.
 
 It never deletes a session, a branch, or a stash. An archive can be undone, apart from the
 ignored files of a worktree, so the janitor copies those first.
+
+Each question and report of the janitor goes to the user through the metatron.
 
 The entry sets `interval` (needed), `stopped_after` (default 60 minutes), and `repos`.
 

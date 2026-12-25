@@ -33,4 +33,4 @@ action. See [Token-Savings.md](Token-Savings.md).
 | Park or block a pull request | [Parked or blocked](VCS.md#parked-or-blocked-a-draft-a-comment-and-a-label) |
 | Claim an issue | [Claiming work in flight](VCS.md#claiming-work-in-flight) |
 | Log time | [Tracking time](VCS.md#tracking-time) |
-| Choose `tea` or `fj` | [`tea` vs `fj`](VCS.md#tea-vs-fj-forgejo-cli) |
+| Find the `vcs` command for a task | [`vcs` first](VCS.md#vcs-first-the-command-for-each-task) |

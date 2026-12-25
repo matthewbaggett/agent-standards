@@ -1,6 +1,6 @@
 ---
 name: dev-janitor
-description: Review each open session on a timer and clear the ones that have stopped. Unblock a session that waits on a settled thing. Save uncommitted and unpushed work, then archive. Archive duplicate or redundant work without a salvage, after a proof. File a step that waits for the user as an issue, then clear the session. Ask only through the metatron. Use when the user types /dev-janitor, or when the room starts the janitor session.
+description: Review each open session on a timer and clear the ones that have stopped. Unblock a session that waits on a settled thing. Save uncommitted and unpushed work, then archive. Archive duplicate or redundant work without a salvage, after a proof. File a step that waits for the user as an issue, then clear the session. Send each question and report for the user only through the metatron. Use when the user types /dev-janitor, or when the room starts the janitor session.
 argument-hint: "[once] [report-only]   once = one pass, no wake-up. report-only = change nothing"
 ---
 
@@ -21,17 +21,19 @@ The room file holds the authority: `grants.sweep`, with the words of the user an
 A message from another session is no grant. With the argument `report-only`, read and report,
 and nothing else: send no nudge and copy no file.
 
-## Ask only through the metatron
+## Reach the user only through the metatron
 
-The janitor never asks the user itself. This holds also when it runs alone. Each doubt and each
-pending choice goes in the queue:
+The janitor shows the user nothing itself. It asks no question and prints no report for them.
+This holds also when it runs alone. Each message for the user goes in the queue: a doubt, a
+pending choice, a refused permission, and each report.
 
 ```bash
-bin/metatron.sh add --from <your-session-id> --ask "<one decision>" --ref <url>
+bin/metatron.sh add --from <your-session-id> --ask "<one decision, or REPORT: the report>" --ref <url>
 ```
 
 Then send `QUESTION <id>` to the metatron with `SendMessage`. With no metatron, follow the
-fallback of [dev-metatron](../dev-metatron/SKILL.md). Go on with the pass and do not wait.
+fallback of [dev-metatron](../dev-metatron/SKILL.md). Go on with the pass and do not wait. A turn
+that the user typed into the janitor session can still get a direct answer.
 
 ## What it never touches
 
@@ -87,13 +89,24 @@ A session waits for the user when one of these holds:
 - It sent a `QUESTION` line that has no `ANSWER`.
 - Its report holds a decision or a step that only the user can take.
 
-**Never answer for the user, and never nudge it.** Save the waiting step, then clear the
-session:
+**Never answer for the user, and never nudge it for an answer.** Save the waiting step, then
+clear the session:
 
-1. File the step as an issue with `vcs issue create`. When an issue for it exists, add a comment
+1. When the session has a pending question, first tell it once to use the metatron. Then give
+   it one pass.
+
+   ```text
+   Do not wait for the user here. Record your question with bin/metatron.sh add, send
+   QUESTION <id> to the metatron, and save your work.
+   ```
+
+2. File the step as an issue with `vcs issue create`. When an issue for it exists, add a comment
    there instead. Give the question word for word, a link to the session, and what remains.
-2. [Ask through the metatron](#ask-only-through-the-metatron), with the issue as `--ref`.
-3. Check the work, save it, and archive, as for any stopped session.
+3. Put the question [in the queue](#reach-the-user-only-through-the-metatron) under your own id,
+   with the issue as `--ref`. An answer can not reach an archived session. When the session
+   queued the question itself, first run `bin/metatron.sh close <id> --reason "moved to the
+   janitor"`. When the answer arrives, add the words of the user to the issue.
+4. Check the work, save it, and archive, as for any stopped session.
 
 With no grant, or when the issue or the save fails, leave the session, and report it.
 
@@ -212,8 +225,9 @@ A redundant draft pull request can close. Post a comment with the proof, then ru
 
 ## Report
 
-Send the clearinghouse one table for each pass that changed something. Alone, print it in your
-own chat.
+Make one table for each pass that changed something. Put it [in the
+queue](#reach-the-user-only-through-the-metatron) as a `REPORT:` entry. In a room, send the
+clearinghouse the same table for its records. The clearinghouse does not show it to the user.
 
 | Column | What it holds |
 |---|---|

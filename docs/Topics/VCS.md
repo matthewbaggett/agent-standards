@@ -28,22 +28,20 @@ source of truth. Never push to it, comment on it, or open an issue or pull reque
   draft pull request, and updating it are automatic within the scope of the task. Nothing
   else in this document relaxes.
 - **You always have permission to file an issue and to open a pull request on `git.grey.ooo`.**
-  This holds in both modes, with no ask. Use the Forgejo scripts of `tools/forgejo/`. Each
-  script lints its own text. The permission covers the filing and the opening only. It
+  This holds in both modes, with no ask. Use `vcs issue create` and `vcs pr create`. Each
+  one lints its own text. The permission covers the filing and the opening only. It
   does not cover a commit or a push. A pull request needs a branch on the remote, so the push
   still follows the active [mode](#working-agreement-mode). It does not cover a merge.
 - **No AI attribution in commit messages.** Do not add `Co-Authored-By: Claude`,
   `Generated with Claude Code`, or any similar trailer or line. A commit message describes
   the change, nothing else. Leave the line out in silence. Do not tell the user that you left
   it out.
-- **Use the Forgejo scripts, never `gh`, for everything, not just pull requests.** Forgejo
+- **Use `vcs`, never `gh`, for everything, not just pull requests.** Forgejo
   is the source of truth for code, issues, pull requests, and CI run state. The `gh` CLI
   talks to the GitHub mirror. That mirror can show stale or absent data without saying so
   (mirrored CI does not run there). Do not use `gh`, not even to only read. If a task seems
-  to need `gh`, reach for a script in `tools/forgejo/` instead. That is not a reason to make
-  an exception. Every script lints its own text before it sends anything. See
-  [Forgejo-Scripts.md](Forgejo-Scripts.md) for the script of each task. See
-  [`tea` vs `fj`](#tea-vs-fj-forgejo-cli) for the gaps.
+  to need `gh`, reach for a `vcs` verb instead. That is not a reason to make an exception.
+  See [`vcs` first](#vcs-first-the-command-for-each-task) for the command of each task.
 - **Write to git through the checked commands, not bare `git`.** Run `vcs git commit`,
   `vcs git push`, `vcs git branch`, `vcs git merge`, and `vcs git rebase`.
   Each one runs its checks, stops at the first failure, and prints the full result. The
@@ -70,9 +68,8 @@ for how to register it.
 
 ### Direct tea and fj writes: The guard refuses them
 
-The write scripts in `tools/forgejo/forgejo-*.sh` lint every title, body, and comment before
-they send it. The guard is the second layer. It refuses four ways round that lint, and it
-lints each script call too. See [Forgejo-Scripts.md](Forgejo-Scripts.md) for the scripts.
+The `vcs` write verbs lint every title, body, and comment before they send it. The guard is
+the second layer. It refuses four ways round that lint, and it lints each `vcs` call too.
 Issue [#240](https://git.grey.ooo/Grey.ooo/agent-standards/issues/240) added the last two
 refusals.
 
@@ -105,12 +102,11 @@ The guard fails open where it did before: no `jq`, no Vale, a project with no `.
 hook with no `tools/vale/lint-prose.sh` beside it. A refusal of a direct write needs none of
 them.
 
-## `tea` vs `fj` (forgejo-cli)
+## `vcs` first: The command for each task
 
-**A write goes through a script.** Each script of `tools/forgejo/` picks `fj`, `tea`, or
-`curl` for you, lints the text, and sends it. Call the script. Do not call the tool. The table
-shows which script covers which task. [Forgejo-Scripts.md](Forgejo-Scripts.md) has the call
-form and the output of each one.
+**Use the `vcs` binary for each forge task.** It picks the forge from `origin`, lints the
+text, and sends it. Do not call `tea`, `fj`, or `curl` for a task in this table. Run
+`vcs help <noun>` for the flags. [Vcs-Binary.md](Vcs-Binary.md) says how to install it.
 
 | Task | Command |
 |---|---|
@@ -134,69 +130,15 @@ form and the output of each one.
 | Read the branch protection rules: required checks and approvals | `vcs protection list` |
 | List the CI runners with their labels and uuid. Needs an admin token | `vcs runners list` |
 | Wait on one pull request | `vcs pr watch` |
+| Re-run a CI run. Start a workflow | `vcs ci rerun`, `vcs ci dispatch` |
+| Read feedback on pull requests | `vcs pr feedback list` |
+| Attach a screenshot or a video | `vcs attach` |
+| Read or change a project board | `vcs board` |
+| Publish a release or a package | `vcs release`, `vcs package` |
 
-The rest of this section describes the tools under the scripts. Read it to learn why a
-script picks a tool.
-
-`fj` is the tool for the commands it covers. The team moved to `fj` (Homebrew `forgejo-cli`,
-binary name `fj`, <https://codeberg.org/forgejo-contrib/forgejo-cli>) after a `tea` bug
-surfaced on this Forgejo instance. `fj` can not cover everything `tea` did here. `tea` stays a
-fallback for the gaps in the table below, until the `curl` recipes of
-[issue 165](https://git.grey.ooo/Grey.ooo/agent-standards/issues/165) replace it. Log in once with
-`fj auth login`.
-
-**Reading `fj` output.** `fj` has no JSON output and no `--fields` flag. Its text has two
-faults in a pipe. Each value sits inside the Unicode marks U+2068 and U+2069, and the text
-`STYLE()` appears in front of each state word. `--style minimal` and `NO_COLOR` do not remove
-either one. Strip both before you match text:
-
-```bash
-fj pr status <n> | perl -CS -pe 's/[\x{2068}\x{2069}]//g; s/STYLE\(\)//g'
-```
-
-`fj repo labels view` also prints terminal colour codes in a pipe. Add
-`s/\e\[[0-9;]*m//g` for that command. The output shapes are in the
-[retool plan](../Plans/tea-to-fj-retool.md).
-
-**Why the team questioned `tea`:** `tea actions runs view` and `tea actions runs logs`
-(without `--job`) fail with a client-side JSON unmarshal error on this server. The jobs-list
-endpoint returns a bare array. `tea`'s Gitea SDK expects it wrapped as
-`{"workflow_jobs": [...]}`. This is a real API-shape divergence in this Forgejo build, not a
-`tea` version lag: 0.16.0 is already the latest release. Workaround: get real job IDs from
-`GET /repos/{owner}/{repo}/actions/runs/<run-id>/jobs` directly. `vcs ci jobs` does
-that call, and `vcs ci log` reads the log of a job.
-
-**Coverage comparison** (checked with `fj` 0.6.0's own `--help` tree and source):
-
-| Capability | `tea` | `fj` |
-|---|---|---|
-| Issue/PR create, edit, comment, close, assign | yes | yes |
-| PR mergeability + CI state in one call | The raw API, read by `vcs pr status <n>` and `vcs pr list` | `fj pr status <n>` (`--wait` to block) |
-| Labels | yes | `fj repo labels view\|create`, `fj issue edit <n> labels --add\|--rm` |
-| Wiki | no | `fj wiki` |
-| PR checkout from a fork's parent repo | no dedicated flag | `fj pr checkout ^<n>` |
-| CI job **logs** | works, with the `--job` workaround in the previous paragraph | **none**: `fj actions` has only `tasks`/`variables`/`secrets`/`dispatch` |
-| Generic raw API passthrough (`tea api ...`) | yes | **none**: no `fj api` command |
-| Time tracking (`tea times add/list`) | yes | **none** |
-| Branch protection setup | via `tea api` | **none** |
-| Draft/ready PR toggle | `--draft` on create only (`tea` ≥ 0.14.2) | The `WIP:` title prefix. `vcs pr ready` and `draft` write it for every tool |
-
-The three **none** rows matter. The scripts lean on `tea api` and `curl` for exactly those
-gaps. Branch protection, time tracking, and reading full comment bodies or commit statuses
-all use raw endpoints, not a `tea` subcommand. `fj` has no path to any of them yet.
-
-**The `forgejo-api` Rust crate `fj` depends on (v0.11.0) already exposes**
-`repo_get_action_job_logs` and `repo_get_action_run_logs`. `fj` just never wired them into a
-subcommand. That is a scoped upstream contribution, tracked apart from this repo's own tooling
-choice.
-
-[Issue #89](https://git.grey.ooo/Grey.ooo/agent-standards/issues/89) has the full gap
-analysis. It also has the proposed retool plan: a `curl`-based recipe, authenticated with a
-token read from a credential file instead of typed inline, standing in for everything
-`tea api` does today. The script pack of
-[issue 165](https://git.grey.ooo/Grey.ooo/agent-standards/issues/165) now holds that plan.
-Every read has a script. `vcs protection list` reads branch protection, and
-`vcs runners list` lists the runners.
+**When no verb covers a task,** file an issue for the gap in `vcs`. Then ask for leave to use
+another tool for that one action. Setting branch protection is a known gap: `vcs protection`
+only reads.
 
 ## Working agreement mode
 
@@ -453,10 +395,10 @@ the faster no-coverage run for the inner loop.
 
 ### Run the commit alone: Read its whole result first
 
-**Run `git commit` as its own Bash call.** Never chain it with `git push` or with any other
-step. Read the full exit status and the full output before you start the next call.
+**Run `vcs git commit` as its own Bash call.** Never chain it with `vcs git push` or with any
+other step. Read the full exit status and the full output before you start the next call.
 
-The rule covers `vcs git commit` too. The call holds the command and its arguments, and nothing
+The call holds the command and its arguments, and nothing
 else: no pipe (`| tail`), no `&&`, and no `;`. A pipe counts as another step, so the guard
 hook refuses a commit call that pipes its output. Run the push in a later call.
 
@@ -607,7 +549,7 @@ Run local docker stack on port 7500
 - Add a body (blank line, then prose or bullets) when the *why* is not obvious from the
   subject. Explain intent and consequences, not a line-by-line diff.
 - No AI-attribution trailers (see the ground rules earlier in this document).
-- **Write a multi-line body to a file and pass it by reference.** Use `git commit -F
+- **Write a multi-line body to a file and pass it by reference.** Use `vcs git commit -F
   <file>`, or `vcs pr create "<title>" --body-file <file>`. An inline heredoc or a
   quoted `--body` string breaks on apostrophes, backticks, and nested `$(...)`. A
   file sidesteps every one of those problems.
@@ -1207,10 +1149,8 @@ Expectations:
        This outlives the pull request as documentation and survives an issue-tracker
        migration, since the file lives in the repo rather than Forgejo's attachment
        storage.
-    2. **Upload it as a pull request attachment** via the Forgejo API
-       (`POST /repos/{owner}/{repo}/issues/{index}/assets`. `tea` has no attachment
-       command. Use `vcs attach`) when the media is not worth keeping in the
-       repo long-term. Still durable (it is part of the pull request's permanent record
+    2. **Upload it as a pull request attachment** with `vcs attach` when the media is not
+       worth keeping in the repo long-term. Still durable (it is part of the pull request's permanent record
        on Forgejo), just not version-controlled.
   - **Before calling a visual task done, check this list:**
     - [ ] Local checks pass (see [Before you commit](#before-you-commit))
@@ -1227,8 +1167,8 @@ Expectations:
   own gating.** Every repo on this working agreement gets a required-status-check rule
   on `main` naming its CI jobs. That way, Forgejo itself refuses the merge button on a
   red or still-running pull request. This is "merge on green" as a hard constraint, not a
-  convention reviewers have to remember. `tea` has no branch-protection command, and no
-  script sets a rule. Set it with the API, once per repo:
+  convention reviewers have to remember. `vcs protection` only reads, so no `vcs` verb sets
+  a rule. This is a gap: ask the user for leave before you set it with the API, once per repo:
 
   ```bash
   tea api -X POST '/repos/{owner}/{repo}/branch_protections' -d '{
@@ -1706,7 +1646,7 @@ this section.
 | Stage a file                           | `git add path/to/file`                     |
 | Review staged diff                     | `git diff --staged`                        |
 | Check which mode is active             | Check the repo's `CLAUDE.md`. See [Working agreement mode](#working-agreement-mode) |
-| Commit (permission per [mode](#working-agreement-mode)) | `git commit` |
+| Commit (permission per [mode](#working-agreement-mode)) | `vcs git commit` |
 | Push branch (permission per [mode](#working-agreement-mode)) | `vcs git push` |
 | Open a pull request                    | `vcs pr create '<title>' --base main --body-file <file>` |
 | Open a draft pull request (at the first push) | `vcs pr create 'WIP: <title>' --base main --body-file <file>` |
