@@ -1,5 +1,5 @@
 ---
-description: Find everything that is blocked and waits on you. Print one table with context, show the pictures, ask the decisions, hand over the steps only you can do, check the result, and write it back
+description: Find each blocker that waits on you. Print one table with context, show the pictures, ask the decisions, hand over the steps only you can do, check the result, and write it back
 argument-hint: "[PR or issue index, or a topic]  optional, to narrow the search"
 ---
 
