@@ -11,16 +11,19 @@
 #      with no registry skips this check.
 #
 # Usage:  bin/hourly-qc.sh [--repo owner/name]
-# stdout: "hourly-qc: ok" when all four checks pass. Otherwise one line for each finding, each
+# stdout: "hourly-qc: ok" when every check passes. Otherwise one line for each finding, each
 #         starting with "hourly-qc: ".
-# Exit:   0 when no check found a problem. 1 when one did. 2 on a usage error.
+# Exit:   0 when no check found a problem, or when each finding is a red CI or a merge conflict
+#         on an open pull request. 1 on any other finding, and on a call that failed. 2 on a
+#         usage error. A red pull request is normal work, so it does not fail the cron run.
 # env:    VCS_BIN          the vcs binary. Default: vcs on PATH.
 #         HOURLY_QC_SWEEP  the sweep script for check 5. Default: tools/consumers/consumers-sweep.sh
 #                          of this checkout. A missing file skips the check.
 #         FORGEJO_TOOL     passed through to the binary. A cron runner sets it to curl.
 #
-# The script files no issue and writes no state. The caller does that. The hourly cron workflow
-# fails its run on exit 1, and the failure notice opens the issue. See docs/Topics/Checklists.md.
+# The script files no issue and writes no state. The caller does that, from the printed lines
+# and not from the exit code alone. The hourly cron workflow fails its run on exit 1, and the
+# failure notice opens the issue. See docs/Topics/Checklists.md.
 set -uo pipefail
 
 SRC=${BASH_SOURCE[0]}
@@ -42,7 +45,9 @@ done
 VCS=${VCS_BIN:-vcs}
 
 findings=()
-note() { findings+=("$1"); }
+failed=0
+report() { findings+=("$1"); }              # shows the finding
+note() { report "$1"; failed=1; }           # shows the finding and fails the run
 
 # A failed call keeps its last line of stderr, so a finding says why. The sweep prints an info
 # line first, and the error comes last. Without it the cause hides
@@ -72,8 +77,8 @@ fi
 if rows=$("$VCS" pr list --ci ${repo_args[@]+"${repo_args[@]}"} 2>"$errfile"); then
     while IFS=$'\t' read -r idx _ _ _ mergeable ci _; do
         [ -n "$idx" ] || continue
-        [ "$ci" != failure ] || note "pull request $idx has a red CI"
-        [ "$mergeable" != false ] || note "pull request $idx has a merge conflict"
+        [ "$ci" != failure ] || report "pull request $idx has a red CI"
+        [ "$mergeable" != false ] || report "pull request $idx has a merge conflict"
     done <<<"$rows"
 else
     note "could not list the open pull requests$(why)"
@@ -122,4 +127,4 @@ if [ "${#findings[@]}" -eq 0 ]; then
     exit 0
 fi
 printf 'hourly-qc: %s\n' "${findings[@]}"
-exit 1
+exit "$failed"

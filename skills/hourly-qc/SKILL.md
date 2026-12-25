@@ -33,8 +33,9 @@ It checks five things, with no test run:
 | The lock keys of the state file | A lock that ran out and stays, which means a run crashed |
 | Each consumer in the registry (`agent-standards` only) | No restamp workflow, no `submodules: true` checkout, or no `check-wiring.sh --ci` step |
 
-Exit 0 means every check passed. The output is the line `hourly-qc: ok`. Exit 1 prints one line
-for each finding. Carry each line into Phase 3.
+When every check passes, the output is the line `hourly-qc: ok`. Each other line is a finding.
+Carry each finding into Phase 3. Read the lines, not only the exit code. A red or conflicted pull
+request prints a line and exits 0. Each other finding, and each failed call, exits 1.
 
 ## Phase 2: Run the project's own tasks
 
@@ -66,7 +67,7 @@ End every pass with one call. Use the helper that the install links to `.claude/
 ```
 
 The call writes the finish time and the result, and it removes the lock. `ok` and `findings`
-reset the clock. `failed` doesn't, so the next session tries again after 15 minutes.
+reset the clock. `failed` does not, so the next session tries again after 15 minutes.
 
 ## Output
 

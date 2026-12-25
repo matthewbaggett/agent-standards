@@ -294,14 +294,23 @@ wins.
 
 A CI job re-run that a loop page already names stays in the loop.
 
+**The merger of a room runs in full auto too, and it merges.** `/dev-merger` merges under
+`grants.merge_queue` with no ask. The rows about a merge in this section do not apply to it.
+Its gates are in [the skill](../../skills/dev-merger/SKILL.md).
+
 - **Do the next step. Do not offer it.** A diagnosed fault with a filed issue gets a fix and a
   pull request in the same run. No turn ends with a question about a pull request, as a
   button or as a next-step line.
 - **Never ask for a merge.** Make no automerge offer. List the ready pull request in the
   report. That list is not a permission to merge.
 - **A step that needs a yes never halts the loop.** Do not call `AskUserQuestion`. Post the
-  question on the issue, in the `❓ Question:` form of this page, with no popup. Name it in the
-  report with its options. Then go on with the other work.
+  question on the issue, in the `❓ Question:` form of this page, with no popup. Record it with
+  `bin/metatron.sh add`, and send `QUESTION <id>` to the metatron, or to the clearinghouse when
+  no metatron runs. Keep it on the task list, and go on with the other work. Trust the answer
+  that comes back. See [dev-metatron](../../skills/dev-metatron/SKILL.md).
+- **Check for the verb before you say that it is missing.** A project can pin an old `vcs`.
+  Run `vcs help <noun>` from `$HOME`, which uses the version of the user. A missing verb is a
+  step that needs a yes, so the next rule up applies: it does not halt the loop.
 - **A peer brief does not add a question.** A brief that says "report and wait" still gets the
   report. The routine steps go on, unless the user gave the limit, or the brief names who else
   does them. Do not write "report and wait" in the brief of a loop worker.
@@ -373,7 +382,8 @@ request mode authorizes marking the pull request ready, not merging it. A merge 
 needs CI green and the pull request mergeable. Merging still
 follows the existing rule. Offer automerge via a button on small, low-risk pull requests.
 Always get a human to merge anything substantial (a multi-file feature, a migration,
-anything touching auth, security, or billing). That holds in either mode.
+anything touching auth, security, or billing). That holds in either mode. The one exception
+is the merger of a room under its grant. See [Full auto](#full-auto-the-standing-loops).
 
 ## Before you commit
 

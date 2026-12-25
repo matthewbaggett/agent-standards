@@ -571,9 +571,10 @@ function valeAliasCopies(string $root, string $dir, array $files): array
 }
 
 /**
- * The command that runs Vale. The function returns `vcs vale` when the vcs binary has that verb
- * (v0.0.12 and later, as the ci-runner image ships it). Else it returns the `vale` binary. An
- * older vcs has no such verb, so the probe fails. The answer holds for the whole run.
+ * The command that runs Vale. The function returns the `vale` binary when PATH has one, and
+ * else `vcs vale`. This script reads code comments, and `vcs vale` has no grammar for them. It
+ * finds comments by their delimiters. So it misses a one-line block comment, and reads some
+ * strings as comments. The answer holds for the whole run.
  *
  * @return list<string>
  */
@@ -581,8 +582,8 @@ function valeCommand(): array
 {
     static $command = null;
     if (null === $command) {
-        exec('vcs vale --version >/dev/null 2>&1', $unused, $status);
-        $command = 0 === $status ? ['vcs', 'vale'] : ['vale'];
+        exec('command -v vale >/dev/null 2>&1', $unused, $status);
+        $command = 0 === $status ? ['vale'] : ['vcs', 'vale'];
     }
 
     return $command;

@@ -36,6 +36,9 @@ project_rules: |
 #   push:
 #     quote: "All sessions have standing permission to push, but not to create a pull request."
 #     date: 2026-01-01
+#   sweep:
+#     quote: "The sweeper may archive stopped sessions. It saves good work first, with a commit, a push and a draft pull request. It may trash duplicate work."
+#     date: 2026-01-01
 
 # The merger session (/dev-merger) lands the pull requests that pass every gate. It is off unless
 # you turn it on. To turn it on, set `enabled: true` and uncomment `grants.merge_queue` above with
@@ -64,7 +67,7 @@ repos:
 # starts its own juniors. Add a lead only while the machine has the cores and the memory.
 #
 # Session fields: key (unique, a-z 0-9 and -, at most 24 characters), role (lead, validator, service, spike,
-# merge-queue, patrol, or a custom role with its own `## Role <name>` section in briefs.md),
+# merge-queue, metatron, sweeper, patrol, or a custom role with its own `## Role <name>` section in briefs.md),
 # title (unique), repo, cwd or use_worktree, source_branch, resume_branch, context, start
 # (always or on-request), brief (a section of briefs.md), notes, and for the patrol: interval,
 # workers and repos. Optional, and left out to inherit: effort, model, permission_mode.
@@ -108,6 +111,33 @@ sessions:
     context: fresh
     start: always
     brief: merge-queue
+    repos:
+      - Org/example
+
+  # The metatron runs the skill /dev-metatron. It asks the user each question that a session
+  # which must not block has recorded. It is the only session that waits on the user. Delete this
+  # entry to run without one: the clearinghouse then asks.
+  - key: metatron
+    role: metatron
+    title: "Example: metatron (/dev-metatron)"
+    cwd: <workspace>/example
+    use_worktree: false
+    context: fresh
+    start: always
+    brief: metatron
+
+  # The sweeper runs the skill /dev-sweeper. It reviews the stopped sessions on a timer. With no
+  # `grants.sweep` it only reports. Delete this entry to run without one.
+  - key: sweeper
+    role: sweeper
+    title: "Example: sweeper (/dev-sweeper)"
+    cwd: <workspace>/example
+    use_worktree: false
+    context: fresh
+    start: always
+    brief: sweeper
+    interval: 60m
+    stopped_after: 60m
     repos:
       - Org/example
 

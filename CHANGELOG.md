@@ -6,6 +6,61 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-25 - The prose lint prefers the `vale` binary for code comments
+
+**No action.** `lint-prose-quality.php` runs `vale` when `PATH` has one, and else `vcs vale`.
+`vcs vale` misses a one-line block comment and reads some strings as comments. Keep the `vale`
+entry in `mise.toml` to get the full check.
+
+## 2026-12-25 - `/need-your-input` is now `/unblock`
+
+**Action.** After the bump, delete the two old links, then run
+`.claude/agent-standards/bin/install.sh`. The old links are `.claude/skills/need-your-input` and
+`.claude/commands/need-your-input.md`. The script links `skills/unblock` and
+`commands/unblock.md`, and it removes no link by itself. The skill now shows each picture the
+user must see before it asks.
+
+## 2026-12-25 - The inclusive check runs `vcs lexi` first
+
+**Action: optional.** A `lexi` on `PATH` no longer wins over `vcs lexi`. To keep one binary of
+your own, set `LEXI_BIN` to it.
+
+## 2026-12-25 - The self-test flags an old `vcs` pin
+
+**Action:** check the `vcs` pin in `mise.toml`. The session start self-test now asks for a fix
+when the pin is older than the pin of agent-standards. A pin in the plain string form counts
+too. A project with a pin from before the full-auto rule also needs this submodule bump, or its
+standing loops still stop to ask.
+
+## 2026-12-25 - A metatron asks the user for the sessions that must not block
+
+**Action: run `.claude/agent-standards/bin/install.sh`** to link `bin/metatron.sh` and the
+`/dev-metatron` skill. A room that wants the role copies the `metatron` entry from
+`templates/dev-session.yaml`. A project with its own `briefs.md` adds the `Role metatron`
+section. Standing loops now record a question and send it on, where they posted it on the issue
+only.
+
+## 2026-12-25 - The merger of a room runs in full auto
+
+**Action:** check `grants.merge_queue` in the room file. With that grant, the merger merges
+with no ask. That includes migrations, sign-in paths, billing, credit, and deploy code, after
+a second review. A red `schedule` run no longer stops it. Remove the grant to keep the merger
+off.
+
+## 2026-12-25 - A sweeper role clears the stopped sessions of a room
+
+**Action: optional.** `/dev-sweeper` is the skill of a new `sweeper` role. To run one, run
+`.claude/agent-standards/bin/install.sh`. Then copy the `sweeper` entry from
+`templates/dev-session.yaml` into your room file. It only reports until the room file holds
+`grants.sweep` with your own words. A project with its own copy of `briefs.md` must add the
+`Role sweeper` section, and the placeholders `sweep_grant` and `stopped_after`.
+
+## 2026-12-25 - A red pull request no longer fails the hourly checks
+
+**Action:** check each caller of `bin/hourly-qc.sh`. A red or conflicted pull request now prints
+its line and exits 0. A caller that reads only the exit code misses it. Read the printed lines.
+Each other finding, and each failed call, still exits 1.
+
 ## 2026-12-24 - The attach script runs through the vcs binary
 
 **Action:** check your title text. `vcs-attach.sh` now runs `vcs attach`. A title that fails
