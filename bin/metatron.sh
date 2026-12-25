@@ -52,7 +52,9 @@ now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 
 rows() { [ -f "$queue" ] && cat "$queue"; return 0; }
 
-exists() { rows | jq -e --arg id "$1" 'select(.id == $id)' >/dev/null 2>&1; }
+# Read every row as one list. With `select` on a stream, `jq -e` in jq 1.6 takes its exit code
+# from the last row only.
+exists() { rows | jq -es --arg id "$1" 'any(.[]; .id == $id)' >/dev/null 2>&1; }
 
 # rewrite <id> <jq filter> [jq args...]: change one row, and keep the others.
 rewrite() {
