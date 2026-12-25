@@ -93,13 +93,13 @@ that container.
 | `markdownlint` | Markdown structure | `php8.5-tools` | Runs `npx --yes markdownlint-cli2` |
 | `shell-lint` | ShellCheck | `php8.5-tools` | Runs `shellcheck` on each tracked shell script |
 | `vcs-guard` | Guard test table | None | Runs `hooks/vcs-guard.test.sh` with a cached Vale |
-| `installer` | Installer | None | Runs the install, hook, and script test tables (the hook tables include the design-shown and red-check stop hooks), and the test of the dev-session room checker. Ends with `bin/install.sh --check` |
+| `installer` | Installer | None | Runs the install, hook, and script test tables (the hook tables include the design-shown and red-check stop hooks), the room checker test, and the question queue test. Ends with `bin/install.sh --check` |
 | `agent-tools` | agent-tools (Go) | None | Runs `gofmt`, `go vet`, `go build`, and `go test` in `tools`, with Vale as the oracle |
 | `actionlint` | actionlint | `php8.5-tools` | Lints `.github/workflows` and `templates/workflows` |
 | `frontmatter` | Skill/command frontmatter | None | Runs `scripts/check-frontmatter.sh` |
 | `svg` | SVG files are valid images | None | Tests the SVG lint, then lints each tracked SVG |
 | `prose-baseline` | Prose lint baseline | `php8.5-tools` | Runs the test table of the prose baseline, and the test table of the full-hash skip |
-| `forgejo-scripts` | Forgejo script pack | None | Runs the test table of each script in `tools/forgejo/`. That covers the checked git scripts (`vcs-git.test.sh`). It covers the staged prose gate of the commit script (`vcs-commit.test.sh`). It also covers the package script (`vcs-package.test.sh`), the attach script (`vcs-attach.test.sh`), the tick-merge script (`vcs-tick-merge.test.sh`), the feedback script (`vcs-feedback.test.sh`), and the scripts that run the binary (`vcs-bin-wrappers.test.sh`). A script that runs the binary has no test table of its own. The issue view script and the watch script lost their tables when they began to run the binary |
+| `forgejo-scripts` | Forgejo script pack | None | Runs the test table of each script in `tools/forgejo/`. That covers the checked git scripts (`vcs-git.test.sh`). It covers the staged prose gate of the commit script (`vcs-commit.test.sh`). It also covers the package script (`vcs-package.test.sh`), the tick-merge script (`vcs-tick-merge.test.sh`), and the scripts that run the binary (`vcs-bin-wrappers.test.sh`). A script that runs the binary has no test table of its own. The issue view script and the watch script lost their tables when they began to run the binary |
 | `consumer-canary` | Consumer canary | None | Tests `tools/consumers/consumers-canary.sh`. Then installs the commit into three active consumers and runs both wiring checks. Needs the `GREYOOO_WRITE_PAT` secret to read private consumers |
 | `notify-on-failure` | Failure issue reporter | None | Runs `tools/forgejo/notify-on-failure.test.sh` |
 | `tracker-prose` | Tracker prose scripts | None | Runs `scripts/tracker-prose.test.sh` |
@@ -435,7 +435,8 @@ types well, so the scripts are the local check.
 
 The hourly checklist for a quiet repo. A session-start hook can not run it, because a repo can sit
 idle for days. The cron trigger runs `bin/hourly-qc.sh` on the hour. The script reads state and
-runs no test suite. A finding fails the run, and the failure notice opens one issue.
+runs no test suite. A red or conflicted pull request shows in the log, and the run passes. Each
+other finding, and each failed call, fails the run, and the failure notice opens one issue.
 
 ### Hourly checks: Triggers
 
@@ -450,8 +451,8 @@ runs no test suite. A finding fails the run, and the failure notice opens one is
 flowchart LR
   cron["Hourly schedule"]:::trigger --> checks["Four state checks"]:::job
   manual["Manual run"]:::trigger --> checks
-  checks -- no finding --> ok["Green run, no issue"]:::pass
-  checks -- finding --> bad["Red run"]:::fail
+  checks -- "no finding, or only pull request findings" --> ok["Green run, no issue"]:::pass
+  checks -- "other finding or failed call" --> bad["Red run"]:::fail
   bad --> issue["One failure issue"]:::external
   classDef trigger fill:#cfe8ff,stroke:#0b3a66,color:#0b3a66
   classDef job fill:#eeeeee,stroke:#222222,color:#222222

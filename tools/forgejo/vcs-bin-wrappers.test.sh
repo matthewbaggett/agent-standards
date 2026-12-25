@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Test table for the deprecation line of the scripts that stay while `vcs` has no verb for them:
-# vcs-attach.sh, vcs-board.sh, vcs-session.sh, vcs-heal-label.sh, and vcs-tick-merge.sh. Each prints
+# Test table for the deprecation line of the scripts that stay: vcs-attach.sh, vcs-board.sh,
+# vcs-session.sh, vcs-heal-label.sh, vcs-tick-merge.sh, and vcs-feedback.sh. Each prints
 # one DEPRECATED line on stderr, once. VCS_NO_DEPRECATION_WARNING=1 silences it. The other wrapper
 # scripts are gone. Run `vcs <noun> <verb>` for them.
 #
@@ -40,6 +40,27 @@ dep vcs-board.sh "vcs board" --help
 dep vcs-session.sh "vcs session" --help
 dep vcs-heal-label.sh "vcs pr heal" 7
 dep vcs-tick-merge.sh "vcs pr tick" --dry-run
+dep vcs-feedback.sh "vcs pr feedback list" list --pr 7
+dep vcs-feedback.sh "vcs pr feedback seen" seen
+
+VCS_NO_DEPRECATION_WARNING=1 ft_run "feedback passes its arguments on" vcs-feedback.sh list --pr 7 --pr 8 --new
+ft_eq "feedback call" "$FT_OUT" "stub: pr feedback list --pr 7 --pr 8 --new"
+STUB_EXIT=1 VCS_NO_DEPRECATION_WARNING=1 ft_run "feedback keeps the exit code" vcs-feedback.sh list
+ft_eq "feedback exit" "$FT_RC" 1
+
+cat >"$FT_WORK/env-stub" <<'STUB'
+#!/usr/bin/env bash
+echo "stub: $* login=${FORGEJO_TEA_LOGIN:-}"
+exit "${STUB_EXIT:-0}"
+STUB
+chmod +x "$FT_WORK/env-stub"
+export VCS_BIN="$FT_WORK/env-stub"
+VCS_NO_DEPRECATION_WARNING=1 ft_run "attach passes its arguments on" vcs-attach.sh 7 a.png --comment
+ft_eq "attach call" "$FT_OUT" "stub: attach --host git.grey.ooo 7 a.png --comment login=forgejo-mcp"
+VCS_NO_DEPRECATION_WARNING=1 FORGEJO_TEA_LOGIN=me ft_run "attach keeps a named login" vcs-attach.sh 7 a.png
+ft_eq "attach named login" "$FT_OUT" "stub: attach --host git.grey.ooo 7 a.png login=me"
+STUB_EXIT=65 VCS_NO_DEPRECATION_WARNING=1 ft_run "attach keeps the exit code" vcs-attach.sh 7 a.png
+ft_eq "attach exit" "$FT_RC" 65
 
 # A script that needs the binary exits 69 when it is missing, and names the fix.
 export VCS_BIN="$FT_WORK/missing"

@@ -1,8 +1,8 @@
 ---
-name: need-your-input
-description: Find everything that waits on the user, sort it into feedback (a decision, an approval, a taste call) and remote hands (a step only the user can do, such as a browser-only action, an admin setting, a secret, a device, or a download approval). Print one table, ask each feedback item as a popup, give each hands item as exact steps, then check the result and write it back. Use when the user types /need-your-input, asks what you need from them, or when work stalls on the user.
+name: unblock
+description: Find each blocker that waits on the user, sort it into feedback (a decision, an approval, a taste call) and remote hands (a step only the user can do, such as a browser-only action, an admin setting, a secret, a device, or a download approval). Print one table with the context, show each picture the user must see, then ask each feedback item as a popup, give each hands item as exact steps, check the result, and write it back. Use when the user types /unblock, asks what is blocking or what you need from them, or when work stalls on the user.
 argument-hint: "[scope]  optional: a PR or issue index, or a topic, to narrow the search"
-allowed-tools: AskUserQuestion, Bash(vcs *), Bash(git *), Bash(date *), Read, Grep, Glob, Edit, Write, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__search_session_transcripts
+allowed-tools: AskUserQuestion, SendUserFile, mcp__visualize__read_me, mcp__visualize__show_widget, Bash(vcs *), Bash(git *), Bash(date *), Read, Grep, Glob, Edit, Write, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__search_session_transcripts
 ---
 
 Find the work that waits on the user, and get it moving in one sitting. Two kinds of item wait on
@@ -44,7 +44,7 @@ blocked while it waits.**
 | The tracker | `vcs issue list --label blocked`, `--label needs-scoping`, and each `❓ Question:` comment with no answer (`vcs comment list <idx>`) |
 | Harness refusals | A blocked `start_session`, a blocked issue write, or a denied permission. The refusal text is the item |
 | The hand-off page and the memory | Open decisions that an earlier session wrote down |
-| Hands, by pattern | A step that needs a browser login, such as a per-job CI re-run. Also an admin token, a secret, a physical device, or a download |
+| Hands, by pattern | A step that needs a browser login, such as a `vcs session login`. Also an admin token, a secret, a physical device, or a download |
 
 ## Phase 2: Cut the list
 
@@ -66,16 +66,35 @@ PRs goes first.
 
 Print one table before you ask anything. Open with the counts: decisions, hands items, and PRs blocked. Name the date and the time.
 
-| # | Kind | Need | Blocks | Pick |
-|---|---|---|---|---|
-| 1 | Feedback | Merge #85 | The test stage | Yes. CI green, base `main` |
-| 2 | Hands | Re-run CI job 7 in the browser | PR #96 | Steps below |
+| # | Kind | Need | Context | Blocks | Pick |
+|---|---|---|---|---|---|
+| 1 | Feedback | Merge #85 | Adds the test stage. CI green, base `main` | The test stage | Yes |
+| 2 | Hands | Re-run CI job 7 in the browser | A runner ran out of disk | PR #96 | Steps below |
 
-Name each PR and each issue with its title. A bare number makes the user look it up. Draw a
-picture instead of a table only when the shape matters, such as a stack of PRs and what each
-blocks.
+Name each PR and each issue with its title. A bare number makes the user look it up. The
+**Context** cell says what the item is and the one fact that decides it. A reader with no memory
+of the session must understand the row. When a cell is too small for that, add a short
+paragraph under the table with the number of the row. Draw a picture instead of a table only
+when the shape matters, such as a stack of PRs and what each blocks.
 
-## Phase 4: Ask the feedback items
+## Phase 4: Show what the user must see
+
+Do this before the first popup. A popup covers the chat, and the user can not judge a thing
+that the user has not seen.
+
+| The item is about | Show |
+|---|---|
+| A layout, a screen, or a style | The screenshot or the swatch itself. Send it with `SendUserFile`, or draw it with the visual tool. Show before and after for a change |
+| A design or a flow | The diagram, then each option beside it |
+| A diff, a message, or a command to approve | The exact text, in a code block |
+| A failed check | The first error line and the link to the run |
+| A page on a server | An address that the user can reach. A user on Remote Control can not reach `127.0.0.1` or a local file |
+
+Label each picture with the row number of its item. A link alone does not count when the picture
+exists as a file. When you can not show a thing, say so in the row and give the reason. Never ask
+for an approval of a thing that the user can not see.
+
+## Phase 5: Ask the feedback items
 
 Use `AskUserQuestion`, 1 to 4 questions a call, 2 to 4 options each. Follow the craft rules of
 [`/ask-me-questions`](../ask-me-questions/SKILL.md#phase-3-draft-the-questions): the evidence
@@ -90,7 +109,7 @@ See [the working agreement](../../docs/Topics/VCS.md#working-agreement-mode).
 A grant is the user's own words in the room file. A merge grant, a junior grant, or a push
 grant needs the exact words. Quote the user. Never write a grant for the user.
 
-## Phase 5: Hand over the hands items
+## Phase 6: Hand over the hands items
 
 Give each hands item as a card. The user must do it with no more questions.
 
@@ -112,13 +131,13 @@ done is not proof. If the check fails, say what you saw, and give the next step.
 it`, ask what blocks the user. Then make the card smaller, or find another route that stays
 inside the rules.
 
-## Phase 6: Write it back
+## Phase 7: Write it back
 
 Every answer lands on the tracker before the pass ends.
 
 | Result | Where it goes |
 |---|---|
-| A decision on an issue or PR | Close its question comment. Add the date and "decided in `/need-your-input`" |
+| A decision on an issue or PR | Close its question comment. Add the date and "decided in `/unblock`" |
 | A hold the user lifts | `vcs pr ready <n>` and a comment that says who lifted it |
 | A `blocked` label that no longer holds | `vcs issue edit <idx> --rm-label blocked` |
 | A hands step that finished | A short comment that names the check and its result |
