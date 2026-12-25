@@ -13,6 +13,14 @@ with no ask. That includes migrations, sign-in paths, billing, credit, and deplo
 a second review. A red `schedule` run no longer stops it. Remove the grant to keep the merger
 off.
 
+## 2026-12-25 - A sweeper role clears the stopped sessions of a room
+
+**Action: optional.** `/dev-sweeper` is the skill of a new `sweeper` role. To run one, run
+`.claude/agent-standards/bin/install.sh`. Then copy the `sweeper` entry from
+`templates/dev-session.yaml` into your room file. It only reports until the room file holds
+`grants.sweep` with your own words. A project with its own copy of `briefs.md` must add the
+`Role sweeper` section, and the placeholders `sweep_grant` and `stopped_after`.
+
 ## 2026-12-25 - A red pull request no longer fails the hourly checks
 
 **Action:** check each caller of `bin/hourly-qc.sh`. A red or conflicted pull request now prints

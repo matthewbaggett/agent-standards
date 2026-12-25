@@ -19,7 +19,7 @@ from pathlib import Path
 
 # The core roles, in start order. A project may add its own role: give a session `role: <name>`
 # and write a `## Role <name>` section in briefs.md. A custom role starts after the spikes.
-ROLES = ["lead", "validator", "service", "spike", "(custom)", "merge-queue", "patrol"]
+ROLES = ["lead", "validator", "service", "spike", "(custom)", "merge-queue", "sweeper", "patrol"]
 CUSTOM_AT = ROLES.index("(custom)")
 
 
@@ -287,7 +287,7 @@ STATUS_PHRASES = [
     ("run /all-good", "the /all-good step of the nudge"),
     ("never merges", "the rule that the skill never merges"),
     ("MERGING STOPPED", "the red main flag"),
-    ("isn't nudged", "the rule against a second nudge"),
+    ("is not nudged","the rule for one nudge only"),
 ]
 # The merge-queue brief must hold these sentences.
 MERGE_QUEUE_PHRASES = [
@@ -296,6 +296,22 @@ MERGE_QUEUE_PHRASES = [
     ("Without a grant, merge nothing", "the rule that no grant means no merge"),
     ("exceptions", "the exceptions that stay with the user"),
     ("Never ask for leave", "the rule that a merge under the grant needs no ask"),
+]
+# The sweeper brief must hold these sentences. Each one has its rule beside it.
+SWEEPER_BRIEF_PHRASES = [
+    ("/dev-sweeper", "It calls the dev-sweeper skill."),
+    ("{{sweep_grant}}", "It holds the user's sweep grant."),
+    ("Without a grant, report only", "No grant means no archive."),
+    ("A session that waits for the user stays as it is", "A waiting session stays."),
+    ("Save uncommitted and unpushed work before you archive", "Save work first."),
+]
+# The skill /dev-sweeper must hold these sentences. Each one has its rule beside it.
+SWEEPER_PHRASES = [
+    ("What it never touches", "It lists what it leaves alone."),
+    ("Do not answer it, nudge it, stop it, or archive it", "A waiting session stays."),
+    ("--not --remotes", "It checks for unpushed commits."),
+    ("choose Salvage", "Doubt saves the work."),
+    ("Never call `delete_session`", "It deletes nothing."),
 ]
 # The skill /dev-merger must hold these sentences.
 MERGER_PHRASES = [
@@ -308,8 +324,9 @@ MERGER_PHRASES = [
     ("Never ask the user", "the rule that the merger runs in full auto"),
     ("never marks a draft ready", "the rule that a draft is never marked ready"),
 ]
+# The merge rules.
 MERGE_PHRASES = [
-    ("Don't wait for CI of `main` between merges", "the rule not to wait for main CI between merges"),
+    ("Do not wait for CI of `main` between merges","the rule not to wait for main CI between merges"),
     ("Red `main` stops all merging", "the rule that a red main stops merging"),
     ("Hold on the pull request", "the rule that a hold is a draft with a comment"),
     ("The lifter marks the pull request ready again", "the rule that the lifter marks it ready again"),
@@ -331,6 +348,23 @@ def check_merger(briefs_path, err):
     for phrase, what in MERGER_PHRASES:
         if phrase.lower() not in body.lower():
             err(f"the skill dev-merger must hold {what}: {phrase!r}")
+
+
+def check_sweeper(briefs_path, err):
+    """When the sweeper brief calls /dev-sweeper, the skill must exist and hold its rules."""
+    skill = Path(briefs_path).parent.parent / "dev-sweeper" / "SKILL.md"  # Beside the room skill.
+    if not (Path(briefs_path).parent / "SKILL.md").exists():  # No room skill, no check.
+        return
+    brief = squash(Path(briefs_path).read_text())  # Read the brief.
+    if "Role sweeper" not in brief or "/dev-sweeper" not in brief:  # No sweeper here.
+        return
+    if not skill.exists():
+        err("the sweeper brief calls /dev-sweeper, but .claude/skills/dev-sweeper/SKILL.md is missing.")
+        return
+    body = squash(skill.read_text())  # Read the skill.
+    for phrase, what in SWEEPER_PHRASES:
+        if phrase not in body:
+            err(f"the skill dev-sweeper must hold {phrase!r}. {what}")
 
 
 def check_status(briefs_path, err):
@@ -356,7 +390,8 @@ def check_status(briefs_path, err):
 
 DEFAULT_LIMITS = "None set. Check `uptime` before a heavy job, and run one heavy job at a time."
 DEFAULT_RULES = "None beyond the rules above."
-GRANT_KEYS = ("juniors", "merge", "merge_queue", "push")
+GRANT_KEYS = ("juniors", "merge", "merge_queue", "push", "sweep")
+DEFAULT_STOPPED_AFTER = "60m"
 
 
 def text_or(room, key, default):
@@ -443,6 +478,7 @@ def check(room, briefs_path):
     listed, used, sections = read_briefs(briefs_path)
     check_status(briefs_path, err)
     check_merger(briefs_path, err)
+    check_sweeper(briefs_path, err)
     for p in sorted(used - listed):
         err(f"briefs.md uses {{{{{p}}}}}, which its Placeholders list does not define")
     for p in sorted(listed - used):
@@ -469,6 +505,11 @@ def check(room, briefs_path):
         for phrase, what in MERGE_QUEUE_PHRASES:
             if phrase not in body:
                 err(f"the merge-queue brief of briefs.md must hold {what}: {phrase!r}")
+    if "Role sweeper" in sections:
+        body = squash(sections["Role sweeper"])
+        for phrase, what in SWEEPER_BRIEF_PHRASES:
+            if phrase not in body:
+                err(f"the sweeper brief of briefs.md must hold {what}: {phrase!r}")
     workspace = room.get("workspace")
     if not isinstance(workspace, str) or not workspace:
         err("the room file has no `workspace`")
@@ -552,6 +593,16 @@ def check(room, briefs_path):
         for pr in (s.get("repos") or []) if role == "merge-queue" else []:
             if pr not in names:
                 err(f"{where}: merge-queue repo {pr!r} is not declared in `repos`")
+        if role == "sweeper":
+            for pr in s.get("repos") or []:
+                if pr not in names:
+                    err(f"{where}: sweeper repo {pr!r} is not declared in `repos`")
+            if not s.get("repos"):
+                err(f"{where}: the sweeper has no `repos`")
+            if minutes(s.get("interval")) is None:
+                err(f"{where}: the sweeper needs an `interval` such as 60m")
+            if "stopped_after" in s and minutes(s["stopped_after"]) is None:
+                err(f"{where}: `stopped_after` must be a whole number and m or h, such as 60m")
         if role == "patrol":
             for pr in s.get("repos") or []:
                 if pr not in names:
@@ -639,6 +690,8 @@ def dry_run(room, briefs_path, only, spike, no_patrol):
             "project_rules": text_or(room, "project_rules", DEFAULT_RULES),
             "juniors_grant": grant_text(room, "juniors"),
             "merge_grant": grant_text(room, "merge_queue" if s["role"] == "merge-queue" else "merge"),
+            "sweep_grant": grant_text(room, "sweep"),
+            "stopped_after": s.get("stopped_after", DEFAULT_STOPPED_AFTER),
             "api_only_repos": ", ".join(r["name"] for r in repos.values() if r.get("patrol") == "api-only")
             or "none",
         }
