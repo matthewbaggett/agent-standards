@@ -6,6 +6,13 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-26 - A yes starts the worker, and waiting items stay on the task list
+
+**Action:** none beyond the submodule bump. A standing loop now starts a background worker when
+the user said yes and the app lets the turn only propose a session. Sessions keep a `Waiting:`
+row for each open item, and the metatron shows its queue on the task list. The reminder hook now
+counts `mcp__ccd_turn__update_plan` as a change to the list.
+
 ## 2026-12-26 - The `preview` role keeps a local copy of the trunk running
 
 **Action:** none unless you want one. To use it, add a session with `role: preview` to

@@ -26,8 +26,8 @@ call() {
 row() {
     local out got
     out=$(call "$3" "$4"; echo "rc=$?")
-    if printf '%s' "$out" | grep -q 'additionalContext'; then got=remind; else got=quiet; fi
-    if ! printf '%s' "$out" | grep -q 'rc=0$'; then got="exit-not-0"; fi
+    if grep -q 'additionalContext' <<<"$out"; then got=remind; else got=quiet; fi
+    if ! grep -q 'rc=0$' <<<"$out"; then got="exit-not-0"; fi
     if [ "$got" = "$2" ]; then
         pass=$((pass + 1))
     else
@@ -43,8 +43,8 @@ row "the count starts again"   quiet  a Bash
 row "call 2 after a reminder"  quiet  a Bash
 row "call 3 reminds again"     remind a Bash
 
-# A change to the list resets the count. Each of the three tools counts as a change.
-for t in TodoWrite TaskCreate TaskUpdate; do
+# A change to the list resets the count. Each of the four tools counts as a change.
+for t in TodoWrite TaskCreate TaskUpdate mcp__ccd_turn__update_plan; do
     row "$t: before"  quiet a Bash
     row "$t: before"  quiet a Bash
     row "$t: resets"  quiet a "$t"
@@ -76,7 +76,7 @@ out=""
 for _ in $(seq 1 11); do out=$(TASKLIST_REMIND_AFTER=abc call e Bash); done
 if [ -z "$out" ]; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL bad limit: call 11 reminded"; fi
 out=$(TASKLIST_REMIND_AFTER=abc call e Bash)
-if printf '%s' "$out" | grep -q additionalContext; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL bad limit: call 12 did not remind"; fi
+if grep -q additionalContext <<<"$out"; then pass=$((pass + 1)); else fail=$((fail + 1)); echo "FAIL bad limit: call 12 did not remind"; fi
 
 # The reminder is valid hook output for a PostToolUse event.
 out=$(call f Bash; call f Bash; call f Bash)

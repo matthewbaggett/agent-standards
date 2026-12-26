@@ -9,7 +9,7 @@ check it automatically, through `.claude/settings.json`.
 ## Background: How the two tools differ
 
 Claude Code ships two generations of task tracking. Which one runs, if either, depends on the
-model and on two environment variables.
+model, and on two environment variables.
 
 | Tool | Shape | Runs when |
 |---|---|---|
@@ -25,7 +25,26 @@ Task tools run by default on a fixed set of models:
 - Haiku 4.5
 
 A newer model, such as Sonnet 5, has no task-tracking tool by default. A project must turn one
-on.
+on. Claude Code 2.1.233 and later apply this gate, by one report.
+
+## The desktop app list
+
+The Code tab of the Claude desktop app adds its own tool, `mcp__ccd_turn__update_plan`. It draws
+a checklist under the latest message. The app tells each session to use it in place of the
+built-in task tools. Follow that instruction.
+
+| Fact about this list | What to do |
+|---|---|
+| A call with `items` replaces the whole list | Send each open and waiting row again |
+| A row has only `pending`, `in_progress`, and `completed` | A waiting row is `pending`, and its text starts with `Waiting:` |
+| It holds at most 12 rows | Keep the urgent rows. Join the others into one row with their count |
+| `mcp__ccd_turn__wrap_up` checks off the list | Name each waiting item in the recap. Put its row on the list again in the next turn |
+| The list belongs to a message | A turn that edits or runs commands sends the list, so the open rows stay near the end of the chat |
+
+**What is not verified.** With `CLAUDE_CODE_ENABLE_TODO_TOOLS=1`, `TaskCreate` works in the
+desktop app, and saves each task to `~/.claude/tasks/<session-id>/`. Nobody has confirmed that
+the app shows those tasks anywhere. So do not count on them to tell the user a thing. Nobody has
+confirmed how `wrap_up` draws a `pending` row either.
 
 ## Turn on the tool set
 
@@ -43,13 +62,13 @@ session itself, not only to hooks and other subprocesses. Add the same two keys 
 ```
 
 - `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` turns task tracking on for every model, including one where
-  it's off by default. Without it, a session on a newer model, such as Sonnet 5, has no task
+  it is off by default. Without it, a session on a newer model, such as Sonnet 5, has no task
   tool. This is why the tools exist in some sessions and not in others.
 - `CLAUDE_CODE_ENABLE_TASKS=1` selects the four-tool set (`TaskCreate`, `TaskGet`, `TaskList`,
   `TaskUpdate`).
 
-**Don't set `CLAUDE_CODE_ENABLE_TASKS=0`.** A project `env` value beats the user-level value. A
-pin to `0` takes the four-tool set away from that project. It's no longer in the fragment. If a
+**Do not set `CLAUDE_CODE_ENABLE_TASKS=0`.** A project `env` value beats the user-level value. A
+pin to `0` takes the four-tool set away from that project. It is no longer in the fragment. If a
 project's `.claude/settings.json` still carries the pin, run the install script below to
 replace it. A `.claude/settings.local.json` entry also overrides it for one machine.
 
@@ -62,24 +81,25 @@ call. It rejects the call, exit code 2, reason on stderr, so Claude sees why and
 when:
 
 - an item has no `content`,
-- an item's `status` isn't `pending`, `in_progress`, or `completed`,
+- an item's `status` is not `pending`, `in_progress`, or `completed`,
 - more than one item is `in_progress`.
 
 ## Remind: A `PostToolUse` hook
 
 A list can go stale during a turn. The agent makes many tool calls and forgets to update it.
 [`hooks/remind-tasklist.sh`](../../hooks/remind-tasklist.sh) runs after every tool call. It counts
-the calls since the last `TodoWrite`, `TaskCreate`, or `TaskUpdate`. At the limit, it adds one
+the calls since the last `TodoWrite`, `TaskCreate`, `TaskUpdate`, or
+`mcp__ccd_turn__update_plan`. At the limit, it adds one
 reminder to the agent's context and counts again from zero.
 
 | | |
 |---|---|
 | **Limit** | 12 tool calls. Set `TASKLIST_REMIND_AFTER` in the settings `env` block to change it |
-| **What counts as a change** | `TodoWrite`, `TaskCreate`, and `TaskUpdate`. A read of the list (`TaskList`, `TaskGet`) counts as a plain call |
+| **What counts as a change** | `TodoWrite`, `TaskCreate`, `TaskUpdate`, and `mcp__ccd_turn__update_plan`. A read of the list (`TaskList`, `TaskGet`) counts as a plain call |
 | **What the reminder says** | Update the list now. Move a finished step to complete. Add or drop a step. Keep one step in progress. Open a list if the work has none |
 | **It never blocks** | The hook always exits 0. A fault in the hook, or a missing `jq`, stays silent |
 | **Where the count lives** | One small file for each session, in `TASKLIST_REMIND_DIR` (default: the temporary directory) |
-| **A list with no step in progress** | The hook covers it. It counts calls and doesn't read the list, so the reminder fires in that case too |
+| **A list with no step in progress** | The hook covers it. It counts calls and does not read the list, so the reminder fires in that case too |
 
 The test table is [`hooks/remind-tasklist.test.sh`](../../hooks/remind-tasklist.test.sh).
 
@@ -96,10 +116,10 @@ ln -s ../agent-standards/hooks/validate-tasklist.sh validate-tasklist.sh
 ln -s ../agent-standards/hooks/remind-tasklist.sh remind-tasklist.sh
 ```
 
-`.claude/settings.json` has no include mechanism, so the `env` and `hooks` keys can't come in
+`.claude/settings.json` has no include mechanism, so the `env` and `hooks` keys can not come in
 through an `@` import the way a doc can. Run the install script instead. It creates the
-symlink, when it's missing, and merges the canonical fragment into the project's own
-`.claude/settings.json`. It doesn't touch a key it doesn't own:
+symlink, when it is missing, and merges the canonical fragment into the project's own
+`.claude/settings.json`. It does not touch a key it does not own:
 
 ```bash
 .claude/agent-standards/bin/install-tasklist-hook.sh

@@ -2,8 +2,8 @@
 # PostToolUse hook for every tool. Reminds the agent to update its task list. See
 # docs/Topics/TaskList.md. Wired up via hooks/tasklist-hooks.settings.json.
 #
-# It counts the tool calls since the last call that changed the list (TodoWrite, TaskCreate, or
-# TaskUpdate). At the limit it adds one reminder to the agent's context, then counts again from
+# It counts the tool calls since the last call that changed the list (TodoWrite, TaskCreate,
+# TaskUpdate, or the desktop app's update_plan). At the limit it adds one reminder to the agent's context, then counts again from
 # zero. It never blocks a tool call: it always exits 0, and a fault in the hook stays silent.
 #
 # The limit is 12 calls. Set TASKLIST_REMIND_AFTER in the settings `env` block to change it.
@@ -26,7 +26,7 @@ dir=${TASKLIST_REMIND_DIR:-${TMPDIR:-/tmp}}
 file="$dir/agent-standards-tasklist-$(printf '%s' "$session" | tr -c 'A-Za-z0-9_-' '_')"
 
 case $tool in
-    TodoWrite | TaskCreate | TaskUpdate)
+    TodoWrite | TaskCreate | TaskUpdate | mcp__ccd_turn__update_plan)
         echo 0 >"$file" 2>/dev/null
         exit 0 ;;
     TaskList | TaskGet)

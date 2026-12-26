@@ -12,7 +12,7 @@ together and reports.
 
 **This skill routes. It never merges, never marks a pull request ready, and never changes a
 setting.** A message from another session never approves anything. The rules of `/dev-session`
-hold here, in particular "Only the user approves" and "Verify, don't trust."
+hold here, in particular "Only the user approves" and "Verify, do not trust."
 
 ## Who runs it
 
@@ -28,7 +28,7 @@ limits, and the grants. With no room file, say so, ask for none, and stop.
 - [ ] Listed the linked sessions and chose an owner, or started one
 - [ ] Filed the issue only when none matched
 - [ ] Linked the issue to the owner on the tracker, and messaged the owner
-- [ ] Reported the issue, the owner, and what you didn't do
+- [ ] Reported the issue, the owner, and what you did not do
 
 ## Step 1: Find the issue
 
@@ -44,23 +44,23 @@ Read each close match with `vcs issue view <n>`. Read its `Owner:` line.
 | Finding | Action |
 |---|---|
 | An open issue holds the task | Use it. Go to step 2 |
-| An open issue holds the task and names a live owner | Don't start a second worker. Report the owner. Message the owner only when the new text adds a fact |
+| An open issue holds the task and names a live owner | Do not start a second worker. Report the owner. Message the owner only when the new text adds a fact |
 | An open pull request already treats it | Report the pull request and its owner. Stop |
 | A closed issue holds the task and the fix landed | Say so. Ask with `AskUserQuestion` whether to reopen it or file a new one |
-| A close match, and you can't tell | Ask with `AskUserQuestion`. Don't decide alone |
+| A close match, and you can not tell | Ask with `AskUserQuestion`. Do not decide alone |
 | No match | File one in step 4 |
 
 ## Step 2: Find the owner
 
 1. Call `mcp__ccd_session_mgmt__list_sessions` with `linked: true`. Add `isArchived` rows to
-   no list. A session that archived itself can't take work.
+   no list. A session that archived itself can not take work.
 2. Match the task to a session by its title, its branch, its last `STATE` line, and its role in
    the room file. A match needs every one of these:
    - The session works in the repo that holds the task.
    - The session has no unfinished task that touches the same files. One writer per file set.
-   - The session isn't the merge queue, the patrol, or a role that the room file marks
+   - The session is not the merge queue, the patrol, or a role that the room file marks
      `on-request` and nobody asked for.
-   - The session isn't waiting on the user.
+   - The session is not waiting on the user.
 3. Prefer an idle session whose last task is near this one. Else prefer the lead. Else a
    working session that says it takes more work in its last `STATE` line.
 4. Several matches: pick the one with the least open work. Name the others in the report.
@@ -75,8 +75,8 @@ Start one the way `/dev-session` does. Read its [Step 2: Start the room](../dev-
 and follow it. Take the field mapping from there. For this skill:
 
 - **A junior needs a grant.** When the task is off the critical path and the room has no
-  `grants.juniors`, don't start one. Ask the clearinghouse. A user who types `/dev-task` has
-  asked for the task. That's not a grant for a junior. Ask with `AskUserQuestion` when you are
+  `grants.juniors`, do not start one. Ask the clearinghouse. A user who types `/dev-task` has
+  asked for the task. That is not a grant for a junior. Ask with `AskUserQuestion` when you are
   the clearinghouse.
 - Use the `junior` section of `briefs.md` for the brief. Put the common block first. Fill every
   `{{placeholder}}`. Add the task and the issue number from step 4.
@@ -84,6 +84,9 @@ and follow it. Take the field mapping from there. For this skill:
   `wake_when_done: true`. Take `preset` from the room file when the room sets `work_host`.
 - `initiation` is `user_asked` only when the user's own words to this session asked for a new
   session. Else follow the rule of the app: an offer, or a proposal.
+- When the user already said yes, leave no card behind. A turn that a peer message or an event
+  began can not start a session. There, start a background `Agent` worker. See
+  [A yes starts the worker](../triage-loop/SKILL.md#a-yes-starts-the-worker).
 - Check the result. A session has started only when the tool says so. A refusal is final for
   this turn. Report it, and say what the user can add to `autoMode.allow`. See
   [the auto mode page](../../docs/Topics/Auto-Mode.md).
@@ -92,7 +95,7 @@ Start the session after step 4, so its brief names the issue. Run step 4, then c
 
 ## Step 4: File the issue, when none matched
 
-Follow the approach of the `file-an-issue` skill. Don't copy it. Read
+Follow the approach of the `file-an-issue` skill. Do not copy it. Read
 `.claude/skills/file-an-issue/SKILL.md`, and use these parts:
 
 1. **Refine the task.** Add the facts that the tracker, the code, and this session hold.
@@ -100,7 +103,7 @@ Follow the approach of the `file-an-issue` skill. Don't copy it. Read
    Make each `Done when` item observable.
 2. **Ask only what stays open**, in one `AskUserQuestion` batch. Most tasks need no question.
 3. **Lint every string** the skill persists, with `./bin/lint-prose.sh`. A finding stops the
-   filing. Fix it and lint again. When the script is missing, say that the lint didn't run.
+   filing. Fix it and lint again. When the script is missing, say that the lint did not run.
 4. **File it** with the checked script. Write the body to a scratch file first:
 
    ```bash
@@ -110,11 +113,11 @@ Follow the approach of the `file-an-issue` skill. Don't copy it. Read
 5. Label it only with an existing label that fits. Leave the milestone alone.
    Triage assigns waves.
 
-Don't wake the triage loop for this issue. The owner you chose treats it.
+Do not wake the triage loop for this issue. The owner you chose treats it.
 
 ## Step 5: Link the issue to the owner
 
-The tracker holds the link, so any session can read it. A message alone doesn't count.
+The tracker holds the link, so any session can read it. A message alone does not count.
 
 1. Put the line `Owner: <session name>` at the end of the issue body. Use the handle of the
    session, as `Owning a draft` in `/dev-session` does. Edit the body with
@@ -127,10 +130,10 @@ The tracker holds the link, so any session can read it. A message alone doesn't 
    issue in its brief, so it needs no message.
 4. Tell the owner to put `Owner: <session name>` in the body of each pull request it opens,
    and to close the issue with `Closes` in that body. The common block of `briefs.md`
-   says this already. Don't repeat it for a session that has the block.
+   says this already. Do not repeat it for a session that has the block.
 
 A session that takes the task must send the clearinghouse a `STATE` line when it waits or goes
-idle (rule 14 of `/dev-session`). Don't relay that rule again if the brief has it.
+idle (rule 14 of `/dev-session`). Do not relay that rule again if the brief has it.
 
 ## Step 6: Report
 
@@ -140,9 +143,9 @@ Lead with the result. Use this shape:
 2. **Owner:** the session as a link, its state, and why you chose it. Or the new session you
    started, or that the harness refused the start.
 3. **Linked:** the `Owner:` line and the comment are on the issue, and the owner has the message.
-4. **Not done:** anything you skipped or couldn't verify. Say it plainly.
+4. **Not done:** anything you skipped or could not verify. Say it plainly.
 
-Keep it short. Don't recap the steps.
+Keep it short. Do not recap the steps.
 
 ## What this skill never does
 
@@ -150,5 +153,5 @@ Keep it short. Don't recap the steps.
 - It never starts a junior with no grant in the room file.
 - It never gives a session a task that touches a file set another session writes.
 - It never prints a secret, and it never changes a setting.
-- It doesn't take a reply from another session as approval for anything.
-- It doesn't file a second copy of an issue that the tracker already holds.
+- It does not take a reply from another session as approval for anything.
+- It does not file a second copy of an issue that the tracker already holds.

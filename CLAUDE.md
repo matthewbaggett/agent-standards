@@ -240,8 +240,8 @@ task ends if it held a secret.
 
 ## Showing progress: A task list, not a prose plan
 
-**Multi-step work gets a visible task list.** Open one with the harness's task tool before the
-first edit. Add one row for each step you intend to take. Move a row to in-progress as you
+**The task list shows the user what is still outstanding.** Use it often. Open one with the
+harness's task tool before the first edit. Add one row for each step you intend to take. Move a row to in-progress as you
 start it, and to complete as you finish it. Add a row when the work uncovers a step you did not
 plan.
 
@@ -250,7 +250,9 @@ that. It goes stale the moment the plan moves, and it never says which step is r
 
 | | |
 |---|---|
-| **When** | Three steps or more. A single edit does not need one |
+| **When** | Two steps or more, or any item that is open after this turn. A single edit does not need one |
+| **A waiting item keeps its row** | A question with no answer, a CI run, or a step only the user can take gets a row that starts with `Waiting:` and names it. The row stays until the answer lands and you act on it. Never mark it complete while it waits |
+| **Each new list carries the open rows** | A new request does not drop them. A tool that replaces the whole list needs each one again |
 | **The list is the plan of record** | Keep it current as the work moves. A finished step still showing pending is worse than no list |
 | **It runs while the work runs** | A summary written at the end is not a substitute. The point is visibility *during*, not a report after |
 | **Replanning is an edit to the rows** | When the approach changes, change the list. Do not leave the old plan standing and explain the divergence in prose |
@@ -266,7 +268,8 @@ state](#showing-state-a-picture-not-only-words).
 This section sets the practice. See [TaskList.md](docs/Topics/TaskList.md) for the
 `.claude/settings.json` wiring that turns the task-list tool on and checks it. In the Claude
 desktop app, the task-list tool is `mcp__ccd_turn__update_plan`. Call a tool by its full name.
-See [Tool-Names.md](docs/Topics/Tool-Names.md).
+See [Tool-Names.md](docs/Topics/Tool-Names.md). That list behaves in its own way. See [the
+desktop app list](docs/Topics/TaskList.md#the-desktop-app-list).
 
 ## Editing files: Use the file tools, not a script
 

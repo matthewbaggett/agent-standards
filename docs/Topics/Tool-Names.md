@@ -1,7 +1,7 @@
 # Tool names
 
 Call each tool by its full name. A tool from a Model Context Protocol (MCP) server has the form `mcp__<server>__<tool>`.
-A short name such as `update_plan` fails with `No such tool available`. The error doesn't say that
+A short name such as `update_plan` fails with `No such tool available`. The error does not say that
 the full name is `mcp__ccd_turn__update_plan`.
 
 A deferred tool has no schema until you load it. Load it first with `ToolSearch`, and give the
@@ -21,8 +21,9 @@ tables as a guide to the full names, not as a list of what the session has.
 | Claude Code CLI, `CLAUDE_CODE_ENABLE_TASKS=1` | One call for each change | `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` |
 
 In the desktop app, use `mcp__ccd_turn__update_plan`, not `TaskCreate` or `TaskUpdate`. Send it
-in the same message as another tool call. See [TaskList.md](TaskList.md) for the wiring of the
-other harnesses.
+in the same message as another tool call. See [the desktop app
+list](TaskList.md#the-desktop-app-list) for how open rows stay visible. See
+[TaskList.md](TaskList.md) for the wiring of the other harnesses.
 
 ## Other tools in the desktop app
 
