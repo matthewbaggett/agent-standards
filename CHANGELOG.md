@@ -6,6 +6,12 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-26 - The skills name the `start_session` tool of the desktop app
+
+**No action.** Five skills now call `start_session` where they named the old `spawn_task` tool.
+`/file-an-issue` sends no card when the target checkout is another project. It tells the user
+where to start the loop.
+
 ## 2026-12-26 - The `preview` role keeps a local copy of the trunk running
 
 **Action:** none unless you want one. To use it, add a session with `role: preview` to
