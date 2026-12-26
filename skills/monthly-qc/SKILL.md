@@ -28,8 +28,9 @@ A pin that lags by more than 30 commits is a finding. Run `.claude/agent-standar
 --check` as well. A difference is a finding. In `agent-standards` itself, run `bin/install.sh
 --check` and skip the pin check.
 
-When the project keeps a changelog file, read the entries since the last pass. Name each entry
-that changes a rule the project follows. With no changelog, say so in one line.
+When the project keeps a changelog, a file or a `.changelog/` folder, read the entries since
+the last pass. Name each entry that changes a rule the project follows. With no changelog, say
+so in one line.
 
 ## Phase 2: Check pinned tool versions
 
@@ -84,7 +85,7 @@ comment dated with the day, not a second issue.
 .claude/hooks/project-state.sh checklist-finish monthly failed     # a phase could not run
 ```
 
-The call writes the finish time and the result, and it removes the lock. `failed` doesn't reset
+The call writes the finish time and the result, and it removes the lock. `failed` does not reset
 the clock.
 
 ## Output

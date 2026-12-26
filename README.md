@@ -201,7 +201,7 @@ the pipeline itself:
 | Failure issue reporter | `notify-on-failure.sh` opens, updates, and closes the right issue for each result. It sends the token only in a header. The test uses a stub `curl` | `tools/forgejo/notify-on-failure.test.sh` |
 | Doc link targets resolve | Relative links in every Markdown file point at real files. Links in code and `…` placeholders do not count | `scripts/check-doc-paths.sh` |
 | Pipeline docs match workflows | A pull request that changes a workflow also changes its doc. The job tests the check first | `scripts/check-pipeline-docs.sh diff origin/main HEAD`, tested by `scripts/check-pipeline-docs.test.sh` |
-| Changelog and feature list | A consumer-facing change adds a `CHANGELOG.md` entry. `CHANGELOG.md` keeps its shape. A new skill has a row in the skills table. The label `no-changelog` skips the entry rule | `scripts/check-changelog.sh`. Test: `scripts/check-changelog.test.sh` |
+| Changelog and feature list | A consumer-facing change adds a file under `.changelog/`. Each file keeps its shape. `CHANGELOG.md` takes no new entry. A new skill has a row in the skills table. The label `no-changelog` skips the entry rule | `scripts/check-changelog.sh`. Test: `scripts/check-changelog.test.sh` |
 | No AI-attribution trailers | No commit in the range carries `Co-Authored-By: Claude` or similar | `scripts/check-commit-attribution.sh` |
 | Submodule pins move forward | Any touched gitlink is a descendant of its old commit | `scripts/check-submodule-pin-direction.sh`. This is a no-op here, since agent-standards has no submodules, kept as the reference implementation. |
 | Secret scan | No credential-shaped string in the scanned history | `gitleaks` |
@@ -477,7 +477,7 @@ mise installs hk and the tools it calls. Copy `templates/hk.pkl` to the project 
 `templates/mise.toml` into the project's `mise.toml`, and write the pre-push test command. The
 user installs the hooks once, with `mise run hooks`. A session never installs them. See
 [Git-Hooks-hk.md](docs/Topics/Git-Hooks-hk.md) for the steps. [CHANGELOG.md](CHANGELOG.md)
-holds the entry. A project with no `hk.pkl` gets a note at session start.
+holds the entry for that change. A project with no `hk.pkl` gets a note at session start.
 
 ### Vector image lint (recommended)
 
