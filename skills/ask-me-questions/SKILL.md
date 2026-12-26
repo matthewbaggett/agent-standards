@@ -2,16 +2,16 @@
 name: ask-me-questions
 description: Harvest the open decisions out of the Forgejo tracker and the codebase, put them to the user as multiple-choice questions, and write the answers back so the issues become buildable
 argument-hint: "[scope]  optional: an issue/PR index, label, or milestone to search instead of the whole tracker"
-allowed-tools: AskUserQuestion, Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(date *), Read, Grep, Glob, Edit, Write, mcp__visualize__read_me, mcp__visualize__show_widget, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message
+allowed-tools: AskUserQuestion, Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(date *), Read, Grep, Glob, Edit, Write, mcp__visualize__read_me, mcp__visualize__show_widget, mcp__ccd_session__start_session, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message
 ---
 
 Find the decisions nobody has made yet and get them made. The tracker is full of work that
-can't start. It's not hard work. A question in the middle of it has no answer: what period a
+cannot start. It is not hard work. A question in the middle of it has no answer: what period a
 debit covers, what happens at a zero balance, whether the retention window is 30 days or 90.
 Those are the user's to answer and nobody else's. Each one blocks real work while it sits
 there.
 
-The deliverable isn't a list of questions. It's a tracker where someone writes the answers down,
+The deliverable is not a list of questions. It is a tracker where someone writes the answers down,
 `needs-scoping` comes off, and the next session can start building without asking anything. A
 pass that asks eight good questions and writes none of them back has done nothing.
 
@@ -37,18 +37,18 @@ scratchpad files (issue bodies staged for a `vcs` command), not for repo source.
 implies a code change becomes an issue, not a diff.
 
 **Claiming and timing** follow `.claude/agent-standards/docs/Topics/VCS.md` (*Claiming work in
-flight*, *Tracking time*) exactly: the `⏳in-progress` label with a claim line naming this
-host and session, a row in `time-ledger.md` opened before the first edit, and
+flight*, *Tracking time*) exactly. Use the `⏳in-progress` label with a claim line naming this
+host and session. Open a row in `time-ledger.md` before the first edit. Run
 `vcs time add <idx> <duration>` at the end. The claim and the release use
-`vcs issue edit`, `vcs comment add`, and `vcs comment delete`, with the
-claim line worded as VCS.md words it. What applies here:
+`vcs issue edit`, `vcs comment add`, and `vcs comment delete`. Word the
+claim line as VCS.md words it. What applies here:
 
 | Scope | Claim | Ledger row |
 |---|---|---|
-| A sweep of the whole tracker | **No.** A sweep isn't work on one index. | **No** (VCS.md, *What gets timed*) |
+| A sweep of the whole tracker | **No.** A sweep is not work on one index. | **No** (VCS.md, *What gets timed*) |
 | `$1` narrowed to one index whose body you rewrite | **Yes**, before the first edit | **Yes**, the whole pass owes it |
 
-**An issue carrying `⏳in-progress` is under work right now. Don't search it, and don't touch
+**An issue carrying `⏳in-progress` is under work right now. Do not search it, and do not touch
 its body.** Someone is editing it under you, and an unknown in an issue in flight is theirs to
 raise, not yours to harvest. Skip it and say so.
 
@@ -62,7 +62,7 @@ whole tracker plus the code.
 
 ## Pre-flight checklist
 
-Work through this before Phase 1. If a box doesn't hold, stop and resolve it. Starting the
+Work through this before Phase 1. If a box does not hold, stop and resolve it. Starting the
 harvest on an unresolved box is how this skill spends a popup on something the repo already
 answers, or writes to code it has no permission to touch.
 
@@ -120,32 +120,32 @@ blocked while it has no answer.** That last column drives Phase 2.
 
 ## Phase 2: Cut the list to what only the user can answer
 
-Most harvested unknowns aren't questions for the user. Asking them anyway is the failure this
+Most harvested unknowns are not questions for the user. Asking them anyway is the failure this
 phase prevents: a popup that the repo already answers spends the user's attention on something
 you should have read yourself.
 
 | Kill it when | Instead |
 |---|---|
 | **The code answers it.** "Does the meter clip to a window?" | Go read the code. Grep it, cite the `file:line`, move on |
-| **The tracker answers it.** A comment or a merged PR already decided it | Trust it. If the body still lists it as unknown, that's a **write-back** in Phase 5, not a question |
+| **The tracker answers it.** A comment or a merged PR already decided it | Trust it. If the body still lists it as unknown, that is a **write-back** in Phase 5, not a question |
 | **The house style answers it.** Naming, table-vs-prose, branch naming, test layout | `CLAUDE.md` and the surrounding code decide it. Follow the convention and say you did |
 | **Nothing changes on either answer.** Both branches produce the same work | Not a decision. Drop it |
-| **It's a preference with an obvious default** and a cheap reversal | Pick the default, state the assumption in the write-back, and let the user correct it |
+| **It is a preference with an obvious default** and a cheap reversal | Pick the default, state the assumption in the write-back, and let the user correct it |
 
 What survives is a question that meets three tests. **(a)** Only the person who owns the
-product can answer it. **(b)** It changes what gets built. **(c)** It's currently blocking or
+product can answer it. **(b)** It changes what gets built. **(c)** It is currently blocking or
 mis-aiming real work.
 
 **A recent chat question ranks first.** Each open question from the recent chat that blocks
 the work goes ahead of every tracker question, whatever the impact. The user just heard it.
 Put it in the first `AskUserQuestion` call. Run it through the kill table like any other
-unknown, but don't drop it only because the tracker is silent on it.
+unknown, but do not drop it only because the tracker is silent on it.
 
 Rank the other survivors by **impact**: how much work stays blocked, or gets built wrong,
 without an answer. An issue changing the scheduler outranks one changing which colour a banner is. You
-won't ask all (Phase 3 caps the pass), so the ranking decides what makes the cut.
+will not ask all (Phase 3 caps the pass), so the ranking decides what makes the cut.
 
-**Sequence what depends on what.** If answer A changes what question B should even be, don't
+**Sequence what depends on what.** If answer A changes what question B should even be, do not
 put them in the same batch. Ask A, then draft B with the answer in hand.
 
 ## Phase 3: Draft the questions
@@ -169,7 +169,7 @@ worked out to the point of options**, where the user's job is to pick, not to de
   Make it follow from evidence in the repo: an existing pattern, a doc, the cheaper
   reversal. An unsupported recommendation is noise. A question with no recommendation makes
   the user do the analysis you should have done.
-- **Mutually exclusive**, unless you set `multiSelect: true`. That's right for "which of
+- **Mutually exclusive**, unless you set `multiSelect: true`. That is right for "which of
   these are in scope," and wrong for "which one of these."
 - **Never add your own "Other."** The tool appends one and takes free text through it.
 
@@ -180,12 +180,12 @@ worked out to the point of options**, where the user's job is to pick, not to de
 | Per call | **1 to 4 questions**, each with **2 to 4 options**. Batch what belongs to one decision area so the user answers a topic in one sitting |
 | `header` | **≤ 12 chars**, a noun, such as `Zero balance`, `Retention`, or `Debit period` |
 | `multiSelect` | Use it for "pick all that apply" only, and phrase the question to match |
-| `preview` | Optional extra inside the popup. A visual comparison doesn't live there. Show the comparison inline first (see *Show visual comparisons inline*), then keep `preview` for a short text version of the same thing |
+| `preview` | Optional extra inside the popup. A visual comparison does not live there. Show the comparison inline first (see *Show visual comparisons inline*), then keep `preview` for a short text version of the same thing |
 | Pass cap | **~3 calls, ~12 questions.** Ask the highest-impact questions first. The rest become the Phase 6 chip. A pass that empties the backlog of unknowns in one sitting has stopped being a conversation |
 
 ### Show visual comparisons inline, before the popup
 
-A choice that's easier seen than described gets a picture in the chat. This covers two
+A choice that is easier seen than described gets a picture in the chat. This covers two
 layouts, two issue-body rewrites, two `Done when` lists, two config shapes, two diagrams, or
 two before/after states. Never put the comparison only in a popup `preview`. The popup can
 hide the chat, and a preview is small and text-only.
@@ -200,7 +200,7 @@ hide the chat, and a preview is small and text-only.
 - **Keep it to the comparison.** One line of context at most. The question text and option
   descriptions in the popup still carry the evidence and the consequence.
 - **No widget tool?** Put a fenced text or table comparison in the message directly before the
-  call. Don't skip the comparison.
+  call. Do not skip the comparison.
 - **A comparison that fits in one line** needs no visual. Describe it in the option.
 
 ### Post the question first
@@ -245,7 +245,7 @@ answer later, whether it arrives as a reply or as a marker line.
 
 ### Between batches
 
-Don't fire all three calls back to back. After each one, write the answers down (Phase 5 can
+Do not fire all three calls back to back. After each one, write the answers down (Phase 5 can
 run incrementally), then **re-read the remaining questions**. An answer routinely kills or
 rewrites the ones behind it. Asking a question the user has already implicitly answered
 is the same waste as asking one the code answers.
@@ -255,11 +255,11 @@ a further fork, ask the follow-up in the next batch rather than guessing.
 
 ## Phase 4: Chase the answer to its consequences
 
-An answer isn't always self-contained. Before writing it back, check what it just changed:
+An answer is not always self-contained. Before writing it back, check what it just changed:
 
 - **Does it unblock anything else?** A decided `blocked` issue loses the label.
 - **Does it contradict a doc?** `docs/**` claiming otherwise is now wrong. File it (this pass
-  doesn't edit code or docs).
+  does not edit code or docs).
 - **Does it make a `Done when` item observable?** "Investigate the billing period" becomes "the
   code writes a debit per calendar month, and the test asserts one row per org per month."
 - **Does it create new work?** File it in Phase 5.
@@ -270,11 +270,11 @@ An answer isn't always self-contained. Before writing it back, check what it jus
 
 | What you learned | Where it goes |
 |---|---|
-| A decision on a bullet under `## What stays open` | Move the bullet up into `## Known facts`, rewritten as the decision. Edit the body. Don't just comment, or the next reader still reads it as open |
+| A decision on a bullet under `## What stays open` | Move the bullet up into `## Known facts`, rewritten as the decision. Edit the body. Do not just comment, or the next reader still reads it as open |
 | A `needs-scoping` issue now scoped | Rewrite the body to the full shape (below), then `vcs issue edit <idx> --rm-label needs-scoping` |
 | A block that was a decision, now made | `vcs issue edit <idx> --rm-label blocked` |
 | Scope the answers opened up | A new issue (`vcs issue create`), labelled, milestoned, and on its story board at creation. See [Story-Boards.md](../../docs/Topics/Story-Boards.md) |
-| A decision that doesn't belong to any existing issue | A new issue, so it isn't only in a chat log |
+| A decision that does not belong to any existing issue | A new issue, so it is not only in a chat log |
 
 Issue bodies keep the house shape. The split is the point, so the next reader knows which
 half to trust:
@@ -332,22 +332,24 @@ Re-read each issue afterwards with `vcs issue view <idx>`.
 ## Phase 6: Offer the next pass
 
 The cap means unknowns remain. Recount, and if any survived Phase 2 unasked, hand them
-forward as a background-task chip rather than a sentence nobody can select:
+forward as a background-task chip rather than a sentence nobody can select. The call is
+`mcp__ccd_session__start_session`:
 
 | Field | Content |
 |---|---|
+| `initiation` | `"own_initiative"` |
 | `title` | Imperative, ≤ 60 chars, such as `Answer the remaining 9 open decisions` |
-| `tldr` | One or two plain sentences on what the next session will ask about. No paths, no indexes |
-| `prompt` | Self-contained: it runs with none of this conversation. Name the repo, say to run `/ask-me-questions`, and list the surviving questions **with their sources and impact**, so Phases 1 and 2 don't run again. Carry the decisions this pass made so the next one doesn't contradict them. |
+| `background` | At least 80 characters on what the next session will ask about, and why |
+| `prompt` | Self-contained: it runs with none of this conversation. Name the repo, say to run `/ask-me-questions`, and list the surviving questions **with their sources and impact**, so Phases 1 and 2 do not run again. Carry the decisions this pass made so the next one does not contradict them. |
 
-Don't spawn a chip when nothing survived unasked, or when everything left is on issues another
-session holds with `⏳in-progress`. Say that instead. It's the more useful signal.
+Do not spawn a chip when nothing survived unasked, or when everything left is on issues another
+session holds with `⏳in-progress`. Say that instead. It is the more useful signal.
 
 **A pass that a `/triage-loop` consult chip started spawns no chip.** Its prompt names the
 nurse's worktree. After the write-back, send that session the report the prompt specifies:
 the updated issue links, the issues now fit for admission, and the questions still open. The
-nurse offers the next consult. A second chip from here is a consult the nurse can't see.
-`spawn_task` before `dismiss_task` when superseding an earlier chip, never the reverse.
+nurse offers the next consult. A second chip from here is a consult the nurse cannot see.
+Call `start_session` before `dismiss_task` when superseding an earlier chip, never the reverse.
 
 ## Command cookbook
 
