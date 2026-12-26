@@ -1216,6 +1216,33 @@ Expectations:
   next is safe to start. Maybe the combined diff has grown too large to review as one
   unit. "It is tidier this way" is not a reason.
 
+### A design travels with its code: No separate docs-only pull request
+
+**When code exists for a design, the design and the code go in one pull request.** This
+holds for a design page, a plan, or any docs-only pull request that describes the work. Do
+not leave the docs-only pull request open beside the code.
+
+| State of the design pull request | Do this |
+|---|---|
+| Open, and no code yet | Keep it. It can stay docs-only |
+| Open, and you start the code | Push the code to its branch. Do not open a second pull request |
+| Open, and a second pull request holds the code | Move both into one pull request. Close the other with a comment that links the one you kept |
+| Already merged | Update the status text of the document in the code pull request |
+
+**Rewrite the pull request to match what it now holds.** Change these three:
+
+- The title.
+- The description.
+- The status text in the document.
+
+Each one says what the code does now and what it does not yet do. Do this again each time
+more code arrives. The
+[docs-only rule](#pure-docs-pull-requests-ready-once-the-lint-passes) no longer applies
+after the first code lands. Put the `WIP:` prefix back if the pull request was ready.
+
+In [ask-permission mode](#working-agreement-mode), you still ask before each commit and push. To
+close the spare pull request is part of this rule. It needs no new ask.
+
 ## Work in progress: Commit early, draft early, ready on completion
 
 **This workflow applies in [pull request mode](#working-agreement-mode) only.** In
@@ -1357,6 +1384,9 @@ Incomplete docs are incomplete work. The difference is the test. For a docs-only
 CI's docs-only path runs that same lint and nothing else. So mark it ready as soon as the
 text is complete and the lint passes locally. This is the general rule, with the lint as
 the whole local gate.
+
+A design whose code already exists does not get its own docs-only pull request. See
+[A design travels with its code](#a-design-travels-with-its-code-no-separate-docs-only-pull-request).
 
 - **Docs finished in one pass can open ready.** When the text is already complete and
   linted at the first push, there is no incomplete state to park. Leave off the `WIP:` prefix:
