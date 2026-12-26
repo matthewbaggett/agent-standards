@@ -119,13 +119,24 @@ private clone fails and the verdict is `skipped`.
 
 A pin bump leaves the stamp behind, and a consumer with no restamp job fails CI after each bump.
 `tools/consumers/consumers-restamp-pr.sh --repo owner/name` reads the sweep row of one consumer.
-It prints the plan for one pull request that adds the missing parts. It only plans: it clones
-nothing and opens nothing. Run the printed steps only after the owner agrees. The steps run
-`bin/install.sh` in the consumer. The installer copies
-`templates/workflows/restamp-agent-standards.yml` and
-`templates/workflows/check-agent-standards-wiring.yml` when the consumer lacks them. The secret
-`RESTAMP_TOKEN` is an org-level secret, so the consumer needs no setup. See
-[Session-Scripts.md](Session-Scripts.md#a-pin-bump-with-a-stale-stamp).
+By default it only plans: it prints the steps, and it writes nothing.
+
+With `--open`, it writes the missing workflow files to the branch `fix/restamp-agent-standards`
+through the Forgejo API. Then it opens one pull request with `vcs pr create`. It clones nothing
+and runs no code of the consumer.
+
+| Pull requests from that branch | What `--open` does |
+|---|---|
+| None, or a merged one | Opens a pull request |
+| An open one | Prints its address and writes nothing |
+| A closed one that nobody merged | Writes nothing. A person declined, so it stays declined |
+
+The hourly run of this repo does this for each gap. `tools/consumers/consumers-repair.sh` reads
+the findings and runs `--open` for each consumer. A person merges each pull request.
+
+Before a merge, add the consumer to `local.restamp_repos` in `keys/restamp.tf` of
+`Grey.ooo/Infrastructure`. Tofu then writes the secret `RESTAMP_TOKEN`, so CI runs on the restamp
+commit. See [Session-Scripts.md](Session-Scripts.md#a-pin-bump-with-a-stale-stamp).
 
 ### Fetch the actions of the two workflows from a mirror
 

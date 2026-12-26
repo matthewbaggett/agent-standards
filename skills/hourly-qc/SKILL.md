@@ -39,6 +39,9 @@ request prints a line and exits 0. So does a consumer that the token cannot read
 that no check ran. It does not mean that the consumer is clean. File no issue for it. Each other
 finding, and each failed call, exits 1.
 
+The cron run opens a pull request for each consumer gap. In a session, do not open one. Carry the
+gap as a finding.
+
 ## Phase 2: Run the project's own tasks
 
 Read `docs/hourly-qc.md` in the project root. With no such file, say so in one line, then go on.

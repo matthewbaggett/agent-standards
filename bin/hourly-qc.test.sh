@@ -117,6 +117,15 @@ chmod +x "$TMP/sweep-mixed"
 out=$(HOURLY_QC_SWEEP="$TMP/sweep-mixed" "$Q"); rc=$?
 [ "$rc" -eq 1 ] && grep -q 'consumer o/app lacks' <<<"$out" && grep -q 'could not read 1 consumers, so their restamp job is unchecked: o/one$' <<<"$out"; expect "consumers: a gap still fails beside an unreadable one" $?
 
+# The sweep reads with the consumer token when the runner has one.
+# shellcheck disable=SC2016  # the stub expands it, not this test
+printf '#!/usr/bin/env bash\necho "${VCS_TOKEN:-none}" >"%s"\nprintf "repo\\n"\n' "$TMP/sweep-token" >"$TMP/sweep-env"
+chmod +x "$TMP/sweep-env"
+HOURLY_QC_SWEEP="$TMP/sweep-env" VCS_TOKEN=job CONSUMER_READ_TOKEN=reader "$Q" >/dev/null
+[ "$(cat "$TMP/sweep-token")" = reader ]; expect "consumers: the sweep gets CONSUMER_READ_TOKEN" $?
+HOURLY_QC_SWEEP="$TMP/sweep-env" VCS_TOKEN=job CONSUMER_READ_TOKEN='' "$Q" >/dev/null
+[ "$(cat "$TMP/sweep-token")" = job ]; expect "consumers: without it the sweep keeps VCS_TOKEN" $?
+
 "$Q" --bad 2>/dev/null; [ $? -eq 2 ]; expect "usage: a bad flag exits 2" $?
 
 echo "$pass passed, $fail failed"

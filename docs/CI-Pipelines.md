@@ -436,9 +436,9 @@ types well, so the scripts are the local check.
 The hourly checklist for a quiet repo. A session-start hook can not run it, because a repo can sit
 idle for days. The cron trigger runs `bin/hourly-qc.sh` on the hour. The script reads state and
 runs no test suite. A red or conflicted pull request shows in the log, and the run passes. The
-job token reads this repo only, so the log also names each consumer that the run cannot read.
-That line passes too. Each other finding, and each failed call, fails the run, and the failure
-notice opens one issue.
+log also names each consumer that the run cannot read. That line passes too. Each other finding,
+and each failed call, fails the run, and the failure notice opens one issue. For each consumer
+that lacks the restamp job, a second step opens one pull request in it.
 
 ### Hourly checks: Triggers
 
@@ -471,13 +471,14 @@ This pipeline has one job, so the graph shows its steps.
 ```mermaid
 flowchart TD
   checkout["Check out"]:::job --> run["Run bin/hourly-qc.sh"]:::job
-  run --> notify["Report the result<br/>actions/notify-on-failure"]:::external
+  run --> repair["Open repair pull requests<br/>on main only"]:::job
+  repair --> notify["Report the result<br/>actions/notify-on-failure"]:::external
   classDef job fill:#eeeeee,stroke:#222222,color:#222222
   classDef external fill:#e6d9f5,stroke:#3d1f66,color:#3d1f66
   classDef gate fill:#fff0b3,stroke:#5c4500,color:#5c4500
 ```
 
-The report step has `if: always()`. It runs after a red run too.
+The repair step and the report step have `if: always()`. They run after a red step too.
 
 ### Hourly checks: Jobs
 
@@ -492,7 +493,10 @@ The report step has `if: always()`. It runs after a red run too.
    each open pull request, the CI runners, stale checklist locks, and the consumers in the
    registry. The step keeps the exit
    code and writes the findings to `hourly-findings.txt`.
-3. Run `actions/notify-on-failure` with the job status. It opens an issue on a failure, adds a
+3. On `main`, run `tools/consumers/consumers-repair.sh hourly-findings.txt`. It opens one pull
+   request in each consumer with a gap, and adds one line for each to the findings. See
+   [Consumers.md](Topics/Consumers.md#give-a-consumer-the-restamp-job).
+4. Run `actions/notify-on-failure` with the job status. It opens an issue on a failure, adds a
    comment while the failure lasts, and closes the issue when a run passes.
 
 ### Hourly checks: Inputs
@@ -504,6 +508,8 @@ None. A manual run takes no input.
 | Secret | Used by | What it lets the job do |
 |---|---|---|
 | The job token | `hourly-qc` | Read the repo and write issues, as `permissions` sets |
+| `CONSUMER_READ_TOKEN` | `hourly-qc` | Read each consumer. Without it, the run names each one as unreadable |
+| `CONSUMER_FIX_TOKEN` | `hourly-qc` | Write a branch and open a pull request in a consumer. Without it, no pull request opens |
 
 ### Hourly checks: Outputs
 
@@ -527,6 +533,8 @@ None. A manual run takes no input.
 | A red run with a runner finding | No runner is active or idle | Check `vcs runners list` |
 | A red run with a lock finding | A checklist crashed and left its lock | Clear the lock in the state file |
 | No run at the hour | The scheduler skipped it, or no runner took it | Start a manual run from the Actions tab |
+| A `consumer-repair` line with `can't write` | The user of the token has no write access to that consumer | Give the user write access, or add the files by hand |
+| A consumer gap stays red with `a person closed` | A person declined the pull request | Reopen it, or add the files by hand |
 
 ### Hourly checks: Local run
 
