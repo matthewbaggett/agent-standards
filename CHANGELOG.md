@@ -6,6 +6,11 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-26 - The hourly check names each consumer that it cannot read
+
+**Action:** none. A consumer that the token cannot read now has the verdict `unreadable` in the
+sweep. The hourly check prints its name, and that line does not fail the run.
+
 ## 2026-12-26 - The `preview` role keeps a local copy of the trunk running
 
 **Action:** none unless you want one. To use it, add a session with `role: preview` to
