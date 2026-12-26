@@ -357,7 +357,7 @@ triage-loop session on the machine. Never list sessions and pick one on your own
      title: "Run the triage loop for <repo>"
      background: "Filed #<idx> <refined title> and no triage-loop worker was running for this
                   project. This starts one on a timer so it and the rest of the backlog get worked."
-     prompt: "Run `/loop 30m /triage-loop` in <project root>, per that skill's own
+     prompt: "Run `/loop 30m /triage-loop interactive` in <project root>, per that skill's own
               recommendation for pacing a ward round against this repo's CI turnaround. The
               issue that prompted this: #<idx> <refined title> — <full URL>."
    ```
