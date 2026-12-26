@@ -1136,6 +1136,20 @@ its branch, its last heartbeat, and its state from `ListAgents`. If the project 
 `TodoWrite`, keep one row for each bed there. Every other rule below still holds. Do not invent
 a heartbeat.
 
+**In the desktop app, keep the chart with `mcp__ccd_turn__update_plan`.** The app tells a
+session to use it in place of `TaskCreate`, `TaskGet`, `TaskList`, and `TaskUpdate`. Follow the
+app. Where this page names one of those four tools, do this instead. See [the desktop app
+list](../../docs/Topics/TaskList.md#the-desktop-app-list).
+
+| This page says | In the desktop app |
+|---|---|
+| One task for each bed | One row for each bed. The text is the outcome, then the last heartbeat |
+| `TaskUpdate` on a heartbeat | Send the whole list again, with the new text for that bed |
+| Several beds `in_progress` | The app list expects one. Mark the bed with the newest heartbeat. The others are `pending`, and their text says `Working:` |
+| A bed that waits | `pending`, and the text starts with `Waiting:` |
+| Step rows under a bed, `owner`, and `metadata` | Leave them out. The list holds 12 rows. Keep those facts in the bed table |
+| `TaskList` to read the chart | Read the bed table, and check each worker with `ListAgents` |
+
 **When a heartbeat arrives, record it immediately, in the same turn.** Run `TaskGet` on the
 bed's task first (its state may have moved since you wrote it), then `TaskUpdate` it:
 
