@@ -128,9 +128,20 @@ consumer in `docs/consumers/registry.tsv` that lacks the restamp workflow, the
 `tools/consumers/consumers-restamp-pr.sh`, which prints the plan for the fix. See
 [Consumers.md](Consumers.md#give-a-consumer-the-restamp-job).
 
-The token of a CI run reads `agent-standards` only. The hourly run cannot read a consumer with it.
-The run prints one line that names each consumer it cannot read. It does not count them as clean.
-A session with your own login can read them.
+The cron run also opens that fix. A step on `main` runs `tools/consumers/consumers-repair.sh`,
+which opens one pull request in each consumer with a gap. The run stays red until a person merges
+those pull requests.
+
+The token of a CI run reads `agent-standards` only. So the workflow takes two secrets that the
+`keys/` root of `Grey.ooo/Infrastructure` writes:
+
+| Secret | Scope | Used for |
+|---|---|---|
+| `CONSUMER_READ_TOKEN` | `read:repository` | The consumer check |
+| `CONSUMER_FIX_TOKEN` | `write:repository` | The repair pull requests |
+
+A consumer that the token cannot read shows in one line that names it. The run does not count it
+as clean. With no `CONSUMER_FIX_TOKEN`, the repair step says that, and it opens nothing.
 
 A consuming project that wants the same trigger adds its own workflow that calls
 `.claude/agent-standards/bin/hourly-qc.sh`.

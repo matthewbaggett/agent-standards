@@ -237,11 +237,117 @@ chmod +x "$WORK/sweep-gap" "$WORK/sweep-clean"
 out=$(CONSUMERS_SWEEP="$WORK/sweep-gap" "$HERE/consumers-restamp-pr.sh" --repo o/app 2>/dev/null); rc=$?
 eq "plan: exits 0" "$rc" "0"
 eq "plan: names the restamp workflow" "$(grep -c 'add .github/workflows/restamp-agent-standards.yml' <<<"$out")" "1"
-eq "plan: names the wiring workflow" "$(grep -c 'check-agent-standards-wiring.yml' <<<"$out")" "1"
+eq "plan: names the wiring workflow" "$(grep -c 'add .github/workflows/check-agent-standards-wiring.yml' <<<"$out")" "1"
 out=$(CONSUMERS_SWEEP="$WORK/sweep-clean" "$HERE/consumers-restamp-pr.sh" --repo o/app 2>/dev/null)
 eq "plan: a consumer that lacks nothing prints nothing" "$out" ""
 rc=0; "$HERE/consumers-restamp-pr.sh" >/dev/null 2>&1 || rc=$?
 eq "plan: no --repo exits 64" "$rc" "64"
+
+# --- restamp pull request, --open -----------------------------------------------------------------
+# A stub `curl` answers each read from a fixture file and logs each write. A missing fixture is a
+# failed call, as `curl -f` makes it. A stub `vcs` logs the pull request call.
+mkdir -p "$WORK/openbin"
+cat >"$WORK/openbin/curl" <<'STUB'
+#!/usr/bin/env bash
+method=GET data="" url=""
+while [ $# -gt 0 ]; do
+  case $1 in
+    -X) method=$2; shift 2 ;;
+    -d) data=$2; shift 2 ;;
+    -H) shift 2 ;;
+    -*) shift ;;
+    *) url=$1; shift ;;
+  esac
+done
+path=${url#*/api/v1}
+if [ "$method" != GET ]; then
+  printf '%s %s %s\n' "$method" "$path" "$(jq -c 'del(.content)' <<<"$data")" >>"$STUB_LOG"
+  echo '{}'
+  exit 0
+fi
+key=$(printf '%s' "$path" | sed 's/[^A-Za-z0-9][^A-Za-z0-9]*/_/g')
+[ -f "$STUB_FIX/$key" ] || exit 22
+cat "$STUB_FIX/$key"
+STUB
+cat >"$WORK/openbin/vcs" <<'STUB'
+#!/usr/bin/env bash
+echo "vcs $*" >>"$STUB_LOG"
+printf '7\thttps://x/o/app/pulls/7\n'
+STUB
+chmod +x "$WORK/openbin/curl" "$WORK/openbin/vcs"
+export STUB_LOG="$WORK/writes"
+
+open_pr() {
+  : >"$STUB_LOG"
+  rc=0
+  out=$(PATH="$WORK/openbin:$PATH" VCS_BIN="$WORK/openbin/vcs" CONSUMERS_SWEEP="$WORK/sweep-gap" \
+    "$HERE/consumers-restamp-pr.sh" --repo o/app --open 2>"$WORK/err") || rc=$?
+}
+
+fix '/repos/o/app' '{"default_branch":"main"}'
+fix '/repos/o/app/pulls?state=all&limit=50&page=1' '[]'
+rm -f "$WORK/fix/$(printf '%s' '/repos/o/app/branches/fix/restamp-agent-standards' | sed 's/[^A-Za-z0-9][^A-Za-z0-9]*/_/g')"
+for f in restamp-agent-standards check-agent-standards-wiring; do
+  rm -f "$WORK/fix/$(printf '%s' "/repos/o/app/contents/.github/workflows/$f.yml?ref=main" | sed 's/[^A-Za-z0-9][^A-Za-z0-9]*/_/g')"
+done
+open_pr
+eq "open: exits 0" "$rc" "0"
+eq "open: prints the new pull request" "$out" "opened https://x/o/app/pulls/7"
+eq "open: the first file makes the branch" "$(sed -n 1p "$STUB_LOG" | cut -d' ' -f1,2) $(sed -n 1p "$STUB_LOG" | cut -d' ' -f3- | jq -r '.branch + " " + .new_branch')" "POST /repos/o/app/contents/.github/workflows/restamp-agent-standards.yml main fix/restamp-agent-standards"
+eq "open: the second file goes on that branch" "$(sed -n 2p "$STUB_LOG" | cut -d' ' -f3- | jq -r '.branch + " " + (.new_branch // "-")')" "fix/restamp-agent-standards -"
+eq "open: it opens one pull request from that branch" "$(grep -c '^vcs pr create .*--repo o/app .*--head fix/restamp-agent-standards --base main' "$STUB_LOG")" "1"
+
+fix '/repos/o/app/pulls?state=all&limit=50&page=1' '[{"state":"open","merged":false,"html_url":"https://x/o/app/pulls/3","head":{"ref":"fix/restamp-agent-standards"}}]'
+fix '/repos/o/app/pulls?state=all&limit=50&page=2' '[]'
+open_pr
+eq "open: an open pull request stays the only one" "$out" "already open https://x/o/app/pulls/3"
+eq "open: it writes nothing then" "$(wc -l <"$STUB_LOG" | tr -d ' ')" "0"
+
+# The head branch is gone, so the forge keeps its name in `label` only.
+fix '/repos/o/app/pulls?state=all&limit=50&page=1' '[{"state":"closed","merged":false,"html_url":"https://x/o/app/pulls/3","head":{"ref":"refs/pull/3/head","label":"fix/restamp-agent-standards"}}]'
+open_pr
+eq "open: a closed pull request stays closed" "$out" "not opened, a person closed https://x/o/app/pulls/3"
+eq "open: it writes nothing for a closed one" "$(wc -l <"$STUB_LOG" | tr -d ' ')" "0"
+
+rm -f "$WORK/fix/$(printf '%s' '/repos/o/app/pulls?state=all&limit=50&page=1' | sed 's/[^A-Za-z0-9][^A-Za-z0-9]*/_/g')"
+open_pr
+eq "open: a failed list of pull requests exits 1" "$rc" "1"
+eq "open: it writes nothing then either" "$(wc -l <"$STUB_LOG" | tr -d ' ')" "0"
+
+# A merged one does not stop a new one. The branch stayed, and one file on it is stale.
+fix '/repos/o/app/pulls?state=all&limit=50&page=1' '[{"state":"closed","merged":true,"html_url":"https://x/o/app/pulls/3","head":{"ref":"fix/restamp-agent-standards"}}]'
+fix '/repos/o/app/branches/fix/restamp-agent-standards' '{}'
+fix '/repos/o/app/contents/.github/workflows/restamp-agent-standards.yml?ref=fix/restamp-agent-standards' '{"sha":"abc","content":"b2xk"}'
+fix '/repos/o/app/contents/.github/workflows/check-agent-standards-wiring.yml?ref=fix/restamp-agent-standards' "{\"sha\":\"def\",\"content\":\"$(base64 <"$HERE/../../templates/workflows/check-agent-standards-wiring.yml" | tr -d '\n')\"}"
+open_pr
+eq "open: a merged pull request allows a new one" "$out" "opened https://x/o/app/pulls/7"
+eq "open: a stale file is updated, a current one is not" "$(grep -c '^PUT /repos/o/app/contents/.github/workflows/restamp-agent-standards.yml' "$STUB_LOG") $(grep -c 'wiring.yml' "$STUB_LOG")" "1 0"
+eq "open: the update names the old file" "$(sed -n 1p "$STUB_LOG" | cut -d' ' -f3- | jq -r .sha)" "abc"
+
+# --- repair each gap in the findings ------------------------------------------------------------
+cat >"$WORK/restamp-stub" <<'STUB'
+#!/usr/bin/env bash
+case $2 in
+  o/bad) echo "consumers-restamp-pr: can't write to o/bad" >&2; exit 1 ;;
+  *) echo "opened https://x/$2/pulls/1 ($3)" ;;
+esac
+STUB
+chmod +x "$WORK/restamp-stub"
+cat >"$WORK/findings" <<'F'
+hourly-qc: CI on main is red: https://x/run/1
+hourly-qc: consumer o/bad lacks the restamp job (restamp=missing, ci=none). Plan: x
+hourly-qc: consumer o/app lacks the restamp job (restamp=stale, ci=ok). Plan: x
+hourly-qc: could not read 1 consumers, so their restamp job is unchecked: o/hidden
+F
+rc=0; out=$(CONSUMERS_RESTAMP_PR="$WORK/restamp-stub" "$HERE/consumers-repair.sh" "$WORK/findings") || rc=$?
+eq "repair: a failed consumer exits 1" "$rc" "1"
+eq "repair: it goes on after a failed one" "$out" "consumer-repair: o/bad: consumers-restamp-pr: can't write to o/bad
+consumer-repair: o/app: opened https://x/o/app/pulls/1 (--open)"
+printf 'hourly-qc: ok\n' >"$WORK/findings"
+rc=0; out=$(CONSUMERS_RESTAMP_PR="$WORK/restamp-stub" "$HERE/consumers-repair.sh" "$WORK/findings") || rc=$?
+eq "repair: no gap does nothing and exits 0" "$rc:$out" "0:"
+rc=0; "$HERE/consumers-repair.sh" "$WORK/none" >/dev/null 2>&1 || rc=$?
+eq "repair: no findings file exits 64" "$rc" "64"
 
 # A missing registry is a usage error.
 rc=0; "$HERE/consumers-sweep.sh" --registry "$WORK/none.tsv" >/dev/null 2>&1 || rc=$?

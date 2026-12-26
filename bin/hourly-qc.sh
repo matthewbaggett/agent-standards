@@ -9,7 +9,7 @@
 #   5. agent-standards only: each consumer in docs/consumers/registry.tsv has the restamp
 #      workflow and the wiring check in CI. consumers-sweep.sh --ci-gaps reads the API. A project
 #      with no registry skips this check. A consumer that the token can't read shows in one line.
-#      The job token of a CI run reads this repository only.
+#      The job token of a CI run reads this repository only, so set CONSUMER_READ_TOKEN.
 #
 # Usage:  bin/hourly-qc.sh [--repo owner/name]
 # stdout: "hourly-qc: ok" when every check passes. Otherwise one line for each finding, each
@@ -21,6 +21,7 @@
 # env:    VCS_BIN          the vcs binary. Default: vcs on PATH.
 #         HOURLY_QC_SWEEP  the sweep script for check 5. Default: tools/consumers/consumers-sweep.sh
 #                          of this checkout. A missing file skips the check.
+#         CONSUMER_READ_TOKEN  the token check 5 reads the consumers with. Default: VCS_TOKEN.
 #         FORGEJO_TOOL     passed through to the binary. A cron runner sets it to curl.
 #
 # The script files no issue and writes no state. The caller does that, from the printed lines
@@ -112,7 +113,7 @@ sweep=${HOURLY_QC_SWEEP:-$HERE/../tools/consumers/consumers-sweep.sh}
 registry=$HERE/../docs/consumers/registry.tsv
 if [ -x "$sweep" ] && [ -f "$registry" ]; then
     rc=0
-    rows=$("$sweep" --registry "$registry" --ci-gaps 2>"$errfile") || rc=$?
+    rows=$(VCS_TOKEN=${CONSUMER_READ_TOKEN:-${VCS_TOKEN:-}} "$sweep" --registry "$registry" --ci-gaps 2>"$errfile") || rc=$?
     gaps=$(printf '%s\n' "$rows" | tail -n +2)
     if [ -n "$gaps" ]; then
         unread=()

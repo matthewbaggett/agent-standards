@@ -6,6 +6,12 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-26 - The hourly run opens a pull request in a consumer with no restamp job
+
+**Action:** review and merge the pull request from `fix/restamp-agent-standards` when your project
+gets one. Add the project to `local.restamp_repos` in `keys/restamp.tf` of Infrastructure first.
+To decline, close the pull request. The run does not open a second one.
+
 ## 2026-12-26 - The hourly check names each consumer that it cannot read
 
 **Action:** none. A consumer that the token cannot read now has the verdict `unreadable` in the
