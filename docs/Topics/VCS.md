@@ -1216,6 +1216,40 @@ Expectations:
   next is safe to start. Maybe the combined diff has grown too large to review as one
   unit. "It is tidier this way" is not a reason.
 
+### A design travels with its code: No separate docs-only pull request
+
+**One piece of work has one pull request.** The design and the code go in it together.
+This holds for a design page, a plan, or any docs-only change that describes the work.
+Code for work that has a design pull request never gets a second one.
+
+**Hold the pull request back when the code comes soon.** The code comes soon when the user
+approved it, or when a session builds it now. Then do not open a docs-only pull request.
+Keep the design on the branch. Open the pull request when the branch has code. This wins
+over the rule to open a draft at the first push, and over the
+[docs-only rule](#pure-docs-pull-requests-ready-once-the-lint-passes). Push the branch as
+usual, so no work gets lost.
+
+| State | Do this |
+|---|---|
+| No design pull request, and the code comes soon | Open none yet. Open one when the branch has code |
+| No design pull request, and no code work has a date | Open the docs-only pull request as usual |
+| The design pull request is a draft, and you start the code | Put the new commits on its branch |
+| The design pull request is ready, and you start the code | Set it back to draft with `vcs pr draft <index>`. Then put the new commits on its branch |
+| A second pull request already holds the code | Move both into one pull request. Close the other with a comment that links the one you kept |
+| The design pull request already merged | Update the status text of the document in the code pull request |
+
+**Rewrite the pull request to match what it now holds.** Change these three:
+
+- The title.
+- The description.
+- The status text in the document.
+
+Each one says what the code does now and what it does not yet do. Do this again each time
+more code arrives.
+
+In [ask-permission mode](#working-agreement-mode), you still ask before each commit and push. To
+close the spare pull request is part of this rule. It needs no new ask.
+
 ## Work in progress: Commit early, draft early, ready on completion
 
 **This workflow applies in [pull request mode](#working-agreement-mode) only.** In
@@ -1254,7 +1288,9 @@ steps on request. In that mode, ask to open the draft at the first push, not at 
 
 - **Open the draft at the first push.** Push the first commit that has the task's
   direction, then open the draft. A partial change is correct here. Park work that you
-  stop before it is complete in the draft, not on an unpushed branch.
+  stop before it is complete in the draft, not on an unpushed branch. One exception: a
+  design whose code comes soon waits for the code. See
+  [A design travels with its code](#a-design-travels-with-its-code-no-separate-docs-only-pull-request).
 - **Mechanics:** Forgejo has no draft field here. A title that starts with `WIP:` and a
   space marks a draft, and nobody can merge a draft. `vcs pr create
   "WIP: <subject>" --body-file <file>` opens it. The script lints the text first and writes
@@ -1357,6 +1393,9 @@ Incomplete docs are incomplete work. The difference is the test. For a docs-only
 CI's docs-only path runs that same lint and nothing else. So mark it ready as soon as the
 text is complete and the lint passes locally. This is the general rule, with the lint as
 the whole local gate.
+
+A design whose code exists, or comes soon, does not get its own docs-only pull request. See
+[A design travels with its code](#a-design-travels-with-its-code-no-separate-docs-only-pull-request).
 
 - **Docs finished in one pass can open ready.** When the text is already complete and
   linted at the first push, there is no incomplete state to park. Leave off the `WIP:` prefix:
