@@ -135,7 +135,7 @@
     ['dev-session-stop', 'Wind a room down in order. Merge, file, archive.', 'Room'],
     ['dev-task', 'Route one freetext task to the right session or worker.', 'Room'],
     ['dev-merger', 'Land the ready PRs of a room, one at a time.', 'Room'],
-    ['dev-sweeper', 'Unblock, save and archive the stopped sessions of a room.', 'Room'],
+    ['dev-janitor','Unblock, save and archive the stopped sessions of a room.', 'Room'],
     ['dev-land-it', 'Draw the roadmap between this thread and landed.', 'Room'],
     ['status-of-the-room', 'Uptime, main CI, every open PR, a features table.', 'Room'],
     ['dev-with-me', 'Coworking: bring up the app, open it, change it in small steps.', 'Room'],

@@ -192,7 +192,7 @@ class Roles(unittest.TestCase):
             extra.update(key="keeper", title="Example: keeper", role="keeper", brief="keeper")
             self.assertEqual(chk.check(room, briefs), [])
             order = [x.split()[1] for x in chk.dry_run(room, briefs, [], "", False) if x.startswith("== ") and "(" in x]
-            self.assertEqual(order, ["metatron", "lead", "validator", "keeper", "merger", "sweeper", "patrol"])
+            self.assertEqual(order, ["metatron", "lead", "validator", "keeper", "merger", "janitor", "patrol"])
 
     def test_validator_brief_exists_and_holds_the_protocol(self):
         text = BRIEFS.read_text()
@@ -289,24 +289,29 @@ class Briefs(unittest.TestCase):
         for path in (BRIEFS, ROOT / "skills" / "dev-session" / "SKILL.md",
                      ROOT / "skills" / "dev-session-stop" / "SKILL.md",
                      ROOT / "skills" / "status-of-the-room" / "SKILL.md",
-                     ROOT / "skills" / "dev-sweeper" / "SKILL.md"):
+                     ROOT / "skills" / "dev-janitor" / "SKILL.md"):
             text = path.read_text().lower()
             for word in ("rustlancer", "cargo", "retail", "game-data", "playtest", "relioncross"):
                 self.assertNotIn(word, text, f"{word} in {path.name}")
 
 
-class Sweeper(unittest.TestCase):
+class Janitor(unittest.TestCase):
     def entry(self, room):
-        return next(s for s in room["sessions"] if s["role"] == "sweeper")
+        return next(s for s in room["sessions"] if s["role"] == "janitor")
 
     def test_brief_says_no_grant_or_quotes_the_grant(self):
         room = template()
-        text = "\n".join(chk.dry_run(room, BRIEFS, ["sweeper"], "", False))
+        text = "\n".join(chk.dry_run(room, BRIEFS, ["janitor"], "", False))
         self.assertIn("No grant is recorded", text)
         room["grants"] = {"sweep": {"quote": "Archive the stopped ones.", "date": "2026-01-01"}}
         self.assertEqual(chk.check(room, BRIEFS), [])
-        text = "\n".join(chk.dry_run(room, BRIEFS, ["sweeper"], "", False))
+        text = "\n".join(chk.dry_run(room, BRIEFS, ["janitor"], "", False))
         self.assertIn("Archive the stopped ones.", text)
+
+    def test_a_room_file_from_before_the_rename_still_passes(self):
+        room = template()
+        self.entry(room).update(role="sweeper", brief="sweeper")
+        self.assertEqual(chk.check(room, BRIEFS), [])
 
     def test_needs_interval_and_declared_repos(self):
         for field, bad in (("interval", "soon"), ("stopped_after", "1d"), ("repos", ["Org/other"]), ("repos", [])):
@@ -315,11 +320,11 @@ class Sweeper(unittest.TestCase):
             self.assertTrue(chk.check(room, BRIEFS), (field, bad))
 
     def test_the_skill_and_brief_hold_their_rules(self):
-        skill = chk.squash((ROOT / "skills" / "dev-sweeper" / "SKILL.md").read_text())
-        for phrase, _ in chk.SWEEPER_PHRASES:
+        skill = chk.squash((ROOT / "skills" / "dev-janitor" / "SKILL.md").read_text())
+        for phrase, _ in chk.JANITOR_PHRASES:
             self.assertIn(phrase, skill)
-        brief = chk.squash(chk.read_briefs(BRIEFS)[2]["Role sweeper"])
-        for phrase, _ in chk.SWEEPER_BRIEF_PHRASES:
+        brief = chk.squash(chk.read_briefs(BRIEFS)[2]["Role janitor"])
+        for phrase, _ in chk.JANITOR_BRIEF_PHRASES:
             self.assertIn(phrase, brief)
 
     def test_a_missing_skill_or_phrase_fails(self):
@@ -329,11 +334,11 @@ class Sweeper(unittest.TestCase):
             (skills / "dev-session" / "SKILL.md").write_text("x")
             briefs = skills / "dev-session" / "briefs.md"
             briefs.write_text(BRIEFS.read_text())
-            errs = run(chk.check_sweeper, briefs)
+            errs = run(chk.check_janitor, briefs)
             self.assertTrue(any("is missing" in e for e in errs))
-            (skills / "dev-sweeper").mkdir()
-            (skills / "dev-sweeper" / "SKILL.md").write_text("empty")
-            self.assertEqual(len(run(chk.check_sweeper, briefs)), len(chk.SWEEPER_PHRASES))
+            (skills / "dev-janitor").mkdir()
+            (skills / "dev-janitor" / "SKILL.md").write_text("empty")
+            self.assertEqual(len(run(chk.check_janitor, briefs)), len(chk.JANITOR_PHRASES))
 
 
 class YamlSubset(unittest.TestCase):

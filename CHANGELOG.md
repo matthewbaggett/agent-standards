@@ -6,6 +6,28 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-26 - The janitor clears waiting sessions and asks through the metatron
+
+**Action:** read your `grants.sweep` words again. A janitor with a grant now archives a clean
+session with no nudge. It also files a step that waits for the user as an issue, then clears the
+session. In auto mode, add `mcp__ccd_session_mgmt__archive_session` to `permissions.allow`.
+
+## 2026-12-25 - The `sweeper` role is now the `janitor`
+
+**Action:** remove the dead links `.claude/skills/dev-sweeper` and
+`.claude/commands/dev-sweeper.md`, then run `install.sh` to link `dev-janitor`. In
+`.claude/dev-session.yaml`, change `role: sweeper` and `brief: sweeper` to `janitor`. The checker
+still accepts the old name. The grant key stays `grants.sweep`.
+
+## 2026-12-25 - Only the metatron starts a conversation with the user
+
+**Action:** find each rule in your own `CLAUDE.md` that tells a session to ask the user with a
+button, such as a rule for a secret or a grant. Change it so a turn that the user did not start
+sends the question to the metatron.
+
+A session may still answer a message that the user typed into it. See *Talking to the user* in
+`CLAUDE.md`.
+
 ## 2026-12-25 - The docs and skills name `vcs` for forge and git work
 
 **Action: optional.** A link to `VCS.md#tea-vs-fj-forgejo-cli` now breaks. Point it to

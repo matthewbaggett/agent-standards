@@ -45,7 +45,7 @@ prints each `start_session` call and each filled brief, and starts nothing.
 ## Grants: Only the user's words count
 
 Five actions need the user's own words in the room file. Without a grant, the clearinghouse asks
-with `AskUserQuestion` each time.
+each time, through the metatron when the room has one.
 
 | Grant | Permits |
 |---|---|
@@ -53,7 +53,7 @@ with `AskUserQuestion` each time.
 | `merge_queue` | The merge queue role exists |
 | `merge` | The clearinghouse or the merge queue merges a pull request that is green on its live head |
 | `push` | Each session pushes its own branch with no ask. It permits no pull request, no merge, and no commit beyond what the user approved. It lifts the push ask of ask-permission mode only |
-| `sweep` | The sweeper archives stopped sessions, and saves their work first, as far as the words go |
+| `sweep` | The janitor archives stopped sessions, and saves their work first, as far as the words go |
 
 A grant holds a `quote` and a `date`. A session never writes a grant for the user.
 
@@ -74,7 +74,7 @@ fails a room that sets `juniors` or a merge queue without one.
 | service | Yes, in its own repo | Always, or on request |
 | spike | Yes, on its branch. Ends in a write-up | On request |
 | merge-queue | No. It runs [`/dev-merger`](#the-merger) | Always, under a grant |
-| sweeper | No. It saves the work of others. See [The sweeper](#the-sweeper) | Always. It reports only, with no grant |
+| janitor | No. It saves the work of others. See [The janitor](#the-janitor) | Always. It reports only, with no grant |
 | metatron | No. It asks the user. See [dev-metatron](../../skills/dev-metatron/SKILL.md) | Always |
 | patrol | No. Its workers do | Always |
 | custom | Set by its brief | Set by the entry |
@@ -146,35 +146,40 @@ entry stays in `sessions`, and `/dev-session` starts it only when the switch is 
 needs `grants.merge_queue`, with the user's own words. Without the grant, the check fails. It
 also fails when no `merge-queue` session exists to start.
 
-## The sweeper
+## The janitor
 
-The `sweeper` role runs the skill [`/dev-sweeper`](../../skills/dev-sweeper/SKILL.md). A room
-collects sessions that stopped and nobody closed. The sweeper reviews them on a timer.
+The `janitor` role runs the skill [`/dev-janitor`](../../skills/dev-janitor/SKILL.md). A room
+collects sessions that stopped and nobody closed. The janitor reviews them on a timer. The role
+had the name `sweeper` before. The grant key stays `sweep`, and the checker still accepts a room
+file that says `sweeper`.
 
-| A session that | The sweeper |
+| A session that | The janitor |
 |---|---|
-| Waits for the user | Leaves it, and puts its question in the report |
+| Waits for the user | Tells it to use the metatron, files the step as an issue, saves the work, then archives |
 | Waits on a thing that has happened | Tells it once, and waits one pass |
-| Stopped with a clean checkout | Archives it |
+| Stopped with a clean checkout, and nothing pending | Archives it at once, with no nudge |
 | Stopped with uncommitted or unpushed work | Commits, pushes, opens a draft pull request, then archives |
 | Holds duplicate or redundant work, with a proof | Archives it, with no salvage |
 | Is a standing role, a loop, pinned, or working | Does not touch it |
 
 It never deletes a session, a branch, or a stash. An archive can be undone, apart from the
-ignored files of a worktree, so the sweeper copies those first.
+ignored files of a worktree, so the janitor copies those first.
+
+Each question and report of the janitor goes to the user through the metatron.
 
 The entry sets `interval` (needed), `stopped_after` (default 60 minutes), and `repos`.
 
 ```yaml
 grants:
   sweep:
-    quote: "The sweeper may archive stopped sessions. It saves good work first."
+    quote: "The janitor may archive stopped sessions. It saves good work first."
     date: 2026-01-01
 ```
 
-The words of the grant are its limit. With no grant, the sweeper only nudges and reports, and
-the clearinghouse asks the user. In auto mode, the permission check can still refuse an archive.
-The sweeper then lists the session for the user.
+The words of the grant are its limit. With no grant, the janitor only nudges and reports, and
+queues each candidate for the metatron. A live pass first checks that it may call
+`archive_session`. In auto mode, that needs `mcp__ccd_session_mgmt__archive_session` in
+`permissions.allow`. The user adds it. The janitor never does.
 
 ## What the clearinghouse does
 

@@ -186,12 +186,14 @@ session finds the cause, writes it up, and fixes it. See
 
 **An agent posts each question on the issue first, in both modes.** A question that stays in a
 popup never reaches a user who is away. Post the question as a comment on the issue or the pull
-request it belongs to. Then ask it in the popup. The user can answer in either place.
+request it belongs to. Then ask it. The user can answer in either place. In a turn that the
+user did not start, ask through the metatron, with no popup. See [Talking to the
+user](../../CLAUDE.md#talking-to-the-user-only-the-metatron-starts-it).
 
 | Step | Rule |
 |---|---|
 | Post | One comment for each question. Its first line starts with `❓ Question:` and a one-line recap of the decision. The next lines give each option, with its cost, and the recommendation |
-| Ask | Put the same question in the popup, where the harness has one. Do not wait for the popup alone |
+| Ask | In a turn that the user started, put the same question in the popup, where the harness has one. In any other turn, send it to the metatron. Do not wait for either alone |
 | Read | Read the answer from the comment or from the popup. Take the newer one |
 | Close | Write the answer into the question comment, so the comment holds it. Change the first line to `✅ Answered:` and keep the recap. Add one `Answer: <text>` line. Edit it with `vcs comment edit` |
 

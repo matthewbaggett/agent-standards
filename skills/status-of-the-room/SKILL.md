@@ -169,9 +169,9 @@ The rules:
 
 - **Who is idle.** A session that `list_sessions` shows as idle and that has no next task in
   its last `STATE` line.
-- **Who is never nudged.** The merge queue, the sweeper, the patrol, the lead, a custom role,
+- **Who is never nudged.** The merge queue, the janitor, the patrol, the lead, a custom role,
   and you. They have their own rhythm.
-- **With a sweeper in the room, send no nudge.** The [`/dev-sweeper`](../dev-sweeper/SKILL.md)
+- **With a janitor in the room, send no nudge.** The [`/dev-janitor`](../dev-janitor/SKILL.md)
   session nudges and archives. Two nudges from two sessions confuse the target.
 - **Not twice.** A session that sent a `STATE` line in the last 10 minutes is not nudged. You
   keep a short record of each nudge (session, time). Do not nudge the same session again until

@@ -35,7 +35,7 @@ user asked for it, and quote the user's words. Ask each session to do these step
 6. Cancel its own wake-ups and watchers. A session with live work can not archive.
 7. Archive itself. Send `STATE final <PRs> <issues filed> archived=yes|no`.
 
-A sweeper goes first. It cancels its wake-up and ends, so it archives no session during the
+A janitor goes first. It cancels its wake-up and ends, so it archives no session during the
 wind-down.
 
 The merge queue stays until every other session has ended. The lead ends last. It writes the
