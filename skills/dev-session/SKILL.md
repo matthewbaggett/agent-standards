@@ -659,9 +659,10 @@ and the triage for each pull request it holds. You then watch `main`, any pull r
 validator, and the merge state of each pull request that gets `VALIDATED`.
 
 1. **One watcher for each open pull request, in every repo of the room file.** Use Monitor over
-   `.claude/agent-standardsvcs pr watch <n>`. Or run a recurring poll of
-   `vcs pr status <n>` and `vcs pr list --ci --repo <name>`. Run the poll every
-   `watch_interval` from the room file. The default is 10 minutes.
+   `vcs pr events <n> --follow --include-self`. It wakes you on a red check, a conflict,
+   review text, a merge, or a close. Do not write a poll loop. Every `watch_interval` from the
+   room file (default 10 minutes), read `vcs pr list --ci --repo <name>`, and start a watch
+   for each new pull request.
 2. **Read the live head commit each time.** Never use the commit a session reported. A push
    moves the head, so an old result says nothing.
 3. **Know the non-failures.** A draft pull request is not a failure. `mergeable=false` on a

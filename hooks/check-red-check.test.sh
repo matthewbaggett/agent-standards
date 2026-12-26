@@ -49,6 +49,8 @@ row "no pull request passes" pass "" "Done."
 row "a rerun in the report passes" pass "$RED" "The job is red. I rerun it once and watch."
 row "a fix in progress passes" pass "$RED" "I am fixing the cause now."
 row "a filed flake issue passes" pass "$RED" "A flake. I filed an issue for the flake."
+row "a hand-over to the patrol passes" pass "$RED" "I handed it to the patrol. It replied TAKEN."
+row "no patrol still blocks" block "$RED" "No patrol runs. Done."
 row "the second stop prints one line" notice "$RED" "Done." true
 
 # Block message content.
