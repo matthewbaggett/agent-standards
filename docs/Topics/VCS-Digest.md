@@ -18,9 +18,9 @@ action. See [Token-Savings.md](Token-Savings.md).
   draft pull request without a new ask.
 - You may always file an issue and open a pull request. A merge keeps its own rule.
 - Never commit a secret. Never ask the user to paste a secret into chat.
-- When code exists for a design, keep both in one pull request. Do not leave a separate
-  docs-only pull request. Rewrite the title, description and document status to say what the code
-  does now and what it does not yet do. Do this again as more code arrives. See
+- One piece of work has one pull request. When the code comes soon, open no docs-only pull
+  request. When a design pull request exists, put the code on it, and set it back to draft if
+  it was ready. Rewrite the title, description and document status as the code arrives. See
   [A design travels with its code](VCS.md#a-design-travels-with-its-code-no-separate-docs-only-pull-request).
 
 ## Where to read the full rule
