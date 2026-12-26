@@ -435,8 +435,10 @@ types well, so the scripts are the local check.
 
 The hourly checklist for a quiet repo. A session-start hook can not run it, because a repo can sit
 idle for days. The cron trigger runs `bin/hourly-qc.sh` on the hour. The script reads state and
-runs no test suite. A red or conflicted pull request shows in the log, and the run passes. Each
-other finding, and each failed call, fails the run, and the failure notice opens one issue.
+runs no test suite. A red or conflicted pull request shows in the log, and the run passes. The
+job token reads this repo only, so the log also names each consumer that the run cannot read.
+That line passes too. Each other finding, and each failed call, fails the run, and the failure
+notice opens one issue.
 
 ### Hourly checks: Triggers
 
@@ -449,9 +451,9 @@ other finding, and each failed call, fails the run, and the failure notice opens
 
 ```mermaid
 flowchart LR
-  cron["Hourly schedule"]:::trigger --> checks["Four state checks"]:::job
+  cron["Hourly schedule"]:::trigger --> checks["Five state checks"]:::job
   manual["Manual run"]:::trigger --> checks
-  checks -- "no finding, or only pull request findings" --> ok["Green run, no issue"]:::pass
+  checks -- "no finding, or only pull request and unreadable findings" --> ok["Green run, no issue"]:::pass
   checks -- "other finding or failed call" --> bad["Red run"]:::fail
   bad --> issue["One failure issue"]:::external
   classDef trigger fill:#cfe8ff,stroke:#0b3a66,color:#0b3a66
@@ -481,13 +483,14 @@ The report step has `if: always()`. It runs after a red run too.
 
 | Job id | Name | Image | What it does |
 |---|---|---|---|
-| `hourly-qc` | Hourly QC | `ghcr.io/matthewbaggett/act-runner:php8.5-tools` | Runs the four state checks, then reports the result to the tracker. The image holds the `vcs` binary that the scripts call |
+| `hourly-qc` | Hourly QC | `ghcr.io/matthewbaggett/act-runner:php8.5-tools` | Runs the five state checks, then reports the result to the tracker. The image holds the `vcs` binary that the scripts call |
 
 ### Hourly checks: Steps
 
 1. Check out the repo.
 2. Run `bin/hourly-qc.sh` with `FORGEJO_TOOL=curl`. The script checks the newest run on `main`,
-   each open pull request, the CI runners, and stale checklist locks. The step keeps the exit
+   each open pull request, the CI runners, stale checklist locks, and the consumers in the
+   registry. The step keeps the exit
    code and writes the findings to `hourly-findings.txt`.
 3. Run `actions/notify-on-failure` with the job status. It opens an issue on a failure, adds a
    comment while the failure lasts, and closes the issue when a run passes.

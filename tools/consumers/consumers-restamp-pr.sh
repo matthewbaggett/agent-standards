@@ -14,7 +14,7 @@
 # stdout: the plan. Nothing when the consumer lacks no part.
 # Exit 0  = the plan printed, or the consumer lacks nothing.
 # Exit 64 = usage error.
-# Exit 1  = the sweep call failed.
+# Exit 1  = the sweep call failed, or the token can't read the consumer.
 # env:    CONSUMERS_SWEEP  the sweep script. Default: consumers-sweep.sh beside this script.
 
 set -euo pipefail
@@ -41,6 +41,10 @@ if [ -z "$row" ]; then
   [ "$rc" -eq 0 ] || { echo "consumers-restamp-pr: the sweep failed for $repo" >&2; exit 1; }
   echo "consumers-restamp-pr: $repo lacks no part. No pull request needed." >&2
   exit 0
+fi
+if [ "$(cut -f9 <<<"$row")" = unreadable ]; then
+  echo "consumers-restamp-pr: can't read $repo. Use a token that has access to it." >&2
+  exit 1
 fi
 
 restamp=$(cut -f7 <<<"$row")

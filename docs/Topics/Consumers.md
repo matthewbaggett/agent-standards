@@ -39,11 +39,12 @@ consumer through the API. It clones nothing and changes nothing.
 | `wiring` | `ok` when `.claude/check-wiring.sh` and `.claude/settings.json` both exist |
 | `restamp` | `ok` when `.github/workflows/restamp-agent-standards.yml` equals the template. Else `missing` or `stale`. `n/a` when the consumer has no workflow folder |
 | `ci` | `ok` when a workflow checks out with `submodules: true` and runs `check-wiring.sh --ci`. Else `no-submodules`, `no-step`, or `none`. `n/a` when the consumer has no workflow besides the restamp one |
-| `verdict` | `ok`, `behind`, or `incomplete`. `incomplete` wins over `behind`. A `restamp` or `ci` fault is `incomplete` |
+| `verdict` | `ok`, `behind`, `incomplete`, or `unreadable`. `incomplete` wins over `behind`. A `restamp` or `ci` fault is `incomplete`. `unreadable` means that the token cannot read the consumer's branch. Each other column of that row is `?`, and `own` is `0` |
 | `own` | The count of paths that `.claude/own-copies` lists. `0` when the file is absent. It never changes the `verdict` |
 
 The script exits 1 when any consumer is not `ok`. The flag `--ci-gaps` prints only the rows with a
-`restamp` or `ci` fault, and exits 1 only for those. The hourly checklist uses it.
+`restamp` or `ci` fault and the `unreadable` rows, and exits 1 only for those. The hourly checklist
+uses it.
 
 ```bash
 TEA_LOGIN=<login> tools/consumers/consumers-sweep.sh
