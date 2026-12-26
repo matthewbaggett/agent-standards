@@ -99,6 +99,7 @@ printf 'repo\tbranch\tarchived\tpath\tfirst_seen\tstatus\no/app\tmain\tfalse\t.c
 
 fix "/repos/$SELF" '{"default_branch":"main"}'
 fix "/repos/$SELF/branches/main" "{\"commit\":{\"id\":\"$LATEST\"}}"
+fix '/repos/o/app/branches/main' '{"name":"main"}'
 fix '/repos/o/app/contents/.claude/agent-standards?ref=main' "{\"type\":\"submodule\",\"sha\":\"$LATEST\"}"
 fix '/repos/o/app/raw/.claude/agent-standards.stamp?ref=main' "$LATEST"
 fix '/repos/o/app/contents/.claude/hooks?ref=main' "$listing"
@@ -207,6 +208,22 @@ eq "sweep --own-copies prints the detail header" "$(grep -c '^repo	path	reason$'
 eq "sweep --own-copies prints a path and its reason" "$(grep '^o/app	.claude/skills/dev-session	' <<<"$out" | cut -f3)" "The room needs a custom role"
 eq "sweep --own-copies handles a tab and a CRLF" "$(grep 'whats-next' <<<"$out" | cut -f3 | tr -d '\r')" "Local wording"
 rm "$WORK/fix/$(printf '%s' '/repos/o/app/raw/.claude/own-copies?ref=main' | sed 's/[^A-Za-z0-9][^A-Za-z0-9]*/_/g')"
+
+# A consumer that the token can't read. No fixture answers for o/private, so each call is a 404.
+# The sweep must name it. A row of `missing` and `n/a` would drop it from --ci-gaps.
+REG2="$WORK/registry-private.tsv"
+printf 'repo\tbranch\tarchived\tpath\tfirst_seen\tstatus\no/app\tmain\tfalse\t.claude/agent-standards\t2026-01-01\tactive\no/private\tmain\tfalse\t.claude/agent-standards\t2026-01-01\tactive\n' >"$REG2"
+rc=0; out=$("$HERE/consumers-sweep.sh" --registry "$REG2" 2>"$WORK/err") || rc=$?
+eq "sweep: an unreadable consumer is unreadable" "$(grep '^o/private' <<<"$out" | cut -f2-10 | tr '\t' ' ')" "? ? ? ? ? ? ? unreadable 0"
+eq "sweep: an unreadable consumer exits 1" "$rc" "1"
+eq "sweep: the count names the unreadable" "$(tail -n 1 "$WORK/err")" "consumers: 1 ok, 0 behind, 0 incomplete, 1 unreadable"
+rc=0; out=$("$HERE/consumers-sweep.sh" --registry "$REG2" --ci-gaps 2>/dev/null) || rc=$?
+eq "sweep --ci-gaps prints the unreadable row" "$(tail -n +2 <<<"$out" | cut -f1,9 | tr '\t' ' ')" "o/private unreadable"
+eq "sweep --ci-gaps exits 1 on an unreadable consumer" "$rc" "1"
+rc=0; out=$("$HERE/consumers-restamp-pr.sh" --repo o/private --registry "$REG2" 2>"$WORK/err") || rc=$?
+eq "plan: an unreadable consumer exits 1" "$rc" "1"
+eq "plan: an unreadable consumer prints no plan" "$out" ""
+eq "plan: it says that it can't read the repo" "$(grep -c "can't read o/private" "$WORK/err")" "1"
 
 # The restamp plan. A stub sweep stands in for the API.
 cat >"$WORK/sweep-gap" <<'SW'

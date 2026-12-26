@@ -118,8 +118,8 @@ A session can start days apart. A quiet repo then gets no hourly check. The work
 [`.github/workflows/hourly-qc.yml`](../../.github/workflows/hourly-qc.yml) runs
 [`bin/hourly-qc.sh`](../../bin/hourly-qc.sh) on the hour, or by hand. The script reads state
 only. A red or conflicted pull request prints a line in the log, and the run passes. Such a pull
-request is normal work, and it stays for days. Each other finding, and each failed call, fails
-the run. The `notify-on-failure` action then opens one issue for the outage. See
+request is normal work, and it stays for days. An unreadable consumer also prints a line, and the
+run passes. Each other finding, and each failed call, fails the run. The `notify-on-failure` action then opens one issue for the outage. See
 [Workflow-Failure-Issues.md](Workflow-Failure-Issues.md). A passing run files nothing.
 
 In `agent-standards`, the script also runs `tools/consumers/consumers-sweep.sh --ci-gaps`. Each
@@ -127,6 +127,10 @@ consumer in `docs/consumers/registry.tsv` that lacks the restamp workflow, the
 `submodules: true` checkout, or the `check-wiring.sh --ci` step is a finding. The finding names
 `tools/consumers/consumers-restamp-pr.sh`, which prints the plan for the fix. See
 [Consumers.md](Consumers.md#give-a-consumer-the-restamp-job).
+
+The token of a CI run reads `agent-standards` only. The hourly run cannot read a consumer with it.
+The run prints one line that names each consumer it cannot read. It does not count them as clean.
+A session with your own login can read them.
 
 A consuming project that wants the same trigger adds its own workflow that calls
 `.claude/agent-standards/bin/hourly-qc.sh`.
