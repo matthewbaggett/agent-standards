@@ -1,10 +1,7 @@
 # Changelog
 
-Each entry names a change that asks a consuming project to act. Entries run newest first. A
-change that needs no action in a project does not appear here.
-
-After you bump the submodule, read each entry newer than your last bump. Then run
-`.claude/agent-standards/bin/install.sh`.
+This file holds the entries up to 2026-12-27, newest first. It takes no new one. Each later
+entry is a file of its own under [.changelog/](.changelog/README.md).
 
 ## 2026-12-26 - The hourly run opens a pull request in a consumer with no restamp job
 

@@ -14,7 +14,7 @@ This is the recommended setup for a project that imports agent-standards. The us
 | `pre-push` | The unit tests that cover the changed files | The files the push changes |
 
 No step changes a file. A step that fails blocks the commit or the push. The vcs-guard hook
-refuses `--no-verify`, so a session fixes the finding. It doesn't skip the hook.
+refuses `--no-verify`, so a session fixes the finding. It does not skip the hook.
 
 ## Install in agent-standards
 
@@ -27,7 +27,7 @@ mise run hooks
 and Go. `mise run hooks` runs `hk install`. Run it once. The hooks cover every worktree of the
 repo, because worktrees share the git hooks.
 
-Don't also run `git-hooks/install.sh`. Both set up the same two hooks. That script sets
+Do not also run `git-hooks/install.sh`. Both set up the same two hooks. That script sets
 `core.hooksPath`, and then hk's hooks never run. If you ran it before, undo it first with
 `git-hooks/install.sh --uninstall`. hk replaces the old scripts in this repo. The old scripts
 stay for a project with no mise.
@@ -56,7 +56,7 @@ When you add a test for a script that has no sibling `<name>.test.sh`, add its m
 4. Run `mise install`, then `mise run hooks`.
 5. Add the commands to the quality gate table in the project's `CLAUDE.md`.
 
-Delete the `prose` step if the project hasn't adopted the
+Delete the `prose` step if the project has not adopted the
 [prose lint](../../README.md#prose-style-linting-with-vale-optional).
 
 `hk install` overwrites a hook of the same name in `.git/hooks/`. Look at those hooks first. A
@@ -65,9 +65,9 @@ project that sets `core.hooksPath` must unset it, or hk's hooks never run. The `
 
 ## How a consuming project learns of this
 
-- `CHANGELOG.md` holds one entry for each change that asks a project to act. It lists the
-  action. The installer's drift report lists `CHANGELOG.md` as a changed file after a
-  submodule bump.
+- `.changelog/` holds one file for each change that asks a project to act. The file lists the
+  action. The installer's drift report lists each new file after a submodule bump. See
+  [.changelog/README.md](../../.changelog/README.md).
 - `hooks/check-wiring.sh` prints one note at session start in a project with no `hk.pkl`. The
   note never fails `--ci`.
 

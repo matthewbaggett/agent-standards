@@ -107,7 +107,7 @@ that container.
 | `pipeline-docs` | Pipeline docs match workflows | None | Tests `scripts/check-pipeline-docs.sh`, then runs its `diff` mode. A pull request that changes a workflow must change its doc. A `renovate/` branch skips the `diff` step |
 | `tree-sync` | Tree in sync | None | Runs `tools/git/lint-tree-sync.sh` |
 | `commit-attribution` | No AI-attribution trailers | None | Runs `scripts/check-commit-attribution.sh origin/main HEAD` |
-| `changelog` | Changelog and feature list | None | Tests `scripts/check-changelog.sh`, then runs it on a pull request. A consumer-facing change adds a `CHANGELOG.md` entry. A new skill gets a README row. The label `no-changelog` skips the entry rule |
+| `changelog` | Changelog and feature list | None | Tests `scripts/check-changelog.sh`, then runs it on a pull request. A consumer-facing change adds a file under `.changelog/`. A new skill gets a README row. The label `no-changelog` skips the entry rule |
 | `submodule-pin-direction` | Submodule pins move forward | None | Runs `scripts/check-submodule-pin-direction.sh origin/main HEAD` |
 | `secrets-scan` | Secret scan (gitleaks) | None | Runs `scripts/check-secrets.sh` with a cached gitleaks |
 
