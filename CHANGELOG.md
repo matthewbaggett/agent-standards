@@ -6,6 +6,11 @@ change that needs no action in a project does not appear here.
 After you bump the submodule, read each entry newer than your last bump. Then run
 `.claude/agent-standards/bin/install.sh`.
 
+## 2026-12-26 - The `preview` role keeps a local copy of the trunk running
+
+**Action:** none unless you want one. To use it, add a session with `role: preview` to
+`.claude/dev-session.yaml`, and put the install, build, and serve commands in its notes.
+
 ## 2026-12-26 - The janitor clears waiting sessions and asks through the metatron
 
 **Action:** read your `grants.sweep` words again. A janitor with a grant now archives a clean
