@@ -25,7 +25,7 @@ Task tools run by default on a fixed set of models:
 - Haiku 4.5
 
 A newer model, such as Sonnet 5, has no task-tracking tool by default. A project must turn one
-on. Claude Code 2.1.233 and later apply this gate, by one report.
+on. The changelog of Claude Code adds this gate in version 2.1.233.
 
 ## The desktop app list
 
