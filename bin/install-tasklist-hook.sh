@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
-# Symlinks hooks/validate-tasklist.sh and hooks/remind-tasklist.sh into .claude/hooks/, and merges
+# Symlinks hooks/remind-tasklist.sh into .claude/hooks/, and merges
 # hooks/tasklist-hooks.settings.json into a consuming project's own
 # .claude/settings.json. See docs/Topics/TaskList.md.
+#
+# It also removes what an earlier run added for the retired validate-tasklist.sh: the link and
+# the settings entry. Any other hook in the same entry stays.
 #
 # settings.json has no include or extends mechanism, so this is the
 # distribution step. Run it once after `git submodule add`, and again after
@@ -25,9 +28,13 @@ fi
 
 mkdir -p "$(dirname "$TARGET")" "$HOOK_DIR"
 [[ -f "$TARGET" ]] || echo '{}' > "$TARGET"
-for hook in validate-tasklist.sh remind-tasklist.sh; do
-  [[ -e "$HOOK_DIR/$hook" || -L "$HOOK_DIR/$hook" ]] || ln -s "../agent-standards/hooks/$hook" "$HOOK_DIR/$hook"
-done
+hook=remind-tasklist.sh
+[[ -e "$HOOK_DIR/$hook" || -L "$HOOK_DIR/$hook" ]] || ln -s "../agent-standards/hooks/$hook" "$HOOK_DIR/$hook"
+# Only a link goes. A real file of that name belongs to the project.
+[[ ! -L "$HOOK_DIR/validate-tasklist.sh" ]] || rm "$HOOK_DIR/validate-tasklist.sh"
+# A project's own file keeps its settings entry too.
+keep_validate=0
+[[ ! -e "$HOOK_DIR/validate-tasklist.sh" ]] || keep_validate=1
 
 python3 -c "$(cat <<'PY'
 import json
@@ -41,6 +48,21 @@ with open(target_path) as f:
     target = json.load(f)
 
 target.setdefault("env", {}).update(fragment.get("env", {}))
+
+pre = target.get("hooks", {}).get("PreToolUse")
+if sys.argv[3] == "0" and pre is not None:
+    kept = []
+    for block in pre:
+        hooks = block.get("hooks", [])
+        rest = [h for h in hooks if not h.get("command", "").endswith("/.claude/hooks/validate-tasklist.sh")]
+        if len(rest) == len(hooks):
+            kept.append(block)
+        elif rest:
+            kept.append({**block, "hooks": rest})
+    if kept:
+        target["hooks"]["PreToolUse"] = kept
+    else:
+        del target["hooks"]["PreToolUse"]
 
 for event, matchers in fragment.get("hooks", {}).items():
     existing = target.setdefault("hooks", {}).setdefault(event, [])
@@ -58,4 +80,4 @@ with open(target_path, "w") as f:
 
 print(f"install-tasklist-hook: merged into {target_path}")
 PY
-)" "$FRAGMENT" "$TARGET"
+)" "$FRAGMENT" "$TARGET" "$keep_validate"

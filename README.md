@@ -39,10 +39,9 @@ across **two or more repos**. A single project's quirk belongs in that project's
 | `docs/Topics/Workflow-Failure-Issues.md` | A scheduled or unattended workflow that fails must open an issue. It gives the snippet that adds the `notify-on-failure` action to a workflow, and the Forgejo facts the live test found. |
 | `docs/Topics/Tool-Names.md` | The full name of each desktop-app tool, such as `mcp__ccd_turn__update_plan`. A short name fails with `No such tool available`. Also how to load a deferred tool with `ToolSearch`. |
 | `docs/Topics/TaskList.md` | Task-list mechanics: which tool runs, and the `.claude/settings.json` `env` and `hooks` wiring that turns it on and checks it. `CLAUDE.md`'s "Showing progress" section sets the practice. See [Task-list convention](#task-list-convention-optional). |
-| `hooks/validate-tasklist.sh` | `PreToolUse` hook for `TodoWrite`. Rejects a malformed item, or more than one `in_progress` item at a time. Symlink it, the same pattern as `hooks/stop-recap.sh`. |
-| `hooks/remind-tasklist.sh` | `PostToolUse` hook for every tool. After 12 tool calls with no change to the task list, it adds one reminder to the agent's context. It never blocks. Symlink it beside `validate-tasklist.sh`. |
+| `hooks/remind-tasklist.sh` | `PostToolUse` hook for every tool. After 12 tool calls with no change to the task list, it adds one reminder to the agent's context. It never blocks. Symlink it, the same pattern as `hooks/stop-recap.sh`. |
 | `hooks/tasklist-hooks.settings.json` | The canonical `env` and `hooks` fragment for the task-list convention. `.claude/settings.json` has no include mechanism, so `bin/install-tasklist-hook.sh` merges it into a project's own copy instead. |
-| `bin/install-tasklist-hook.sh` | Symlinks `hooks/validate-tasklist.sh` and `hooks/remind-tasklist.sh`, and merges `hooks/tasklist-hooks.settings.json` into the project's `.claude/settings.json`. Safe to run again. |
+| `bin/install-tasklist-hook.sh` | Symlinks `hooks/remind-tasklist.sh`, and merges `hooks/tasklist-hooks.settings.json` into the project's `.claude/settings.json`. It removes the link and the entry of the retired `validate-tasklist.sh`. Safe to run again. |
 | `commands/audit-docs.md` | `/audit-docs`: compares docs with the codebase to find drift. Fully generic. |
 | `commands/vcs-check.md` | `/vcs-check`: checks branch naming, then runs whatever quality gate the *consuming project's own* `CLAUDE.md` documents. Generic by design. See [Requirements on the consuming project](#requirements-on-the-consuming-project). |
 | `commands/ci-local.md` | `/ci-local`: reproduces the project's CI/CD pipeline locally through `act` (Forgejo Actions semantics, not GitHub's). Generic by design, with the same requirement. |
@@ -354,7 +353,7 @@ Symlink the hook script, the same pattern as `hooks/stop-recap.sh`:
 ```bash
 mkdir -p .claude/hooks
 cd .claude/hooks
-ln -s ../agent-standards/hooks/validate-tasklist.sh validate-tasklist.sh
+ln -s ../agent-standards/hooks/remind-tasklist.sh remind-tasklist.sh
 ```
 
 `env` and `hooks` cannot come in through an `@` import the way a doc can. Run the install

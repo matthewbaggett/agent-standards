@@ -13,17 +13,20 @@ tables as a guide to the full names, not as a list of what the session has.
 
 ## Task list and wrap-up
 
-| Harness | Tool | Full name |
-|---|---|---|
-| Claude desktop app, Code tab | Task list | `mcp__ccd_turn__update_plan` |
-| Claude desktop app, Code tab | Closing recap and next-step box | `mcp__ccd_turn__wrap_up` |
-| Claude Code CLI, older model | Whole list in one call | `TodoWrite` |
-| Claude Code CLI, `CLAUDE_CODE_ENABLE_TASKS=1` | One call for each change | `TaskCreate`, `TaskGet`, `TaskList`, `TaskUpdate` |
+A skill names the action, such as *add a row*. This table gives the tool for it in each app.
 
-In the desktop app, use `mcp__ccd_turn__update_plan`, not `TaskCreate` or `TaskUpdate`. Send it
-in the same message as another tool call. See [the desktop app
+| Action | Claude desktop app, Code tab | Claude Code CLI |
+|---|---|---|
+| Add a row | `mcp__ccd_turn__update_plan`, with the whole list | `TaskCreate` |
+| Update a row | `mcp__ccd_turn__update_plan`, with the whole list | `TaskUpdate` |
+| Remove a row | Leave it out of the next list | `TaskUpdate` with `status: "deleted"`. There is no `TaskDelete` |
+| Read a row, or the list | No tool. Keep your own record | `TaskGet` for one row, `TaskList` for all. Use them only to read |
+
+In the desktop app, `mcp__ccd_turn__update_plan` is the only tool that writes the list. Send it
+in the same message as another tool call. `mcp__ccd_turn__wrap_up` closes a turn with the recap
+and the next-step box. It is not a list tool. See [the desktop app
 list](TaskList.md#the-desktop-app-list) for how open rows stay visible. See
-[TaskList.md](TaskList.md) for the wiring of the other harnesses.
+[TaskList.md](TaskList.md) for how to turn the CLI tools on.
 
 ## Other tools in the desktop app
 

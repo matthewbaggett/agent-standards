@@ -47,7 +47,8 @@ for f in "$@"; do
         tools/forgejo/vcs-session.sh) add tools/forgejo/vcs-lib.test.sh ;;
         bin/install.sh | templates/*.json | hooks/tasklist-hooks.settings.json | hooks/check-wiring.sh)
             add bin/install.test.sh
-            add hooks/check-wiring.test.sh ;;
+            add hooks/check-wiring.test.sh
+            if [ "$f" = hooks/tasklist-hooks.settings.json ]; then add bin/install-tasklist-hook.test.sh; fi ;;
         git-hooks/pre-push | scripts/check-commit-attribution.sh)
             add git-hooks/pre-push.test.sh ;;
         scripts/lib-attribution-pattern.sh)

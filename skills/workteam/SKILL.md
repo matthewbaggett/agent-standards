@@ -2,10 +2,10 @@
 name: workteam
 description: Run a mass-development effort across many repos from one coordinating (meta) session. The meta session has no repo of its own. It admits issues, starts one worker session for each task inside the target repo, relays results, merges only verified green PRs under an explicit user grant, guards the shared build host, and reports after every tick. Run it as `/loop 5m /workteam`.
 argument-hint: "[once] [max=N] [repos=a,b,c]  optional: once runs one tick with no loop. max is the most concurrent builds (default 3). repos= limits the tick to those repos"
-allowed-tools: Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(ssh *), Bash(cc-pin *), Read, Grep, Glob, Edit, Write, Skill, Agent, ScheduleWakeup, SendMessage, AskUserQuestion, TaskCreate, TaskList, TaskUpdate
+allowed-tools: Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(ssh *), Bash(cc-pin *), Read, Grep, Glob, Edit, Write, Skill, Agent, ScheduleWakeup, SendMessage, AskUserQuestion
 ---
 
-Run many repos as one team. You are the meta session. You coordinate. You don't build.
+Run many repos as one team. You are the meta session. You coordinate. You do not build.
 
 The reasoning, the roles, and the full failure log are in
 [Meta-Project-Workteam.md](../../docs/Topics/Meta-Project-Workteam.md). Read it once at the
@@ -13,19 +13,19 @@ start of a run. This file is the working procedure.
 
 ## Gate: Start the loop and check the grant before anything else
 
-**Do this before the first tick. Don't read further until it holds.**
+**Do this before the first tick. Do not read further until it holds.**
 
 | Check | If it fails |
 |---|---|
 | The turn runs inside `/loop` (its prompt is `/workteam <args>`), or the args hold `once` | **Run no tick.** Invoke the `loop` skill with `5m /workteam <the args>`. Then stop |
-| The session's cwd isn't inside a project repo, or the user named this session the meta session | Say so in one line. A worker in a repo can't coordinate other repos. Stop |
+| The session's cwd is not inside a project repo, or the user named this session the meta session | Say so in one line. A worker in a repo cannot coordinate other repos. Stop |
 | The user gave a **merge grant** in chat for this run | Run every tick, but never merge. List each green PR as "waiting for the grant" |
 | The to-do list exists (see [The to-do list](#the-to-do-list)) | Create it from the user's instructions so far |
 
 A turn is inside `/loop` when its prompt is the loop's own prompt. When unsure, treat it as
 outside. A second loop costs one wasted tick. No loop ends the run.
 
-**Arm the next tick before any side task.** A side task is any user message that isn't the loop
+**Arm the next tick before any side task.** A side task is any user message that is not the loop
 prompt. Call `ScheduleWakeup` first, then answer.
 
 ## The roles
@@ -37,7 +37,7 @@ prompt. Call `ScheduleWakeup` first, then answer.
 | Patrol | One long-lived `pr-patrol` | Inside one repo, or the busiest | Never | Red and conflicted PRs |
 | Build host | A remote machine | Not a session | Not applicable | Heavy builds. See [The build host](#the-build-host) |
 
-**Start each worker with its cwd inside the target repo.** That's the only way the repo's own
+**Start each worker with its cwd inside the target repo.** That is the only way the repo's own
 `CLAUDE.md`, check-wiring hook, and tools apply. A worker started elsewhere and told to `cd` has
 none of them.
 
@@ -60,9 +60,9 @@ the user which repo it means. Put each answer in the glossary and in memory.
 
 ## The to-do list
 
-Keep one task list in this session. It holds **every user instruction**, across sessions and
+Keep one task list in this session. It holds **every user instruction** across sessions and
 repos. Each row has one state: `done`, `pending`, or `blocked on owner`. Add a row when the user
-speaks. Never drop a row until it's `done`. A decision the user makes goes to memory or docs at
+speaks. Never drop a row until it is `done`. A decision the user makes goes to memory or docs at
 once.
 
 ## Admission: Pick what may start
@@ -78,7 +78,7 @@ An issue starts only when **every row** holds.
 | The word check passed (see [The glossary](#the-glossary)) | Wrong repo, wasted hour |
 | A build slot is free | See the build limits below |
 
-**Check the dependency before you assign it.** Read the issue body and its links. Don't trust
+**Check the dependency before you assign it.** Read the issue body and its links. Do not trust
 the title.
 
 ### Build limits
@@ -100,7 +100,7 @@ A build host that suspends when idle kills every session and job on it. Guard it
 | Keep the meta hold | Keep this session's hold for as long as any long-lived loop (the patrol) exists |
 | Detect a suspension | SSH fails with `port 65535`, or sessions show `isRunning` with a stale `lastActivityAt` |
 | Wake it | Run the wake script. Then nudge each stalled session with `SendMessage` |
-| First wake or pin | **Ask the user.** After a standing instruction such as the words "use it as much as possible,"  it's allowed |
+| First wake or pin | **Ask the user.** After a standing instruction such as the words "use it as much as possible,"  you can do it |
 | Install a binary on it | Ask the user. Install checksum-verified into `~/.local/bin` |
 
 Design every helper so it avoids `rm` on a variable path. Use a holds file, `mv`, and `rm` on a
@@ -116,15 +116,15 @@ literal path. The classifier blocks `rm` with a variable (see the log, row N10).
 | 2 | The PR is mergeable | `vcs pr status <n>` |
 | 3 | No unresolved comment | Read the review comments |
 | 4 | No owner-step note, and no "nobody may self-merge" note | Read the PR body and comments |
-| 5 | The PR isn't a draft | `vcs pr status <n>` |
+| 5 | The PR is not a draft | `vcs pr status <n>` |
 | 6 | A visual change has **real image evidence**, embedded with **commit-pinned links** | Open the PR body. A link to a branch path breaks when the branch moves |
-| 7 | You hold the merge grant | The user said so in chat. A grant for one run isn't a grant for the next |
+| 7 | You hold the merge grant | The user said so in chat. A grant for one run is not a grant for the next |
 
 **Merge the head you checked.** Read the live head sha again right before the call. If it
 differs from the sha you checked, start the gate over. Pass the head commit id to the merge when
 the call takes one. `vcs pr merge <n>` has no head flag today (see
 [the open gaps](../../docs/Topics/Meta-Project-Workteam.md#open-gaps)). A merge that names the
-head can't land a commit you didn't check.
+head cannot land a commit you did not check.
 
 **After the merge, always verify all three:**
 
@@ -147,7 +147,7 @@ after the human's merge stays on the branch. Open a follow-up PR for it.
 | Red means red | Never report a red job as green, or "probably a flake," without the log |
 | Read statuses for each context | Newest row only, on the live head |
 
-For a red or conflicted PR, hand it to `pr-patrol`. Don't fix it in this session.
+For a red or conflicted PR, hand it to `pr-patrol`. Do not fix it in this session.
 
 ## Wiring: Every repo, every new worktree
 
@@ -213,9 +213,9 @@ Tick at 14:05. The to-do list holds 9 rows, 2 `blocked on owner`.
 1. **Arm.** `ScheduleWakeup 300`.
 2. **Host.** `cc-pin list` shows holds `meta` and `patrol`. SSH works. Load is 2 of 8 cores.
 3. **Sessions.** Five workers. One shows `isRunning` and its `lastActivityAt` is 25 minutes old.
-   The host is up, so it isn't a suspension. `SendMessage` to ask for status.
+   The host is up, so it is not a suspension. `SendMessage` to ask for status.
 4. **PRs.** Seven open. Two green, three running, one red, one conflicted.
-5. **Patrol.** It's alive. It already holds the red and the conflicted PR.
+5. **Patrol.** It is alive. It already holds the red and the conflicted PR.
 6. **Merge.** PR A: all jobs green on head `ab12`, mergeable, not a draft. It adds a settings
    screen, and the body has no image. **Gate row 6 fails.** Ask the worker for commit-pinned
    screenshots. PR B: all rows hold, the user's grant is on file. Re-read the head: still `ab12`. Merge. Read back:

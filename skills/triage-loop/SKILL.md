@@ -898,14 +898,14 @@ the obs chart row *before* the worker exists, never after.
 
 Per patient, in this order:
 
-1. **`TaskCreate`.** Set `subject` to the outcome, imperative, the same words the card's title
+1. **Add a row.** Set `subject` to the outcome, imperative, the same words the card's title
    would have used. Set `description` to the patient: the presenting complaints as URLs, the
    branch, the territory. `activeForm` starts as `Opening the bed`.
 2. **`Agent`.** Set `description` to the branch's short description, and `prompt` to the
    admission notes plus the reporting rules below, with `isolation: "worktree"` and
    `model: "sonnet"`. The nurse runs on Haiku (the `model: haiku` line of the front matter).
    Set `model` on every worker spawn. An unset `model` makes the worker inherit Haiku.
-3. **`TaskUpdate`.** Set `status: "in_progress"`, and `owner` to the agent's name from the spawn
+3. **Update the row.** Set `status: "in_progress"`, and `owner` to the agent's name from the spawn
    result. The owner is what ties a heartbeat to a row when four of them arrive at once.
 
 The bed's row has child rows. See *Step rows under a bed*, in the obs chart section. Create them
@@ -931,7 +931,7 @@ subagent has none of them. It gets `SendMessage` instead:
   same reason: a heartbeat every minute saying the same five words is noise that hides the one
   that changed.
 - **Rewrite your own step row's `subject` when you finish that step.** Say what you did and the
-  result, in plain words. Do it once, with `TaskUpdate`. Never touch another row.
+  result, in plain words. Do it once, with one row update. Never touch another row.
 - **Heartbeat before any long wait**, so a bed watching CI for nine minutes does not read as a bed
   that died.
 - **Each heartbeat earns a bed table from the nurse.** The nurse keeps the heartbeat time per
@@ -1131,26 +1131,25 @@ mode, the second one moves minute to minute.
 **Without a task tool, say so, and carry on.** A newer model has no task tool unless the project
 turns one on (see [TaskList.md](../../docs/Topics/TaskList.md)). Observed 2026-10-04: the nurse
 could not keep the chart. Then keep one line for each bed in the round's report:
-its branch, its last heartbeat, and its state from `ListAgents`. If the project pinned
-`TodoWrite`, keep one row for each bed there. Every other rule below still holds. Do not invent
-a heartbeat.
+its branch, its last heartbeat, and its state from `ListAgents`. Every other rule below still
+holds. Do not invent a heartbeat.
 
-**In the desktop app, keep the chart with `mcp__ccd_turn__update_plan`.** The app tells a
-session to use it in place of `TaskCreate`, `TaskGet`, `TaskList`, and `TaskUpdate`. Follow the
-app. Where this page names one of those four tools, do this instead. See [the desktop app
+**This page names actions, such as *add a row*.** [Tool-Names.md](../../docs/Topics/Tool-Names.md#task-list-and-wrap-up)
+gives the tool for each action in each app. The desktop app has one list tool, which replaces
+the whole list. There, keep the chart as this table says. See [the desktop app
 list](../../docs/Topics/TaskList.md#the-desktop-app-list).
 
 | This page says | In the desktop app |
 |---|---|
 | One task for each bed | One row for each bed. The text is the outcome, then the last heartbeat |
-| `TaskUpdate` on a heartbeat | Send the whole list again, with the new text for that bed |
+| Update the row on a heartbeat | Send the whole list again, with the new text for that bed |
 | Several beds `in_progress` | The app list expects one. Mark the bed with the newest heartbeat. The others are `pending`, and their text says `Working:` |
 | A bed that waits | `pending`, and the text starts with `Waiting:` |
 | Step rows under a bed, `owner`, and `metadata` | Leave them out. The list holds 12 rows. Keep those facts in the bed table |
-| `TaskList` to read the chart | Read the bed table, and check each worker with `ListAgents` |
+| Read the chart | Read the bed table, and check each worker with `ListAgents` |
 
-**When a heartbeat arrives, record it immediately, in the same turn.** Run `TaskGet` on the
-bed's task first (its state may have moved since you wrote it), then `TaskUpdate` it:
+**When a heartbeat arrives, record it immediately, in the same turn.** Read the bed's row
+first (its state may have moved since you wrote it), then update it:
 
 | Field | Set to |
 |---|---|
@@ -1271,7 +1270,7 @@ mode works. With no widget, print only the counts.
 #### Step rows under a bed
 
 The task list is flat, and it sorts by id. A subject that starts with a tree prefix shows a bed
-as a parent with indented steps. Proved 2026-10-04 in `TaskList` output:
+as a parent with indented steps. Proved 2026-10-04 in the output of a list read:
 
 ```text
 #5 [in_progress] Fix the login redirect (nurse) [blocked by #7, #8]
@@ -1290,7 +1289,7 @@ A finished bed reads like this:
 Three rules keep the order and stop two writers from colliding:
 
 - **The nurse creates every row, and creates them one at a time.** Make the bed's row, then its
-  step rows in order, before the `Agent` call. Do not batch `TaskCreate` calls in parallel, and
+  step rows in order, before the `Agent` call. Do not add rows in parallel calls, and
   do not create two beds' rows at once. The id sets the order, and a row can not move later. A
   worker that adds a row lands it at the bottom of the whole list, away from its bed.
 - **Use a fixed set of steps, and prefix each subject.** Start the subject with three
@@ -1311,7 +1310,7 @@ Three rules keep the order and stop two writers from colliding:
   rows only: `status`, `activeForm`, and, once, the `subject` when it finishes that step. It
   never edits an owner or the bed's row.
   Each row is its own file under `~/.claude/tasks/<session>/`, so two writers on two rows can not
-  overwrite each other. Run `TaskGet` before each `TaskUpdate`, as the tool asks.
+  overwrite each other. Read a row before each update, as the tool asks.
 
 The two text fields have different jobs:
 
@@ -1320,7 +1319,7 @@ The two text fields have different jobs:
 | `activeForm` | The live heartbeat | Not shown |
 | `subject` | The bed's label and the step name | The work the worker did, with the result |
 
-Set `metadata: {parent: "<bed row id>"}` on each step. `TaskList` does not show it, but a script
+Set `metadata: {parent: "<bed row id>"}` on each step. A list read does not show it, but a script
 can read it. A finished step leaves its dependants' `blockedBy` list on its own.
 
 The nurse sets the bed's row to `completed` when the worker returns and the PR is open. That
@@ -1328,7 +1327,7 @@ rule is the same as for a bed with no step rows.
 
 #### Check the chart every round
 
-Nobody else reads the rows for errors, so the nurse does. Run `TaskList` in bead 2 of each
+Nobody else reads the rows for errors, so the nurse does. Read the list in bead 2 of each
 round (see [`ROUND.md`](ROUND.md)), and look for each fault in this table. Report each fault
 in the round's report. Fix a fault yourself only when the fix is on the bed's row.
 
@@ -1420,7 +1419,7 @@ its beads 1 to 7. The round ends only when a full walk finds nothing to do:
    and waiting-room tables `/ward-status` prints.** That skill is the mechanism for this step, not
    a table re-derived by hand each round.
 2. **Recount.** Note what landed, what is still open, and which cards got selected versus which
-   are still waiting at the nurses' station. In auto mode, use `TaskList` instead: note which beds
+   are still waiting at the nurses' station. In auto mode, read the beds file and the list instead: note which beds
    are still `in_progress`, and what each one's last heartbeat says. Cross-check with any
    handovers received since the last round, but do not stop at them. A worker that never got to
    hand over (crashed, unattended, or declined to) still shows up here as a tracker change.
@@ -1724,8 +1723,8 @@ the full list of rules that keep the loop on its plan and running.
 | Open a bed unattended (auto) | `Agent` with `isolation: "worktree"`, `run_in_background: true`, `model: "sonnet"` |
 | A background worker: heartbeat | `SendMessage` to `"main"`. `summary` is the five words. |
 | Start a safe manual run of a scheduled workflow | `vcs workflow dispatch <workflow>.yml --ref <branch>`. See *A run that waits on its timer* |
-| Open a bed's obs row, then keep it | `TaskCreate`, then `TaskGet` plus `TaskUpdate` per heartbeat |
-| Read the whole ward's obs at once | `TaskList` |
+| Open a bed's obs row, then keep it | Add a row, then read it and update it on each heartbeat ([the tools](../../docs/Topics/Tool-Names.md#task-list-and-wrap-up)) |
+| Read the whole ward's obs at once | The beds file. See [`/ward-status`](../ward-status/SKILL.md) |
 | Find a bed's session by title, branch or PR | `mcp__ccd_session_mgmt__list_sessions` |
 | Discharge a session that said it is ready | `mcp__ccd_session_mgmt__archive_session`. The treating session uses `"self"` after a clean `/all-good`, with no question. The nurse asks the user first, then archives by id. The nurse never archives itself. |
 | Make a `needs-scoping` backlog fit for admission | A consult chip: `mcp__ccd_session__spawn_task`. It runs `/ask-me-questions`. |

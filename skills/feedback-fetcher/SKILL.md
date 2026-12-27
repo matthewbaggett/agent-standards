@@ -2,7 +2,7 @@
 name: feedback-fetcher
 description: The third buddy of pr-patrol. Find new feedback on open PRs, such as a comment, a review, or a request for changes. Tell the session that owns each PR. Judge each item, obvious or desirable or needs a decision. Prepare a fix for the obvious ones. Never push a change or post a reply until the user agrees. Works on Forgejo and on GitHub.
 argument-hint: "[once] [prs=7,9] [all]  optional: once is the mode pr-patrol uses, and it is the only mode. prs= limits the sweep to those PRs. all also reads PRs that other people wrote"
-allowed-tools: Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(bin/vcs-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Read, Grep, Glob, Skill, Agent, SendMessage, AskUserQuestion, mcp__ccd_session_mgmt__list_sessions, TaskCreate, TaskList, TaskUpdate
+allowed-tools: Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(bin/vcs-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Read, Grep, Glob, Skill, Agent, SendMessage, AskUserQuestion, mcp__ccd_session_mgmt__list_sessions
 ---
 
 Find the feedback that people left on open PRs. Tell the right session. Offer the fix. Wait for

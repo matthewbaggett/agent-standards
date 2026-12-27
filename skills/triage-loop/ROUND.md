@@ -176,7 +176,7 @@ you spawned, or a status request you sent, does not count twice.
    issue and PR number, show a CI bar, and colour each button by meaning, as that section says.
    In every table and widget row, the PR number leads the issue. A bed with no PR yet shows
    `none yet`. Each row names its issue by number and title, not by number alone.
-   Then run `TaskList` and check the obs chart. See [Check the chart every
+   Then read the task list and check the obs chart. See [Check the chart every
    round](SKILL.md#check-the-chart-every-round). A fault reports **Acted** or **Waiting** on a
    worker. No fault reports `Chart: clean`.
 3. **Discharge.** Discharge each bed whose PR is mergeable with every check green. Do not wait

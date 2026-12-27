@@ -43,8 +43,8 @@ row "the count starts again"   quiet  a Bash
 row "call 2 after a reminder"  quiet  a Bash
 row "call 3 reminds again"     remind a Bash
 
-# A change to the list resets the count. Each of the four tools counts as a change.
-for t in TodoWrite TaskCreate TaskUpdate mcp__ccd_turn__update_plan; do
+# A change to the list resets the count. Each of the three tools counts as a change.
+for t in TaskCreate TaskUpdate mcp__ccd_turn__update_plan; do
     row "$t: before"  quiet a Bash
     row "$t: before"  quiet a Bash
     row "$t: resets"  quiet a "$t"
