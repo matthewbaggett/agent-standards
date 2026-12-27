@@ -41,6 +41,7 @@ DRAFT_RED="pr\t12\topen\ttrue\tfalse\tfailure\tabc123\thttps://example.test/pull
 DRAFT_CLOSED="pr\t12\tclosed\ttrue\tfalse\tsuccess\tabc123\thttps://example.test/pulls/12\n"
 
 row "a green draft blocks" block "$DRAFT_GREEN" "Done. The change is pushed."
+row "a draft handed to the patrol passes" pass "$DRAFT_GREEN" "Handed the pull request to the patrol. It replied TAKEN."
 row "a ready pull request passes" pass "$READY_GREEN" "Done. The change is pushed."
 row "a pending draft passes" pass "$DRAFT_PENDING" "Done. CI runs."
 row "a red draft passes" pass "$DRAFT_RED" "CI is red. I fix it next."
