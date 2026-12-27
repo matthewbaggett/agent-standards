@@ -35,7 +35,12 @@ It checks five things, with no test run:
 
 When every check passes, the output is the line `hourly-qc: ok`. Each other line is a finding.
 Carry each finding into Phase 3. Read the lines, not only the exit code. A red or conflicted pull
-request prints a line and exits 0. Each other finding, and each failed call, exits 1.
+request prints a line and exits 0. So does a consumer that the token cannot read. That line means
+that no check ran. It does not mean that the consumer is clean. File no issue for it. Each other
+finding, and each failed call, exits 1.
+
+The cron run opens a pull request for each consumer gap. In a session, do not open one. Carry the
+gap as a finding.
 
 ## Phase 2: Run the project's own tasks
 

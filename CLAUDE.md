@@ -38,7 +38,8 @@
 >
 > **Never end a turn with a finished pull request as a draft.** When work stops, CI is green,
 > and the scope is complete, run `vcs pr ready <index>`. That step needs no new
-> go-ahead. A draft that stays names its missing work in the description. Always fix a red
+> go-ahead. After a [hand-over](docs/Topics/VCS.md#hand-it-to-the-patrol-then-archive), the
+> patrol does this step. A draft that stays names its missing work in the description. Always fix a red
 > check on a team pull request, unasked. See
 > [VCS.md](docs/Topics/VCS.md#work-in-progress-commit-early-draft-early-ready-on-completion).
 >
@@ -240,8 +241,8 @@ task ends if it held a secret.
 
 ## Showing progress: A task list, not a prose plan
 
-**Multi-step work gets a visible task list.** Open one with the harness's task tool before the
-first edit. Add one row for each step you intend to take. Move a row to in-progress as you
+**The task list shows the user what is still outstanding.** Use it often. Open one with the
+harness's task tool before the first edit. Add one row for each step you intend to take. Move a row to in-progress as you
 start it, and to complete as you finish it. Add a row when the work uncovers a step you did not
 plan.
 
@@ -250,7 +251,9 @@ that. It goes stale the moment the plan moves, and it never says which step is r
 
 | | |
 |---|---|
-| **When** | Three steps or more. A single edit does not need one |
+| **When** | Two steps or more, or any item that is open after this turn. A single edit does not need one |
+| **A waiting item keeps its row** | A question with no answer, a CI run, or a step only the user can take gets a row that starts with `Waiting:` and names it. The row stays until the answer lands and you act on it. Never mark it complete while it waits |
+| **Each new list carries the open rows** | A new request does not drop them. A tool that replaces the whole list needs each one again |
 | **The list is the plan of record** | Keep it current as the work moves. A finished step still showing pending is worse than no list |
 | **It runs while the work runs** | A summary written at the end is not a substitute. The point is visibility *during*, not a report after |
 | **Replanning is an edit to the rows** | When the approach changes, change the list. Do not leave the old plan standing and explain the divergence in prose |
@@ -266,7 +269,8 @@ state](#showing-state-a-picture-not-only-words).
 This section sets the practice. See [TaskList.md](docs/Topics/TaskList.md) for the
 `.claude/settings.json` wiring that turns the task-list tool on and checks it. In the Claude
 desktop app, the task-list tool is `mcp__ccd_turn__update_plan`. Call a tool by its full name.
-See [Tool-Names.md](docs/Topics/Tool-Names.md).
+See [Tool-Names.md](docs/Topics/Tool-Names.md). That list behaves in its own way. See [the
+desktop app list](docs/Topics/TaskList.md#the-desktop-app-list).
 
 ## Editing files: Use the file tools, not a script
 
@@ -314,12 +318,12 @@ These habits catch a change reported as done before it actually is:
   merged result and can surface integration problems with what has landed on `main` since then,
   environment differences, or checks that do not run locally. After you push, check the run
   rather than assume it passed (`vcs pr watch <index>`, or `vcs pr status <index>`), and watch it through to
-  green, fixing anything red, before you hand the work off. **Reproduce it locally with
+  green, fixing anything red. A hand-over to the PR patrol moves this duty to the patrol. **Reproduce it locally with
   `/ci-local` first.** The pipeline defined in `.github/workflows/*.yml` runs on Forgejo Actions
   through `act`, so a local `act` run catches most failures before you ever push. That beats
   relying on a push-and-watch loop.
-- **Chase each red at once, after every push.** This holds for a new PR and for each later
-  push to it, a fix push included. Start `vcs pr watch <index>` as soon as the push returns.
+- **Chase each red at once, after every push.** This holds while the PR is yours, for a new
+  PR and for each later push to it, a fix push included. Start `vcs pr watch <index>` as soon as the push returns.
   Do not end the turn while it runs. When a check goes red, read the log, fix it, push, and
   start the watcher again. Do not wait for a person to point at the red. Stop only on exit 0,
   or when the PR closes. See [VCS.md](docs/Topics/VCS.md#watch-it-with-the-script).
@@ -328,10 +332,10 @@ These habits catch a change reported as done before it actually is:
   loop, not this script. Run `vcs pr watch` under `Monitor`. Do not report "PR opened, CI pending" as the end,
   and do not call the PR green before the script exits 0. The Stop hook
   ([Green-Claims.md](docs/Topics/Green-Claims.md)) blocks that claim.
-- **Follow the PR to the merge, then archive.** Green is not the end. Watch with `vcs` until the
-  PR merges or closes. Then check the linked issue and the run on `main`. Then run `/all-good`,
-  and archive the session on a clean verdict. Do not wait for someone to ask. See
-  [VCS.md](docs/Topics/VCS.md#follow-it-to-the-merge-green-is-not-the-end).
+- **Hand the PR to the patrol, then archive.** Open the PR. Tell the PR patrol its number, the
+  change, and the open work. Do not wait for CI. Archive only after the patrol replies. With no
+  patrol, watch the PR yourself with `vcs pr watch` and `vcs pr events`. Do not wait for someone
+  to ask. See [VCS.md](docs/Topics/VCS.md#hand-it-to-the-patrol-then-archive).
 - **Green CI is not the same as mergeable.** Whenever you watch a PR for a check to resolve,
   watch its merge state at the same time (`vcs pr status <index>`, or the
   PR page for conflicts, required review, or protection status). `main` can move underneath the

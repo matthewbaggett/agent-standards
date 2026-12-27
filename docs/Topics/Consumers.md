@@ -39,11 +39,12 @@ consumer through the API. It clones nothing and changes nothing.
 | `wiring` | `ok` when `.claude/check-wiring.sh` and `.claude/settings.json` both exist |
 | `restamp` | `ok` when `.github/workflows/restamp-agent-standards.yml` equals the template. Else `missing` or `stale`. `n/a` when the consumer has no workflow folder |
 | `ci` | `ok` when a workflow checks out with `submodules: true` and runs `check-wiring.sh --ci`. Else `no-submodules`, `no-step`, or `none`. `n/a` when the consumer has no workflow besides the restamp one |
-| `verdict` | `ok`, `behind`, or `incomplete`. `incomplete` wins over `behind`. A `restamp` or `ci` fault is `incomplete` |
+| `verdict` | `ok`, `behind`, `incomplete`, or `unreadable`. `incomplete` wins over `behind`. A `restamp` or `ci` fault is `incomplete`. `unreadable` means that the token cannot read the consumer's branch. Each other column of that row is `?`, and `own` is `0` |
 | `own` | The count of paths that `.claude/own-copies` lists. `0` when the file is absent. It never changes the `verdict` |
 
 The script exits 1 when any consumer is not `ok`. The flag `--ci-gaps` prints only the rows with a
-`restamp` or `ci` fault, and exits 1 only for those. The hourly checklist uses it.
+`restamp` or `ci` fault and the `unreadable` rows, and exits 1 only for those. The hourly checklist
+uses it.
 
 ```bash
 TEA_LOGIN=<login> tools/consumers/consumers-sweep.sh
@@ -118,13 +119,24 @@ private clone fails and the verdict is `skipped`.
 
 A pin bump leaves the stamp behind, and a consumer with no restamp job fails CI after each bump.
 `tools/consumers/consumers-restamp-pr.sh --repo owner/name` reads the sweep row of one consumer.
-It prints the plan for one pull request that adds the missing parts. It only plans: it clones
-nothing and opens nothing. Run the printed steps only after the owner agrees. The steps run
-`bin/install.sh` in the consumer. The installer copies
-`templates/workflows/restamp-agent-standards.yml` and
-`templates/workflows/check-agent-standards-wiring.yml` when the consumer lacks them. The secret
-`RESTAMP_TOKEN` is an org-level secret, so the consumer needs no setup. See
-[Session-Scripts.md](Session-Scripts.md#a-pin-bump-with-a-stale-stamp).
+By default it only plans: it prints the steps, and it writes nothing.
+
+With `--open`, it writes the missing workflow files to the branch `fix/restamp-agent-standards`
+through the Forgejo API. Then it opens one pull request with `vcs pr create`. It clones nothing
+and runs no code of the consumer.
+
+| Pull requests from that branch | What `--open` does |
+|---|---|
+| None, or a merged one | Opens a pull request |
+| An open one | Prints its address and writes nothing |
+| A closed one that nobody merged | Writes nothing. A person declined, so it stays declined |
+
+The hourly run of this repo does this for each gap. `tools/consumers/consumers-repair.sh` reads
+the findings and runs `--open` for each consumer. A person merges each pull request.
+
+Before a merge, add the consumer to `local.restamp_repos` in `keys/restamp.tf` of
+`Grey.ooo/Infrastructure`. Tofu then writes the secret `RESTAMP_TOKEN`, so CI runs on the restamp
+commit. See [Session-Scripts.md](Session-Scripts.md#a-pin-bump-with-a-stale-stamp).
 
 ### Fetch the actions of the two workflows from a mirror
 

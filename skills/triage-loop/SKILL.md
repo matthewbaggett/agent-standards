@@ -35,7 +35,7 @@ assessment, the bed count, the isolation rule, and the admission notes.
 | | **Auto** (default) | **Interactive** (`/triage-loop interactive`) |
 |---|---|---|
 | A patient goes to | A **background worker** (`Agent`, `isolation: "worktree"`) | A **work chip** (`mcp__ccd_session__start_session`, `initiation: "own_initiative"`) |
-| Treatment starts | Immediately, unattended | When the user selects the chip |
+| Treatment starts | Immediately, unattended | When the user selects the chip, or says yes. See [A yes starts the worker](#a-yes-starts-the-worker) |
 | The worker is | A background subagent with no window | A full session with its own window |
 | Progress reaches the nurse as | A **heartbeat** every time the worker's state changes | Nothing until the handover |
 | The nurse tracks it on | The ward board **and the obs chart** (the task list) | The ward board |
@@ -175,6 +175,38 @@ the admission notes of each worker.
 - **A consult holds only a decision of the user.** Examples are a change to production, a new
   spend, and a fork in the design. The round makes each other call itself, and reports it.
 - **Watch each open pull request with `vcs pr watch`.** Ask nothing about its merge.
+
+## A yes starts the worker
+
+**When the user has said to do a task, the loop starts its worker in that turn.** It leaves no
+card to wait for a second selection. This holds for each standing loop, in each mode.
+
+A yes is one of these:
+
+- The words of the user in the chat of this session.
+- An `ANSWER` from the [metatron](../dev-metatron/SKILL.md) that holds the words of the user.
+- Auto mode itself, for a patient that the round admits.
+
+In interactive mode, a patient with no yes still gets a card.
+
+**The app lets some turns propose a session, and not start one.** A message from a peer
+session, a timer, or a side-session event can begin a turn. On such a turn, the app refuses
+`start_session`. This rule belongs to the app, so no skill text lifts it. A relayed yes
+usually arrives on such a turn.
+
+| The turn | Start the worker like this |
+|---|---|
+| The user typed it | `mcp__ccd_session__start_session` with `initiation: "user_asked"`. When a card waits, send its `proposal_id` alone |
+| A peer message, a timer, or an event began it | A background `Agent` worker, as in [Auto: The background workers](#auto-the-background-workers) |
+
+**Withdraw a waiting card before the `Agent` call.** Run `mcp__ccd_session__dismiss_task` with
+its `task_id`. When the result is `Not withdrawn`, or says that the session started, start
+nothing. Two workers must not treat one patient.
+
+**A permission block is a different thing, and it stops the loop's step.** The user, the auto
+mode check, or a hook can refuse a call. Then start no worker by another route. Do not use
+`Agent` in place of the refused call. Report the refusal, and send it to the metatron. A
+relayed yes opens no permission guard.
 
 ## Pre-flight checklist
 
@@ -817,13 +849,12 @@ The notes tell an interactive session three more things:
 
   | Condition | Checked with |
   |---|---|
-  | CI green on the PR's head commit. | `vcs pr status <index>` (column 5) plus `vcs pr statuses <sha> --latest` as the commit-statuses cross-check (`VCS.md`, *Pull requests*). |
-  | Mergeable: no conflict, no outstanding required review. | `vcs pr status <index>`. Column 3 says whether Forgejo can merge. |
+    | The PR patrol replied `TAKEN` for the PR. With no patrol: CI green and mergeable on the head commit. | The reply, or `vcs pr status <index>`. See [Hand it to the patrol](../../docs/Topics/VCS.md#hand-it-to-the-patrol-then-archive). |
   | Nothing left to discuss: no question waiting on the user, no known follow-up unfiled. | Its own turn. |
   | The claim released and the minutes logged. | `vcs time total <idx>`, and the label gone. |
   | Nothing left uncommitted in its own worktree that is not already in the PR. | `/all-good` reports "All good." |
 
-  **Anything short of all five is not ready to archive. It is a statement of what is
+  **Anything short of all four is not ready to archive. It is a statement of what is
   outstanding.** The phrase means the bed is empty, not that the code got written. A green PR
   with an unanswered question on it keeps its session, because that session is where the answer
   has to land. `/all-good` is the cheapest of the five to run. It is also the one most likely to
@@ -1105,6 +1136,20 @@ could not keep the chart. Then keep one line for each bed in the round's report:
 its branch, its last heartbeat, and its state from `ListAgents`. If the project pinned
 `TodoWrite`, keep one row for each bed there. Every other rule below still holds. Do not invent
 a heartbeat.
+
+**In the desktop app, keep the chart with `mcp__ccd_turn__update_plan`.** The app tells a
+session to use it in place of `TaskCreate`, `TaskGet`, `TaskList`, and `TaskUpdate`. Follow the
+app. Where this page names one of those four tools, do this instead. See [the desktop app
+list](../../docs/Topics/TaskList.md#the-desktop-app-list).
+
+| This page says | In the desktop app |
+|---|---|
+| One task for each bed | One row for each bed. The text is the outcome, then the last heartbeat |
+| `TaskUpdate` on a heartbeat | Send the whole list again, with the new text for that bed |
+| Several beds `in_progress` | The app list expects one. Mark the bed with the newest heartbeat. The others are `pending`, and their text says `Working:` |
+| A bed that waits | `pending`, and the text starts with `Waiting:` |
+| Step rows under a bed, `owner`, and `metadata` | Leave them out. The list holds 12 rows. Keep those facts in the bed table |
+| `TaskList` to read the chart | Read the bed table, and check each worker with `ListAgents` |
 
 **When a heartbeat arrives, record it immediately, in the same turn.** Run `TaskGet` on the
 bed's task first (its state may have moved since you wrote it), then `TaskUpdate` it:
@@ -1584,7 +1629,7 @@ the thing to close, not a session.
 | Rule | Why |
 |---|---|
 | **Only a session that declared itself ready to archive** (Phase 4's tests) | Anything else still has something to do or to say, and a session is where a review comment or an unanswered question lands |
-| **A treating session archives itself on a clean `/all-good`, and does not ask.** It passes the other tests first: CI green, no conflict, the claim released, the minutes logged. Then it runs `/all-good`. On the clean verdict, with no question waiting on the user, it calls `archive_session` with `session_id: "self"`. See [the all-good skill](../all-good/SKILL.md#archive-the-session-after-a-clean-verdict). | The user decided this on 2026-10-04. A clean verdict means the session has nothing to save and nothing to ask, so a confirmation adds only noise |
+| **A treating session archives itself on a clean `/all-good`, and does not ask.** It passes the other tests first: the patrol has the PR (or CI is green with no conflict), the claim released, the minutes logged. Then it runs `/all-good`. On the clean verdict, with no question waiting on the user, it calls `archive_session` with `session_id: "self"`. See [the all-good skill](../all-good/SKILL.md#archive-the-session-after-a-clean-verdict). | The user decided this on 2026-10-04. A clean verdict means the session has nothing to save and nothing to ask, so a confirmation adds only noise |
 | **The nurse never archives itself.** A session that started with `/triage-loop`, or that has a triage-loop timer, skips the self-archive step. Nothing archives it. | The nurse keeps the bed table and the timer. Archiving it ends both |
 | **The nurse asks the user before it archives another session by id.** It names the session and the PR in the offer, not just "archive it?" The tool prompts on its own, and nobody calls it speculatively. | It ends a process and removes a worktree, in a session the nurse does not own |
 | **Say so once and move on.** | Repeating the offer on every round is noise. If the user wants this to happen by itself, point them at the **`Auto-archive on PR close`** preference in Settings instead of re-offering. |

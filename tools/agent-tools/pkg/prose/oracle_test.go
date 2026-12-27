@@ -138,7 +138,7 @@ var knownDifferences = map[string]string{
 	"skills/ask-me-questions/SKILL.md|Microsoft.QuestionMarks|263": "a question mark ends a strong span",
 	"skills/ask-me-questions/SKILL.md|Microsoft.QuestionMarks|265": "a question mark ends a strong span",
 	"skills/triage-loop/ROUND.md|Microsoft.QuestionMarks|588":      "a question mark ends a strong span",
-	"skills/triage-loop/SKILL.md|Microsoft.QuestionMarks|377":      "a question mark ends a strong span",
+	"skills/triage-loop/SKILL.md|Microsoft.QuestionMarks|409":      "a question mark ends a strong span",
 	"skills/daily-qc/SKILL.md|ASD-STE100.NoContractions|3":         "the same match twice in one front matter value",
 }
 
