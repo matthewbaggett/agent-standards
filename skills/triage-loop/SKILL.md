@@ -3,7 +3,7 @@ name: triage-loop
 description: Triage the tracker the way /issue-triage does. Then run the backlog as a ward. Measure how many beds (worktree stacks) this machine can carry, admit that many patients (issue groups) whose treatment can not touch the same files, and hand each to its own worker. Auto by default (background workers heartbeating onto the task list), or interactive (one work chip per patient). A re-run tops the ward back up.
 argument-hint: "[n] [interactive] [once]  optional: cap the beds. `interactive` admits to work chips instead of background workers. `once` runs one round with no timer, for a scheduled task"
 model: haiku
-allowed-tools: Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(.claude/hooks/project-state.sh *), Bash(bin/project-state.sh *), Bash(bin/find-triage-loop.sh *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session__start_session, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
+allowed-tools: Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(.claude/hooks/project-state.sh *), Bash(bin/project-state.sh *), Bash(bin/find-triage-loop.sh *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__start_session, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
 
 `/issue-triage` reads the tracker, orders it, starts the top group, and hands everything else
@@ -34,7 +34,7 @@ assessment, the bed count, the isolation rule, and the admission notes.
 
 | | **Auto** (default) | **Interactive** (`/triage-loop interactive`) |
 |---|---|---|
-| A patient goes to | A **background worker** (`Agent`, `isolation: "worktree"`) | A **work chip** (`mcp__ccd_session__spawn_task`) |
+| A patient goes to | A **background worker** (`Agent`, `isolation: "worktree"`) | A **work chip** (`mcp__ccd_session__start_session`, `initiation: "own_initiative"`) |
 | Treatment starts | Immediately, unattended | When the user selects the chip, or says yes. See [A yes starts the worker](#a-yes-starts-the-worker) |
 | The worker is | A background subagent with no window | A full session with its own window |
 | Progress reaches the nurse as | A **heartbeat** every time the worker's state changes | Nothing until the handover |
@@ -142,14 +142,14 @@ literal everywhere in this file.
 | **Patient** | One group of issues, as `/issue-triage` Phase 3 forms them. One bed holds one patient. |
 | **Presenting complaints** | The issues in that group. The group's lead is the **primary complaint**. |
 | **Chart** | The verification `/issue-triage` wrote back, stamped with the commit it verified |
-| **Admission card** | Interactive mode: one `spawn_task` chip. It waits at the nurses' station and does nothing until the user selects it. |
+| **Admission card** | Interactive mode: one `start_session` chip. It waits at the nurses' station and does nothing until the user selects it. |
 | **Admitted** | Treatment has started on a taken bed, because the user selected a card, or because auto mode started a worker |
 | **Worker** | Whoever treats the patient: a **treating session** (interactive) or a **background worker** (auto). The admission notes are the same either way. |
 | **Admission notes** | The `prompt`: everything the worker gets, because it gets nothing else |
 | **Obs chart** | The harness task list. One task per bed, `activeForm` carrying that bed's latest heartbeat. |
 | **Heartbeat** | A background worker's five-word synopsis of what it is doing right now |
 | **Handover** | The worker's report back to this triage nurse when it finishes |
-| **Consult** | A `spawn_task` chip that runs `/ask-me-questions` on the questions that block patients. It treats nobody and takes no bed. It updates the issues, then tells the nurse. See *The consult chip*. |
+| **Consult** | A `start_session` chip that runs `/ask-me-questions` on the questions that block patients. It treats nobody and takes no bed. It updates the issues, then tells the nurse. See *The consult chip*. |
 | **Ready to archive** | A treating session's own statement that it has nothing left to do or to say. The bed is empty. Only the session's window is still open. |
 | **Ward board** | The board (`/issue-triage`, *The board*): build, work, progress |
 | **Waiting room** | Patients assessed but not admitted: no free bed, or cross-contamination |
@@ -358,7 +358,7 @@ answer can make a patient fit for admission. Harvest these from Phase 1:
 |---|---|
 | None, and blocking questions exist | Spawn a consult chip |
 | A chip waits unselected, with the same questions | Leave it. Do not offer it again. |
-| A chip waits unselected, and the questions changed | `spawn_task` the new chip first, then `dismiss_task` the old one. Never the reverse. |
+| A chip waits unselected, and the questions changed | `start_session` the new chip first, then `dismiss_task` the old one. Never the reverse. |
 | The user selected it, and no report came back yet | Leave it. The questions are with the user now. Do not spawn a second consult on the same questions. |
 | It reported back | Act on the report (Phase 5). Spawn a new chip only for questions it did not answer. |
 | No blocking questions remain | `dismiss_task` a chip that still waits |
@@ -370,8 +370,9 @@ The chip's fields:
 
 | Field | Content |
 |---|---|
+| `initiation` | `"own_initiative"`. The call shows a card, and nothing runs until the user starts it. |
 | `title` | Imperative, 60 characters or fewer, naming what the answers unblock: `Answer 5 questions that block 3 patients` |
-| `tldr` | One or two plain sentences on what the session will ask, and what the answers let the ward start. No paths, no indexes. |
+| `background` | At least 80 characters on what the session will ask, and what the answers let the ward start. |
 | `prompt` | Self-contained, because the session runs with none of this conversation. It carries the items below. |
 
 The consult's `prompt` carries these:
@@ -405,7 +406,7 @@ The consult's `prompt` carries these:
   `/ask-me-questions` Phase 6 chip would start a second consult that the nurse can not see. Put
   those questions under *Still open* in the report. The nurse offers the next consult.
 
-**No `spawn_task` tool this session?** Then ask no question inline. Post each blocking question
+**No `start_session` tool this session?** Then ask no question inline. Post each blocking question
 on its issue in the `❓ Question:` form, report it, and go on.
 
 ## Phase 2: Count the beds
@@ -810,13 +811,14 @@ at the user's expense:
 
 ### Interactive: The admission cards
 
-One `spawn_task` per admitted patient. Cards wait at the nurses' station and do nothing until
+One `start_session` per admitted patient. Cards wait at the nurses' station and do nothing until
 selected, so they start no treatment on their own and need no permission.
 
 | Field | Content |
 |---|---|
+| `initiation` | `"own_initiative"` |
 | `title` | Imperative, 60 characters or fewer, naming the *outcome*: `Fix the unset mailer transport (3 issues)` |
-| `tldr` | One or two plain sentences on what the session will do. No paths, no indexes. |
+| `background` | At least 80 characters on the goal of the round, and what this session will do. |
 | `prompt` | The admission notes given earlier, verbatim, plus the three reporting rules below. It is self-contained: the session runs with none of this conversation. |
 
 The notes tell an interactive session three more things:
@@ -866,7 +868,7 @@ The notes tell an interactive session three more things:
   archives itself.** It is the session that started with `/triage-loop`, or that has a
   triage-loop timer, so it skips this step, and a treating session never archives the nurse.
 
-Superseding a card from an earlier round means running `spawn_task` first, then `dismiss_task`
+Superseding a card from an earlier round means running `start_session` first, then `dismiss_task`
 on the old id. Never the reverse, or a selection lands on nothing between them. Withdraw a card
 whose patient this pass has just watched land, or whose territory something else has taken.
 
@@ -1728,7 +1730,7 @@ the full list of rules that keep the loop on its plan and running.
 | Read the whole ward's obs at once | `TaskList` |
 | Find a bed's session by title, branch or PR | `mcp__ccd_session_mgmt__list_sessions` |
 | Discharge a session that said it is ready | `mcp__ccd_session_mgmt__archive_session`. The treating session uses `"self"` after a clean `/all-good`, with no question. The nurse asks the user first, then archives by id. The nurse never archives itself. |
-| Make a `needs-scoping` backlog fit for admission | A consult chip: `mcp__ccd_session__spawn_task`. It runs `/ask-me-questions`. |
+| Make a `needs-scoping` backlog fit for admission | A consult chip: `mcp__ccd_session__start_session` with `initiation: "own_initiative"`. It runs `/ask-me-questions`. |
 | A consult: tell the nurse which issues changed | The same as a handover. Send the updated issue links. |
 
 ## Output

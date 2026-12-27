@@ -2,19 +2,19 @@
 name: file-an-issue
 description: Take a freetext issue report. Refine it with the tracker, the code, and the session's own findings, lint every string it will persist for ASD-STE100 compliance, file it in Forgejo without a go-ahead, show the filed title and body, then wake a triage-loop worker already running in this project, or start one in a fresh work chip.
 argument-hint: "<freetext>  the issue, in your own words. The skill adds context, then files it."
-allowed-tools: AskUserQuestion, Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(./bin/lint-prose.sh *), Bash(bin/find-triage-loop.sh *), Bash(printf *), Bash(date *), Read, Write, Grep, Glob, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
+allowed-tools: AskUserQuestion, Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(./bin/lint-prose.sh *), Bash(bin/find-triage-loop.sh *), Bash(printf *), Bash(date *), Read, Write, Grep, Glob, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__send_message, mcp__ccd_session__start_session, mcp__ccd_session__dismiss_task, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
 
 `$ARGUMENTS` is a freetext report: a paragraph, a stack trace, or a one-line complaint. Filed
 straight through, it becomes the `needs-scoping` blocker `/issue-triage` must stop and untangle
-later. It can also become a body a second person can't act on, because nobody asked the
+later. It can also become a body a second person cannot act on, because nobody asked the
 question that would decide it. **This skill's job is to close that gap before the issue reaches
 the tracker**, not after.
 
-**This pass authors an issue. It doesn't treat one.** There's no `git commit`, no branch, and no
-PR: an issue that implies a code change stays an issue. There's no claim and no ledger row
+**This pass authors an issue. It does not treat one.** There is no `git commit`, no branch, and no
+PR: an issue that implies a code change stays an issue. There is no claim and no ledger row
 either. `VCS.md` (this project's version-control-system doc)'s *What gets timed* section claims
-work you're about to treat, and nobody treats this yet. The worker that picks up the issue
+work you are about to treat, and nobody treats this yet. The worker that picks up the issue
 claims it and times it, in its own turn, per `VCS.md`'s *Claiming work in flight* section.
 
 **Forgejo (`git.grey.ooo`) is canonical. Never use `gh`.** Every write to an issue goes
@@ -38,7 +38,7 @@ The five things this skill must not skip, in order. Everything below is how to d
 
 - [ ] Checked the tracker for a near-duplicate before drafting anything new
 - [ ] Added all the context the tracker, the code, and the session already hold
-- [ ] Asked only what that context couldn't answer, capped to one small `AskUserQuestion`
+- [ ] Asked only what that context could not answer, capped to one small `AskUserQuestion`
       batch. Posted each question as a `❓ Question:` comment first, and read the answer from
       the comment or the popup. Asked nothing when the context filled every gap
 - [ ] Filed without a go-ahead, then showed the full title and body of the filed issue as the
@@ -52,8 +52,8 @@ The five things this skill must not skip, in order. Everything below is how to d
 
 ## Phase 1: Read the report, then read the tracker and the code
 
-Take `$ARGUMENTS` as the raw report. If it's empty, or it's just a title with no detail, ask
-what's wrong before doing anything else. There is nothing to refine yet.
+Take `$ARGUMENTS` as the raw report. If it is empty, or it is just a title with no detail, ask
+what is wrong before doing anything else. There is nothing to refine yet.
 
 **Check for a near-duplicate first.** Filing a second copy of something already tracked
 wastes the exact attention this skill exists to protect:
@@ -66,11 +66,11 @@ vcs pr list --state all
 A close title match, or a PR that clearly targets the same symptom, is a stop. Show it to the
 user with `AskUserQuestion`, after you post the question on the existing issue (see *Post the
 question first* in Phase 2). Ask whether to comment on the existing one or file anyway, because
-this is genuinely different. Don't decide either way alone.
+this is genuinely different. Do not decide either way alone.
 
 **Read enough of the code to sanity-check the report, before you ask the user anything.** This
 follows the same rule `/ask-me-questions` Phase 2 uses. If the code already answers a question
-the report raises, answer it yourself and cite the `file:line`. Don't spend the user's
+the report raises, answer it yourself and cite the `file:line`. Do not spend the user's
 attention on something you should have read yourself.
 
 ## Phase 2: Add the context, then ask only what stays undefined
@@ -92,10 +92,10 @@ changes what gets built, and skipping it would leave the issue unscoped. Everyth
 answered inline, not asked: the code answers it, the house style answers it (the project's
 `CLAUDE.md`), or both branches build the same thing.
 
-**Most reports need zero questions.** A bug with a clear repro, or a feature request that's
+**Most reports need zero questions.** A bug with a clear repro, or a feature request that is
 already concrete, is already ready to file. Asking anyway manufactures a prompt this working
-agreement explicitly says not to (`CLAUDE.md`, *Asking a decision*: "where there's an obvious
-default, take it, say so, and move on"). Don't ask to be thorough. Ask only because you can't
+agreement explicitly says not to (`CLAUDE.md`, *Asking a decision*: "where there is an obvious
+default, take it, say so, and move on"). Do not ask to be thorough. Ask only because you cannot
 file the issue straight without an answer.
 
 When a question survives:
@@ -106,7 +106,7 @@ When a question survives:
 - Every option is a real, implementable position with its consequence spelled out. The
   recommended one goes first, labelled `(Recommended)`. Options are mutually exclusive, unless
   the question is genuinely "which of these apply." This is the same bar as `/ask-me-questions`
-  Phase 3: don't re-derive it, follow it.
+  Phase 3: do not re-derive it, follow it.
 - If the answer comes back as free text through "Other," treat it as the decision.
 
 ### Post the question first
@@ -120,7 +120,7 @@ The first line starts with `❓ Question:` and holds the recap. Each option has 
 recommendation comes first, with its reason. End with the reply line that
 `/ask-me-questions` gives. It lets the user reply, or edit in an `Answer:` line.
 
-The issue doesn't exist yet when you ask a scoping question. Pick the first place that fits:
+The issue does not exist yet when you ask a scoping question. Pick the first place that fits:
 
 1. The near-duplicate or the related issue that the question is about.
 2. The new issue. File it with the gap named under `## What stays open`. Post the question on
@@ -170,21 +170,21 @@ whoever reads it next knows which half to trust:
 that [Story-Boards.md](../../docs/Topics/Story-Boards.md) asks each consuming repo to keep.
 Pick the board whose story the issue moves forward. Extend a story. Never start a near copy
 of one. When no story fits, say so in the output, and offer "Start a new story" as a button
-question after filing. Don't start the board yourself. The triage session asks the human, and
+question after filing. Do not start the board yourself. The triage session asks the human, and
 starts it. A one-off operational task can go on the repo's exempt list instead. Say that too.
 A repo with no `docs/story-boards.md` has no boards yet. Skip the pick, and say so.
 
-A report that's fully concrete, with a clear repro and a small fixed scope, doesn't need the
-three-heading shape forced onto it. Plain prose is fine when there's no known fact or open
-question to split. Keep `Done when` observable either way. "Fix the mailer" isn't a
+A report that is fully concrete, with a clear repro and a small fixed scope, does not need the
+three-heading shape forced onto it. Plain prose is fine when there is no known fact or open
+question to split. Keep `Done when` observable either way. "Fix the mailer" is not a
 completion criterion. "A queued message reaches the test mailbox and an E2E test asserts it" is.
 
 **Lint the draft before you show it.** Write the draft body to a scratch file. Run
 `./bin/lint-prose.sh <draft path>` on it, and run it again on the title text. Fix every
 finding and run it again. Show the draft only when the lint exits 0. Phase 4 lints the text
-a second time. This step catches a finding early, so Phase 4 doesn't reject the text.
+a second time. This step catches a finding early, so Phase 4 does not reject the text.
 
-**Then file. Don't ask for a go-ahead.** The owner decided on 2026-10-24 that the skill files
+**Then file. Do not ask for a go-ahead.** The owner decided on 2026-10-24 that the skill files
 straight through, because the user already asked for the issue. The filed title and body,
 shown in the output, are the confirmation. The user can edit or close the issue afterward.
 
@@ -193,14 +193,14 @@ shown in the output, are the confirmation. The user can edit or close the issue 
 | Case | Where it asks |
 |---|---|
 | A near-duplicate or a PR for the same symptom | Phase 1 |
-| A question only the user can answer, and the context can't fill | Phase 2 |
+| A question only the user can answer, and the context cannot fill | Phase 2 |
 
 Any other pause is a manufactured prompt. Go on to Phase 4.
 
 ## Phase 4: Lint every string this will persist
 
 **Title, body, and any comment this pass posts all go through the project's untracked-prose
-linter before they're posted.** There are no exceptions, because none of them are a tracked
+linter before this pass posts them.** There are no exceptions, because none of them are a tracked
 file yet. `lint-prose-quality.php` (this submodule's `tools/vale/`, symlinked into a consuming
 project's `bin/`) only ever reads paths already in the tree (`docs/**`, `CLAUDE.md`,
 `README.md`). An issue title and body have no file at all until `vcs issue` creates
@@ -209,8 +209,8 @@ them.
 no git history, and takes arbitrary text instead of a path.
 
 **The script is canonical in this submodule, at `tools/vale/lint-prose.sh`.** A consuming
-project symlinks it into `bin/lint-prose.sh` and writes no script of its own. Don't copy it,
-and don't write a replacement. One linter and one rule set apply everywhere. If the current
+project symlinks it into `bin/lint-prose.sh` and writes no script of its own. Do not copy it,
+and do not write a replacement. One linter and one rule set apply everywhere. If the current
 project has no `bin/lint-prose.sh`, the fix is the symlink:
 
 ```bash
@@ -231,10 +231,10 @@ EOF
 the same script.)
 
 - **Any finding stops the file. Zero-tolerance, no advisory tier.** Rewrite the flagged
-  sentence and re-lint. Don't file over a real violation. If `CLAUDE.md` already names a
+  sentence and re-lint. Do not file over a real violation. If `CLAUDE.md` already names a
   deliberate house-style exception (this skill's own source repos have a standing example:
   spaced em dashes), say so once instead of rewriting around it.
-- **The script failing to run at all (missing a dependency, no such script) isn't a pass. It's
+- **The script failing to run at all (missing a dependency, no such script) is not a pass. It is
   the check not having run.** Say so, try to get it running (install the missing dependency),
   or tell the user that nobody linted the text before you filed it.
 - **No `bin/lint-prose.sh` in this project at all** is a real, statable outcome, not a silent
@@ -246,9 +246,9 @@ form (`./bin/lint-prose.sh "the title text"`). Linting them together hides which
 belongs to.
 
 **Any comment this issue gets from this pass goes through the same check before
-`vcs comment add`, for the same reason: it's persisted text with no file behind it
+`vcs comment add`, for the same reason: the tracker keeps that text, and no file is behind it
 either.** This covers a note on why you filed a near-duplicate anyway, or a provenance line for
-an answered question that didn't fit the body. The command lints the text a second time, and
+an answered question that did not fit the body. The command lints the text a second time, and
 sends nothing on a finding. This pass still lints first, so a finding shows before the
 script rejects it.
 
@@ -274,12 +274,12 @@ again, and sends nothing on a finding (exit 65). See
 - **Leave the milestone alone.** Assigning waves is `/issue-triage` Phase 3's call, made
   across the whole backlog's ordering. Picking one here risks minting a near-duplicate wave, or
   misordering the issue relative to work this pass never looked at.
-- **Put it on the story board you picked.** There's no API for boards. Use the add route in a
+- **Put it on the story board you picked.** There is no API for boards. Use the add route in a
   logged-in Claude-in-Chrome tab, with the issue's internal `.id`, not its `#N`. The create
-  script doesn't print the `.id`. Read it from column 6 of the header row of
+  script does not print the `.id`. Read it from column 6 of the header row of
   `vcs issue view <idx>`. [Story-Boards.md](../../docs/Topics/Story-Boards.md)
   has the route. The card lands
-  in Backlog. Don't move it. Only the triage session moves cards. With no logged-in tab, say
+  in Backlog. Do not move it. Only the triage session moves cards. With no logged-in tab, say
   so in the output. The ward's next board check finds the issue and places it.
 - **Capture the index and the full address** from the output of `vcs issue create`
   (`https://git.grey.ooo/<owner>/<repo>/issues/<idx>`). Phase 6 needs both. From here on, name
@@ -295,7 +295,7 @@ issue reaches it instead of sitting until the next scheduled sweep.**
 session and no other.** The script `bin/find-triage-loop.sh` makes that choice. It matches a
 session on its project root, the `cwd` with any `.claude/worktrees/<name>` suffix removed. The
 repository slug is a second check inside the script and is never the match. A slug match picks
-every checkout and every worktree of one repository. That's how one message went to every
+every checkout and every worktree of one repository. That is how one message went to every
 triage-loop session on the machine. Never list sessions and pick one on your own.
 
 1. **Take the target repo from the create response.** The full address from Phase 5 holds it:
@@ -305,7 +305,7 @@ triage-loop session on the machine. Never list sessions and pick one on your own
    local checkout of that project instead. Find that checkout as step 5 describes. The script
    reads the slug with `git remote get-url origin`.
 3. **List the sessions, and feed them to the script.** Call
-   `mcp__ccd_session_mgmt__list_sessions`. Raise `limit` if the default doesn't cover enough
+   `mcp__ccd_session_mgmt__list_sessions`. Raise `limit` if the default does not cover enough
    history. Give the JSON it returns to the script with no change. Paste the JSON into a
    quoted heredoc:
 
@@ -320,8 +320,8 @@ triage-loop session on the machine. Never list sessions and pick one on your own
    or nothing. Nothing means no triage loop runs here. It skips a session whose `isArchived`
    is `true`, because `send_message` refuses an archived session. With two matches it prints
    the latest and says `chose 1 of 2` on stderr. Mention that in your output. Exit 3 with a
-   warning on stderr means the input was bad. Check what you pasted. Don't read that as "no
-   triage loop".
+   warning on stderr means the input was bad. Check what you pasted. Do not take that to mean that
+   no triage loop runs.
 4. **If the script printed an id, message that session and only that one.** Send the target
    slug, the index, and the title only. Never send the body. The worker re-reads the tracker
    itself on its next round. A second copy of the report in a chat message is exactly the
@@ -336,29 +336,33 @@ triage-loop session on the machine. Never list sessions and pick one on your own
 
    One `send_message` call for each filed issue. Never loop over the other sessions.
 
-   A matching session that isn't currently `isRunning` is still the right target.
+   A matching session that is not currently `isRunning` is still the right target.
    `send_message` queues behind its current turn, or the next time its `/loop` fires, rather
-   than failing. That's the intended fallback, not a reason to spawn a second worker on the
+   than failing. That is the intended fallback, not a reason to spawn a second worker on the
    same project.
-5. **If you find none, start one in a fresh work chip.** Don't start a background worker: this
+5. **If you find none, start one in a fresh work chip.** Do not start a background worker: this
    should be a standing loop the user can see and stop, not unattended treatment of the tracker.
    Start the chip with `/triage-loop interactive`, because a bare `/triage-loop` runs auto. Skip this step entirely on a project that
-   hasn't adopted `/triage-loop`. Say that you filed the issue, and that this project runs
+   has not adopted `/triage-loop`. Say that you filed the issue, and that this project runs
    nothing else to pick it up automatically. Skip it too when no local checkout of the target
    repo exists. The project root for the chip is a checkout whose `origin` matches the target
    slug: `git -C "<root>" remote get-url origin` ends in `<owner>/<repo>` or `<owner>/<repo>.git`. Say that you found no checkout, and start nothing.
 
+   A proposed card runs in the project of this session. It takes no `cwd`. When the checkout
+   is another project, send no card. Tell the user to start the loop in that folder.
+
    ```text
-   mcp__ccd_session__spawn_task
+   mcp__ccd_session__start_session
+     initiation: "own_initiative"
      title: "Run the triage loop for <repo>"
-     tldr: "Filed #<idx> <refined title> and no triage-loop worker was running for this
-            project — this starts one on a timer so it and the rest of the backlog get worked."
-     prompt: "Run `/loop 30m /triage-loop` in <project root>, per that skill's own
+     background: "Filed #<idx> <refined title> and no triage-loop worker was running for this
+                  project. This starts one on a timer so it and the rest of the backlog get worked."
+     prompt: "Run `/loop 30m /triage-loop interactive` in <project root>, per that skill's own
               recommendation for pacing a ward round against this repo's CI turnaround. The
               issue that prompted this: #<idx> <refined title> — <full URL>."
    ```
 
-   Call `spawn_task` before `dismiss_task` when this pass replaces an earlier chip it can see.
+   Call `start_session` before `dismiss_task` when this pass replaces an earlier chip it can see.
    Never do the reverse, or a selection lands on nothing between them.
 
 ## Output
@@ -366,7 +370,7 @@ triage-loop session on the machine. Never list sessions and pick one on your own
 Lead with what actually happened, not the phases run to get there:
 
 1. **Filed:** the issue as a link, its title, whether it carries a label, and its story board
-   as a link. Or say why it's on no board yet. Then show the **full title and the full body**
+   as a link. Or say why it is on no board yet. Then show the **full title and the full body**
    as filed. This is the confirmation, in place of a go-ahead before filing.
 2. **Asked:** the questions from Phase 1 and Phase 2 and how the user answered them, or
    "none: the context filled every gap" when the skill asked nothing.
@@ -374,7 +378,7 @@ Lead with what actually happened, not the phases run to get there:
    untracked-prose check.
 4. **Notified:** the one session id the script printed (link it) and confirmation that you
    messaged it the slug, the index, and the title only. Say so when the script chose 1 of 2. **Or** the new work chip's title. **Or** that
-   this project hasn't adopted `/triage-loop`, or has no local checkout. These are different
+   this project has not adopted `/triage-loop`, or has no local checkout. These are different
    outcomes, and the user needs to tell them apart.
 
-Don't recap the phases themselves. The four lines here are the report.
+Do not recap the phases themselves. The four lines here are the report.

@@ -80,7 +80,7 @@ digraph round_beads_detail {
          label=<<b>Finish that work</b><br/><font point-size="11" color="#86efac">if it's right and not merged elsewhere</font>>];
     a5 [style="rounded,filled,dashed", label=<<b>Mode?</b>>];
     a5c [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
-         label=<<b>Admission card</b><br/><font point-size="11" color="#86efac">spawn_task, the nurse titles the bed</font>>];
+         label=<<b>Admission card</b><br/><font point-size="11" color="#86efac">start_session, the nurse titles the bed</font>>];
     a5w [fillcolor="#0f2e1e", color="#4ade80", fontcolor="#bbf7d0",
          label=<<b>Background worker</b><br/><font point-size="11" color="#86efac">obs row first, then Agent</font>>];
     { rank=same; a1; a1n; }
