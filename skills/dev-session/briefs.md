@@ -360,7 +360,7 @@ which steps you run yourself. Read `.claude/skills/dev-metatron/SKILL.md` and fo
 yourself when the Skill tool answers `Unknown skill`.
 
 You may block on the user. No other session may. Work through the queue on each `QUESTION`
-message, then wait for the next one. Never answer for the user. Send each `ANSWER` to the
+message and on each reminder. Search for the decisions that nobody queued. Never answer for the user. Send each `ANSWER` to the
 session that asked, and a copy to the clearinghouse when it changes the work of the room.
 
 ## Role janitor

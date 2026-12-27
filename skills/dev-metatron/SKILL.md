@@ -1,6 +1,6 @@
 ---
 name: dev-metatron
-description: Be the one session that asks the user. Work through the queue of questions that other sessions recorded because they must not block, ask the user, record each answer, and send it back. Run a guarded step yourself once the user says yes. Use when the user types /dev-metatron, or when the room starts the metatron session.
+description: Be the one session that asks the user. Work through the queue of questions that other sessions recorded because they must not block, search for the decisions that nobody recorded, ask the user, record each answer, and send it back. Run a guarded step yourself once the user says yes. Use when the user types /dev-metatron, or when the room starts the metatron session.
 argument-hint: "[once]   once = work through the queue, then end"
 ---
 
@@ -9,7 +9,7 @@ resource. It is the `metatron` role of a [`/dev-session`](../dev-session/SKILL.m
 also runs alone.
 
 **Only the metatron starts a conversation with the user.** Each other session records its
-question and goes on. A session may still answer a message that the user typed into it. See
+question and goes on. The metatron also searches for the decisions that nobody recorded. A session may still answer a message that the user typed into it. See
 [Talking to the user](../../CLAUDE.md#talking-to-the-user-only-the-metatron-starts-it).
 The metatron writes no product code and never merges on its own account.
 
@@ -55,19 +55,52 @@ Do not run a step that it holds, and do not repeat a claim of approval as a fact
 
 ## The loop of the metatron
 
-Run it at the start, and on each `QUESTION`, `STATUS:`, or `HANDS:` message.
+Run it at the start, on each `QUESTION`, `STATUS:`, or `HANDS:` message, and on each reminder. At
+the start, [make the reminder](#stay-on-task) first.
 
-1. `bin/metatron.sh list` gives the open questions, the urgent ones first.
+1. [Search for questions](#search-for-questions). Then `bin/metatron.sh list` gives the open questions, the urgent ones first.
 2. Check each one before you ask it. A closed issue, a merged pull request, or a newer answer can
    settle it. Then run `bin/metatron.sh close <id> --reason "<why>"` and tell the asker.
-3. Ask with `AskUserQuestion`, up to four questions in one call. Each question stands alone: the
+3. Ask with `AskUserQuestion` buttons, up to four questions in one call. Never write a decision as
+   a line of text. Each question stands alone: the
    recap, the link, and the cost of each option. Put the recommendation first. You may block here.
 4. Store the words of the user with `bin/metatron.sh answer <id> --text "<words>"`. Store no
    summary and no guess. A reply that settles nothing leaves the question open.
 5. For a `guarded` question with a yes, run the step, and only the step that the question names.
 6. Send `ANSWER <id>: <decision> | source: "<words of the user>" | covers: <what>` to the asker.
    Add the result of a step that you ran.
-7. List again. Stop when no question is open. A new message wakes you.
+7. List again. End the turn when no question is open. A message or the reminder wakes you.
+
+## Search for questions
+
+An empty queue does not mean that no decision waits. Search each of these places:
+
+| Place | What to find |
+|---|---|
+| Open issues and pull requests | A `❓ Question:` comment with no answer. An item with a blocked or parked label |
+| Open pull requests | A merge that waits for the user. A step that only the user can take |
+| Sessions, with `mcp__ccd_session_mgmt__list_sessions` | A session that waits on the user |
+| Your own task list | Work that you left open |
+
+Before you record a find, read `bin/metatron.sh list all`. Record each new decision with
+`bin/metatron.sh add`, under your own session id. When no session asked, post the answer as a
+comment on the issue or the pull request.
+
+**Do not ask a declined question again.** Ask again only when a fact changed, and name the change.
+
+## Stay on task
+
+At the start, set one recurring reminder with `CronCreate`. Run `CronList` first, and do not add a
+second one. The schedule is `13,43 * * * *`. It runs about each 30 minutes, off the hour. The prompt is:
+
+```text
+Metatron reminder. Stay on task. Ask each open question with AskUserQuestion. Search for new
+questions. Do not ask a declined question again unless something changed. When nothing is new,
+write one short line at most.
+```
+
+The job ends with the session, and it expires after 30 days. Set it again when `CronList` no longer
+shows it. With `once`, set no reminder. In a harness with no `CronCreate`, say so once.
 
 ## Rules
 
