@@ -3,7 +3,7 @@ name: triage-loop
 description: Triage the tracker the way /issue-triage does. Then run the backlog as a ward. Measure how many beds (worktree stacks) this machine can carry, admit that many patients (issue groups) whose treatment can not touch the same files, and hand each to its own worker. Auto by default (background workers heartbeating onto the task list), or interactive (one work chip per patient). A re-run tops the ward back up.
 argument-hint: "[n] [interactive] [once]  optional: cap the beds. `interactive` admits to work chips instead of background workers. `once` runs one round with no timer, for a scheduled task"
 model: haiku
-allowed-tools: Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(.claude/hooks/project-state.sh *), Bash(bin/project-state.sh *), Bash(bin/find-triage-loop.sh *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
+allowed-tools: Bash(vcs *), Bash(forgejo-*), Bash(bin/forgejo-*), Bash(tools/forgejo/*), Bash(git *), Bash(rg *), Bash(jq *), Bash(date *), Bash(.claude/hooks/project-state.sh *), Bash(bin/project-state.sh *), Bash(bin/find-triage-loop.sh *), Bash(docker *), Bash(sysctl *), Bash(df *), Bash(make *), Bash(.claude/agent-standards/hooks/check-wiring.sh *), Read, Grep, Glob, Write, Skill, Agent, SendMessage, ListAgents, CronList, CronCreate, CronDelete, ScheduleWakeup, AskUserQuestion, TaskCreate, TaskList, TaskGet, TaskUpdate, mcp__ccd_session__spawn_task, mcp__ccd_session__dismiss_task, mcp__ccd_session__start_session, mcp__ccd_session_mgmt__get_session, mcp__ccd_session_mgmt__list_sessions, mcp__ccd_session_mgmt__set_session_title, mcp__ccd_session_mgmt__send_message, mcp__ccd_session_mgmt__archive_session, mcp__claude-in-chrome__tabs_context_mcp, mcp__claude-in-chrome__tabs_create_mcp, mcp__claude-in-chrome__navigate, mcp__claude-in-chrome__javascript_tool
 ---
 
 `/issue-triage` reads the tracker, orders it, starts the top group, and hands everything else
@@ -35,7 +35,7 @@ assessment, the bed count, the isolation rule, and the admission notes.
 | | **Auto** (default) | **Interactive** (`/triage-loop interactive`) |
 |---|---|---|
 | A patient goes to | A **background worker** (`Agent`, `isolation: "worktree"`) | A **work chip** (`mcp__ccd_session__spawn_task`) |
-| Treatment starts | Immediately, unattended | When the user selects the chip |
+| Treatment starts | Immediately, unattended | When the user selects the chip, or says yes. See [A yes starts the worker](#a-yes-starts-the-worker) |
 | The worker is | A background subagent with no window | A full session with its own window |
 | Progress reaches the nurse as | A **heartbeat** every time the worker's state changes | Nothing until the handover |
 | The nurse tracks it on | The ward board **and the obs chart** (the task list) | The ward board |
@@ -175,6 +175,38 @@ the admission notes of each worker.
 - **A consult holds only a decision of the user.** Examples are a change to production, a new
   spend, and a fork in the design. The round makes each other call itself, and reports it.
 - **Watch each open pull request with `vcs pr watch`.** Ask nothing about its merge.
+
+## A yes starts the worker
+
+**When the user has said to do a task, the loop starts its worker in that turn.** It leaves no
+card to wait for a second selection. This holds for each standing loop, in each mode.
+
+A yes is one of these:
+
+- The words of the user in the chat of this session.
+- An `ANSWER` from the [metatron](../dev-metatron/SKILL.md) that holds the words of the user.
+- Auto mode itself, for a patient that the round admits.
+
+In interactive mode, a patient with no yes still gets a card.
+
+**The app lets some turns propose a session, and not start one.** A message from a peer
+session, a timer, or a side-session event can begin a turn. On such a turn, the app refuses
+`start_session`. This rule belongs to the app, so no skill text lifts it. A relayed yes
+usually arrives on such a turn.
+
+| The turn | Start the worker like this |
+|---|---|
+| The user typed it | `mcp__ccd_session__start_session` with `initiation: "user_asked"`. When a card waits, send its `proposal_id` alone |
+| A peer message, a timer, or an event began it | A background `Agent` worker, as in [Auto: The background workers](#auto-the-background-workers) |
+
+**Withdraw a waiting card before the `Agent` call.** Run `mcp__ccd_session__dismiss_task` with
+its `task_id`. When the result is `Not withdrawn`, or says that the session started, start
+nothing. Two workers must not treat one patient.
+
+**A permission block is a different thing, and it stops the loop's step.** The user, the auto
+mode check, or a hook can refuse a call. Then start no worker by another route. Do not use
+`Agent` in place of the refused call. Report the refusal, and send it to the metatron. A
+relayed yes opens no permission guard.
 
 ## Pre-flight checklist
 
@@ -1102,6 +1134,20 @@ could not keep the chart. Then keep one line for each bed in the round's report:
 its branch, its last heartbeat, and its state from `ListAgents`. If the project pinned
 `TodoWrite`, keep one row for each bed there. Every other rule below still holds. Do not invent
 a heartbeat.
+
+**In the desktop app, keep the chart with `mcp__ccd_turn__update_plan`.** The app tells a
+session to use it in place of `TaskCreate`, `TaskGet`, `TaskList`, and `TaskUpdate`. Follow the
+app. Where this page names one of those four tools, do this instead. See [the desktop app
+list](../../docs/Topics/TaskList.md#the-desktop-app-list).
+
+| This page says | In the desktop app |
+|---|---|
+| One task for each bed | One row for each bed. The text is the outcome, then the last heartbeat |
+| `TaskUpdate` on a heartbeat | Send the whole list again, with the new text for that bed |
+| Several beds `in_progress` | The app list expects one. Mark the bed with the newest heartbeat. The others are `pending`, and their text says `Working:` |
+| A bed that waits | `pending`, and the text starts with `Waiting:` |
+| Step rows under a bed, `owner`, and `metadata` | Leave them out. The list holds 12 rows. Keep those facts in the bed table |
+| `TaskList` to read the chart | Read the bed table, and check each worker with `ListAgents` |
 
 **When a heartbeat arrives, record it immediately, in the same turn.** Run `TaskGet` on the
 bed's task first (its state may have moved since you wrote it), then `TaskUpdate` it:

@@ -701,8 +701,9 @@ Do these steps in order:
    send it the new run links. Do not start a second one.
 3. **Start a new session for the fault.** In auto mode, spawn one `Agent` with
    `isolation: "worktree"` and `run_in_background: true`. In interactive mode, run
-   `spawn_task`. Give it the fault, the run links, and the issue numbers. Its job has three
-   parts. It finds the cause. It writes the cause up in the issue. It fixes it, in its own PR.
+   `spawn_task`. A yes from the user starts the worker instead. See
+   [A yes starts the worker](SKILL.md#a-yes-starts-the-worker). Give it the fault, the run
+   links, and the issue numbers. Its job has three parts. It finds the cause. It writes the cause up in the issue. It fixes it, in its own PR.
 4. **Take a bed for it.** The new session counts as a patient. Do the bed arithmetic.
 5. **Tell the worker.** Send it one line with the issue number. It goes on with its task.
    It may run the failed job again once. It never waits on the fix.
