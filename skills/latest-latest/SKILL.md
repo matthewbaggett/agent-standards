@@ -178,7 +178,8 @@ A pin bump pull request takes automerge, with no ask. Forgejo arms automerge in 
 only. So merge it directly when it is already green and mergeable. See
 [`VCS.md`](../../docs/Topics/VCS.md#pull-requests).
 
-Watch the pull request to green with `vcs pr watch <n>`.
+Hand the pull request to the PR patrol. With no patrol, watch it to green with `vcs pr watch
+<n>`. See [Hand it to the patrol](../../docs/Topics/VCS.md#hand-it-to-the-patrol-then-archive).
 
 ## The traps
 

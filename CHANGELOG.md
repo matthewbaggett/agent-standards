@@ -1,17 +1,18 @@
 # Changelog
 
-Each entry names a change that asks a consuming project to act. Entries run newest first. A
-change that needs no action in a project does not appear here.
+This file holds the entries up to 2026-12-27, newest first. It takes no new one. Each later
+entry is a file of its own under [.changelog/](.changelog/README.md).
 
-After you bump the submodule, read each entry newer than your last bump. Then run
-`.claude/agent-standards/bin/install.sh`.
+## 2026-12-26 - The hourly run opens a pull request in a consumer with no restamp job
 
-## 2026-12-26 - A yes starts the worker, and waiting items stay on the task list
+**Action:** review and merge the pull request from `fix/restamp-agent-standards` when your project
+gets one. Add the project to `local.restamp_repos` in `keys/restamp.tf` of Infrastructure first.
+To decline, close the pull request. The run does not open a second one.
 
-**Action:** none beyond the submodule bump. A standing loop now starts a background worker when
-the user said yes and the app lets the turn only propose a session. Sessions keep a `Waiting:`
-row for each open item, and the metatron shows its queue on the task list. The reminder hook now
-counts `mcp__ccd_turn__update_plan` as a change to the list.
+## 2026-12-26 - The hourly check names each consumer that it cannot read
+
+**Action:** none. A consumer that the token cannot read now has the verdict `unreadable` in the
+sweep. The hourly check prints its name, and that line does not fail the run.
 
 ## 2026-12-26 - The `preview` role keeps a local copy of the trunk running
 

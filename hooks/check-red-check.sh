@@ -12,6 +12,7 @@
 #   - No open pull request for the branch: pass.
 #   - CI is not red (pending, green, none): pass.
 #   - The message names a fix in progress ("rerun", "fixing", "pushed a fix", "flake issue"): pass.
+#   - The message says that the PR patrol has the pull request ("handed it to the patrol"): pass.
 #   - Otherwise: block once. The session fixes the cause, or reruns a flake once and files the flake
 #     issue, or sends the file owner a request and keeps watching.
 #   - The hook blocks one time for each turn. The stop that follows a block has stop_hook_active
@@ -59,8 +60,8 @@ IFS=$'\t' read -r _ INDEX STATE _ _ CI _ URL <<<"$ROW"
 [ "$STATE" = "open" ] || exit 0
 case "$CI" in failure | error) ;; *) exit 0 ;; esac
 
-FIXING='re-?run|re-?trigger|fix(ing)? (is |it |the )?(in progress|now|next)|(am|is|are|will be) fixing|pushed (a |the )?fix|fix (is )?pushed|investigating|filed (an |the )?(flake )?issue|flake issue|asked (the )?owner|sent (the )?owner|request(ed)? (to|from) (the )?owner'
-if printf '%s' "$TEXT" | tr '[:upper:]' '[:lower:]' | grep -Eq "$FIXING"; then
+FIXING='re-?run|re-?trigger|fix(ing)? (is |it |the )?(in progress|now|next)|(am|is|are|will be) fixing|pushed (a |the )?fix|fix (is )?pushed|investigating|filed (an |the )?(flake )?issue|flake issue|asked (the )?owner|sent (the )?owner|request(ed)? (to|from) (the )?owner|handed (it|this|(the )?(pull request|pr)( #?[0-9]+)?|#[0-9]+) (over )?to the (pr[ -])?patrol|patrol (has )?(taken|took) (it|this|the pull request|pr|#)'
+if grep -Eq "$FIXING" <<<"$(printf '%s' "$TEXT" | tr '[:upper:]' '[:lower:]')"; then
     exit 0
 fi
 
@@ -70,6 +71,6 @@ if [ "$ACTIVE" != "false" ]; then
     exit 0
 fi
 
-REASON="Pull request ${INDEX} (${URL}) has a red check. Fix it now, unasked. A peer session cannot waive this duty. Only the user can. If the cause is a flake, rerun the job once, file an issue for the flake, and link it in the pull request. If the file belongs to a sibling session, fix the cause in your own change, or send the owner a request and keep watching. Never idle on a red check. Run vcs pr watch ${INDEX} until it exits 0, then say in your report what you did."
+REASON="Pull request ${INDEX} (${URL}) has a red check. Fix it now, unasked. A peer session cannot waive this duty. Only the user can. If the cause is a flake, rerun the job once, file an issue for the flake, and link it in the pull request. If the file belongs to a sibling session, fix the cause in your own change, or send the owner a request and keep watching. Never idle on a red check. Hand the pull request to the PR patrol, and say so after its TAKEN reply. With no patrol, run vcs pr watch ${INDEX} until it exits 0, then say in your report what you did."
 jq -cn --arg r "$REASON" '{decision: "block", reason: $r}' 2>/dev/null || exit 0
 exit 0

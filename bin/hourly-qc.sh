@@ -8,17 +8,20 @@
 #   4. No checklist lock stays in the state file after its time ran out. That is a crashed run.
 #   5. agent-standards only: each consumer in docs/consumers/registry.tsv has the restamp
 #      workflow and the wiring check in CI. consumers-sweep.sh --ci-gaps reads the API. A project
-#      with no registry skips this check.
+#      with no registry skips this check. A consumer that the token can't read shows in one line.
+#      The job token of a CI run reads this repository only, so set CONSUMER_READ_TOKEN.
 #
 # Usage:  bin/hourly-qc.sh [--repo owner/name]
 # stdout: "hourly-qc: ok" when every check passes. Otherwise one line for each finding, each
 #         starting with "hourly-qc: ".
 # Exit:   0 when no check found a problem, or when each finding is a red CI or a merge conflict
-#         on an open pull request. 1 on any other finding, and on a call that failed. 2 on a
-#         usage error. A red pull request is normal work, so it does not fail the cron run.
+#         on an open pull request, or an unreadable consumer. 1 on any other finding, and on a
+#         call that failed. 2 on a usage error. A red pull request is normal work, so it does not
+#         fail the cron run.
 # env:    VCS_BIN          the vcs binary. Default: vcs on PATH.
 #         HOURLY_QC_SWEEP  the sweep script for check 5. Default: tools/consumers/consumers-sweep.sh
 #                          of this checkout. A missing file skips the check.
+#         CONSUMER_READ_TOKEN  the token check 5 reads the consumers with. Default: VCS_TOKEN.
 #         FORGEJO_TOOL     passed through to the binary. A cron runner sets it to curl.
 #
 # The script files no issue and writes no state. The caller does that, from the printed lines
@@ -110,13 +113,19 @@ sweep=${HOURLY_QC_SWEEP:-$HERE/../tools/consumers/consumers-sweep.sh}
 registry=$HERE/../docs/consumers/registry.tsv
 if [ -x "$sweep" ] && [ -f "$registry" ]; then
     rc=0
-    rows=$("$sweep" --registry "$registry" --ci-gaps 2>"$errfile") || rc=$?
+    rows=$(VCS_TOKEN=${CONSUMER_READ_TOKEN:-${VCS_TOKEN:-}} "$sweep" --registry "$registry" --ci-gaps 2>"$errfile") || rc=$?
     gaps=$(printf '%s\n' "$rows" | tail -n +2)
     if [ -n "$gaps" ]; then
-        while IFS=$'\t' read -r repo _ _ _ _ _ restamp ci _; do
+        unread=()
+        while IFS=$'\t' read -r repo _ _ _ _ _ restamp ci verdict _; do
             [ -n "$repo" ] || continue
+            if [ "$verdict" = unreadable ]; then unread+=("$repo"); continue; fi
             note "consumer $repo lacks the restamp job (restamp=$restamp, ci=$ci). Plan: tools/consumers/consumers-restamp-pr.sh --repo $repo"
         done <<<"$gaps"
+        if [ "${#unread[@]}" -gt 0 ]; then
+            list=$(printf '%s, ' "${unread[@]}")
+            report "could not read ${#unread[@]} consumers, so their restamp job is unchecked: ${list%, }"
+        fi
     elif [ "$rc" -ne 0 ]; then
         note "could not sweep the consumers for the restamp job$(why)"
     fi

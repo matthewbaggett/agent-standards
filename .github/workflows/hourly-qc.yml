@@ -6,6 +6,11 @@ name: Hourly QC
 # the run passes. Any other finding, or a failed call, fails the run, and notify-on-failure opens
 # one issue for the outage. See docs/Topics/Checklists.md.
 #
+# The job token reads this repository only. Two secrets reach the consumers, both written by the
+# keys/ root of Grey.ooo/Infrastructure. CONSUMER_READ_TOKEN lets the consumer check read them.
+# A consumer that it can't read shows in one line, and the run passes. CONSUMER_FIX_TOKEN lets a
+# second step on main open a pull request in each consumer that lacks the restamp job.
+#
 # A manual run works too: start it from the Actions tab.
 on:
   schedule:
@@ -29,10 +34,26 @@ jobs:
           FORGEJO_TOOL: curl
           FORGEJO_HOST: git.grey.ooo
           VCS_TOKEN: ${{ github.token }}
+          CONSUMER_READ_TOKEN: ${{ secrets.CONSUMER_READ_TOKEN }}
         run: |
           set +e
           bin/hourly-qc.sh --repo "${{ github.repository }}" | tee hourly-findings.txt
           rc=${PIPESTATUS[0]}
+          exit "$rc"
+      - name: Open a repair pull request for each consumer gap
+        if: ${{ always() && github.ref == 'refs/heads/main' }}
+        env:
+          FORGEJO_HOST: git.grey.ooo
+          VCS_TOKEN: ${{ secrets.CONSUMER_FIX_TOKEN }}
+        run: |
+          if [ -z "$VCS_TOKEN" ]; then
+            echo "consumer-repair: the secret CONSUMER_FIX_TOKEN is not set, so no pull request opens"
+            exit 0
+          fi
+          set +e
+          tools/consumers/consumers-repair.sh hourly-findings.txt > repairs.txt
+          rc=$?
+          tee -a hourly-findings.txt < repairs.txt
           exit "$rc"
       - name: Report the result to the tracker
         if: ${{ always() }}

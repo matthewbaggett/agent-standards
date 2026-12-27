@@ -19,12 +19,15 @@
 #   ci        ok when a workflow checks out with `submodules: true` and runs
 #             `check-wiring.sh --ci`. Else no-submodules, no-step, or none (neither). n/a when the
 #             consumer has no workflow besides the restamp one.
-#   verdict   ok, behind, or incomplete. incomplete beats behind. A restamp or ci fault is
-#             incomplete.
+#   verdict   ok, behind, incomplete, or unreadable. incomplete beats behind. A restamp or ci
+#             fault is incomplete. unreadable means that the read of the consumer's branch failed,
+#             most often because the token has no access. Each other column of that row is `?`,
+#             and own is 0.
 #   own       how many paths .claude/own-copies lists. 0 when the file is absent. An own copy is
 #             a path the installer leaves alone, so the owner reviews it. It never changes the
 #             verdict.
-# The last stderr line is a count: `consumers: N ok, N behind, N incomplete`.
+# The last stderr line is a count: `consumers: N ok, N behind, N incomplete`. It ends with
+# `, N unreadable` when a consumer is unreadable.
 #
 # The hook list below mirrors the symlink table in the header of bin/install.sh. The exact test is
 # `bin/install.sh --check` in a checkout, which also reads settings.json keys. This script is the
@@ -34,13 +37,14 @@
 # `consumers: tool=<x>` on stderr.
 #
 # Usage: consumers-sweep.sh [--registry <file>] [--repo owner/name] [--ci-gaps] [--own-copies]
-#   --ci-gaps     print only the rows with a restamp or ci fault. The hourly checklist uses it.
+#   --ci-gaps     print only the rows with a restamp or ci fault, and the unreadable rows. The
+#                 hourly checklist uses it.
 #   --own-copies  after the table, print a blank line, then a second table with the header
 #                 `repo path reason` and one row for each listed own copy. The first table
 #                 keeps all its rows.
 # Exit 0  = every consumer is ok.
-# Exit 1  = at least one consumer is behind or incomplete, or a call failed. With --ci-gaps, only
-#           a restamp or ci fault counts.
+# Exit 1  = at least one consumer is behind, incomplete, or unreadable, or a call failed. With
+#           --ci-gaps, only a restamp or ci fault and an unreadable consumer count.
 # Exit 64 = usage error.
 # Exit 69 = no usable tool.
 
@@ -114,10 +118,18 @@ latest=$(api "/repos/$SELF_REPO/branches/$self_branch" | jq -r .commit.id)
 
 printf 'repo\tpin\tbehind\tstamp\thooks\twiring\trestamp\tci\tverdict\town\n'
 
-ok=0 behind_n=0 bad=0 gap_n=0
+ok=0 behind_n=0 bad=0 gap_n=0 unread_n=0
 while IFS=$'\t' read -r repo branch archived path _ status; do
   [ "$status" = active ] && [ "$archived" = false ] || continue
   [ -z "$ONLY" ] || [ "$repo" = "$ONLY" ] || continue
+
+  # Can the token read this consumer? Every read below takes a failed call as an absent file. So
+  # an unreadable consumer would look like one with no workflow, and --ci-gaps would drop it.
+  if ! api "/repos/$repo/branches/$branch" >/dev/null; then
+    unread_n=$((unread_n + 1))
+    printf '%s\t?\t?\t?\t?\t?\t?\t?\tunreadable\t0\n' "$repo"
+    continue
+  fi
 
   # The pin: the gitlink commit of the submodule path.
   pin=$(api "/repos/$repo/contents/$path?ref=$branch" | jq -r 'select(.type == "submodule") | .sha' 2>/dev/null || true)
@@ -218,5 +230,7 @@ if [ "$OWNS" -eq 1 ]; then
   printf '%s' "$OWN_ROWS"
 fi
 
-echo "consumers: $ok ok, $behind_n behind, $bad incomplete" >&2
-if [ "$GAPS" -eq 1 ]; then [ "$gap_n" -eq 0 ]; else [ $((behind_n + bad)) -eq 0 ]; fi
+summary="consumers: $ok ok, $behind_n behind, $bad incomplete"
+[ "$unread_n" -eq 0 ] || summary="$summary, $unread_n unreadable"
+echo "$summary" >&2
+if [ "$GAPS" -eq 1 ]; then [ $((gap_n + unread_n)) -eq 0 ]; else [ $((behind_n + bad + unread_n)) -eq 0 ]; fi

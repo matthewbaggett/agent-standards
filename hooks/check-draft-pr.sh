@@ -14,6 +14,8 @@
 #     a fix to push, and the session does it unasked.
 #   - The message names open work ("still a draft", "not complete", "unfinished", "work remains"):
 #     pass. The pull request description must name the same work.
+#   - The message says that the PR patrol has the pull request ("handed it to the patrol"): pass.
+#     The patrol marks it ready.
 #   - Otherwise: block once. The session runs `vcs pr ready <n>`, or names the open work.
 #   - The hook blocks one time for each turn. The stop that follows a block has stop_hook_active
 #     set. The hook lets that stop pass and prints one line that says so. It cannot loop.
@@ -59,8 +61,8 @@ ROW=$("${BIND[@]}" 2>/dev/null | awk -F'\t' '$1 == "pr" { print; exit }') || exi
 IFS=$'\t' read -r _ INDEX STATE DRAFT _ CI _ URL <<<"$ROW"
 [ "$STATE" = "open" ] && [ "$DRAFT" = "true" ] && [ "$CI" = "success" ] || exit 0
 
-OPEN_WORK='still (a )?draft|keep(s|ing)? (it|this|the pull request) (as )?(a )?draft|not (yet )?(complete|finished|done)|unfinished|work remains|remaining work|missing work'
-if printf '%s' "$TEXT" | tr '[:upper:]' '[:lower:]' | grep -Eq "$OPEN_WORK"; then
+OPEN_WORK='still (a )?draft|keep(s|ing)? (it|this|the pull request) (as )?(a )?draft|not (yet )?(complete|finished|done)|unfinished|work remains|remaining work|missing work|handed (it|this|(the )?(pull request|pr)( #?[0-9]+)?|#[0-9]+) (over )?to the (pr[ -])?patrol|patrol (has )?(taken|took) (it|this|the pull request|pr|#)'
+if grep -Eq "$OPEN_WORK" <<<"$(printf '%s' "$TEXT" | tr '[:upper:]' '[:lower:]')"; then
     exit 0
 fi
 

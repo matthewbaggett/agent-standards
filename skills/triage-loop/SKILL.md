@@ -847,13 +847,12 @@ The notes tell an interactive session three more things:
 
   | Condition | Checked with |
   |---|---|
-  | CI green on the PR's head commit. | `vcs pr status <index>` (column 5) plus `vcs pr statuses <sha> --latest` as the commit-statuses cross-check (`VCS.md`, *Pull requests*). |
-  | Mergeable: no conflict, no outstanding required review. | `vcs pr status <index>`. Column 3 says whether Forgejo can merge. |
+    | The PR patrol replied `TAKEN` for the PR. With no patrol: CI green and mergeable on the head commit. | The reply, or `vcs pr status <index>`. See [Hand it to the patrol](../../docs/Topics/VCS.md#hand-it-to-the-patrol-then-archive). |
   | Nothing left to discuss: no question waiting on the user, no known follow-up unfiled. | Its own turn. |
   | The claim released and the minutes logged. | `vcs time total <idx>`, and the label gone. |
   | Nothing left uncommitted in its own worktree that is not already in the PR. | `/all-good` reports "All good." |
 
-  **Anything short of all five is not ready to archive. It is a statement of what is
+  **Anything short of all four is not ready to archive. It is a statement of what is
   outstanding.** The phrase means the bed is empty, not that the code got written. A green PR
   with an unanswered question on it keeps its session, because that session is where the answer
   has to land. `/all-good` is the cheapest of the five to run. It is also the one most likely to
@@ -1628,7 +1627,7 @@ the thing to close, not a session.
 | Rule | Why |
 |---|---|
 | **Only a session that declared itself ready to archive** (Phase 4's tests) | Anything else still has something to do or to say, and a session is where a review comment or an unanswered question lands |
-| **A treating session archives itself on a clean `/all-good`, and does not ask.** It passes the other tests first: CI green, no conflict, the claim released, the minutes logged. Then it runs `/all-good`. On the clean verdict, with no question waiting on the user, it calls `archive_session` with `session_id: "self"`. See [the all-good skill](../all-good/SKILL.md#archive-the-session-after-a-clean-verdict). | The user decided this on 2026-10-04. A clean verdict means the session has nothing to save and nothing to ask, so a confirmation adds only noise |
+| **A treating session archives itself on a clean `/all-good`, and does not ask.** It passes the other tests first: the patrol has the PR (or CI is green with no conflict), the claim released, the minutes logged. Then it runs `/all-good`. On the clean verdict, with no question waiting on the user, it calls `archive_session` with `session_id: "self"`. See [the all-good skill](../all-good/SKILL.md#archive-the-session-after-a-clean-verdict). | The user decided this on 2026-10-04. A clean verdict means the session has nothing to save and nothing to ask, so a confirmation adds only noise |
 | **The nurse never archives itself.** A session that started with `/triage-loop`, or that has a triage-loop timer, skips the self-archive step. Nothing archives it. | The nurse keeps the bed table and the timer. Archiving it ends both |
 | **The nurse asks the user before it archives another session by id.** It names the session and the PR in the offer, not just "archive it?" The tool prompts on its own, and nobody calls it speculatively. | It ends a process and removes a worktree, in a session the nurse does not own |
 | **Say so once and move on.** | Repeating the offer on every round is noise. If the user wants this to happen by itself, point them at the **`Auto-archive on PR close`** preference in Settings instead of re-offering. |

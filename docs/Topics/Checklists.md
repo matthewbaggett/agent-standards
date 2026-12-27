@@ -118,8 +118,8 @@ A session can start days apart. A quiet repo then gets no hourly check. The work
 [`.github/workflows/hourly-qc.yml`](../../.github/workflows/hourly-qc.yml) runs
 [`bin/hourly-qc.sh`](../../bin/hourly-qc.sh) on the hour, or by hand. The script reads state
 only. A red or conflicted pull request prints a line in the log, and the run passes. Such a pull
-request is normal work, and it stays for days. Each other finding, and each failed call, fails
-the run. The `notify-on-failure` action then opens one issue for the outage. See
+request is normal work, and it stays for days. An unreadable consumer also prints a line, and the
+run passes. Each other finding, and each failed call, fails the run. The `notify-on-failure` action then opens one issue for the outage. See
 [Workflow-Failure-Issues.md](Workflow-Failure-Issues.md). A passing run files nothing.
 
 In `agent-standards`, the script also runs `tools/consumers/consumers-sweep.sh --ci-gaps`. Each
@@ -127,6 +127,21 @@ consumer in `docs/consumers/registry.tsv` that lacks the restamp workflow, the
 `submodules: true` checkout, or the `check-wiring.sh --ci` step is a finding. The finding names
 `tools/consumers/consumers-restamp-pr.sh`, which prints the plan for the fix. See
 [Consumers.md](Consumers.md#give-a-consumer-the-restamp-job).
+
+The cron run also opens that fix. A step on `main` runs `tools/consumers/consumers-repair.sh`,
+which opens one pull request in each consumer with a gap. The run stays red until a person merges
+those pull requests.
+
+The token of a CI run reads `agent-standards` only. So the workflow takes two secrets that the
+`keys/` root of `Grey.ooo/Infrastructure` writes:
+
+| Secret | Scope | Used for |
+|---|---|---|
+| `CONSUMER_READ_TOKEN` | `read:repository` | The consumer check |
+| `CONSUMER_FIX_TOKEN` | `write:repository` | The repair pull requests |
+
+A consumer that the token cannot read shows in one line that names it. The run does not count it
+as clean. With no `CONSUMER_FIX_TOKEN`, the repair step says that, and it opens nothing.
 
 A consuming project that wants the same trigger adds its own workflow that calls
 `.claude/agent-standards/bin/hourly-qc.sh`.

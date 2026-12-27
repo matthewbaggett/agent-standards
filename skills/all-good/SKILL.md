@@ -167,11 +167,11 @@ stops at reporting, but the reader should not have to re-derive the obvious next
 
 **A clean verdict leads to a self archive, with no question.** The verdict is clean when all
 four hold. The output is `All good`. No question waits on the user. The session has nothing to
-save. No pull request of its own still needs a watch. That means `vcs pr status` says `merged`
-or `closed`, the session checked the linked issue, and it saw the run on `main` end. A green open pull
-request still needs a watch. See [Follow it to the
-merge](../../docs/Topics/VCS.md#follow-it-to-the-merge-green-is-not-the-end), which also names
-the sessions that can stop earlier. The calling session then archives itself. It calls `mcp__ccd_session_mgmt__archive_session`
+save. No pull request of its own still needs a watch. That means one of two things. The PR
+patrol replied `TAKEN` for it. Or `vcs pr status` says `merged` or `closed`, the session checked
+the linked issue, and it saw the run on `main` end. See [Hand it to the
+patrol](../../docs/Topics/VCS.md#hand-it-to-the-patrol-then-archive), which also names the cases
+that need no hand-over. The calling session then archives itself. It calls `mcp__ccd_session_mgmt__archive_session`
 with `session_id: "self"`. The user decided this on 2026-10-04.
 
 **The skill stays read-only. The step belongs to the session that called it.** The skill never
