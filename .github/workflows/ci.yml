@@ -104,6 +104,8 @@ jobs:
         run: hooks/check-named-work.test.sh
       - name: Design-shown stop hook
         run: hooks/check-design-shown.test.sh
+      - name: Open-guesses stop hook
+        run: hooks/check-open-guesses.test.sh
       - name: Red-check stop hook
         run: hooks/check-red-check.test.sh
       - name: Parallel-skills start hook
