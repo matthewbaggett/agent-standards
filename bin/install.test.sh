@@ -74,7 +74,7 @@ grep -q 'vcs-guard.sh is missing' <<<"$out"; expect "fresh: the report names a m
 
 install "$P" >/dev/null; rc=$?
 expect "install exits 0" "$rc"
-for h in vcs-guard.sh check-local-credentials.sh check-workroot-branch.sh triage-loop-stop.sh check-green-claims.sh check-red-check.sh run-late-checklists.sh; do
+for h in vcs-guard.sh check-local-credentials.sh check-workroot-branch.sh triage-loop-stop.sh check-green-claims.sh check-red-check.sh check-open-guesses.sh run-late-checklists.sh; do
     [ -e "$P/.claude/hooks/$h" ] && [ -L "$P/.claude/hooks/$h" ]; expect "install links $h" $?
 done
 [ -L "$P/.claude/hooks/project-state.sh" ] && [ -L "$P/.claude/hooks/worktree-create.sh" ] \
@@ -103,6 +103,7 @@ jq -e '[.hooks.SessionStart[].hooks[].command] | any(test("check-wiring"))' "$P/
 jq -e '[.hooks.Stop[].hooks[].command] | any(test("triage-loop-stop"))' "$P/.claude/settings.json" >/dev/null; expect "settings: triage-loop-stop registered as a Stop hook" $?
 jq -e '[.hooks.Stop[].hooks[].command] | any(test("check-green-claims"))' "$P/.claude/settings.json" >/dev/null; expect "settings: check-green-claims registered as a Stop hook" $?
 jq -e '[.hooks.Stop[].hooks[].command] | any(test("check-red-check"))' "$P/.claude/settings.json" >/dev/null; expect "settings: check-red-check registered as a Stop hook" $?
+jq -e '[.hooks.Stop[].hooks[].command] | any(test("check-open-guesses"))' "$P/.claude/settings.json" >/dev/null; expect "settings: check-open-guesses registered as a Stop hook" $?
 [ "$(tr -d '[:space:]' <"$P/.claude/agent-standards.stamp")" = "$(git -C "$P/.claude/agent-standards" rev-parse HEAD)" ]; expect "the stamp holds the submodule commit" $?
 [ "$(readlink "$P/.claude/skills/ask-me-questions")" = "../agent-standards/skills/ask-me-questions" ] && [ -f "$P/.claude/skills/ask-me-questions/SKILL.md" ]; expect "install links the ask-me-questions skill" $?
 [ "$(readlink "$P/.claude/commands/ask-me-questions.md")" = "../agent-standards/commands/ask-me-questions.md" ]; expect "install links the ask-me-questions command" $?
@@ -158,7 +159,7 @@ cat >"$P/.claude/settings.json" <<'EOF'
 {"permissions":{"deny":["Bash(tofu destroy*)","Bash(gh *)"],"allow":["Bash(ls)"]},"model":"opus","hooks":{"Stop":[{"hooks":[{"type":"command","command":"x"}]}]}}
 EOF
 install "$P" >/dev/null
-jq -e '.model == "opus" and .permissions.allow == ["Bash(ls)"] and (.hooks.Stop | length == 3) and .hooks.Stop[0].hooks[0].command == "x"' "$P/.claude/settings.json" >/dev/null; expect "owned: unrelated keys survive, and a Stop hook of the project stays first" $?
+jq -e '.model == "opus" and .permissions.allow == ["Bash(ls)"] and (.hooks.Stop | length == 4) and .hooks.Stop[0].hooks[0].command == "x"' "$P/.claude/settings.json" >/dev/null; expect "owned: unrelated keys survive, and a Stop hook of the project stays first" $?
 jq -e --slurpfile t "$REPO/templates/vcs-guard.settings.json" '.permissions.deny == (["Bash(tofu destroy*)"] + $t[0].permissions.deny)' "$P/.claude/settings.json" >/dev/null; expect "owned: deny list keeps order and adds no duplicate" $?
 jq -e --slurpfile t "$REPO/templates/vcs-guard.settings.json" '.permissions.allow == ["Bash(ls)"] and ($t[0].permissions.allow // []) == []' "$P/.claude/settings.json" >/dev/null; expect "owned: the allow list of the project stays as it was, and the template has none" $?
 
@@ -392,7 +393,7 @@ expect "worktree: check-wiring exits 0" "$rc"
 [ -z "$out" ]; expect "worktree: check-wiring is silent" $?
 [ -f "$TMP/wt-a/.claude/agent-standards/CLAUDE.md" ]; expect "worktree: check-wiring populates the submodule" $?
 [ -e "$TMP/wt-a/.claude/hooks/vcs-guard.sh" ]; expect "worktree: the hook symlink resolves" $?
-find "$P/.git/worktrees/wt-a/modules" -name alternates | grep -q .; expect "worktree: the clone borrows the main checkout objects" $?
+grep -q . < <(find "$P/.git/worktrees/wt-a/modules" -name alternates); expect "worktree: the clone borrows the main checkout objects" $?
 CLAUDE_PROJECT_DIR="$TMP/wt-a" bash "$TMP/wt-a/.claude/check-wiring.sh" --ci 2>/dev/null; expect "worktree: --ci passes after the heal" $?
 
 # A new worktree made by the linked create script gets the state file, with no warning.
