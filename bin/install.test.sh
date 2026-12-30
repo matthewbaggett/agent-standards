@@ -283,6 +283,21 @@ install "$P" >/dev/null; rc=$?
 expect "samecopy: a differing file blocks the install" $((rc == 1 ? 0 : 1))
 grep -qx changed "$P/.claude/commands/whats-next.md"; expect "samecopy: the differing file is untouched" $?
 
+# --- A copy of an earlier canonical file becomes a symlink ---------------------
+# A pin bump leaves such a copy. It holds no edit of the project, so no byte is lost.
+P=$(new_project oldcopy)
+install "$P" >/dev/null
+rm "$P/.claude/hooks/vcs-guard.sh"
+cp "$P/.claude/agent-standards/hooks/vcs-guard.sh" "$P/.claude/hooks/vcs-guard.sh"
+printf '# newer\n' >>"$P/.claude/agent-standards/hooks/vcs-guard.sh"
+"${GIT[@]}" -C "$P/.claude/agent-standards" commit -q -am "Change the guard"
+out=$(check "$P"); rc=$?
+expect "oldcopy: --check exits 1" $((rc == 1 ? 0 : 1))
+grep -q 'vcs-guard.sh is an old copy of the canonical file' <<<"$out"; expect "oldcopy: --check names the copy" $?
+out=$(install "$P"); rc=$?
+expect "oldcopy: install exits 0" "$rc"
+[ "$(readlink "$P/.claude/hooks/vcs-guard.sh")" = ../agent-standards/hooks/vcs-guard.sh ]; expect "oldcopy: the hook is a symlink" $?
+
 # --- A project can own a copy, listed in .claude/own-copies --------------------
 P=$(new_project own)
 install "$P" >/dev/null
