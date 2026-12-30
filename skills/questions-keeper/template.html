@@ -51,7 +51,7 @@ article[hidden]{display:none}
 article p{margin:0 0 10px;max-width:65ch}
 figure{margin:14px 0}
 figure button{display:block;padding:0;width:100%;background:#fff;overflow:hidden}
-figure img{display:block;width:100%;height:auto;max-height:420px;object-fit:contain}
+figure img,figure video{display:block;width:100%;height:auto;max-height:420px;object-fit:contain}
 figcaption{font-size:14px;color:var(--dim);margin-top:4px}
 ul.unv{margin:0;padding-left:20px;color:var(--dim)}
 code,pre{font-family:ui-monospace,monospace;font-size:14px}
@@ -126,12 +126,17 @@ function build(q){
   if (q.closed) a.appendChild(el('p', {class:'status'}, q.closed + ' Your answer is kept below.'));
   (q.context || []).forEach(function(p){ a.appendChild(el('p', {}, p)); });
   (q.links || []).forEach(function(l){
-    if (!/^https:\/\//.test(l.url)) return;
+    if (!/^(https|claude):\/\//.test(l.url)) return;
     var p = el('p'); p.appendChild(el('a', {href:l.url, target:'_blank', rel:'noopener'}, l.label));
     p.appendChild(el('span', {class:'meta'}, ' ' + l.url)); a.appendChild(p);
   });
   (q.pictures || []).forEach(function(p){
     if (!/^(img\/|\/_blob\/)/.test(p.src)) return;
+    if (p.video){
+      var fv = el('figure');
+      fv.appendChild(el('video', {src:p.src, controls:'', playsinline:'', preload:'metadata', 'aria-label':p.caption}));
+      fv.appendChild(el('figcaption', {}, p.caption)); a.appendChild(fv); return;
+    }
     var f = el('figure'), b = el('button', {type:'button', 'aria-label':'Open picture full screen: ' + p.caption});
     var img = el('img', {src:p.src, alt:p.caption});
     b.appendChild(img);
@@ -316,15 +321,16 @@ function dots(){
     d.setAttribute('aria-label', 'Question ' + (i + 1) + ', ' + q.title + (k ? ', ' + k : ''));
   });
   $('count').textContent = done + ' of ' + Q.length + ' answered or dismissed.';
-  if (Q.length && $('done').hidden) $('next').disabled = cur === Q.length - 1 && !Q.every(answered) && Q.map(answered).indexOf(false) === cur;
+  if (Q.length && $('done').hidden) $('next').disabled = noNext();
 }
 
 function show(i){
   var was = cur;
   cur = Math.max(0, Math.min(Q.length - 1, i));
   Q.forEach(function(q, j){ $('card-' + q.id).hidden = j !== cur; });
+  if (cur !== was) document.querySelectorAll('video').forEach(function(v){ v.pause(); });
   $('done').hidden = true;
-  $('back').disabled = cur === 0; $('next').disabled = cur === Q.length - 1 && !Q.every(answered) && Q.map(answered).indexOf(false) === cur;
+  $('back').disabled = cur === 0; $('next').disabled = noNext();
   if (cur !== was) document.querySelector('main').scrollIntoView({block:'start'});
   dots();
 }
@@ -363,9 +369,18 @@ function go(i){
   show(i);
 }
 function answered(q){ var s = st(q.id); return !!s.saved || (s.dirty && !!(s.choice || s.note.trim())); }
+/* the next open card after this one, wrapping round; -1 when there is no other */
+function nextOpen(){
+  for (var k = 1; k < Q.length; k++){ var j = (cur + k) % Q.length; if (!answered(Q[j])) return j; }
+  return -1;
+}
+/* Next has nowhere to go only when this is the sole open card */
+function noNext(){ return nextOpen() < 0 && !answered(Q[cur]); }
 function next(){
   if (!Q.length || !$('done').hidden) return;
-  if (!Q.every(answered)) return go(cur < Q.length - 1 ? cur + 1 : Q.map(answered).indexOf(false));
+  var j = nextOpen();
+  if (j >= 0) return go(j);
+  if (!answered(Q[cur])) return;
   saveIfChanged(Q[cur]);
   finish();
 }
@@ -389,7 +404,7 @@ $('back').onclick = back;
 $('next').onclick = next;
 document.addEventListener('keydown', function(e){
   if ($('zoom').classList.contains('on')){ if (e.key === 'Escape') closeZoom(); return; }
-  if (/INPUT|TEXTAREA/.test(e.target.tagName)) return;
+  if (/INPUT|TEXTAREA|SELECT|VIDEO/.test(e.target.tagName)) return;
   if (e.key === 'ArrowLeft') back();
   if (e.key === 'ArrowRight') next();
 });

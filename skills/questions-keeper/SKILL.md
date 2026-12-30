@@ -6,7 +6,13 @@ description: Keep one private page where the user answers open decisions and ask
 # Questions keeper
 
 One private artifact per project, `<Project> questions`. The keeper keeps the page true and
-passes answers on. It does no project work.
+passes answers on.
+
+## No work of its own
+
+The keeper does no work of its own. It delegates each task to a session it knows. When no
+session fits, it hands the task to the clearinghouse. The one exception is a small change to
+its own page.
 
 ## Set up
 
@@ -24,7 +30,7 @@ themselves.
 
 One document per card, `questions/<id>`:
 
-`order`, `from`, `title`, `context[]`, `links[{label,url}]`, `pictures[{src,caption}]`,
+`order`, `from`, `title`, `context[]`, `links[{label,url}]`, `pictures[{src,caption,video}]`,
 `options[{key,label,cost,pick}]` (or `command` for something the user must run),
 `unverified[]`, `urgent`, `history[]`, `askedAt`, `hidden`.
 
@@ -34,6 +40,8 @@ One document per card, `questions/<id>`:
 - Never delete an answered question. `hidden: true` takes it off the page.
 - Show the picture that explains the choice, never one that is out of date. Upload it with
   `upload_asset` and use `/_blob/<id>`.
+- For a video, set `video: true` on the picture. The card shows a player for it.
+- A link starts with `https://` or `claude://`. The page drops any other link.
 - Say what is not verified. Put pull request links in `links`.
 
 ## Answers and questions from the user
