@@ -148,13 +148,28 @@ identical() {
         [ -f "$1" ] && cmp -s "$1" "$2"
     fi
 }
+# stale <path> <canonical>: succeeds when a real file has the bytes that the canonical file had at
+# an earlier commit. A pin bump leaves such a copy behind. A shallow submodule finds fewer of them.
+stale() {
+    local blob
+    [ -L "$1" ] || [ ! -f "$1" ] && return 1
+    blob=$(git -C "$SUB" hash-object --no-filters -- "$1" 2>/dev/null) || return 1
+    git -C "$SUB" log --format= --raw --no-abbrev -- "${2#"$SUB"/}" 2>/dev/null |
+        awk -v b="$blob" '$3 == b || $4 == b { found = 1 } END { exit !found }'
+}
 # real_conflict <rel> <want> <canonical>: something other than the right symlink sits at <rel>.
-# A real copy with the canonical bytes is safe to replace, so install replaces it with the
-# symlink. Anything else needs a person: the installer leaves it alone and names the diff.
+# A real copy with the current or an earlier canonical bytes is safe to replace, so install
+# replaces it with the symlink. Anything else needs a person: the installer leaves it alone and
+# names the diff.
 real_conflict() {
-    local rel=$1 want=$2 canon=$3 link="$ROOT/$1"
+    local rel=$1 want=$2 canon=$3 link="$ROOT/$1" kind=""
     if identical "$link" "$canon"; then
-        drift "$rel is a real copy of the canonical file. The installer replaces it with a symlink to $want."
+        kind="a real copy of the canonical file"
+    elif stale "$link" "$canon"; then
+        kind="an old copy of the canonical file"
+    fi
+    if [ -n "$kind" ]; then
+        drift "$rel is $kind. The installer replaces it with a symlink to $want."
         if [ "$MODE" = install ]; then
             rm -rf "$link" && ln -s "$want" "$link" && did "replaced the copy $rel with a symlink"
         fi
