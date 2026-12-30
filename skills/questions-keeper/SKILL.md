@@ -67,7 +67,9 @@ The page shows a progress bar for each task. One document per task, `tasks/<id>`
 - `blocked`: what blocks the task. Leave it empty when nothing does.
 - `updatedAt`: from the real clock (`date -u`). Set it each time you confirm the state. The page
   shows how long ago that was.
-- `order` and `hidden` are optional. `hidden: true` takes the task off the page.
+- `footnote`: a caveat, such as "These numbers are estimates." Tasks with the same text share
+  one footnote under the list.
+- `footnote`, `order`, and `hidden` are optional. `hidden: true` takes the task off the page.
 
 A process can write its own task, or send the keeper a message. The keeper updates a task when
 it hears of a change. At each check, it also reads the state of each process. It sends a message
