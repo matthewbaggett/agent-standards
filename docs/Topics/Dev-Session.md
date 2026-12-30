@@ -21,7 +21,7 @@ The installer links the skills `dev-session`, `dev-session-stop`, `status-of-the
 
 `/dev-task <task>` routes one task. It finds a linked session that can take it, or starts one as
 `dev-session` does. It finds the matching issue, or files one. It writes an `Owner:` line on the
-issue and reports who owns it. It never merges, and it starts a junior only under a grant.
+issue and reports who owns it. It never merges, and it starts a junior only through the lead rules.
 
 ## The room file
 
@@ -33,7 +33,7 @@ issue and reports who owns it. It never merges, and it starts a junior only unde
 | `limits` | Free text for rule 7 of the common block: machine limits, a heavy-job wrapper, a lane rule |
 | `project_rules` | Free text for rule 15: any rule that only this project has |
 | `merger` | Optional. `enabled: true` starts the `merge-queue` session. The merger is off when the key is absent. It needs `grants.merge_queue` |
-| `grants` | The user's own words, with a date, for `juniors`, `merge_queue`, `merge`, `push` and `sweep` |
+| `grants` | The user's own words, with a date, for `merge_queue`, `merge`, `push` and `sweep` |
 | `watch_interval`, `idle_limit` | How often the tick runs, and how long a session may stay silent |
 | `work_host`, `places`, `juniors` | Optional. Where extra work sessions start, and how many juniors run |
 | `repos` | Each repo: `name`, `short`, `path`. `patrol: api-only` keeps the patrol off git for that repo |
@@ -44,12 +44,11 @@ prints each `start_session` call and each filled brief, and starts nothing.
 
 ## Grants: Only the user's words count
 
-Five actions need the user's own words in the room file. Without a grant, the clearinghouse asks
+Four actions need the user's own words in the room file. Without a grant, the clearinghouse asks
 each time, through the metatron when the room has one.
 
 | Grant | Permits |
 |---|---|
-| `juniors` | The lead starts short-lived worker sessions for tasks off the critical path |
 | `merge_queue` | The merge queue role exists |
 | `merge` | The clearinghouse or the merge queue merges a pull request that is green on its live head |
 | `push` | Each session pushes its own branch with no ask. It permits no pull request, no merge, and no commit beyond what the user approved. It lifts the push ask of ask-permission mode only |
@@ -63,7 +62,8 @@ clearinghouse does not relay a standing permission by message. When the user giv
 clearinghouse writes the user's words into `grants` with the date. Each session reads the grant
 from the room file, or the user says it in that session's own chat. A one-off yes for one action
 goes through the `QUESTION` and `ANSWER` lines, with the user's own words in `source`. The checker
-fails a room that sets `juniors` or a merge queue without one.
+fails a room that sets a merge queue without one. A lead needs no grant for juniors. It starts,
+stops, and archives its own juniors at will.
 
 ## Roles
 
@@ -237,7 +237,7 @@ wrong. So:
 | A stacked pull request shows merged | Compare the head to `origin/main`. A stacked pull request merged into the branch of its parent is not on `main` yet. Retarget it to `main` after the parent merges |
 | A session reports no unblocked work | Check whether every item waits on an open pull request. If so, tell it to stack on that pull request's branch. See the Stacking section of the skill |
 | One lead can not carry the backlog | Add a second `role: lead` session with its own key, title and lane in `notes`. No two lanes share a file |
-| A free junior slot sits beside an open independent task | With a grant, the lead starts the junior now, without asking. Load and free memory bound the count |
+| A free junior slot sits beside an open independent task | The lead starts the junior now, without asking. Load and free memory bound the count |
 | A relayed "the user approved" | Look for the user's own words in the transcript first |
 | A session asks the user, or waits on the user | Tell it to send a `QUESTION` line to the clearinghouse. The clearinghouse answers, or asks the user and relays the answer. See Questions |
 | An approval relayed in an `ANSWER` line is smaller than the pending change | The `covers:` field is the scope. The session commits and pushes that scope only, and says so when the change is larger. See rule 14 of the [briefs](../../skills/dev-session/briefs.md) |

@@ -52,7 +52,7 @@ idle_limit: 15m                         # a session silent longer than this gets
 # places:                               # roles of places; the skill works them out and asks once
 #   display: this-computer
 #   compute: My Preset
-# juniors:                              # needs grants.juniors
+# juniors:                              # the lead starts them at will
 #   max: 3
 # heavy_wrapper: <workspace>/heavy-job.sh   # a wrapper that queues heavy jobs, if the project has one
 

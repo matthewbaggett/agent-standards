@@ -74,10 +74,8 @@ there. Name the clash and go to step 3.
 Start one the way `/dev-session` does. Read its [Step 2: Start the room](../dev-session/SKILL.md#step-2-start-the-room)
 and follow it. Take the field mapping from there. For this skill:
 
-- **A junior needs a grant.** When the task is off the critical path and the room has no
-  `grants.juniors`, do not start one. Ask the clearinghouse. A user who types `/dev-task` has
-  asked for the task. That is not a grant for a junior. Ask with `AskUserQuestion` when you are
-  the clearinghouse.
+- **A lead starts a junior at will.** It needs no grant and no ask. A session that is not a
+  lead asks the clearinghouse.
 - Use the `junior` section of `briefs.md` for the brief. Put the common block first. Fill every
   `{{placeholder}}`. Add the task and the issue number from step 4.
 - Use `context: fresh`, `use_worktree: true`, a `name`, a `branch_name`, and
