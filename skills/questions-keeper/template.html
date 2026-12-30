@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{PROJECT}} questions</title>
+<meta name="claude:search" content="A private page of open decisions for the {{PROJECT}} project. Each card has context, pictures, options with costs and a note field. The answer saves on the page.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@600;700&family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+/* one card at a time, dots above, picture before options */
+:root{
+  --bg:{{BG_LIGHT}};--card:#fff;--ink:#17222e;--dim:#566573;--line:#cbd3db;
+  --accent:#0b62b8;--pick:#fff3d6;--pickline:#d79500;--warn:#a8321f;--ok:#1f7a46;
+  --display:'Barlow Semi Condensed','Arial Narrow',sans-serif;
+  --body:'Source Sans 3',system-ui,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:{{BG_DARK}};--card:#1a222b;--ink:#e7edf3;--dim:#9fadbb;--line:#33404d;
+  --accent:#63b0f4;--pick:#3a2f12;--pickline:#e0a629;--warn:#ff8a73;--ok:#6bd394;color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:{{BG_DARK}};--card:#1a222b;--ink:#e7edf3;--dim:#9fadbb;--line:#33404d;
+  --accent:#63b0f4;--pick:#3a2f12;--pickline:#e0a629;--warn:#ff8a73;--ok:#6bd394;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--body)}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font:700 26px/1.2 var(--display);margin:0}
+h2{font:700 25px/1.2 var(--display);margin:4px 0 12px;text-wrap:balance}
+h3{font:600 14px/1.3 var(--body);color:var(--dim);margin:18px 0 6px}
+a{color:var(--accent)}
+button{font:600 16px var(--body);color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 14px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:disabled{opacity:.45;cursor:default}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--card)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+header{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+.meta{color:var(--dim);font-size:14px;margin:4px 0 0}
+#dots{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+#dots button{width:30px;height:30px;padding:0;border-radius:50%;font-size:13px;font-variant-numeric:tabular-nums}
+#dots button[data-s="saved"]{background:var(--ok);border-color:var(--ok);color:var(--card)}
+#dots button[data-s="dismissed"]{background:var(--line)}
+#dots button[data-s="draft"]{border:2px dashed var(--pickline)}
+#dots button[aria-current="true"]{outline:3px solid var(--ink);outline-offset:1px}
+article{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px}
+article[hidden]{display:none}
+#done{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:48px 18px;text-align:center}
+#done[hidden]{display:none}
+#ask{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:0 0 30px}
+#asked{margin:10px 0 0;padding-left:20px}
+.tag{font-size:14px;color:var(--dim);display:flex;gap:10px;flex-wrap:wrap}
+.tag b{color:var(--warn)}
+article p{margin:0 0 10px;max-width:65ch}
+figure{margin:14px 0}
+figure button{display:block;padding:0;width:100%;background:#fff;overflow:hidden}
+figure img,figure video{display:block;width:100%;height:auto;max-height:420px;object-fit:contain}
+figcaption{font-size:14px;color:var(--dim);margin-top:4px}
+ul.unv{margin:0;padding-left:20px;color:var(--dim)}
+code,pre{font-family:ui-monospace,monospace;font-size:14px}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;white-space:pre-wrap;word-break:break-all;user-select:all}
+.opt{display:flex;gap:10px;border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:8px 0;cursor:pointer}
+.opt input{margin:5px 0 0;flex:none}
+.opt:has(input:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.opt.pick{background:var(--pick);border-color:var(--pickline)}
+.opt .l{font-weight:700}.opt .c{display:block;color:var(--dim);font-size:15px}
+.mine{font-size:13px;font-weight:700;color:var(--ink);border:1px solid var(--pickline);border-radius:4px;padding:0 6px;margin-left:8px;white-space:nowrap}
+textarea{width:100%;min-height:80px;font:16px var(--body);color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.status{font-size:14px;color:var(--dim)}
+.status.bad{color:var(--warn)}
+nav{display:flex;justify-content:space-between;margin:14px 0 30px}
+#fallback{display:none;margin-top:10px;min-height:160px}
+#zoom{position:fixed;inset:0;background:#0b0e12;display:none;z-index:10;flex-direction:column}
+#zoom.on{display:flex}
+#zoom .bar{display:flex;gap:8px;padding:10px;justify-content:flex-end}
+#stage{flex:1;overflow:auto;touch-action:pan-x pan-y}
+#stage img{display:block;margin:auto;max-width:none;background:#fff}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>{{PROJECT}} questions</h1><p class="meta">New questions appear here by themselves. <span id="count"></span></p></div>
+    <button id="copy" type="button">Copy all answers</button>
+  </header>
+  <p class="status" id="global" role="status">Loading questions.</p>
+  <textarea id="fallback" readonly aria-label="All answers as text"></textarea>
+  <p class="meta">A choice saves when you pick it. A note saves when you leave it or move to another card.</p>
+  <div id="dots"></div>
+  <div id="cards"></div>
+  <section id="done" hidden><h2>Nothing to do!</h2><p>Every question has an answer. New ones appear here by themselves.</p></section>
+  <nav><button id="back" type="button">Back</button><button id="next" type="button">Next</button></nav>
+  <section id="ask">
+    <h3><label for="askt">Ask a question</label></h3>
+    <textarea id="askt"></textarea>
+    <p class="meta" id="envrow"><label for="env">About which environment? </label><select id="env"></select></p>
+    <div class="row"><button id="askb" type="button" class="primary">Ask</button><span class="meta">Ctrl+Enter sends.</span><span class="status" id="asks" role="status"></span></div>
+    <h3 id="outbox" hidden>Your questions, waiting for an answer</h3>
+    <ul id="asked"></ul>
+  </section>
+</main>
+<div id="zoom" role="dialog" aria-modal="true" aria-label="Picture">
+  <div class="bar"><button id="zout" type="button">Smaller</button><button id="zfit" type="button">Fit</button><button id="zin" type="button">Larger</button><button id="zclose" type="button">Close</button></div>
+  <div id="stage"><img id="zimg" alt=""></div>
+</div>
+<script>
+(function(){
+var Q = [], $ = function(i){return document.getElementById(i)};
+var state = {}, cur = 0, db = null, comments = null, thread = null, raw = {}, wanted = null, ans = {}, gotAnswers = false, landed = false;
+function st(id){ return state[id] || (state[id] = {choice:'', note:'', saved:null, dirty:false}); }
+try { thread = localStorage.getItem('qk-thread'); } catch (e) {}
+
+function el(tag, attrs, text){
+  var e = document.createElement(tag);
+  for (var k in attrs || {}) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  return e;
+}
+
+function build(q){
+  var a = el('article', {id:'card-' + q.id});
+  var tag = el('div', {class:'tag'});
+  tag.appendChild(el('span', {class:'num'}));
+  tag.appendChild(el('span', {}, 'Asked by ' + q.from));
+  if (q.urgent) tag.appendChild(el('b', {}, 'Urgent: ' + q.urgent));
+  a.appendChild(tag);
+  a.appendChild(el('h2', {}, q.title));
+  if (q.closed) a.appendChild(el('p', {class:'status'}, q.closed + ' Your answer is kept below.'));
+  (q.context || []).forEach(function(p){ a.appendChild(el('p', {}, p)); });
+  (q.links || []).forEach(function(l){
+    if (!/^(https|claude):\/\//.test(l.url)) return;
+    var p = el('p'); p.appendChild(el('a', {href:l.url, target:'_blank', rel:'noopener'}, l.label));
+    p.appendChild(el('span', {class:'meta'}, ' ' + l.url)); a.appendChild(p);
+  });
+  (q.pictures || []).forEach(function(p){
+    if (!/^(img\/|\/_blob\/)/.test(p.src)) return;
+    if (p.video){
+      var fv = el('figure');
+      fv.appendChild(el('video', {src:p.src, controls:'', playsinline:'', preload:'metadata', 'aria-label':p.caption}));
+      fv.appendChild(el('figcaption', {}, p.caption)); a.appendChild(fv); return;
+    }
+    var f = el('figure'), b = el('button', {type:'button', 'aria-label':'Open picture full screen: ' + p.caption});
+    var img = el('img', {src:p.src, alt:p.caption});
+    b.appendChild(img);
+    b.addEventListener('click', function(){ openZoom(p.src, p.caption); });
+    f.appendChild(b); f.appendChild(el('figcaption', {}, p.caption + ' Select it to zoom.'));
+    a.appendChild(f);
+  });
+  if (q.command){ a.appendChild(el('h3', {}, 'Command')); a.appendChild(el('pre', {}, q.command)); }
+  if (q.unverified && q.unverified.length){
+    a.appendChild(el('h3', {}, 'Not verified or not tested'));
+    var u = el('ul', {class:'unv'});
+    q.unverified.forEach(function(t){ u.appendChild(el('li', {}, t)); });
+    a.appendChild(u);
+  }
+  if (q.history && q.history.length){
+    a.appendChild(el('h3', {}, 'Earlier on this card'));
+    var hl = el('ul', {class:'unv'});
+    q.history.forEach(function(h){ hl.appendChild(el('li', {}, h)); });
+    a.appendChild(hl);
+  }
+  a.appendChild(el('h3', {}, q.options ? 'Your choice' : 'For you to do'));
+  var acts = [
+    {key:'done', label:'I have done it'},
+    {key:'you-do-it', label:'Do it for me', cost:'Asks the session. It may still need you, if it is blocked or not permitted.'},
+    {key:'later', label:'Not now'}
+  ];
+  var opts = (q.options || acts).concat([{key:'explain', label:'Explain more first'}]);
+  opts.forEach(function(o){
+    var lab = el('label', {class:'opt' + (o.pick ? ' pick' : '')});
+    var r = el('input', {type:'radio', name:'r-' + q.id, value:o.key, id:'r-' + q.id + '-' + o.key});
+    r.addEventListener('change', function(){ state[q.id].choice = o.key; touched(q.id); send(q, false); });
+    var d = el('div'), l = el('span', {class:'l'}, o.label);
+    d.appendChild(l);
+    if (o.pick) d.appendChild(el('span', {class:'mine'}, q.pickBy || 'Recommended'));
+    if (o.cost) d.appendChild(el('span', {class:'c'}, o.cost));
+    lab.appendChild(r); lab.appendChild(d); a.appendChild(lab);
+  });
+  var h = el('h3'); var nl = el('label', {for:'note-' + q.id}, 'Note'); h.appendChild(nl); a.appendChild(h);
+  var t = el('textarea', {id:'note-' + q.id});
+  t.addEventListener('input', function(){ state[q.id].note = t.value; touched(q.id); });
+  t.addEventListener('blur', function(e){
+    /* Dismiss writes by itself; a repeat of the same save is dropped in send() */
+    if (!e.relatedTarget || !e.relatedTarget.hasAttribute('data-dismiss')) saveIfChanged(q);
+  });
+  a.appendChild(t);
+  var row = el('div', {class:'row'});
+  if (!q.options){
+    var dis = el('button', {type:'button', 'data-dismiss':''}, 'Dismiss');
+    dis.addEventListener('click', function(){ send(q, true); });
+    row.appendChild(dis);
+  }
+  row.appendChild(el('span', {class:'status', id:'st-' + q.id, role:'status'}));
+  a.appendChild(row);
+  if (q.closed) a.querySelectorAll('input,textarea,[data-dismiss]').forEach(function(e){ e.disabled = true; });
+  return a;
+}
+
+function touched(id){ state[id].dirty = true; say(id, 'Not saved yet.'); dots(); }
+function say(id, msg, bad){ var s = $('st-' + id); s.textContent = msg; s.className = 'status' + (bad ? ' bad' : ''); }
+
+function fill(id){
+  var s = st(id);
+  if (!$('note-' + id)) return;
+  document.querySelectorAll('input[name="r-' + id + '"]').forEach(function(r){ r.checked = r.value === s.choice; });
+  if ($('note-' + id).value !== s.note) $('note-' + id).value = s.note;
+}
+
+function send(q, dismiss){
+  var s = state[q.id], choice = dismiss ? 'dismissed' : s.choice, note = s.note;
+  if (!choice && !note.trim()){ say(q.id, 'Pick an option or write a note first.', true); return; }
+  if (!db){ say(q.id, 'Saving is not available in this view. Use Copy all answers and paste them into the chat.', true); return; }
+  if (s.sending === choice + '\n' + note) return;
+  var at = new Date().toISOString();
+  /* ask for the anchor during the click, before the write is awaited */
+  var anchor = (!dismiss && comments && !thread) ? comments.anchorFor($('card-' + q.id)).catch(function(){ return null; }) : null;
+  say(q.id, 'Saving...');
+  var key = choice + '\n' + note; s.sending = key;
+  s.chain = (s.chain || Promise.resolve()).then(function(){
+    return db.doc('answers/' + q.id).set({choice:choice, note:note, at:at});
+  });
+  var write = s.chain;
+  s.chain = write.catch(function(){});
+  write.then(function(){
+    s.sending = null;
+    s.saved = {choice:choice, note:note, at:at};
+    s.dirty = s.note !== note || (!dismiss && s.choice !== choice);
+    if (dismiss) s.choice = choice;
+    dots();
+    if (dismiss){ say(q.id, 'Dismissed.'); if (cur < Q.length - 1) show(cur + 1); return; }
+    say(q.id, 'Saved. Telling the keeper...');
+    notify(q.id, anchor).then(function(){ say(q.id, 'Saved. The keeper was told.'); })
+      .catch(function(e){ say(q.id, 'Saved. The keeper was not told (' + ((e && e.code) || 'error') + '). It reads the answers within 30 minutes.', true); });
+  }).catch(function(e){ s.sending = null; say(q.id, 'Not saved (' + ((e && e.code) || 'error') + '). Try again, or use Copy all answers.', true); });
+}
+
+function notify(id, anchorP, what){
+  if (!comments) return Promise.reject({code:'unavailable'});
+  var text = (what || 'Answer saved') + ': ' + id;
+  function fresh(p){
+    return (p || comments.anchorFor($('card-' + id) || $('ask'))).then(function(an){
+      return comments.sendToClaude({anchor:an, text:text});
+    }).then(function(r){ thread = r.threadId; try { localStorage.setItem('qk-thread', thread); } catch (e) {} });
+  }
+  if (!thread) return fresh(anchorP);
+  return comments.sendToClaude({threadId:thread, text:text}).catch(function(e){
+    if (e && (e.code === 'not_found' || e.code === 'reply_limit')) return fresh(null);
+    throw e;
+  });
+}
+
+function renumber(){ Q.forEach(function(q, i){ $('card-' + q.id).querySelector('.num').textContent = (i + 1) + ' of ' + Q.length; $('dot-' + q.id).textContent = String(i + 1); }); }
+
+/* cards are added and refreshed in place; one that was answered is never removed */
+/* an answer older than the card's last re-ask belongs to the earlier round: the card is white again */
+function apply(id){
+  var v = ans[id], s = st(id), q = Q.filter(function(x){ return x.id === id; })[0];
+  var stale = !v || (q && q.askedAt && v.at <= q.askedAt);
+  s.saved = stale ? null : {choice:v.choice, note:v.note, at:v.at};
+  if (!s.dirty){
+    s.choice = stale ? '' : (v.choice || ''); s.note = stale ? '' : (v.note || ''); fill(id);
+    if ($('st-' + id)) say(id, stale ? '' : (v.choice === 'dismissed' ? 'Dismissed.' : 'Saved.'));
+  }
+}
+
+function drop(id){
+  var at = Q.map(function(x){ return x.id; }).indexOf(id);
+  if (at < 0) return;
+  Q.splice(at, 1); $('card-' + id).remove(); $('dot-' + id).remove(); delete raw[id];
+}
+
+function load(docs, cached){
+  var currentId = Q[cur] && Q[cur].id;
+  var list = docs.map(function(d){ var q = JSON.parse(JSON.stringify(d.data())); q.id = d.id; return q; })
+    .sort(function(a, b){ return a.order - b.order; });
+  list.forEach(function(q){
+    if (q.hidden){ drop(q.id); return; }
+    var text = JSON.stringify(q), id = q.id;
+    if (raw[id] === text) return;
+    var at = Q.map(function(x){ return x.id; }).indexOf(id), s = st(id);
+    if (at < 0){
+      Q.push(q);
+      var d = el('button', {type:'button', id:'dot-' + id});
+      d.addEventListener('click', function(){ go(Q.map(function(x){ return x.id; }).indexOf(id)); });
+      $('dots').appendChild(d);
+      var card = build(q); card.hidden = true; $('cards').appendChild(card);
+    } else {
+      var old = $('card-' + id);
+      if (old.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA') return;
+      if (Q[at].askedAt !== q.askedAt) s.dirty = false;
+      Q[at] = q;
+      var fresh = build(q); fresh.hidden = old.hidden; old.replaceWith(fresh);
+    }
+    raw[id] = text; apply(id);
+  });
+  Q.sort(function(a, b){ return a.order - b.order; });
+  Q.forEach(function(q){ $('cards').appendChild($('card-' + q.id)); $('dots').appendChild($('dot-' + q.id)); });
+  if (!Q.length){ if (cached) return; $('global').textContent = ''; $('done').hidden = false; $('back').disabled = $('next').disabled = true; dots(); return; }
+  renumber();
+  var kept = Q.map(function(x){ return x.id; }).indexOf(currentId);
+  if (kept >= 0) cur = kept;
+  cur = Math.min(cur, Q.length - 1);
+  var finished = !$('done').hidden;
+  if (finished){
+    var white = Q.map(answered).indexOf(false);
+    if (white < 0){ renumber(); dots(); return; }
+    cur = white;
+  }
+  if (wanted !== null){ cur = Math.max(0, Math.min(Q.length - 1, wanted)); wanted = null; }
+  $('global').textContent = '';
+  if (!finished || !Q.every(answered)) show(cur);
+  land();
+}
+
+function dots(){
+  var done = 0;
+  Q.forEach(function(q, i){
+    var s = st(q.id), d = $('dot-' + q.id);
+    var k = s.dirty ? 'draft' : s.saved ? (s.saved.choice === 'dismissed' ? 'dismissed' : 'saved') : '';
+    if (s.saved) done++;
+    d.setAttribute('data-s', k);
+    d.setAttribute('aria-current', i === cur ? 'true' : 'false');
+    d.setAttribute('aria-label', 'Question ' + (i + 1) + ', ' + q.title + (k ? ', ' + k : ''));
+  });
+  $('count').textContent = done + ' of ' + Q.length + ' answered or dismissed.';
+  if (Q.length && $('done').hidden) $('next').disabled = noNext();
+}
+
+function show(i){
+  var was = cur;
+  cur = Math.max(0, Math.min(Q.length - 1, i));
+  Q.forEach(function(q, j){ $('card-' + q.id).hidden = j !== cur; });
+  if (cur !== was) document.querySelectorAll('video').forEach(function(v){ v.pause(); });
+  $('done').hidden = true;
+  $('back').disabled = cur === 0; $('next').disabled = noNext();
+  if (cur !== was) document.querySelector('main').scrollIntoView({block:'start'});
+  dots();
+}
+
+function allText(){
+  return Q.map(function(q){
+    var s = state[q.id];
+    return q.id + ' | ' + q.title + '\n  choice: ' + (s.choice || '(none)') + '\n  note: ' + (s.note || '(none)') + (s.dirty ? '\n  (not saved)' : '');
+  }).join('\n');
+}
+
+/* zoom */
+var scale = 1, fit = 1;
+function setScale(s){ scale = Math.max(fit, Math.min(fit * 8, s)); $('zimg').style.width = ($('zimg').naturalWidth * scale) + 'px'; }
+function fitNow(){ var i = $('zimg'), st = $('stage'); fit = Math.min(st.clientWidth / i.naturalWidth, st.clientHeight / i.naturalHeight); setScale(fit); }
+var opener = null;
+function openZoom(src, alt){
+  opener = document.activeElement;
+  $('zoom').classList.add('on'); var i = $('zimg'); i.alt = alt; i.onload = fitNow; i.src = src;
+  if (i.complete && i.naturalWidth) fitNow();
+  $('zclose').focus();
+}
+function closeZoom(){ $('zoom').classList.remove('on'); if (opener) opener.focus(); }
+$('zin').onclick = function(){ setScale(scale * 1.5); };
+$('zout').onclick = function(){ setScale(scale / 1.5); };
+$('zfit').onclick = fitNow;
+$('zclose').onclick = closeZoom;
+$('zimg').onclick = function(){ setScale(scale > fit * 1.05 ? fit : fit * 3); };
+$('stage').addEventListener('wheel', function(e){ e.preventDefault(); setScale(scale * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, {passive:false});
+
+/* page */
+/* leaving a changed card saves it; send() runs first, while the card is still visible */
+function go(i){
+  if (i < 0 || i >= Q.length || (i === cur && $('done').hidden)) return;
+  if ($('done').hidden) saveIfChanged(Q[cur]);
+  show(i);
+}
+function answered(q){ var s = st(q.id); return !!s.saved || (s.dirty && !!(s.choice || s.note.trim())); }
+/* the next open card after this one, wrapping round; -1 when there is no other */
+function nextOpen(){
+  for (var k = 1; k < Q.length; k++){ var j = (cur + k) % Q.length; if (!answered(Q[j])) return j; }
+  return -1;
+}
+/* Next has nowhere to go only when this is the sole open card */
+function noNext(){ return nextOpen() < 0 && !answered(Q[cur]); }
+function next(){
+  if (!Q.length || !$('done').hidden) return;
+  var j = nextOpen();
+  if (j >= 0) return go(j);
+  if (!answered(Q[cur])) return;
+  saveIfChanged(Q[cur]);
+  finish();
+}
+function finish(){
+  $('card-' + Q[cur].id).hidden = true; $('done').hidden = false;
+  $('back').disabled = false; $('next').disabled = true;
+  document.querySelector('main').scrollIntoView({block:'start'});
+}
+/* opening the page with nothing left to answer goes straight to the finished panel */
+function land(){
+  if (landed || !gotAnswers || !Q.length) return;
+  landed = true;
+  if (Q.every(answered)) finish();
+}
+function back(){ if ($('done').hidden) go(cur - 1); else show(cur); }
+function saveIfChanged(q){
+  var s = state[q.id];
+  if (db && s.dirty && (s.choice || s.note.trim())) send(q, false);
+}
+$('back').onclick = back;
+$('next').onclick = next;
+document.addEventListener('keydown', function(e){
+  if ($('zoom').classList.contains('on')){ if (e.key === 'Escape') closeZoom(); return; }
+  if (/INPUT|TEXTAREA|SELECT|VIDEO/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowLeft') back();
+  if (e.key === 'ArrowRight') next();
+});
+$('copy').onclick = function(){
+  var text = allText(), box = $('fallback');
+  function manual(){ box.value = text; box.style.display = 'block'; box.select(); $('global').textContent = 'Copy was refused. The text is selected below.'; }
+  try { navigator.clipboard.writeText(text).then(function(){ $('global').textContent = 'All answers copied.'; }, manual); } catch (e) { manual(); }
+};
+
+/* the project's environments, filled in by build.py */
+var ENVS = {{ENVS}};
+$('env').appendChild(el('option', {value:''}, 'Not about one in particular'));
+ENVS.forEach(function(v, i){ $('env').appendChild(el('option', {value:String(i)}, v.name + (v.url ? ' \u2014 ' + v.url : ''))); });
+$('envrow').hidden = !ENVS.length;
+$('askt').addEventListener('keydown', function(e){
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter'){ e.preventDefault(); $('askb').onclick(); }
+});
+
+/* the owner can start a question; the keeper answers it with reply or a card */
+$('askb').onclick = function(){
+  var text = $('askt').value.trim();
+  if (!text){ $('asks').textContent = 'Type the question first.'; return; }
+  if (!db){ $('asks').textContent = 'Saving is not available in this view. Ask in the chat.'; return; }
+  var id = 'ask-' + Date.now().toString(36);
+  var anchor = (comments && !thread) ? comments.anchorFor($('ask')).catch(function(){ return null; }) : null;
+  $('asks').textContent = 'Saving...';
+  var rec = {text:text, at:new Date().toISOString()}, v = ENVS[$('env').value];
+  if (v) rec.env = v;
+  db.doc('asks/' + id).set(rec).then(function(){
+    $('askt').value = ''; $('asks').textContent = 'Asked. Telling the keeper...';
+    notify(id, anchor, 'Question asked').then(function(){ $('asks').textContent = 'Asked. The keeper was told.'; })
+      .catch(function(){ $('asks').textContent = 'Asked. The keeper reads it within 30 minutes.'; });
+  }).catch(function(e){ $('asks').textContent = 'Not saved (' + ((e && e.code) || 'error') + '). Try again.'; });
+};
+function showAsks(docs){
+  var list = $('asked'); list.textContent = '';
+  $('outbox').hidden = !docs.some(function(d){ var a = d.data(); return a && !a.hidden; });
+  docs.map(function(d){ return d.data(); }).filter(function(a){ return a && !a.hidden; })
+    .sort(function(a, b){ return a.at < b.at ? 1 : -1; })
+    .forEach(function(a){
+      var li = el('li', {}, a.text + (a.env ? ' (' + a.env.name + ')' : ''));
+      li.appendChild(el('div', {class:'meta'}, a.reply || 'Waiting for an answer.'));
+      list.appendChild(li);
+    });
+}
+
+/* activity/now tells the keeper when the owner is idle: hidden, or quiet for 3 minutes */
+var beatAt = 0;
+function beat(hidden){ if (!db) return; beatAt = Date.now(); db.doc('activity/now').set({at:new Date().toISOString(), hidden:hidden}).catch(function(){}); }
+['keydown','pointerdown','wheel','touchstart','input'].forEach(function(t){
+  addEventListener(t, function(){ if (Date.now() - beatAt >= 10000) beat(false); }, {passive:true, capture:true});
+});
+document.addEventListener('visibilitychange', function(){ beat(document.hidden); });
+
+/* unsaved choices and notes come back after a reload */
+function start(data){
+  Object.keys((data && data.state) || {}).forEach(function(id){
+    var s = data.state[id]; s.sending = null; s.chain = null; state[id] = s; fill(id);
+  });
+  if (data && data.cur != null) wanted = data.cur;
+  if (data && data.ask) $('askt').value = data.ask;
+  if (data && data.env) $('env').value = data.env;
+}
+var hot = window.claude && window.claude.hot;
+if (hot && hot.snapshot) hot.snapshot(function(){ return {state:JSON.parse(JSON.stringify(state, function(k, v){ return k === 'chain' || k === 'sending' ? undefined : v; })), cur:wanted !== null ? wanted : cur, ask:$('askt').value, env:$('env').value}; });
+if (hot && hot.ready) hot.ready(start); else start((hot && hot.data) || {});
+
+if (window.claude && window.claude.use){
+  window.claude.use('comments').then(function(c){ comments = c; });
+  window.claude.use('db').then(function(d){
+    db = d;
+    if (!d){ $('global').textContent = 'Saving is not available in this view. Use Copy all answers.'; return; }
+    setTimeout(function(){ if (!Q.length) $('global').textContent = 'The questions have not loaded. Reload the page.'; }, 10000);
+    d.collection('questions').onSnapshot(function(snap){ load(snap.docs, !!(snap.metadata && snap.metadata.fromCache)); }, function(){ $('global').textContent = 'The questions could not be loaded. Reload the page.'; });
+    d.collection('asks').onSnapshot(function(snap){ showAsks(snap.docs); }, function(){});
+    d.collection('answers').onSnapshot(function(snap){
+      snap.docs.forEach(function(doc){
+        var v = doc.data();
+        if (!v) return;
+        ans[doc.id] = v; apply(doc.id);
+      });
+      gotAnswers = true; land();
+      dots();
+    }, function(){ $('global').textContent = 'Saved answers could not be loaded. Reload the page.'; });
+  });
+} else {
+  $('global').textContent = 'Saving is not available in this view. Use Copy all answers.';
+}
+})();
+</script>
+</body>
+</html>
