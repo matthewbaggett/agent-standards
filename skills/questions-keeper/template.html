@@ -10,16 +10,16 @@
 /* one card at a time, dots above, picture before options */
 :root{
   --bg:{{BG_LIGHT}};--card:#fff;--ink:#17222e;--dim:#566573;--line:#cbd3db;
-  --accent:#0b62b8;--pick:#fff3d6;--pickline:#d79500;--warn:#a8321f;--ok:#1f7a46;
+  --accent:#0b62b8;--pick:#fff3d6;--pickline:#d79500;--warn:#a8321f;--ok:#1f7a46;--ci:#8a5d00;--pill-bg:86%;--pill-ink:18%;
   --display:'Barlow Semi Condensed','Arial Narrow',sans-serif;
   --body:'Source Sans 3',system-ui,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:{{BG_DARK}};--card:#1a222b;--ink:#e7edf3;--dim:#9fadbb;--line:#33404d;
-  --accent:#63b0f4;--pick:#3a2f12;--pickline:#e0a629;--warn:#ff8a73;--ok:#6bd394;color-scheme:dark}}
+  --accent:#63b0f4;--pick:#3a2f12;--pickline:#e0a629;--warn:#ff8a73;--ok:#6bd394;--ci:#e0a629;--pill-bg:28%;--pill-ink:92%;color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:{{BG_DARK}};--card:#1a222b;--ink:#e7edf3;--dim:#9fadbb;--line:#33404d;
-  --accent:#63b0f4;--pick:#3a2f12;--pickline:#e0a629;--warn:#ff8a73;--ok:#6bd394;color-scheme:dark}
+  --accent:#63b0f4;--pick:#3a2f12;--pickline:#e0a629;--warn:#ff8a73;--ok:#6bd394;--ci:#e0a629;--pill-bg:28%;--pill-ink:92%;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--body)}
 main{max-width:760px;margin:0 auto;padding:16px}
@@ -46,6 +46,30 @@ article[hidden]{display:none}
 #done[hidden]{display:none}
 #ask{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:0 0 30px}
 #asked{margin:10px 0 0;padding-left:20px}
+#tasks{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:0 0 30px}
+#tasks[hidden]{display:none}
+#tasks h3{margin-top:0}
+#tasklist{list-style:none;margin:0;padding:0}
+#tasklist li{padding:10px 0;border-top:1px solid var(--line)}
+.th{display:flex;gap:10px;align-items:baseline;justify-content:space-between}
+.th b{overflow-wrap:anywhere}
+.face{font-size:22px;line-height:1}
+.pbar{display:flex;gap:10px;align-items:center;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.track{flex:1;height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.track i{display:block;height:100%;background:var(--accent)}
+li.done .track i{background:var(--ok)}
+li.blocked .track i{background:var(--warn)}
+.stop{color:var(--warn);font-weight:700;margin:0;font-size:15px}
+li.blocked-ci .track i{background:var(--ci)}
+li.blocked-ci .stop{color:var(--ci)}
+li.blocked-wait .track i{background:var(--dim)}
+li.blocked-wait .stop{color:var(--dim)}
+#tasklist .meta{margin:0}
+.pill{display:inline-block;border-radius:999px;padding:0 10px;font-weight:600;overflow-wrap:anywhere;background:hsl(var(--h) 65% var(--pill-bg));color:hsl(var(--h) 70% var(--pill-ink))}
+button.small{font-size:13px;padding:1px 8px;margin-left:8px}
+code.sel{user-select:all;margin-left:8px;overflow-wrap:anywhere}
+#tasknotes{margin:8px 0 0;padding-left:20px;border-top:1px solid var(--line);padding-top:8px}
+#tasknotes:empty{display:none}
 .tag{font-size:14px;color:var(--dim);display:flex;gap:10px;flex-wrap:wrap}
 .tag b{color:var(--warn)}
 article p{margin:0 0 10px;max-width:65ch}
@@ -88,6 +112,7 @@ nav{display:flex;justify-content:space-between;margin:14px 0 30px}
   <div id="cards"></div>
   <section id="done" hidden><h2>Nothing to do!</h2><p>Every question has an answer. New ones appear here by themselves.</p></section>
   <nav><button id="back" type="button">Back</button><button id="next" type="button">Next</button></nav>
+  <section id="tasks" hidden><h3>Tasks</h3><ul id="tasklist"></ul><ol id="tasknotes" class="meta"></ol></section>
   <section id="ask">
     <h3><label for="askt">Ask a question</label></h3>
     <textarea id="askt"></textarea>
@@ -115,11 +140,31 @@ function el(tag, attrs, text){
   return e;
 }
 
+/* a session keeps one colour everywhere: the hue comes from its name */
+function pill(name){
+  var h = 0, s = String(name).trim().toLowerCase();
+  for (var i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) >>> 0;
+  return el('span', {class:'pill', style:'--h:' + (h % 360)}, name);
+}
+
+/* a claude:// address does not open from inside the page, so the owner copies the text instead */
+function copyButton(text, what){
+  var b = el('button', {type:'button', class:'small', 'aria-label':'Copy ' + what + ': ' + text}, 'Copy ' + what);
+  b.addEventListener('click', function(){
+    /* no clipboard: show the text, selected by one click */
+    function manual(){ b.replaceWith(el('code', {class:'sel'}, text)); }
+    try { navigator.clipboard.writeText(text).then(function(){ b.textContent = 'Copied'; }, manual); } catch (e) { manual(); }
+  });
+  return b;
+}
+
 function build(q){
   var a = el('article', {id:'card-' + q.id});
   var tag = el('div', {class:'tag'});
   tag.appendChild(el('span', {class:'num'}));
-  tag.appendChild(el('span', {}, 'Asked by ' + q.from));
+  var by = el('span', {}, 'Asked by ');
+  by.appendChild(pill(q.from));
+  tag.appendChild(by);
   if (q.urgent) tag.appendChild(el('b', {}, 'Urgent: ' + q.urgent));
   a.appendChild(tag);
   a.appendChild(el('h2', {}, q.title));
@@ -127,8 +172,14 @@ function build(q){
   (q.context || []).forEach(function(p){ a.appendChild(el('p', {}, p)); });
   (q.links || []).forEach(function(l){
     if (!/^(https|claude):\/\//.test(l.url)) return;
-    var p = el('p'); p.appendChild(el('a', {href:l.url, target:'_blank', rel:'noopener'}, l.label));
-    p.appendChild(el('span', {class:'meta'}, ' ' + l.url)); a.appendChild(p);
+    var p = el('p');
+    if (/^claude:/.test(l.url)){
+      p.appendChild(el('span', {}, l.label)); p.appendChild(copyButton(l.url, 'address'));
+    } else {
+      p.appendChild(el('a', {href:l.url, target:'_blank', rel:'noopener'}, l.label));
+      p.appendChild(el('span', {class:'meta'}, ' ' + l.url));
+    }
+    a.appendChild(p);
   });
   (q.pictures || []).forEach(function(p){
     if (!/^(img\/|\/_blob\/)/.test(p.src)) return;
@@ -451,6 +502,68 @@ function showAsks(docs){
     });
 }
 
+/* tasks/<id>: what each process is doing, drawn again as time passes so "ago" stays true */
+var FACES = [['\uD83D\uDE22','very worried'], ['\uD83D\uDE41','worried'], ['\uD83D\uDE10','unsure'], ['\uD83D\uDE42','good'], ['\uD83D\uDE04','very good']];
+var taskDocs = [];
+var KINDS = {user:'\uD83D\uDE4B Blocked on you', ci:'\u23F3 Blocked on CI', wait:'\uD83D\uDD17 Waiting'};
+/* a task that waits for the owner is the one the owner can move, so it leads the list */
+function mine(t){ return t.blocked && t.blockedKind === 'user' ? 0 : 1; }
+function ago(iso){
+  var s = (Date.now() - Date.parse(iso)) / 1000;
+  if (isNaN(s)) return 'at an unknown time';
+  if (s < 60) return 'just now';
+  var units = [[86400, 'day'], [3600, 'hour'], [60, 'minute']];
+  for (var k = 0; k < units.length; k++){
+    var n = Math.floor(s / units[k][0]);
+    if (n >= 1) return n + ' ' + units[k][1] + (n > 1 ? 's' : '') + ' ago';
+  }
+}
+function showTasks(){
+  var list = $('tasklist'); list.textContent = '';
+  var shown = taskDocs.filter(function(t){ return t && !t.hidden; })
+    .sort(function(a, b){ return mine(a) - mine(b) || (a.order || 0) - (b.order || 0) || String(a.title).localeCompare(String(b.title)); });
+  $('tasks').hidden = !shown.length;
+  var notes = [];
+  shown.forEach(function(t){
+    var pct = Math.max(0, Math.min(100, Math.round(Number(t.progress) || 0)));
+    var kind = Object.prototype.hasOwnProperty.call(KINDS, t.blockedKind) ? t.blockedKind : '';
+    var li = el('li', {class:t.blocked ? 'blocked' + (kind ? ' blocked-' + kind : '') : pct === 100 ? 'done' : ''});
+    var head = el('div', {class:'th'});
+    var name = el('b', {}, t.title);
+    if (t.footnote){
+      if (notes.indexOf(t.footnote) < 0) notes.push(t.footnote);
+      name.appendChild(el('sup', {}, ' ' + (notes.indexOf(t.footnote) + 1)));
+    }
+    head.appendChild(name);
+    var face = FACES[Math.round(t.outlook) - 1];
+    if (face) head.appendChild(el('span', {class:'face', role:'img', 'aria-label':'Outlook: ' + face[1], title:'Outlook: ' + face[1]}, face[0]));
+    li.appendChild(head);
+    var bar = el('div', {class:'pbar'});
+    var track = el('div', {class:'track', role:'progressbar', 'aria-valuemin':'0', 'aria-valuemax':'100', 'aria-valuenow':String(pct), 'aria-label':'Progress of ' + t.title});
+    track.appendChild(el('i', {style:'width:' + pct + '%'}));
+    bar.appendChild(track); bar.appendChild(el('span', {}, pct + '%'));
+    li.appendChild(bar);
+    if (t.blocked) li.appendChild(el('p', {class:'stop'}, (kind ? KINDS[kind] : '\u26D4 Blocked') + ': ' + t.blocked));
+    var meta = el('p', {class:'meta'});
+    var from = t.from && !(t.session && t.session.name === t.from) ? pill(t.from) : '';
+    [t.status, from, 'updated ' + ago(t.updatedAt)].filter(Boolean).forEach(function(part, i){
+      if (i) meta.append(' \u00B7 ');
+      meta.append(part);
+    });
+    li.appendChild(meta);
+    if (t.session && t.session.name){
+      var s = el('p', {class:'meta'}, 'Session: ');
+      s.appendChild(pill(t.session.name));
+      s.appendChild(copyButton(t.session.name, 'name'));
+      li.appendChild(s);
+    }
+    list.appendChild(li);
+  });
+  var foot = $('tasknotes'); foot.textContent = '';
+  notes.forEach(function(n){ foot.appendChild(el('li', {}, n)); });
+}
+setInterval(showTasks, 30000);
+
 /* activity/now tells the keeper when the owner is idle: hidden, or quiet for 3 minutes */
 var beatAt = 0;
 function beat(hidden){ if (!db) return; beatAt = Date.now(); db.doc('activity/now').set({at:new Date().toISOString(), hidden:hidden}).catch(function(){}); }
@@ -479,6 +592,7 @@ if (window.claude && window.claude.use){
     if (!d){ $('global').textContent = 'Saving is not available in this view. Use Copy all answers.'; return; }
     setTimeout(function(){ if (!Q.length) $('global').textContent = 'The questions have not loaded. Reload the page.'; }, 10000);
     d.collection('questions').onSnapshot(function(snap){ load(snap.docs, !!(snap.metadata && snap.metadata.fromCache)); }, function(){ $('global').textContent = 'The questions could not be loaded. Reload the page.'; });
+    d.collection('tasks').onSnapshot(function(snap){ taskDocs = snap.docs.map(function(x){ return x.data(); }); showTasks(); }, function(){});
     d.collection('asks').onSnapshot(function(snap){ showAsks(snap.docs); }, function(){});
     d.collection('answers').onSnapshot(function(snap){
       snap.docs.forEach(function(doc){
