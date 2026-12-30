@@ -46,6 +46,21 @@ article[hidden]{display:none}
 #done[hidden]{display:none}
 #ask{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:0 0 30px}
 #asked{margin:10px 0 0;padding-left:20px}
+#tasks{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:0 0 30px}
+#tasks[hidden]{display:none}
+#tasks h3{margin-top:0}
+#tasklist{list-style:none;margin:0;padding:0}
+#tasklist li{padding:10px 0;border-top:1px solid var(--line)}
+.th{display:flex;gap:10px;align-items:baseline;justify-content:space-between}
+.th b{overflow-wrap:anywhere}
+.face{font-size:22px;line-height:1}
+.pbar{display:flex;gap:10px;align-items:center;margin:6px 0 2px;font-variant-numeric:tabular-nums}
+.track{flex:1;height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.track i{display:block;height:100%;background:var(--accent)}
+li.done .track i{background:var(--ok)}
+li.blocked .track i{background:var(--warn)}
+.stop{color:var(--warn);font-weight:700;margin:0;font-size:15px}
+#tasklist .meta{margin:0}
 .tag{font-size:14px;color:var(--dim);display:flex;gap:10px;flex-wrap:wrap}
 .tag b{color:var(--warn)}
 article p{margin:0 0 10px;max-width:65ch}
@@ -88,6 +103,7 @@ nav{display:flex;justify-content:space-between;margin:14px 0 30px}
   <div id="cards"></div>
   <section id="done" hidden><h2>Nothing to do!</h2><p>Every question has an answer. New ones appear here by themselves.</p></section>
   <nav><button id="back" type="button">Back</button><button id="next" type="button">Next</button></nav>
+  <section id="tasks" hidden><h3>Tasks</h3><ul id="tasklist"></ul></section>
   <section id="ask">
     <h3><label for="askt">Ask a question</label></h3>
     <textarea id="askt"></textarea>
@@ -451,6 +467,44 @@ function showAsks(docs){
     });
 }
 
+/* tasks/<id>: what each process is doing, drawn again as time passes so "ago" stays true */
+var FACES = [['\uD83D\uDE22','very worried'], ['\uD83D\uDE41','worried'], ['\uD83D\uDE10','unsure'], ['\uD83D\uDE42','good'], ['\uD83D\uDE04','very good']];
+var taskDocs = [];
+function ago(iso){
+  var s = (Date.now() - Date.parse(iso)) / 1000;
+  if (isNaN(s)) return 'at an unknown time';
+  if (s < 60) return 'just now';
+  var units = [[86400, 'day'], [3600, 'hour'], [60, 'minute']];
+  for (var k = 0; k < units.length; k++){
+    var n = Math.floor(s / units[k][0]);
+    if (n >= 1) return n + ' ' + units[k][1] + (n > 1 ? 's' : '') + ' ago';
+  }
+}
+function showTasks(){
+  var list = $('tasklist'); list.textContent = '';
+  var shown = taskDocs.filter(function(t){ return t && !t.hidden; })
+    .sort(function(a, b){ return (a.order || 0) - (b.order || 0) || String(a.title).localeCompare(String(b.title)); });
+  $('tasks').hidden = !shown.length;
+  shown.forEach(function(t){
+    var pct = Math.max(0, Math.min(100, Math.round(Number(t.progress) || 0)));
+    var li = el('li', {class:t.blocked ? 'blocked' : pct === 100 ? 'done' : ''});
+    var head = el('div', {class:'th'});
+    head.appendChild(el('b', {}, t.title));
+    var face = FACES[Math.round(t.outlook) - 1];
+    if (face) head.appendChild(el('span', {class:'face', role:'img', 'aria-label':'Outlook: ' + face[1], title:'Outlook: ' + face[1]}, face[0]));
+    li.appendChild(head);
+    var bar = el('div', {class:'pbar'});
+    var track = el('div', {class:'track', role:'progressbar', 'aria-valuemin':'0', 'aria-valuemax':'100', 'aria-valuenow':String(pct), 'aria-label':'Progress of ' + t.title});
+    track.appendChild(el('i', {style:'width:' + pct + '%'}));
+    bar.appendChild(track); bar.appendChild(el('span', {}, pct + '%'));
+    li.appendChild(bar);
+    if (t.blocked) li.appendChild(el('p', {class:'stop'}, '\u26D4 Blocked: ' + t.blocked));
+    li.appendChild(el('p', {class:'meta'}, [t.status, t.from, 'updated ' + ago(t.updatedAt)].filter(Boolean).join(' \u00B7 ')));
+    list.appendChild(li);
+  });
+}
+setInterval(showTasks, 30000);
+
 /* activity/now tells the keeper when the owner is idle: hidden, or quiet for 3 minutes */
 var beatAt = 0;
 function beat(hidden){ if (!db) return; beatAt = Date.now(); db.doc('activity/now').set({at:new Date().toISOString(), hidden:hidden}).catch(function(){}); }
@@ -479,6 +533,7 @@ if (window.claude && window.claude.use){
     if (!d){ $('global').textContent = 'Saving is not available in this view. Use Copy all answers.'; return; }
     setTimeout(function(){ if (!Q.length) $('global').textContent = 'The questions have not loaded. Reload the page.'; }, 10000);
     d.collection('questions').onSnapshot(function(snap){ load(snap.docs, !!(snap.metadata && snap.metadata.fromCache)); }, function(){ $('global').textContent = 'The questions could not be loaded. Reload the page.'; });
+    d.collection('tasks').onSnapshot(function(snap){ taskDocs = snap.docs.map(function(x){ return x.data(); }); showTasks(); }, function(){});
     d.collection('asks').onSnapshot(function(snap){ showAsks(snap.docs); }, function(){});
     d.collection('answers').onSnapshot(function(snap){
       snap.docs.forEach(function(doc){

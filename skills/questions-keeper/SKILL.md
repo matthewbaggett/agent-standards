@@ -20,11 +20,12 @@ its own page.
    background pastel comes from the project name. The environments file lists the real
    places the project runs, `[{"name","url"}]`. Do not invent one.
 2. Publish it with the capabilities `db`, `comments` and `assets`. Database rules, owner read
-   and write only: `questions`, `answers`, `asks`, `activity`.
+   and write only: `questions`, `answers`, `asks`, `tasks`, `activity`.
 3. Run `watch` on the artifact, and run it again after each publish.
 
-Publish again only when the template changes. Cards live in the database and appear by
-themselves.
+Publish again only when the template changes. Cards and tasks live in the database and appear
+by themselves. A new template can need a new database rule. Declare the rule first, then
+publish.
 
 ## Cards
 
@@ -53,7 +54,38 @@ One document per card, `questions/<id>`:
   `history`. Set `hidden: true` on the ask, so it leaves the list under the ask box. Until the
   card exists, say in `reply` who has it.
 - The page sends `Answer saved: <id>` or `Question asked: <id>` as a comment, which wakes the
-  keeper. The database is the truth, not the comment. Keep a 30 minute timer as a fallback.
+  keeper. The database is the truth, not the comment. The timer below is the fallback.
+
+## Tasks
+
+The page shows a progress bar for each task. One document per task, `tasks/<id>`:
+
+- `title`: a short name. `from`: the session or process that does the work.
+- `progress`: a whole number from 0 to 100.
+- `status`: 3 to 5 words.
+- `outlook`: 1 (sad face) to 5 (happy face).
+- `blocked`: what blocks the task. Leave it empty when nothing does.
+- `updatedAt`: from the real clock (`date -u`). Set it each time you confirm the state. The page
+  shows how long ago that was.
+- `order` and `hidden` are optional. `hidden: true` takes the task off the page.
+
+A process can write its own task, or send the keeper a message. The keeper updates a task when
+it hears of a change. At each check, it also reads the state of each process. It sends a message
+only when that state does not answer. Do not invent a number. When a process gives no progress,
+keep the last one and its old `updatedAt`.
+
+## The timer
+
+Run the keeper as a self-paced `/loop`, so that it comes back and completes its open items.
+
+- Check every 30 minutes: answers, asks, tasks, and your own open items.
+- A check is quiet when nothing is new. After 3 quiet checks, double the wait: 1 hour, 2 hours,
+  then 4 hours, to a limit of 24 hours.
+- A wake from an answer, a question or a comment sets the wait back to 30 minutes.
+- `ScheduleWakeup` waits 1 hour at most. Cover a longer wait with hourly wakes that do nothing.
+- Put the state in the loop prompt: the wait, the count of quiet checks, the time of the next
+  real check and the open items.
+- Send each answer to its owner session once.
 
 ## Passing on
 
