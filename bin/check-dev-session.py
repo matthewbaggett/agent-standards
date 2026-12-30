@@ -449,8 +449,6 @@ def check_grants(room, err):
             err(f"`grants` has an unknown field {k!r}; allowed: {', '.join(GRANT_KEYS)}")
         elif not (isinstance(g, dict) and g.get("quote") and g.get("date")):
             err(f"`grants.{k}` needs `quote` (the user's own words) and `date`")
-    if "juniors" in room and "juniors" not in grants:
-        err("`juniors` is set, but `grants.juniors` holds no quote from the user; only the user starts extra sessions")
     if merger_enabled(room) and "merge_queue" not in grants:
         err("`merger.enabled` is true, but `grants.merge_queue` holds no quote from the user; only the user adds the merge queue")
 
@@ -701,7 +699,6 @@ def dry_run(room, briefs_path, only, spike, no_patrol):
             "read_first": read_first(room),
             "limits": text_or(room, "limits", DEFAULT_LIMITS),
             "project_rules": text_or(room, "project_rules", DEFAULT_RULES),
-            "juniors_grant": grant_text(room, "juniors"),
             "merge_grant": grant_text(room, "merge_queue" if s["role"] == "merge-queue" else "merge"),
             "sweep_grant": grant_text(room, "sweep"),
             "stopped_after": s.get("stopped_after", DEFAULT_STOPPED_AFTER),

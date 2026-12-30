@@ -44,7 +44,7 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
 | Patrol | Runs `/pr-patrol once` and `/triage-loop 1 once` over each repo, one repo at a time. It does not watch CI for you | A folder that holds no code of its own | No. Its workers do |
 | Metatron | Runs [`/dev-metatron`](../dev-metatron/SKILL.md). Asks the user each question that another session recorded, and sends the answer back. The only session that may block on the user | The main checkout. Read-only, except a guarded step that the user approved in its chat | No |
 | Janitor | Runs [`/dev-janitor`](../dev-janitor/SKILL.md) on a timer. Unblocks stopped sessions, saves their work, and archives what has finished. Archives nothing without `grants.sweep` | The main checkout. It reads other worktrees, and writes in one only to save its work | No |
-| Junior | Does one task that the lead defers. The lead starts it, and only with `grants.juniors`. It is short-lived. See [Juniors](#juniors) | Its own worktree on the `work_host` | Yes, on its branch only |
+| Junior | Does one task that the lead defers. The lead starts, stops, and archives it at will. It is short-lived. See [Juniors](#juniors) | Its own worktree on the `work_host` | Yes, on its branch only |
 | Spike | Researches or prototypes one question | Its own worktree and branch | Yes, on its branch only |
 | Service | Owns a side repo such as a site or a server | That repo's own checkout | Yes, in that repo |
 | Custom | A role that the project defines with a `## Role <name>` section in `briefs.md`. Examples: a build keeper, a release manager | Set by the session entry | Set by its brief |
@@ -64,9 +64,9 @@ user](../../CLAUDE.md#talking-to-the-user-only-the-metatron-starts-it).
    external write, stop and ask the user in this chat. Do not look for another route.
 2. **Quote the user.** When you relay a decision, use their words and say who it applies to.
    Say what the decision does not cover.
-3. **A grant is the user's own words, in the room file.** Five actions need one: the merge
-   queue (`grants.merge_queue`), merging by you or the queue (`grants.merge`), juniors
-   (`grants.juniors`), pushing without an ask (`grants.push`), and archiving by the janitor
+3. **A grant is the user's own words, in the room file.** Four actions need one: the merge
+   queue (`grants.merge_queue`), merging by you or the queue (`grants.merge`),
+   pushing without an ask (`grants.push`), and archiving by the janitor
    (`grants.sweep`). Do not relay a standing
    permission as a message. Write the user's words into the room file, so each session reads
    them from there. Each grant holds a `quote` and a `date`. With no grant, ask with
@@ -89,7 +89,7 @@ user](../../CLAUDE.md#talking-to-the-user-only-the-metatron-starts-it).
     work session (a junior or a spike) starts there, through `start_session` with `preset`. A
     session that needs the user's screen or GPU runs on the display place. See
     [Split resources](#split-resources).
-11. **The lead keeps the critical path and defers the rest**, when `grants.juniors` permits it. See
+11. **The lead keeps the critical path and defers the rest** to juniors. See
     [Juniors](#juniors).
 12. **Only the clearinghouse and the merge queue merge, and only under a grant.** A junior and
     the lead never merge. The lead reviews a junior's pull request and reports to you. You read
@@ -344,16 +344,15 @@ one repo at a time.
 A junior is a short-lived worker. It does one task off the critical path. That task can be
 speculative: a spike, a prototype, research, or an alternative approach.
 
-- **A grant first.** Juniors need `grants.juniors` in the room file: the user's own words and
-  the date. Ask for it once, with `AskUserQuestion`, at the start of the room, whenever the room
-  has no grant and the backlog holds independent tasks. Do not wait until the lead is idle. Never
-  write the grant yourself. With no grant, the lead does not start a junior. It tells you which
-  tasks it would defer.
+- **The lead owns its juniors.** It starts, stops, and archives them at will. This needs no
+  grant and no ask. The user allowed this on 2026-12-30. The lead saves the work of a junior
+  before it archives it: commit, push, and a draft pull request or an issue. It never stops or
+  archives a session that it did not start. The app can still ask the user to confirm a step.
 - **Who starts it.** The lead starts it, with `start_session`. You start none, and the room file
   lists none. The lead keeps the critical path, the work on the user's current priority.
   It defers every other task to a junior. A lead that does all the work alone, with a grant
   in place, is a fault. Remind it.
-- **Start them on its own.** With a grant, the lead starts a junior whenever a task is
+- **Start them on its own.** The lead starts a junior whenever a task is
   independent and a slot is free. It does not ask you or the user for each start. A task is
   independent when it touches no file of the lead's current work. A task that waits on an open
   pull request is independent too: the junior stacks on that pull request (see

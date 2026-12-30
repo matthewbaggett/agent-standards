@@ -72,11 +72,8 @@ class Grants(unittest.TestCase):
     def test_unknown_grant(self):
         self.assertTrue(run(chk.check_grants, {"grants": {"deploy": self.GOOD}}))
 
-    def test_juniors_need_a_grant(self):
-        self.assertTrue(run(chk.check_grants, {"juniors": {"max": 2}}))
-        self.assertEqual(
-            run(chk.check_grants, {"juniors": {"max": 2}, "grants": {"juniors": self.GOOD}}), []
-        )
+    def test_juniors_need_no_grant(self):
+        self.assertEqual(run(chk.check_grants, {"juniors": {"max": 2}}), [])
 
     def test_the_merger_is_off_by_default(self):
         room = {"sessions": [{"role": "merge-queue"}]}
