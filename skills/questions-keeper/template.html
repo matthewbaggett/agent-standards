@@ -65,6 +65,8 @@ li.blocked-ci .stop{color:var(--ci)}
 li.blocked-wait .track i{background:var(--dim)}
 li.blocked-wait .stop{color:var(--dim)}
 #tasklist .meta{margin:0}
+button.small{font-size:13px;padding:1px 8px;margin-left:8px}
+code.sel{user-select:all;margin-left:8px;overflow-wrap:anywhere}
 #tasknotes{margin:8px 0 0;padding-left:20px;border-top:1px solid var(--line);padding-top:8px}
 #tasknotes:empty{display:none}
 .tag{font-size:14px;color:var(--dim);display:flex;gap:10px;flex-wrap:wrap}
@@ -137,6 +139,17 @@ function el(tag, attrs, text){
   return e;
 }
 
+/* a claude:// address does not open from inside the page, so the owner copies the text instead */
+function copyButton(text, what){
+  var b = el('button', {type:'button', class:'small', 'aria-label':'Copy ' + what + ': ' + text}, 'Copy ' + what);
+  b.addEventListener('click', function(){
+    /* no clipboard: show the text, selected by one click */
+    function manual(){ b.replaceWith(el('code', {class:'sel'}, text)); }
+    try { navigator.clipboard.writeText(text).then(function(){ b.textContent = 'Copied'; }, manual); } catch (e) { manual(); }
+  });
+  return b;
+}
+
 function build(q){
   var a = el('article', {id:'card-' + q.id});
   var tag = el('div', {class:'tag'});
@@ -149,8 +162,14 @@ function build(q){
   (q.context || []).forEach(function(p){ a.appendChild(el('p', {}, p)); });
   (q.links || []).forEach(function(l){
     if (!/^(https|claude):\/\//.test(l.url)) return;
-    var p = el('p'); p.appendChild(el('a', {href:l.url, target:'_blank', rel:'noopener'}, l.label));
-    p.appendChild(el('span', {class:'meta'}, ' ' + l.url)); a.appendChild(p);
+    var p = el('p');
+    if (/^claude:/.test(l.url)){
+      p.appendChild(el('span', {}, l.label)); p.appendChild(copyButton(l.url, 'address'));
+    } else {
+      p.appendChild(el('a', {href:l.url, target:'_blank', rel:'noopener'}, l.label));
+      p.appendChild(el('span', {class:'meta'}, ' ' + l.url));
+    }
+    a.appendChild(p);
   });
   (q.pictures || []).forEach(function(p){
     if (!/^(img\/|\/_blob\/)/.test(p.src)) return;
@@ -515,7 +534,12 @@ function showTasks(){
     bar.appendChild(track); bar.appendChild(el('span', {}, pct + '%'));
     li.appendChild(bar);
     if (t.blocked) li.appendChild(el('p', {class:'stop'}, (kind ? KINDS[kind] : '\u26D4 Blocked') + ': ' + t.blocked));
-    li.appendChild(el('p', {class:'meta'}, [t.status, t.from, 'updated ' + ago(t.updatedAt)].filter(Boolean).join(' \u00B7 ')));
+    li.appendChild(el('p', {class:'meta'}, [t.status, t.session && t.session.name === t.from ? '' : t.from, 'updated ' + ago(t.updatedAt)].filter(Boolean).join(' \u00B7 ')));
+    if (t.session && t.session.name){
+      var s = el('p', {class:'meta'}, 'Session: ' + t.session.name);
+      s.appendChild(copyButton(t.session.name, 'name'));
+      li.appendChild(s);
+    }
     list.appendChild(li);
   });
   var foot = $('tasknotes'); foot.textContent = '';

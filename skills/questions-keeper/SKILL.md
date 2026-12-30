@@ -42,7 +42,8 @@ One document per card, `questions/<id>`:
 - Show the picture that explains the choice, never one that is out of date. Upload it with
   `upload_asset` and use `/_blob/<id>`.
 - For a video, set `video: true` on the picture. The card shows a player for it.
-- A link starts with `https://` or `claude://`. The page drops any other link.
+- A link starts with `https://` or `claude://`. The page drops any other link. A `claude://`
+  address does not open from the page, so the page shows its label with a copy button.
 - Say what is not verified. Put pull request links in `links`.
 
 ## Answers and questions from the user
@@ -63,6 +64,8 @@ The page shows a progress bar for each task. One document per task, `tasks/<id>`
 - `title`: a short name. `from`: the session or process that does the work.
 - `progress`: a whole number from 0 to 100.
 - `status`: 3 to 5 words.
+- `session`: `{name, id}` of the session the task is about. The row shows the name with a copy
+  button.
 - `outlook`: 1 (sad face) to 5 (happy face).
 - `blocked`: what blocks the task. Leave it empty when nothing does.
 - `blockedKind`: `user` for the user, `ci` for CI, or `wait` for a hook or other work. The page
