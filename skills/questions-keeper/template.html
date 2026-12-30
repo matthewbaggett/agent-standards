@@ -10,16 +10,16 @@
 /* one card at a time, dots above, picture before options */
 :root{
   --bg:{{BG_LIGHT}};--card:#fff;--ink:#17222e;--dim:#566573;--line:#cbd3db;
-  --accent:#0b62b8;--pick:#fff3d6;--pickline:#d79500;--warn:#a8321f;--ok:#1f7a46;--ci:#8a5d00;
+  --accent:#0b62b8;--pick:#fff3d6;--pickline:#d79500;--warn:#a8321f;--ok:#1f7a46;--ci:#8a5d00;--pill-bg:86%;--pill-ink:18%;
   --display:'Barlow Semi Condensed','Arial Narrow',sans-serif;
   --body:'Source Sans 3',system-ui,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:{{BG_DARK}};--card:#1a222b;--ink:#e7edf3;--dim:#9fadbb;--line:#33404d;
-  --accent:#63b0f4;--pick:#3a2f12;--pickline:#e0a629;--warn:#ff8a73;--ok:#6bd394;--ci:#e0a629;color-scheme:dark}}
+  --accent:#63b0f4;--pick:#3a2f12;--pickline:#e0a629;--warn:#ff8a73;--ok:#6bd394;--ci:#e0a629;--pill-bg:28%;--pill-ink:92%;color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:{{BG_DARK}};--card:#1a222b;--ink:#e7edf3;--dim:#9fadbb;--line:#33404d;
-  --accent:#63b0f4;--pick:#3a2f12;--pickline:#e0a629;--warn:#ff8a73;--ok:#6bd394;--ci:#e0a629;color-scheme:dark}
+  --accent:#63b0f4;--pick:#3a2f12;--pickline:#e0a629;--warn:#ff8a73;--ok:#6bd394;--ci:#e0a629;--pill-bg:28%;--pill-ink:92%;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 var(--body)}
 main{max-width:760px;margin:0 auto;padding:16px}
@@ -65,6 +65,7 @@ li.blocked-ci .stop{color:var(--ci)}
 li.blocked-wait .track i{background:var(--dim)}
 li.blocked-wait .stop{color:var(--dim)}
 #tasklist .meta{margin:0}
+.pill{display:inline-block;border-radius:999px;padding:0 10px;font-weight:600;overflow-wrap:anywhere;background:hsl(var(--h) 65% var(--pill-bg));color:hsl(var(--h) 70% var(--pill-ink))}
 button.small{font-size:13px;padding:1px 8px;margin-left:8px}
 code.sel{user-select:all;margin-left:8px;overflow-wrap:anywhere}
 #tasknotes{margin:8px 0 0;padding-left:20px;border-top:1px solid var(--line);padding-top:8px}
@@ -139,6 +140,13 @@ function el(tag, attrs, text){
   return e;
 }
 
+/* a session keeps one colour everywhere: the hue comes from its name */
+function pill(name){
+  var h = 0, s = String(name).trim().toLowerCase();
+  for (var i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) >>> 0;
+  return el('span', {class:'pill', style:'--h:' + (h % 360)}, name);
+}
+
 /* a claude:// address does not open from inside the page, so the owner copies the text instead */
 function copyButton(text, what){
   var b = el('button', {type:'button', class:'small', 'aria-label':'Copy ' + what + ': ' + text}, 'Copy ' + what);
@@ -154,7 +162,9 @@ function build(q){
   var a = el('article', {id:'card-' + q.id});
   var tag = el('div', {class:'tag'});
   tag.appendChild(el('span', {class:'num'}));
-  tag.appendChild(el('span', {}, 'Asked by ' + q.from));
+  var by = el('span', {}, 'Asked by ');
+  by.appendChild(pill(q.from));
+  tag.appendChild(by);
   if (q.urgent) tag.appendChild(el('b', {}, 'Urgent: ' + q.urgent));
   a.appendChild(tag);
   a.appendChild(el('h2', {}, q.title));
@@ -534,9 +544,16 @@ function showTasks(){
     bar.appendChild(track); bar.appendChild(el('span', {}, pct + '%'));
     li.appendChild(bar);
     if (t.blocked) li.appendChild(el('p', {class:'stop'}, (kind ? KINDS[kind] : '\u26D4 Blocked') + ': ' + t.blocked));
-    li.appendChild(el('p', {class:'meta'}, [t.status, t.session && t.session.name === t.from ? '' : t.from, 'updated ' + ago(t.updatedAt)].filter(Boolean).join(' \u00B7 ')));
+    var meta = el('p', {class:'meta'});
+    var from = t.from && !(t.session && t.session.name === t.from) ? pill(t.from) : '';
+    [t.status, from, 'updated ' + ago(t.updatedAt)].filter(Boolean).forEach(function(part, i){
+      if (i) meta.append(' \u00B7 ');
+      meta.append(part);
+    });
+    li.appendChild(meta);
     if (t.session && t.session.name){
-      var s = el('p', {class:'meta'}, 'Session: ' + t.session.name);
+      var s = el('p', {class:'meta'}, 'Session: ');
+      s.appendChild(pill(t.session.name));
       s.appendChild(copyButton(t.session.name, 'name'));
       li.appendChild(s);
     }

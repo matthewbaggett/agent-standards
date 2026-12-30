@@ -66,6 +66,8 @@ The page shows a progress bar for each task. One document per task, `tasks/<id>`
 - `status`: 3 to 5 words.
 - `session`: `{name, id}` of the session the task is about. The row shows the name with a copy
   button.
+- The page shows each session name in a pill. The colour comes from the name, so write a name
+  the same way each time.
 - `outlook`: 1 (sad face) to 5 (happy face).
 - `blocked`: what blocks the task. Leave it empty when nothing does.
 - `blockedKind`: `user` for the user, `ci` for CI, or `wait` for a hook or other work. The page
