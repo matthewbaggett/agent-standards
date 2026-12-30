@@ -65,6 +65,9 @@ The page shows a progress bar for each task. One document per task, `tasks/<id>`
 - `status`: 3 to 5 words.
 - `outlook`: 1 (sad face) to 5 (happy face).
 - `blocked`: what blocks the task. Leave it empty when nothing does.
+- `blockedKind`: `user` for the user, `ci` for CI, or `wait` for a hook or other work. The page
+  gives each kind its own colour and badge, and lists the tasks that wait for the user first.
+  Do not repeat the kind in `blocked`.
 - `updatedAt`: from the real clock (`date -u`). Set it each time you confirm the state. The page
   shows how long ago that was.
 - `footnote`: a caveat, such as "These numbers are estimates." Tasks with the same text share
