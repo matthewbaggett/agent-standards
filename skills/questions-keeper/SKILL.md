@@ -84,6 +84,12 @@ it hears of a change. At each check, it also reads the state of each process. It
 only when that state does not answer. Do not invent a number. When a process gives no progress,
 keep the last one and its old `updatedAt`.
 
+When a task reaches 100, ask its session to run `/all-good`, and to archive itself on a clean
+verdict. Ask once, and only when the session has no other open task. Do not ask a session with a
+standing role, such as a clearinghouse, a merger, a keeper, or the lead of a room. The keeper
+only asks. It archives nothing itself. When the session shows as archived, set `hidden: true` on its
+finished tasks.
+
 ## The timer
 
 Run the keeper as a self-paced `/loop`, so that it comes back and completes its open items.
