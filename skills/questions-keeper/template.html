@@ -44,6 +44,12 @@ article{background:var(--card);border:1px solid var(--line);border-radius:10px;p
 article[hidden]{display:none}
 #done{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:48px 18px;text-align:center}
 #done[hidden]{display:none}
+/* .row is a flex box, which would otherwise win over the hidden attribute */
+#tabs[hidden]{display:none}
+#tabs button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--card)}
+#stars{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:14px 0 30px}
+#stars h3{margin-top:0}
+#starlist li{margin:0 0 8px}
 #ask{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:0 0 30px}
 #asked{margin:10px 0 0;padding-left:20px}
 #tasks{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:0 0 30px}
@@ -105,6 +111,9 @@ nav{display:flex;justify-content:space-between;margin:14px 0 30px}
     <div><h1>{{PROJECT}} questions</h1><p class="meta">New questions appear here by themselves. <span id="count"></span></p></div>
     <button id="copy" type="button">Copy all answers</button>
   </header>
+  <p id="tabs" class="row" hidden><button id="tabq" type="button" aria-pressed="true">Questions</button><button id="tabstars" type="button" aria-pressed="false">North stars</button></p>
+  <section id="stars" hidden><h3>North stars</h3><p class="meta" id="starsnote"></p><ol id="starlist"></ol></section>
+  <div id="qtab">
   <p class="status" id="global" role="status">Loading questions.</p>
   <textarea id="fallback" readonly aria-label="All answers as text"></textarea>
   <p class="meta">A choice saves when you pick it. A note saves when you leave it or move to another card.</p>
@@ -121,6 +130,7 @@ nav{display:flex;justify-content:space-between;margin:14px 0 30px}
     <h3 id="outbox" hidden>Your questions, waiting for an answer</h3>
     <ul id="asked"></ul>
   </section>
+  </div>
 </main>
 <div id="zoom" role="dialog" aria-modal="true" aria-label="Picture">
   <div class="bar"><button id="zout" type="button">Smaller</button><button id="zfit" type="button">Fit</button><button id="zin" type="button">Larger</button><button id="zclose" type="button">Close</button></div>
@@ -456,7 +466,7 @@ $('back').onclick = back;
 $('next').onclick = next;
 document.addEventListener('keydown', function(e){
   if ($('zoom').classList.contains('on')){ if (e.key === 'Escape') closeZoom(); return; }
-  if (/INPUT|TEXTAREA|SELECT|VIDEO/.test(e.target.tagName)) return;
+  if ($('qtab').hidden || /INPUT|TEXTAREA|SELECT|VIDEO/.test(e.target.tagName)) return;
   if (e.key === 'ArrowLeft') back();
   if (e.key === 'ArrowRight') next();
 });
@@ -521,6 +531,22 @@ function ago(iso){
     if (n >= 1) return n + ' ' + units[k][1] + (n > 1 ? 's' : '') + ' ago';
   }
 }
+/* activity/northstars {items:[text], confirmed}: the long-term objectives, on their own tab */
+function tab(stars){
+  $('stars').hidden = !stars; $('qtab').hidden = stars;
+  $('tabq').setAttribute('aria-pressed', String(!stars)); $('tabstars').setAttribute('aria-pressed', String(stars));
+}
+$('tabq').onclick = function(){ tab(false); };
+$('tabstars').onclick = function(){ tab(true); };
+function showStars(docs){
+  var d = docs.filter(function(x){ return x.id === 'northstars'; })[0], n = d && d.data();
+  $('tabs').hidden = !n;
+  if (!n) return tab(false);
+  var list = $('starlist'); list.textContent = '';
+  (n.items || []).forEach(function(text){ list.appendChild(el('li', {}, text)); });
+  $('starsnote').textContent = n.confirmed ? 'Only you add, drop or reword one.' : 'A first draft. You have not confirmed it yet.';
+}
+
 /* Row buttons. tasks/<id>.remedies is a card id to open; tasks/<id>.actions is a list of
    {key, label, cost} the session offers in any state. A click is the owner's pick, never consent for a step that must be typed. The words sent are
    built here from the label, so a task document cannot send words the owner did not see. */
@@ -636,6 +662,7 @@ if (window.claude && window.claude.use){
     if (!d){ $('global').textContent = 'Saving is not available in this view. Use Copy all answers.'; return; }
     setTimeout(function(){ if (!Q.length) $('global').textContent = 'The questions have not loaded. Reload the page.'; }, 10000);
     d.collection('questions').onSnapshot(function(snap){ load(snap.docs, !!(snap.metadata && snap.metadata.fromCache)); }, function(){ $('global').textContent = 'The questions could not be loaded. Reload the page.'; });
+    d.collection('activity').onSnapshot(function(snap){ showStars(snap.docs); }, function(){});
     d.collection('tasks').onSnapshot(function(snap){ taskDocs = snap.docs.map(function(x){ var t = JSON.parse(JSON.stringify(x.data())); t.id = x.id; return t; }); showTasks(); }, function(){});
     d.collection('asks').onSnapshot(function(snap){ showAsks(snap.docs); }, function(){});
     d.collection('answers').onSnapshot(function(snap){
