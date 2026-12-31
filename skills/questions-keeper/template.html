@@ -359,6 +359,7 @@ function load(docs, cached){
   $('global').textContent = '';
   if (!finished || !Q.every(answered)) show(cur);
   land();
+  showTasks();
 }
 
 function dots(){
@@ -491,6 +492,8 @@ $('askb').onclick = function(){
   }).catch(function(e){ $('asks').textContent = 'Not saved (' + ((e && e.code) || 'error') + '). Try again.'; });
 };
 function showAsks(docs){
+  askedFor = docs.map(function(d){ return d.data(); }).filter(function(a){ return a && !a.hidden; }).map(function(a){ return a.text; });
+  showTasks();
   var list = $('asked'); list.textContent = '';
   $('outbox').hidden = !docs.some(function(d){ var a = d.data(); return a && !a.hidden; });
   docs.map(function(d){ return d.data(); }).filter(function(a){ return a && !a.hidden; })
@@ -517,6 +520,46 @@ function ago(iso){
     var n = Math.floor(s / units[k][0]);
     if (n >= 1) return n + ' ' + units[k][1] + (n > 1 ? 's' : '') + ' ago';
   }
+}
+/* Row buttons. tasks/<id>.remedies is a card id to open; tasks/<id>.actions is a list of
+   {key, label, cost} the session offers in any state. A click is the owner's pick, never consent for a step that must be typed. The words sent are
+   built here from the label, so a task document cannot send words the owner did not see. */
+var sought = {}, askedFor = [];
+function rowActions(t, pct){
+  var p = el('p', {class:'meta'});
+  var at = Q.map(function(x){ return x.id; }).indexOf(t.remedies);
+  var actions = (t.actions || []).slice(), builtIn = null;
+  if (at >= 0){
+    var see = el('button', {type:'button'}, 'Show remedies');
+    see.addEventListener('click', function(){ go(at); $('card-' + t.remedies).scrollIntoView({block:'start'}); });
+    p.appendChild(see);
+  } else if (!actions.length && t.blocked){
+    actions = [{key:'remedies', label:'Ask for remedies'}];
+    builtIn = {remedies:'Suggest remedies for the blocked task: ' + t.title};
+  } else if (!actions.length && pct === 100 && t.session){
+    actions = [{key:'archive', label:'Check and archive'}];
+    builtIn = {archive:'Run all-good, then archive the session of the finished task: ' + t.title};
+  }
+  actions.forEach(function(a){
+    var text = (builtIn && builtIn[a.key]) || 'Do "' + a.label + '" for the task: ' + t.title;
+    var waiting = sought[t.id + ' ' + a.key] || askedFor.indexOf(text) >= 0;
+    var b = el('button', {type:'button'}, waiting ? a.label + ' \u2014 sent' : a.label);
+    b.disabled = waiting;
+    b.addEventListener('click', function(){ sendAction(t, a, text); });
+    if (p.childNodes.length) p.append(' ');
+    p.appendChild(b);
+    if (a.cost) p.appendChild(el('span', {}, ' ' + a.cost));
+  });
+  return p;
+}
+function sendAction(t, a, text){
+  if (!db){ $('global').textContent = 'Saving is not available in this view. Ask in the chat.'; return; }
+  var key = t.id + ' ' + a.key, id = 'ask-' + Date.now().toString(36);
+  var anchor = (comments && !thread) ? comments.anchorFor($('tasks')).catch(function(){ return null; }) : null;
+  sought[key] = true; showTasks();
+  db.doc('asks/' + id).set({text:text, at:new Date().toISOString(), task:t.id, action:a.key}).then(function(){
+    notify(id, anchor, 'Question asked').catch(function(){});
+  }).catch(function(e){ delete sought[key]; showTasks(); $('global').textContent = 'Not saved (' + ((e && e.code) || 'error') + '). Try again.'; });
 }
 function showTasks(){
   var list = $('tasklist'); list.textContent = '';
@@ -557,6 +600,7 @@ function showTasks(){
       s.appendChild(copyButton(t.session.name, 'name'));
       li.appendChild(s);
     }
+    li.appendChild(rowActions(t, pct));
     list.appendChild(li);
   });
   var foot = $('tasknotes'); foot.textContent = '';
@@ -592,7 +636,7 @@ if (window.claude && window.claude.use){
     if (!d){ $('global').textContent = 'Saving is not available in this view. Use Copy all answers.'; return; }
     setTimeout(function(){ if (!Q.length) $('global').textContent = 'The questions have not loaded. Reload the page.'; }, 10000);
     d.collection('questions').onSnapshot(function(snap){ load(snap.docs, !!(snap.metadata && snap.metadata.fromCache)); }, function(){ $('global').textContent = 'The questions could not be loaded. Reload the page.'; });
-    d.collection('tasks').onSnapshot(function(snap){ taskDocs = snap.docs.map(function(x){ return x.data(); }); showTasks(); }, function(){});
+    d.collection('tasks').onSnapshot(function(snap){ taskDocs = snap.docs.map(function(x){ var t = JSON.parse(JSON.stringify(x.data())); t.id = x.id; return t; }); showTasks(); }, function(){});
     d.collection('asks').onSnapshot(function(snap){ showAsks(snap.docs); }, function(){});
     d.collection('answers').onSnapshot(function(snap){
       snap.docs.forEach(function(doc){
