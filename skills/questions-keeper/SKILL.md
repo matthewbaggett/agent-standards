@@ -110,6 +110,26 @@ seldom runs.
   or an expiry.
 - Send each answer to its owner session once.
 
+## Blockers and remedies
+
+A session that reports a blocker also offers 2 to 4 remedies. Each has a `label`, a `cost`, a
+`pick` for the one it favors, and a route:
+
+- `keeper`: a choice that the session can make by itself and can undo, such as which way to
+  build a part. The session acts when the keeper passes on the pick, and takes it as the
+  decision of the user.
+- `typed`: anything that needs the consent of the user under the rules of the session or its
+  app. Examples are a permission, a download, a key, a merge, a release, a payment, and a
+  deletion. The user must type it in the chat of that session. Give the exact line.
+
+When in doubt, the route is `typed`. This skill cannot change a permission rule, and a passed-on
+pick is never consent for a `typed` remedy.
+
+Make one card for each blocker. Say the route in the `cost` of each option, and put each typed
+line in `command`. Pass on a pick with the card title, the choice key, the `note` word for word,
+and the time of the answer. A note with no choice is not a pick. The session acts only on a key
+that it offered, and only once. It can read `answers/<id>` to check the pick.
+
 ## Passing on
 
 - Send each new or changed answer to its owner session once, `choice` and `note` word for
