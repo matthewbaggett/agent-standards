@@ -95,6 +95,16 @@ standing role, such as a clearinghouse, a merger, a keeper, or the lead of a roo
 only asks. It archives nothing itself. When the session shows as archived, set `hidden: true` on its
 finished tasks.
 
+## North stars
+
+The keeper keeps the list of the long-term objectives of the project, in `activity/northstars`:
+`items` (a list of text), `confirmed`, and `updatedAt`. The page shows it on its own tab, and
+shows no tabs without it.
+
+Only the user adds, drops, or rewords an item. The keeper can write a first draft from what the
+user said, with `confirmed: false`. Ask on a card before you change an item. Set
+`confirmed: true` only after the user confirms the list.
+
 ## The timer
 
 Run the check as a recurring `CronCreate` job, such as `7,37 * * * *` for every 30 minutes. Do
