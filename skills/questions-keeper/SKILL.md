@@ -99,11 +99,11 @@ finished tasks.
 
 The keeper keeps the list of the long-term objectives of the project, in `activity/northstars`:
 `items` (a list of text), `confirmed`, and `updatedAt`. The page shows it on its own tab, and
-shows no tabs without it.
+shows no tabs without it. Distill a first draft from the records of the project, such as its
+plans, issues, and what the user said, and set `confirmed: false`.
 
-Only the user adds, drops, or rewords an item. The keeper can write a first draft from what the
-user said, with `confirmed: false`. Ask on a card before you change an item. Set
-`confirmed: true` only after the user confirms the list.
+Only the user adds, drops, rewords, or confirms an item. Ask on a card before you change one.
+Set `confirmed: true` only after the user confirms the list.
 
 ## The timer
 
