@@ -52,22 +52,57 @@ none.
 
 ## Checks on a card
 
+A card checker exists on the Tamagotchi branch `chore/keeper-actionable`:
+`tools/questions/lint_card.py`, commit `9a74765`. `qk check` takes its rules and its test cases,
+and replaces it. It skips a closed or hidden card.
+
 | Check | Fault when |
 |---|---|
-| Picture | The card has no picture |
-| Action | The card has no options, no `command`, and no `approval` block: the user cannot act from the card |
-| Typed approval | `approval` lacks `what`, `source`, `size`, `line`, or `chat` |
+| Title | It does not end with `?` |
+| Asker | `from` is empty |
+| Reason | `context` is empty |
+| Options | Fewer than 2 or more than 5, a `key` or `label` is absent, two keys match, more than one `pick`, or an option without `pick` has no `cost` |
+| Old label | An option says `Explain more first` |
+| Picture | The card has no picture, or a picture lacks `src` or `caption` |
+| Typed approval | The card has a `command`, a title that starts with download, publish, release, print, restart, or burn, or text that asks for a typed line, and it lacks `command` or a `claude://` link |
+| Download | A download card does not say where the file comes from, or gives no size and not `size not checked` |
 | Time | `askedAt` is absent or ahead of the clock |
 | Id | Another title already has the id |
 | Links | A link does not start with `https://` or `claude://` |
 | Change | An answer asks to explain or change, and the card has no newer `askedAt` |
 | Reversal | A note is present with a choice, and the keeper has not marked it as read |
 
-The card gets a new `approval` block: `what`, `source`, `size`, `line`, and `chat`. The page
-shows it in that order. Use "none" for a size that does not apply.
-
 The tool cannot judge whether a picture explains the choice, or whether the text is true. Those
 stay with the keeper.
+
+## A session adds a question
+
+Any session can add a question, with more than one picture and with diagrams:
+
+```bash
+agent-tools qk add card.json --image before.png --image after.png --diagram flow.mmd
+```
+
+`--image -` reads a tar stream of pictures from standard input, so a script can pipe in many.
+
+1. The tool checks the card, draws each diagram, and writes the card and its files to an outbox
+   folder on disk. A faulty card stops here, with exit 65.
+2. The keeper sweeps the outbox. It uploads the files with `upload_asset`, and gives the tool the
+   addresses.
+3. The tool writes the card document, and the keeper sends it.
+
+## Diagrams
+
+The source is Mermaid. The output is an SVG that looks good, not the Mermaid render.
+
+- The tool reads the Mermaid text in Go. The first set is `flowchart` and `sequenceDiagram`.
+- It draws with the layout and themes of the D2 library, with one house style, a light theme,
+  and a dark theme.
+- Syntax that it does not read is an error with the line number. It never falls back to a
+  Mermaid render.
+- Each SVG passes the checks of `tools/svg/lint-svg.sh`.
+- A test keeps one approved SVG for each example diagram. The user approves the look from
+  examples before phase 2 ends.
 
 ## Outside answers and live state
 
@@ -84,9 +119,10 @@ stay with the keeper.
 | Phase | Holds | Done when |
 |---|---|---|
 | 1 | Export reader, `qk check`, `qk card` | Each rule in the table has a test with a card that fails it |
-| 2 | Ledger, `qk new`, `qk timer`, `qk facts` | A second run on the same export lists nothing |
-| 3 | `qk reconcile`, `qk tasks` | Tests use saved exports and a fake `vcs` |
-| 4 | `qk build`, `qk test` | The output is the same as from `build.py`. Then delete `build.py` |
+| 2 | `qk add`, the outbox, and diagrams | The user approves the example diagrams |
+| 3 | Ledger, `qk new`, `qk timer`, `qk facts` | A second run on the same export lists nothing |
+| 4 | `qk reconcile`, `qk tasks` | Tests use saved exports and a fake `vcs` |
+| 5 | `qk build`, `qk test` | The output is the same as from `build.py`. Then delete `build.py` |
 
 Each phase also cuts the matching text from `SKILL.md`, so a rule has one home.
 
@@ -102,5 +138,8 @@ Each phase also cuts the matching text from `SKILL.md`, so a rule has one home.
 
 - The export file format comes from one `db_list` call with `as_file` on a test page. A larger
   collection needs more pages, which this plan did not test.
+- The D2 library is from general knowledge. Check that it draws both diagram types, and check
+  its licence, before phase 2.
+- No test showed that `upload_asset` takes an SVG file.
 - `db_write_files` was not called. Its limits come from its tool description: 50 files in a
   call, and 256 KiB in a document.
