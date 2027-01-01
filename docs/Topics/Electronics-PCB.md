@@ -38,6 +38,10 @@ The faults came from data sheets, design tools, and models.
 | Check heights with the real three-dimensional shape, not a box round the footprint | Boxes reported clashes at socket corners that the shapes do not have |
 | Record each clearance that rests on a model that no one has confirmed | One cable model was wrong, so one clearance is in doubt |
 | Prove that a check reads its input | Height layers with no name were never read. That check compared nothing |
+| Delete the old outputs before each check run, and fail on an error, not only on a warning | A script searched the log for warnings. A failed assert wrote an error, so it measured the mesh of the run before |
+| Run the design rule check after the three-dimensional fit check | A socket moved to clear a battery passed the fit check. The rule check found three pads in a screw notch |
+| Give a connector its body size in a fit check, not its courtyard | A courtyard 17.1 mm long stood for a body of 14.1 mm, and gave false clashes |
+| Check a part with each height limit at or over its height, starting at the smallest | A placer used the limits under the part height. It checked a 0.9 mm part with the 0.5 mm layer only |
 
 ## Choose parts and rails
 
