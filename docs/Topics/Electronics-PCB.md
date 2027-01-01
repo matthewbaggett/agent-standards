@@ -94,6 +94,12 @@ The faults came from data sheets, design tools, and models.
 | Leave a pad from an end, and keep a via clear of the pad | Tracks that ran along a pad side left narrow slits in the copper |
 | Leave room for half the track width past each end near a keep-out | The round end of an antenna feed went into a no copper area |
 | Stitch ground vias last, after the signal routes | Islands that the fill removes look like voids. Some had no room for a via |
+| After a script saves a board, compare the project settings file and restore it | A save rewrote the net classes, and one check ran with the wrong classes |
+| Plot the copper after a clean check. Look for notches, slots, and stubs with code | A board with 52 notches passed the design rule check |
+| Give a home-made router every clearance rule, holes included | It used the copper gap only and made 15 hole errors |
+| Reroute one net, then try its neighbours as a small group | One net stayed 19.8 mm long alone, and fell to 9.7 mm in a group |
+| Do not reroute by machine a net whose width changes along its run | One width for the whole net changes its current limit |
+| Check the labels after a part moves or grows | Two labels ran under parts, and the check did not report them |
 | Run the check at all severities, and drive the warnings to zero. Match library footprints to the board, and sync fields from the schematic | Over 100 old warnings on each board hid real faults |
 | Keep a copy with sharp corners as the edit source. Round the corners from it, and check again | Someone rounded the corners in place. The next edit first needed curve fitting to undo it |
 | Check the polarity and pin 1 marks after a silkscreen cleanup | A cleanup removed marks from 48 footprints, some of them polarity marks |

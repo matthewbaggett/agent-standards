@@ -32,6 +32,7 @@ works on a project. The forge rules are in [VCS.md](VCS.md). The roles of a room
 
 - Send the branch, the exact commit, what changed, what you checked, and what you did not.
 - Say when a newer commit is ready. The receiver takes only the named one.
+- Tell the merge session before you push more to a branch that it holds.
 - Send a picture with each change that a person can see.
 - For a render, send the commit, the command, and what the picture must show.
 - Keep a design study and its swatches off the main branch until the owner agrees.
