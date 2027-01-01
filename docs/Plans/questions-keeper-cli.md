@@ -14,9 +14,11 @@ Written on 2027-01-01 from `origin/main`.
 
 ## Where it lives
 
-A new command of the program in [tools/agent-tools](../../tools/agent-tools/README.md):
-`agent-tools qk <verb>`, with the code in `tools/agent-tools/pkg/keeper`. The Go module and its
-CI job exist. The skill names the command and owns its rules.
+A separate program with the name `qk`, with its code in `tools/qk`. It uses the Go module of
+`tools/` and gets its own build and test job. The skill names the program and owns its rules.
+
+The user chose this on 2027-01-01 over a command of `agent-tools`. With that choice, the user
+also said to replace `agent-tools` with `vcs`. This plan does not carry that out.
 
 ## How it reads and writes the database
 
@@ -26,9 +28,9 @@ none.
 | Step | Who | How |
 |---|---|---|
 | 1. Export | Keeper | `db_list` with `as_file`, one call for each collection, and again for each further page. The app saves a text file with one JSON object on each line: `id`, `data`, `version`, `updatedAt` |
-| 2. Record and decide | Tool | `agent-tools qk import <files>` puts them in the record file, then checks them and writes the changes to `--out` |
+| 2. Record and decide | Tool | `qk import <files>` puts them in the record file, then checks them and writes the changes to `--out` |
 | 3. Write | Keeper | `db_write_files` sends the files of `--out`. The tool also prints the `path`, `op`, and `ifVersion` of each one |
-| 4. Confirm | Tool | `agent-tools qk done <ids>` records what the keeper sent |
+| 4. Confirm | Tool | `qk done <ids>` records what the keeper sent |
 
 - `ifVersion` comes from the export. A write that the database refuses means export again.
 - `db_write_files` has no delete. The tool never needs one: the keeper hides a card and does not delete it.
@@ -59,7 +61,7 @@ library, which the module does not have yet.
 Any session can ask:
 
 ```bash
-agent-tools qk answers --project <name> [--card <id>] [--since <time>] [--max-age 30m]
+qk answers --project <name> [--card <id>] [--since <time>] [--max-age 30m]
 ```
 
 - The output holds only what came from the page. It gives the choice key and its label as the
@@ -124,7 +126,7 @@ stay with the keeper.
 Any session can add a question, with more than one picture and with diagrams:
 
 ```bash
-agent-tools qk add card.json --image before.png --image after.png --diagram flow.mmd
+qk add card.json --image before.png --image after.png --diagram flow.mmd
 ```
 
 `--image -` reads a tar stream of pictures from standard input, so a script can pipe in many.
@@ -178,17 +180,12 @@ stable." Start with `go run` from the submodule, which needs no release. Publish
 the tool is stable.
 
 ```bash
-go -C .claude/agent-standards/tools run ./agent-tools/cmd/agent-tools qk <verb>
+go -C .claude/agent-standards/tools run ./qk <verb>
 ```
 
 - Each machine needs the Go version that `tools/go.mod` names.
 - The first run downloads the Go libraries and builds, so it needs the network.
 - `go -C` changes the folder. Give each file path in full.
-
-## Open questions
-
-1. **One program or two?** Proposed: a command of `agent-tools`. A separate binary is the other
-   way.
 
 ## Not verified
 
