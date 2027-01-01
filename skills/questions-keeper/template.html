@@ -233,7 +233,7 @@ function build(q){
     {key:'you-do-it', label:'Do it for me', cost:'Asks the session. It may still need you, if it is blocked or not permitted.'},
     {key:'later', label:'Not now'}
   ];
-  var opts = (q.options || acts).concat([{key:'explain', label:'Explain more first'}]);
+  var opts = (q.options || acts).concat([{key:'explain', label:'Explain or change this', cost:'Say what in the note. This card changes and asks again.'}]);
   opts.forEach(function(o){
     var lab = el('label', {class:'opt' + (o.pick ? ' pick' : '')});
     var r = el('input', {type:'radio', name:'r-' + q.id, value:o.key, id:'r-' + q.id + '-' + o.key});

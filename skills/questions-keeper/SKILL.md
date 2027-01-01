@@ -36,6 +36,10 @@ One document per card, `questions/<id>`:
 `unverified[]`, `urgent`, `history[]`, `askedAt`, `hidden`.
 
 - An id is stable and never used for another question.
+- Post a card only when the user can act on it from the card alone. Put each fact, link, and
+  exact line that the action needs on it.
+- `Explain or change this` is the choice `explain`, with feedback in the note. Change the same
+  card to fit the feedback, set `askedAt`, and add a line to `history`. Do not make a new card.
 - Ask again on the same card: set `askedAt` from the real clock (`date -u`), never a time
   ahead, and add a line to `history`. The card then shows unanswered.
 - Never delete an answered question. `hidden: true` takes it off the page.
