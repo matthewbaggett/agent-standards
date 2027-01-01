@@ -33,6 +33,7 @@ proof word.
 | Do not thin a screw boss to clear a board. Notch the board | A relief left 0.84 mm of plastic round a pilot hole | Model |
 | Make a snap bead in runs on the straight sides, not as a closed ring | A closed ring can not give way at its curved ends | Model |
 | State the limits of each study: flex, shrink, and wear are not in a rigid model | A clip passed a beam estimate that no print tested | Model |
+| After each cut, look for walls under about 0.4 mm | A cut round a screw boss left a wall of 0.11 to 0.21 mm. It split | Print |
 
 ## Traps in `OpenSCAD`
 
@@ -59,6 +60,19 @@ The slicer does not print the model. Check its output.
 | Never overlap two exact copies of a mesh | The slicer printed nothing where they met | Slice |
 | Check a support file by itself for beads over air | A check that looked only at slicer supports passed files that failed on the printer | Print |
 | Keep your own added pads out of the reference slice | The reference grew with the change, so each area number was wrong | Slice |
+| Close thin slits in the slicer one part at a time | The setting that fixed one shell fused 9 gaps on the other, one at a snap clip | Slice |
+| Check how much of each thin edge the brim touches | The slicer brim touched 4 to 8 percent of some thin strips | Slice |
+
+## Print: Supports and the plate
+
+| Rule | The fault that taught it | Proof |
+|---|---|---|
+| Test support removal on a coupon | Default tree supports came off in large sheets, left pieces in crevices, and marked the ribs | Print |
+| Let each support piece come out straight, into open air | Trapped supports are hard to remove | Slice |
+| Expect thin ribs, lips, and rims to tear off with supports | Ribs, a lip stub, and rims of 1.0 and 1.4 mm tore off | Print |
+| Give thin supports time to cool: slow them, and give each layer a least time | Thin trunks with layers under 1 s came out as loose loops. The cause is not proven | Print |
+| Make a support wall two lines wide | A wall from 0.42 to 0.7 mm prints on itself with too much plastic | Slice |
+| Give a narrow strip that stands alone on the plate a brim | Small strips did not print | Print |
 
 ## Print: Run the printer
 
@@ -71,6 +85,8 @@ The slicer does not print the model. Check its output.
 | Clear and wash the plate between runs | Parts came off the plate. The cause was never isolated | Print |
 | Prime after the purge if the start code retracts | A first line stayed dry for about 25 mm | Print |
 | Do not tie support pads to thin rims of the part | The rim tore off with the supports | Print |
+| Look at pictures during the print, with the head parked out of the way | The head hid the part | Print |
+| Tune wall overlap on a coupon to close pinholes | More overlap removed most pinholes where a top meets a wall | Print |
 
 ## Coupons
 

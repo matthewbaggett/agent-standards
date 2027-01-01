@@ -20,6 +20,7 @@ The faults came from data sheets, design tools, and models.
 | Say what proves a value: a guess, files that agree, a data sheet, or a measured part. Write "verified" for the last one only | Two files agreed on a size that no person had measured |
 | A person gives the word to order. An agent does not order | An order costs money, and no one can undo it |
 | Give one writer to each design file | Git can not merge a binary design file |
+| When you test firmware on a model of a chip, say that a pass agrees with the model only | A model is one reading of the manual. Wake time, current, and bus timing need a board |
 
 ## Shared facts
 
