@@ -56,6 +56,17 @@ One document per card, `questions/<id>`:
   address does not open from the page, so the page shows its label with a copy button.
 - Say what is not verified. Put pull request links in `links`.
 
+## Check a card before you post it
+
+- The title is a question, and it ends with `?`.
+- `from` names the session that asks. `context` says why.
+- The card has 2 to 5 options, each with its own `key` and a `label`. At most one has `pick`.
+  Each option without `pick` states its `cost`.
+- The card has a picture, and each picture has a `src` and a `caption`.
+- A typed approval has the exact line in `command`, and a `claude://` link to the chat where
+  the user types it. A download, publish, release, print, restart, or burn is a typed approval.
+- A download card says where the file comes from, and its size or `size not checked`.
+
 ## Answers and questions from the user
 
 - `answers/<id>`: `choice`, `note`, `at`.
