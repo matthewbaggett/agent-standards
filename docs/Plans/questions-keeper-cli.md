@@ -173,7 +173,9 @@ Each phase also cuts the matching text from `SKILL.md`, so a rule has one home.
 
 ## How a project gets the program
 
-The user chose this on 2027-01-01: `go run` from the submodule. This needs no release.
+The user chose this on 2027-01-01, in these words: "initially go run, later publish after
+stable." Start with `go run` from the submodule, which needs no release. Publish releases when
+the tool is stable.
 
 ```bash
 go -C .claude/agent-standards/tools run ./agent-tools/cmd/agent-tools qk <verb>
