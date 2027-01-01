@@ -171,12 +171,21 @@ The source is Mermaid. The output is an SVG that looks good, not the Mermaid ren
 
 Each phase also cuts the matching text from `SKILL.md`, so a rule has one home.
 
+## How a project gets the program
+
+The user chose this on 2027-01-01: `go run` from the submodule. This needs no release.
+
+```bash
+go -C .claude/agent-standards/tools run ./agent-tools/cmd/agent-tools qk <verb>
+```
+
+- Each machine needs the Go version that `tools/go.mod` names.
+- The first run downloads the Go libraries and builds, so it needs the network.
+- `go -C` changes the folder. Give each file path in full.
+
 ## Open questions
 
-1. **How does a project get the program?** This plan found no release of `agent-tools`, and did
-   not check the other consumers. Proposed: release binaries and pin them with `mise`, as for `vcs`.
-   The other way is `go run` from the submodule, which needs Go on each machine.
-2. **One program or two?** Proposed: a command of `agent-tools`. A separate binary is the other
+1. **One program or two?** Proposed: a command of `agent-tools`. A separate binary is the other
    way.
 
 ## Not verified
