@@ -86,9 +86,16 @@ The faults came from data sheets, design tools, and models.
 | List the scripts that rebuild a board. Do not run them after hand work | A rebuild script strips the hand routing |
 | Count the open links before and after a new step in front of the autorouter | Wiring short links and ground vias first left about 95 links open |
 | Gate each board commit on the Design Rule Check (DRC) of the saved file, with no new zone fill, and on the schematic match | The fab export does not fill zones again. A check that did passed, and the export held 5 errors |
-| Fill and save zones with one pinned version of the design tool | A fill with another patch release left 2 copper slivers |
+| Fill and save zones with one pinned version of the design tool, before the check | A stale fill showed 192 false errors. A fill with another patch release left 2 copper slivers |
+| Compare the via count of each net before and after a scripted edit | New copper over a ground via renamed the via to a signal net on save |
+| Run the connection check after each nudge | A moved power trunk cut off a pad that it touched by overlap only |
+| Route a differential pair as one object, and give it the path first | Tuning one line alone forced a second layout beside its partner |
+| Match pair lengths after the corners are round, and again after each edit | A pair that matched before the rounding did not match after it |
+| Leave a pad from an end, and keep a via clear of the pad | Tracks that ran along a pad side left narrow slits in the copper |
+| Leave room for half the track width past each end near a keep-out | The round end of an antenna feed went into a no copper area |
+| Stitch ground vias last, after the signal routes | Islands that the fill removes look like voids. Some had no room for a via |
 | Run the check at all severities, and drive the warnings to zero. Match library footprints to the board, and sync fields from the schematic | Over 100 old warnings on each board hid real faults |
-| Round track corners on a copy. Hand edit the board that is not rounded | Someone rounded the corners in place. The next edit first needed curve fitting to undo it |
+| Keep a copy with sharp corners as the edit source. Round the corners from it, and check again | Someone rounded the corners in place. The next edit first needed curve fitting to undo it |
 | Check the polarity and pin 1 marks after a silkscreen cleanup | A cleanup removed marks from 48 footprints, some of them polarity marks |
 | Commit a file upgrade of the design tool alone | A newer tool rewrites the file when it opens it |
 | Choose a design tool that can run its checks with no window | One tool had no command line, so no pipeline could check its rules |
