@@ -118,7 +118,7 @@ What the owner does with the line:
    commits locally and does not push.
 2. **Put it to the user.** The owner asks through the route its role gives it. A session in a
    room sends a `QUESTION` line to the clearinghouse (`/dev-session` rule 21). A clearinghouse
-   or a lone session asks with `AskUserQuestion`. The question holds a recap of the feedback,
+   queues it, and never stops to ask. A lone session asks with `AskUserQuestion`. The question holds a recap of the feedback,
    the proposed change (the diff, short), and the reply text. One button for each choice:
    `Apply and reply`, `Apply, no reply`, `Reply only`, `Skip`.
    In a [full auto](../../docs/Topics/VCS.md#full-auto-the-standing-loops) session, show no

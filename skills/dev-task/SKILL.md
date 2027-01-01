@@ -21,6 +21,10 @@ hand. Another session reads the room file `.claude/dev-session.yaml` and the com
 `.claude/skills/dev-session/briefs.md` first, because they give the rules, the gate, the
 limits, and the grants. With no room file, say so, ask for none, and stop.
 
+**A clearinghouse that runs this skill never stops to ask.** Each "ask" below means: queue the
+question, and go on. It does not call `AskUserQuestion`. See [A clearinghouse never stops to
+ask](../../CLAUDE.md#a-clearinghouse-never-stops-to-ask).
+
 ## Checklist
 
 - [ ] Read the task. Stop and ask when `$ARGUMENTS` is empty

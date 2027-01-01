@@ -116,6 +116,7 @@ HOOKS=(
     hooks/triage-loop-stop.sh hooks/check-green-claims.sh
     hooks/check-named-work.sh hooks/parallel-skills.sh hooks/check-start-folder.sh hooks/vcs-awareness.sh
     hooks/check-design-shown.sh hooks/check-red-check.sh hooks/check-open-guesses.sh
+    hooks/clearinghouse-no-ask.sh
     bin/heal-main.sh bin/refresh-main.sh bin/reap-stacks.sh bin/headroom.sh bin/stop-stack.sh
     bin/worktree-create.sh bin/worktree-remove.sh bin/worktree-fleet.sh bin/worktree-common.sh
     bin/project-state.sh hooks/run-late-checklists.sh
@@ -131,6 +132,7 @@ FRAGMENTS=(
     "$SUB/templates/vcs-guard.settings.json" "$SUB/templates/wiring.settings.json"
     "$SUB/templates/session.settings.json" "$SUB/templates/triage-loop.settings.json"
     "$SUB/templates/parallel-skills.settings.json" "$SUB/templates/vcs-awareness.settings.json"
+    "$SUB/templates/clearinghouse.settings.json"
 )
 
 DRIFT=()    # each entry is one difference

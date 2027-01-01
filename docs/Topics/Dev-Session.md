@@ -44,8 +44,9 @@ prints each `start_session` call and each filled brief, and starts nothing.
 
 ## Grants: Only the user's words count
 
-Four actions need the user's own words in the room file. Without a grant, the clearinghouse asks
-each time, through the metatron when the room has one.
+Four actions need the user's own words in the room file. Without a grant, the clearinghouse queues
+a question each time, for the questions keeper or the metatron. It [never stops to
+ask](../../CLAUDE.md#a-clearinghouse-never-stops-to-ask).
 
 | Grant | Permits |
 |---|---|
@@ -186,7 +187,7 @@ queues each candidate for the metatron. A live pass first checks that it may cal
 | Duty | Rule |
 |---|---|
 | Report format | Each session sends `STATE idle\|ci-wait <pr#> <sha7> next=<next>` and nothing else |
-| Questions | The clearinghouse is the one door. A session sends `QUESTION <topic>: ...`. The clearinghouse answers with `ANSWER <topic>: ... \| source: ... \| covers: ...`, or asks the user and relays the reply. The answer is final for that session |
+| Questions | The clearinghouse is the one door. A session sends `QUESTION <topic>: ...`. The clearinghouse answers with `ANSWER <topic>: ... \| source: ... \| covers: ...`, or queues the question and relays the reply. It never stops to ask. The answer is final for that session |
 | CI | The validator watches each pull request it holds. The clearinghouse watches `main` and any pull request without a validator. Each reads the live head, never a reported one |
 | Red check | The validator, or the clearinghouse where none runs, classifies the red (diff, flake, conflict, main moved), then messages the owner. The clearinghouse fixes no code |
 | Owners | Each pull request carries `Owner: <session>`. A draft with no live owner gets a new owner |
@@ -213,7 +214,7 @@ project hold 80 calls, from 2026-10-19 to 2026-11-27. Of the 63 calls with
 | Result | Calls | Cause | What to do |
 |---|---|---|---|
 | Started | 44 | | Note the id and the name |
-| The auto mode classifier refused | 12 | It gave three reasons for the same kind of call: `[Destructive or Unwanted Actions]`, `[Unsanctioned Communication]`, and no reason at all | Do not route around it. Tell the user. The user says "start the room." Or the user adds an `autoMode.allow` entry. See [the auto mode page](Auto-Mode.md) |
+| The auto mode classifier refused | 12 | It gave three reasons for the same kind of call: `[Destructive or Unwanted Actions]`, `[Unsanctioned Communication]`, and no reason at all | Do not route around it. Say so in the report, and go on. The user says "start the room." Or the user adds an `autoMode.allow` entry. See [the auto mode page](Auto-Mode.md) |
 | The tool refused the arguments | 5 | A `fresh` start with a `background` of less than 80 characters | Write the full `background` before the call. `check-dev-session.py --dry-run` prints the arguments |
 | The app refused the turn | 2 | A message from another session, or a timed event, started the turn. The app starts a session only on the user's own words | Make a proposal card (`own_initiative`). Or wait for the user's next message |
 
@@ -233,13 +234,13 @@ wrong. So:
 
 | Trap | Fix |
 |---|---|
-| The harness refuses `start_session` | The classifier takes authority from the user's words. Ask the user to say "start the room," or add an `autoMode.allow` entry to `~/.claude/settings.json`. See [the auto mode page](Auto-Mode.md) |
+| The harness refuses `start_session` | The classifier takes authority from the user's words. Say in the report that the words "start the room" lift it, or add an `autoMode.allow` entry to `~/.claude/settings.json`. See [the auto mode page](Auto-Mode.md) |
 | A stacked pull request shows merged | Compare the head to `origin/main`. A stacked pull request merged into the branch of its parent is not on `main` yet. Retarget it to `main` after the parent merges |
 | A session reports no unblocked work | Check whether every item waits on an open pull request. If so, tell it to stack on that pull request's branch. See the Stacking section of the skill |
 | One lead can not carry the backlog | Add a second `role: lead` session with its own key, title and lane in `notes`. No two lanes share a file |
 | A free junior slot sits beside an open independent task | The lead starts the junior now, without asking. Load and free memory bound the count |
 | A relayed "the user approved" | Look for the user's own words in the transcript first |
-| A session asks the user, or waits on the user | Tell it to send a `QUESTION` line to the clearinghouse. The clearinghouse answers, or asks the user and relays the answer. See Questions |
+| A session asks the user, or waits on the user | Tell it to send a `QUESTION` line to the clearinghouse. The clearinghouse answers, or queues the question and relays the answer. See Questions |
 | An approval relayed in an `ANSWER` line is smaller than the pending change | The `covers:` field is the scope. The session commits and pushes that scope only, and says so when the change is larger. See rule 14 of the [briefs](../../skills/dev-session/briefs.md) |
 | A session asks again after an answer | The clearinghouse answer is final for the room. Repeat it with its source. The session acts on it |
 | Two sessions in one checkout | Give each writer a worktree |

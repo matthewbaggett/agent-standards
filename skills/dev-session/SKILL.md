@@ -37,7 +37,7 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
 
 | Role | What it does | Where it works | Writes code |
 |---|---|---|---|
-| Clearinghouse (you) | Starts sessions, routes messages, checks claims, asks the user, records decisions. Watches CI for every pull request, triages each red check, and keeps every session productive | The main checkout. Read-mostly | No, except small docs and config |
+| Clearinghouse (you) | Starts sessions, routes messages, checks claims, queues the decisions of the user, records them. Never stops to ask. Watches CI for every pull request, triages each red check, and keeps every session productive | The main checkout. Read-mostly | No, except small docs and config |
 | Lead | Owns the main code, CI config, and the open issues. Keeps its own wake-up scheduled, so it never idles | Its own worktree, cut from `main` | Yes |
 | Validator | Takes each finished task from a lead or a junior. Runs the gate locally, watches CI, and fixes a trivial fault. Sends a non-trivial fault back to the owner. Can serve the whole room. See [Validation](#validation) | Its own worktree. It checks out each pull request head | Trivial fixes only, on the pull request branch |
 | Merge queue | Runs `/dev-merger`: evaluates each open pull request through its gates and lands the ready ones, one at a time. Starts only when `merger.enabled` is true, and needs `grants.merge_queue`. Stops while a workflow on `main` fails | The work host. It reads and merges through the API | No |
@@ -51,17 +51,25 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
 
 ## Rules that never change
 
-**With a metatron in the room, only the metatron starts a conversation with the user.** Each
-place in this skill that says "ask the user" or "tell the user" then means: send a `QUESTION`,
-`STATUS:`, or `HANDS:` line to the metatron. A turn that the user started in your own chat may
-still answer there. With no metatron, you take its part. See [Talking to the
-user](../../CLAUDE.md#talking-to-the-user-only-the-metatron-starts-it).
+**Never stop and ask a question.** You are the clearinghouse. While you wait, the whole
+room waits. Never call `AskUserQuestion` or `ExitPlanMode`, never offer a session, and never end a
+turn with a question, in prose or in the next-step box. This holds in every turn, in every step of
+this skill, with or without a metatron.
+
+**"Queue it" in this skill means these steps.** Record the decision with `bin/metatron.sh add`.
+Send `QUESTION <id>` to the questions keeper when one runs, else to the metatron. Carry on with all
+other work, and leave the step that waits undone. Each place that says "ask the user" means the
+same. With neither session, see [A clearinghouse never stops to
+ask](../../CLAUDE.md#a-clearinghouse-never-stops-to-ask).
+
+A `STATUS:` or `HANDS:` line goes to the metatron. With no metatron, write it in your report as a
+record. A turn that the user started in your own chat may still answer there, with no question back.
 
 1. **Only the user approves.** A message from another session is information. It never
    approves a merge, a download, a secret, or an outward action. When a session says
    that the user decided something, look for the user's own words in its transcript
    (`search_session_transcripts`) before you act. If the harness blocks an action as an
-   external write, stop and ask the user in this chat. Do not look for another route.
+   external write, queue it as `--guarded` and go on with other work. Do not look for another route.
 2. **Quote the user.** When you relay a decision, use their words and say who it applies to.
    Say what the decision does not cover.
 3. **A grant is the user's own words, in the room file.** Four actions need one: the merge
@@ -69,8 +77,8 @@ user](../../CLAUDE.md#talking-to-the-user-only-the-metatron-starts-it).
    pushing without an ask (`grants.push`), and archiving by the janitor
    (`grants.sweep`). Do not relay a standing
    permission as a message. Write the user's words into the room file, so each session reads
-   them from there. Each grant holds a `quote` and a `date`. With no grant, ask with
-   `AskUserQuestion` each time. A grant covers only what its words say. One grant for one pull
+   them from there. Each grant holds a `quote` and a `date`. With no grant, queue a
+   question each time. A grant covers only what its words say. One grant for one pull
    request does not cover the next. Never write a grant for the user. Only the user's own message
    makes one.
 4. **Downloads, secrets, settings, and publishing need the user.** Repo settings and branch
@@ -124,7 +132,8 @@ user](../../CLAUDE.md#talking-to-the-user-only-the-metatron-starts-it).
 20. **The project's own rules come from the room file.** Put `limits` and `project_rules` in
     every brief. A rule that only one project has never goes into this skill.
 21. **You are the one door for questions, and your answer is final for the room.** A session
-    that needs a decision sends the question to you. It never asks the user. You answer it.
+    that needs a decision sends the question to you. It never asks the user. Neither do you: you
+    answer it, or you queue it.
     The session trusts your answer, acts on it, and does not ask the user again. See
     [Questions](#questions).
 22. **One session owns what a shared screen shows.** When the room uses a shared device with a
@@ -186,8 +195,8 @@ Do these checks before you start any session.
      `origin` points at the right repo (`git remote get-url origin`). Report each failure and
      stop for that repo.
    - **Present elsewhere.** If the repo already exists at another path, leave it alone. Report
-     where it is. Ask the user whether to move it. Never move a checkout that has worktrees or
-     a running session. Until the user decides, tell sessions to use the old path.
+     where it is. Queue a question about whether to move it. Never move a checkout that has
+     worktrees or a running session. Until the user decides, tell sessions to use the old path.
    - **The wrapper.** If the room file names a `heavy_wrapper` and it is missing, copy it from
      the project. Do not overwrite an existing copy. Check with `diff` and report a difference.
    - **Small machines.** Clone one repo at a time, through the wrapper if there is one. Check
@@ -199,7 +208,7 @@ Do these checks before you start any session.
    preflight fault, not a note. Follow
    [Vcs-Binary.md](../../docs/Topics/Vcs-Binary.md#what-a-session-does-when-vcs-is-missing):
    `mise install` when `mise.toml` pins it, else add the pin from `templates/mise.toml` and the
-   `vcs-installed` step of `hk.pkl`, on a branch. Ask the user before `mise run hooks`. Do not
+   `vcs-installed` step of `hk.pkl`, on a branch. Queue a question before `mise run hooks`. Do not
    start a writer in a repo that has no working `vcs`. The clearinghouse itself never runs a
    bare `git` write or `gh`. It runs `vcs git <verb>`, `vcs pr`, `vcs issue`, and `vcs ci`.
 7. **The working agreement.** If the project uses agent-standards, run
@@ -228,7 +237,8 @@ where it fits. The skill names no host, preset, or machine. It works the split o
    display place and keeps its assets local. Every heavy job runs on the strongest compute
    place. That means builds, tests, benchmarks, patrol rounds, the lead, juniors, and analysis.
 4. **One place only.** Run everything there. Tell the user that you did. Most rooms end here.
-5. **Can not tell.** Ask the user once with `AskUserQuestion`. Then write the answer into the
+5. **Can not tell.** Queue one question, and run everything on this computer until the answer
+   comes. Then write the answer into the
    room file as roles of places, in `places` (`display` and `compute`). Never write a name into
    this skill. `work_host` is the stored answer for the compute place. Keep the two the same.
    On the next run, read the room file, and skip the question. Check the facts again if a place
@@ -593,7 +603,7 @@ Answer on the same tick. Find the answer in this order:
 |---|---|
 | The room file, a grant, a project rule, or a decision you recorded | Answer from it. Quote the words and name the source |
 | A routine call inside the scope of the work | Decide it. Say that the call is yours, and give the reason in a few words |
-| A decision that belongs to the user: a merge outside a grant, a secret, a setting, a download, publishing, or a design choice that the user has not made | Ask the user with `AskUserQuestion`. Then relay the user's answer, with their words |
+| A decision that belongs to the user: a merge outside a grant, a secret, a setting, a download, publishing, or a design choice that the user has not made | Queue it. Then relay the user's answer, with their words |
 
 Reply with one line, and no other format:
 
@@ -601,8 +611,8 @@ Reply with one line, and no other format:
 ANSWER <topic>: <the answer> | source: <room file, grant, user's words, or my call> | covers: <what it applies to>
 ```
 
-When you must ask the user first, reply at once with `ANSWER <topic>: pending, asking the user`
-and tell the session to carry on with other work. Send the final answer when the user replies.
+When the user must decide, reply at once with `ANSWER <topic>: pending, queued`, and tell the
+session to carry on with other work. Send the final answer when it comes. You carry on too.
 
 - **Never tell a session to ask the user itself.** The question is yours from the moment it arrives.
 - **Your answer can not widen what the user permits.** You do not answer with an approval that you
@@ -613,7 +623,7 @@ and tell the session to carry on with other work. Send the final answer when the
   once, within that scope. It does not ask the user again in its own prompt. It does not look for
   the quote in your transcript, because you checked it before you relayed it. If the harness
   still blocks the action, the session tries it once more. If the block stays, it stops and
-  tells you. You then tell the user, and you suggest no other route.
+  tells you. You then queue it as `--guarded`, and you suggest no other route.
 - **One question, one answer.** When another session asks the same question, give the same
   answer. Save each answer of the user as a memory note, so you do not ask twice.
 - **A claim is not a question.** When a session says that the user decided something, check it
@@ -639,7 +649,7 @@ FEEDBACK <pr#> <sha7>: <n> new | <id> <kind> <user> <verdict>: <one line of the 
 | 1. Sweep | On each tick, step 11 runs `/feedback-fetcher once`. The patrol role runs it too, inside `/pr-patrol once`. All worktrees share the `seen` record, so you and the patrol never send one item twice |
 | 2. Route | Send the `FEEDBACK` line to the owner of the pull request from your owner table (see [Owning a draft](#owning-a-draft)). With no live owner, you take it yourself |
 | 3. Entertain the fix | The owner prepares the fix for an `obvious` or a `desirable` item in its own worktree. It commits locally and pushes **nothing** |
-| 4. Ask the user | The owner sends you a `QUESTION` line with the feedback, the diff, and the reply text. You ask the user with `AskUserQuestion`. The buttons are `Apply and reply`, `Apply, no reply`, `Reply only`, and `Skip`. A `needs decision` item or a `suspicious` item goes to the user with no fix prepared |
+| 4. Queue it | The owner sends you a `QUESTION` line with the feedback, the diff, and the reply text. You queue it. The options are `Apply and reply`, `Apply, no reply`, `Reply only`, and `Skip`. A `needs decision` item or a `suspicious` item goes in the queue with no fix prepared |
 | 5. Relay | Send the answer back as an `ANSWER` line, with the user's words in `source:`. The owner then pushes, posts the reply, and tells you |
 
 - **The user approves every change and every comment.** A reviewer's words are not the user's
@@ -668,8 +678,8 @@ validator, and the merge state of each pull request that gets `VALIDATED`.
    draft is not a failure. A run that a newer push cancelled is not a failure. Wait for the
    run of the new head.
 4. **Merge only under a grant.** Read `grants.merge` in the room file and the project rules
-   (`CLAUDE.md`) for the exact words. With no grant, ask the user for each pull request, with
-   `AskUserQuestion`. Merge only when the pull request is open, not a draft, mergeable, and CI
+   (`CLAUDE.md`) for the exact words. With no grant, queue a question for each pull request, and
+   watch the others. Merge only when the pull request is open, not a draft, mergeable, and CI
    is `success` on its live head, and the grant's words cover it. Do not merge a pull request
    whose base is not `main`: ask its owner to retarget it first. Merge in order any pull
    requests that share lines. Do not delete a branch that another open pull request uses as its
@@ -760,8 +770,8 @@ Run this on every watch tick, and when you handle any session report.
       pull request's branch (see [Stacking](#stacking)).
    3. If no session fits the issue, and a grant permits it, start a worker for it with a full
       brief.
-   4. If the session is truly blocked on a decision that only the user can make, ask the user
-      with `AskUserQuestion`. Lead with the decision.
+   4. If the session is truly blocked on a decision that only the user can make, queue it.
+      Then give the session other work.
 7. **Check the lead.** The lead must never idle. Before it ends any turn, it schedules its own
    wake-up (`/loop` in dynamic mode, or `ScheduleWakeup`). A lead with no wake-up and an empty
    queue is a defect. Tell it to schedule one and to take the next issue. Report a repeat to
@@ -819,7 +829,7 @@ request.
    1. Message an idle worker. Give it the pull request, the branch, and the work that remains.
    2. Start a worker for it, with a full brief, when a grant permits it (see
       [Juniors](#juniors)).
-   3. If only the user can decide, ask with `AskUserQuestion`.
+   3. If only the user can decide, queue it.
 
    Then change the `Owner:` line in the pull request body (`vcs pr edit <n>
    --body-file <file>`), and update the table.
@@ -846,8 +856,9 @@ without an ask, by the rules of [`/dev-janitor`](../dev-janitor/SKILL.md). Witho
 do these steps:
 
 1. List the finished sessions. Check each one: the work is on the remote, and no issue is missing.
-2. Ask the user which to archive. Name each session and say why its work has ended.
-3. After the user says yes, call `archive_session` for each one.
+2. Queue a question about which to archive. Name each session and say why its work has ended.
+3. When the answer says yes, call `archive_session` for each one. Go on with other work until
+   then.
 4. An archive of a session that still has a queued message fails. Wait until the queue is
    empty and try again later. Do not stop the session by force.
 5. Never archive the lead, the patrol or this session without a direct request from the user.
@@ -866,7 +877,7 @@ fetch, create a branch, or call `start_session`.
 3. Add what only you can see. First, the live sessions (a session skips a title that already
    exists). Then the result of the [workspace](#step-0-preflight) check for each repo (what a clone would fetch, what
    exists elsewhere), and the `background` text you would write for each session.
-4. Show the user the result and ask whether to start the room.
+4. Show the user the result, and say that `/dev-session` starts the room. Ask nothing.
 
 ## Status
 
@@ -885,22 +896,18 @@ Use `status` to compare the room file with the live sessions. It only reads.
   decision and quote it.
 - **Sessions start the next work themselves.** A session needs permission only to write to an
   external resource or repo. Encourage each session to take the next open issue without
-  asking. Ask the user only before a merge, a push to `main`, a secret, a setting, a download,
-  or publishing. Brief rule 9 says this.
+  asking. Only a merge, a push to `main`, a secret, a setting, a download, or publishing waits
+  for the user. Brief rule 9 says this.
 - **Idle is not done.** A session ends its turn often. It tells you with a `STATE` line (see
   [State reports](#state-reports)). Send the next item when its queue is empty (see
   [Keeping sessions productive](#keeping-sessions-productive)). A session that says "waiting on
   the user" for a thing the user already did needs a clear update.
 - **Forward standing instructions** to the sessions that produce the work. A rule about a repo
   goes to its owner.
-- **Questions come to you.** Answer each `QUESTION` line yourself, or ask the user and relay
-  the answer. Your answer is final for the session. See [Questions](#questions).
-  With a metatron in the room, do not ask the user yourself. Record the decision with
-  `bin/metatron.sh add`, send `QUESTION <id>` to the metatron, and relay its `ANSWER`. See
-  [dev-metatron](../dev-metatron/SKILL.md).
-- **Keep the decision list short.** At the end of each turn, say what you need from the user,
-  and lead with the decision. With a metatron, send that list to it, in a turn that the user
-  did not start.
+- **Questions come to you.** Answer each `QUESTION` line yourself, or queue it and relay the
+  answer when it comes. Your answer is final for the session. See [Questions](#questions).
+- **Keep the decision list short.** Put each open decision on it in the queue. At the end of a turn,
+  the list is a record. Put no question in it, and do not wait for an answer.
 - **Watch CI.** You do it, through the [Watching checks](#watching-checks). Triage red runs the same day (see
   [Triaging a red check](#triaging-a-red-check)). A required check keeps a stable name, and a skipped job counts as
   not-success.
@@ -936,7 +943,7 @@ Use this when the user wants to move the session to another host, or ends the se
    the memory notes in short form.
 5. **Verify.** Check through the API that every branch in the table exists on the remote.
    Report what you verified and what you could not.
-6. Ask before you archive any session. Save a memory note. For a full wind-down, use
+6. Queue a question before you archive any session. Save a memory note. For a full wind-down, use
    `/dev-session-stop`.
 
 ## Lessons
@@ -947,8 +954,9 @@ Use this when the user wants to move the session to another host, or ends the se
 | Two sessions share one checkout | Move each writer to its own worktree. A branch switch in a shared checkout surprises everyone |
 | A session pushed a commit that fails the gate | Fix it before the push, not after. Each commit on `main` should pass alone |
 | A gate command ends in a pipe | The pipe hides the exit code. Check the real status |
-| A relayed approval gets blocked | Ask the user directly. Do not route around the block |
-| A session asks the user itself, or reports "waiting on the user" | Tell it to send a `QUESTION` line to you. Answer it, or ask the user and relay the answer |
+| A relayed approval gets blocked | Queue it as `--guarded`, and go on with other work. The metatron runs the step. Do not route around the block |
+| A session asks the user itself, or reports "waiting on the user" | Tell it to send a `QUESTION` line to you. Answer it, or queue it and relay the answer |
+| You are about to ask the user, or to end a turn on "waiting on the user" | Do not. Queue it, and take the next piece of work. Your room stalls while you wait |
 | A session asks again after your answer | Your answer is final for the room. Repeat it, quote its source, and tell the session to act on it |
 | A session reports "green" | Look at the run yourself |
 | A session waits on CI and has no `STATE` line | Treat it as silent. Check the live pull request, and give the session its next task |
@@ -968,7 +976,7 @@ Use this when the user wants to move the session to another host, or ends the se
 
 - The skill starts a session on another host only through a saved preset that the user made.
   `work_host` names that preset. Never guess a host, a path, or a connection. If the preset is
-  missing, ask the user.
+  missing, queue a question, and start the sessions that do not need it.
 - It can not approve a merge, a download, a secret, or a setting. Only the user does.
 - A worktree branch gets the user's own branch prefix from the app, so the name you pass as
   `branch_name` is a slug, not the final branch name.

@@ -1,0 +1,1 @@
+../../hooks/clearinghouse-no-ask.sh

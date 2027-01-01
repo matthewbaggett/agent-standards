@@ -20,6 +20,16 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "matcher": "AskUserQuestion|ExitPlanMode|mcp__ccd_session__start_session|mcp__ccd_turn__wrap_up",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/clearinghouse-no-ask.sh",
+            "timeout": 15
+          }
+        ]
       }
     ],
     "SessionStart": [
