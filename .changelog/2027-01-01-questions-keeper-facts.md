@@ -4,5 +4,5 @@
 
 Each answered question becomes a fact on its own tab. At each check, the keeper finds answers
 that the user gave elsewhere, and updates the cards. Each question has a picture. A card says
-all that the user needs to act, and `Explain or change this` reshapes the same card. The page
-needs no new database rule.
+all that the user needs to act, and `Explain or change this` reshapes the same card. Approvals
+no longer go on the page: send them to the clearinghouse. The page needs no new database rule.
