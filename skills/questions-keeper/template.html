@@ -50,6 +50,14 @@ article[hidden]{display:none}
 #stars{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:14px 0 30px}
 #stars h3{margin-top:0}
 #starlist li{margin:0 0 8px}
+#facts{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:14px 0 30px}
+#facts h3{margin-top:0}
+.wide{overflow-x:auto}
+#facts table{border-collapse:collapse;font-size:15px;width:100%}
+#facts th,#facts td{border-top:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+#facts td:first-child{min-width:14em}
+#facts td:nth-child(4){white-space:nowrap}
+#factq{font:16px var(--body);color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 8px}
 #ask{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:0 0 30px}
 #asked{margin:10px 0 0;padding-left:20px}
 #tasks{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 18px;margin:0 0 30px}
@@ -111,8 +119,9 @@ nav{display:flex;justify-content:space-between;margin:14px 0 30px}
     <div><h1>{{PROJECT}} questions</h1><p class="meta">New questions appear here by themselves. <span id="count"></span></p></div>
     <button id="copy" type="button">Copy all answers</button>
   </header>
-  <p id="tabs" class="row" hidden><button id="tabq" type="button" aria-pressed="true">Questions</button><button id="tabstars" type="button" aria-pressed="false">North stars</button></p>
+  <p id="tabs" class="row" hidden><button id="tabq" type="button" aria-pressed="true">Questions</button><button id="tabstars" type="button" aria-pressed="false">North stars</button><button id="tabfacts" type="button" aria-pressed="false">Facts</button></p>
   <section id="stars" hidden><h3>North stars</h3><p class="meta" id="starsnote"></p><ol id="starlist"></ol></section>
+  <section id="facts" hidden><h3>Facts</h3><p class="meta">Decided: your choice, in your words. Found: an answer a session worked out. Modelled: not tried on the real thing.</p><p><label for="factq">Filter </label><input id="factq" type="search"></p><div class="wide"><table><thead><tr><th>Fact</th><th>Area</th><th>Your words</th><th>Date</th><th>Source</th></tr></thead><tbody id="factrows"></tbody></table></div><p class="meta" id="factnone" hidden>No fact matches the filter.</p></section>
   <div id="qtab">
   <p class="status" id="global" role="status">Loading questions.</p>
   <textarea id="fallback" readonly aria-label="All answers as text"></textarea>
@@ -224,7 +233,7 @@ function build(q){
     {key:'you-do-it', label:'Do it for me', cost:'Asks the session. It may still need you, if it is blocked or not permitted.'},
     {key:'later', label:'Not now'}
   ];
-  var opts = (q.options || acts).concat([{key:'explain', label:'Explain more first'}]);
+  var opts = (q.options || acts).concat([{key:'explain', label:'Explain or change this', cost:'Say what in the note. This card changes and asks again.'}]);
   opts.forEach(function(o){
     var lab = el('label', {class:'opt' + (o.pick ? ' pick' : '')});
     var r = el('input', {type:'radio', name:'r-' + q.id, value:o.key, id:'r-' + q.id + '-' + o.key});
@@ -531,17 +540,51 @@ function ago(iso){
     if (n >= 1) return n + ' ' + units[k][1] + (n > 1 ? 's' : '') + ' ago';
   }
 }
-/* activity/northstars {items:[text], confirmed}: the long-term objectives, on their own tab */
-function tab(stars){
-  $('stars').hidden = !stars; $('qtab').hidden = stars;
-  $('tabq').setAttribute('aria-pressed', String(!stars)); $('tabstars').setAttribute('aria-pressed', String(stars));
+/* activity/northstars {items:[text], confirmed} and activity/facts-<area> {items:[{f, a, w, d, s, k, p}]} have their own tabs */
+var shown = 'q', factList = [], factsAs = '';
+function tab(name){
+  shown = name;
+  ['q','stars','facts'].forEach(function(n){ $('tab' + n).setAttribute('aria-pressed', String(n === name)); });
+  $('qtab').hidden = name !== 'q'; $('stars').hidden = name !== 'stars'; $('facts').hidden = name !== 'facts';
 }
-$('tabq').onclick = function(){ tab(false); };
-$('tabstars').onclick = function(){ tab(true); };
+$('tabq').onclick = function(){ tab('q'); };
+$('tabstars').onclick = function(){ tab('stars'); };
+$('tabfacts').onclick = function(){ tab('facts'); };
+function drawFacts(){
+  var want = $('factq').value.toLowerCase(), body = $('factrows'); body.textContent = '';
+  factList.filter(function(x){ return !want || [x.f, x.a, x.w, x.d, x.s, x.k || 'found'].join(' ').toLowerCase().indexOf(want) >= 0; })
+    .forEach(function(x){
+      var tr = el('tr'), fact = el('td', {}, x.f);
+      /* only a fact marked as decided goes without a tag, so nothing else reads as the owner's choice */
+      if (x.k !== 'decided') fact.appendChild(el('span', {class:'mine'}, x.k || 'found'));
+      if (/^(img\/|\/_blob\/)/.test(x.p || '')){
+        var b = el('button', {type:'button', class:'small', 'aria-label':'Open picture: ' + x.f}, 'Picture');
+        b.addEventListener('click', function(){ openZoom(x.p, x.f); });
+        fact.appendChild(b);
+      }
+      tr.appendChild(fact);
+      [x.a, x.w, x.d, x.s].forEach(function(v){ tr.appendChild(el('td', {}, v || '')); });
+      body.appendChild(tr);
+    });
+  $('factnone').hidden = !!body.firstChild;
+}
+$('factq').oninput = drawFacts;
+/* the page writes activity/now itself, so draw again only when the facts changed: a redraw drops the focus */
+function showFacts(docs){
+  var list = [];
+  docs.forEach(function(x){ if (x.id.indexOf('facts') === 0) list = list.concat(x.data().items || []); });
+  list.sort(function(a, b){ return a.d < b.d ? 1 : a.d > b.d ? -1 : 0; });
+  var as = JSON.stringify(list);
+  if (as === factsAs) return;
+  factsAs = as; factList = list; drawFacts();
+}
 function showStars(docs){
   var d = docs.filter(function(x){ return x.id === 'northstars'; })[0], n = d && d.data();
-  $('tabs').hidden = !n;
-  if (!n) return tab(false);
+  showFacts(docs);
+  $('tabs').hidden = !n && !factList.length;
+  $('tabstars').hidden = !n; $('tabfacts').hidden = !factList.length;
+  if ((shown === 'stars' && !n) || (shown === 'facts' && !factList.length)) tab('q');
+  if (!n) return;
   var list = $('starlist'); list.textContent = '';
   (n.items || []).forEach(function(text){ list.appendChild(el('li', {}, text)); });
   $('starsnote').textContent = n.confirmed ? 'Only you add, drop or reword one.' : 'A first draft. You have not confirmed it yet.';
