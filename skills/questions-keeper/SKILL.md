@@ -11,8 +11,8 @@ passes answers on.
 ## No work of its own
 
 The keeper does no work of its own. It delegates each task to a session it knows. When no
-session fits, it hands the task to the clearinghouse. The one exception is a small change to
-its own page.
+session fits, it hands the task to the clearinghouse. The one exception is its own page: a
+small change to it, and the upkeep of its cards and facts.
 
 ## Set up
 
@@ -43,8 +43,10 @@ One document per card, `questions/<id>`:
 - A note can reverse a choice. Read the note first, hold the step, and ask again.
 - For a step that publishes or that nobody can undo, say so on the card, and say what you
   checked.
-- Show the picture that explains the choice, never one that is out of date. Upload it with
-  `upload_asset` and use `/_blob/<id>`.
+- Send a picture with every question: a photograph, a screenshot, a drawing, or a diagram
+  that explains the choice. Ask the session for one, and do not draw your own project
+  findings. Never show one that is out of date. Upload it with `upload_asset` and use
+  `/_blob/<id>`.
 - For a video, set `video: true` on the picture. The card shows a player for it.
 - A link starts with `https://` or `claude://`. The page drops any other link. A `claude://`
   address does not open from the page, so the page shows its label with a copy button.
@@ -70,6 +72,33 @@ with no `bin/metatron.sh`, the message holds the whole question.
 
 A `guarded` step takes the `typed` route of [Blockers and remedies](#blockers-and-remedies): the
 card gives the line that the user types in the chat of the session that runs the step.
+
+## Answers that arrive elsewhere
+
+The user also answers in the chat of a session, in the tracker, or by an action such as a
+merge. At each timed check, compare each open card and ask with those answers and with the
+live state. Ask the owner session for both.
+
+- When the user answered elsewhere, get the exact words, who has them, and when. Add them to
+  the `history` of the card, hide it, and record the fact.
+- When the live state settles the question with no word from the user, set `closed` on the
+  card to say why, and record it as `found`.
+- A claim of a session is never the decision of the user. It also lifts no permission.
+
+## Facts
+
+Each answered question becomes a fact, whether it came from a card, from an ask, or from a
+conversation. The page lists the facts on their own tab. Keep one document for each area,
+`activity/facts-<area>`, with `items`:
+
+- `f`: the fact, in one sentence. `a`: the area.
+- `k`: `decided` for a choice of the user, `found` for an answer that a session worked out, or
+  `modelled` for one that nobody tried on the real thing.
+- `w`: the words of the user, word for word. A `decided` fact always has them.
+- `d`: the date, `YYYY-MM-DD`. `s`: the source. Use the title of a card or the name of a session.
+- `p`: a picture that makes the fact clear, as `/_blob/<id>`. Add one when it helps.
+
+Keep the facts current. A later answer replaces the earlier fact. Do not keep both.
 
 ## Tasks
 
@@ -121,7 +150,8 @@ Run the check as a recurring `CronCreate` job, such as `7,37 * * * *` for every 
 not use `ScheduleWakeup`. Each answer or message replaces the pending wake, so the timed check
 seldom runs.
 
-- At each check, read `answers` and `asks`, do your own open items, and ask for the task refresh.
+- At each check, read `answers` and `asks`, reconcile the open cards, bring the facts up to
+  date, do your own open items, and ask for the task refresh.
 - A check is quiet when nothing is new. After 3 quiet checks, delete the job and create it again
   at double the interval: 1 hour, 2 hours, 4 hours, 8 hours, then daily.
 - When something new arrives, create the 30 minute job again.
