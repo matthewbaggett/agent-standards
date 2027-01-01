@@ -98,7 +98,7 @@ Limits, which the command also prints:
 
 A card checker exists on the Tamagotchi branch `chore/keeper-actionable`:
 `tools/questions/lint_card.py`, commit `9a74765`. `qk check` takes its rules and its test cases,
-and replaces it. It skips a closed or hidden card.
+and replaces it. The user since removed approval cards from the page, so the table differs there. It skips a closed or hidden card.
 
 | Check | Fault when |
 |---|---|
@@ -108,8 +108,8 @@ and replaces it. It skips a closed or hidden card.
 | Options | Fewer than 2 or more than 5, a `key` or `label` is absent, two keys match, more than one `pick`, or an option without `pick` has no `cost` |
 | Old label | An option says `Explain more first` |
 | Picture | The card has no picture, or a picture lacks `src` or `caption` |
-| Typed approval | The card has a `command`, a title that starts with download, publish, release, print, restart, or burn, or text that asks for a typed line, and it lacks `command` or a `claude://` link |
-| Download | A download card does not say where the file comes from, or gives no size and not `size not checked` |
+| Approval | The card asks for a download, publication, release, payment, deletion, printer action, permission, or secret. It goes to the clearinghouse |
+| One selection | The card has a `command`, or an option says that the user typed something or sends the user to another place |
 | Time | `askedAt` is absent or ahead of the clock |
 | Id | Another title already has the id |
 | Links | A link does not start with `https://` or `claude://` |
