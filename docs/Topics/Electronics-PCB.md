@@ -63,6 +63,9 @@ The faults came from data sheets, design tools, and models.
 | Read the data sheet of the part that you fit, not of a near relative | The file held the sheet of a sibling chip with one different pin |
 | Do not trust a three-dimensional (3D) model for height or for pin 1 | A socket model was 3.25 mm high. The data sheet view gave 3.16 mm on a 0.08 mm stand-off |
 | Date each stock and price claim. Check again on the order day | A part number from a web search showed no stock |
+| Check that the footprint size matches the order code. Say if a size code is metric or imperial | Two coils with a 0201 order code had a footprint of the 1608 metric size, which is 0603 imperial |
+| Before you design around a chip, check that the assembler has stock you can buy. A part page is not stock | A board used a main chip with no stock and a large least order. Its power chip had one left |
+| Read the pin table again when you move to another package of the same chip | A small package of one switch numbers its pins in a new way. A check caught it in time |
 | Copy a published antenna exactly, and tune it in the closed case | A case, a battery, and a screen near an antenna all shift its tune |
 
 ## Connectors and flat cables
