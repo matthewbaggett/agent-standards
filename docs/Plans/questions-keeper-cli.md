@@ -26,7 +26,7 @@ none.
 | Step | Who | How |
 |---|---|---|
 | 1. Export | Keeper | `db_list` with `as_file`, one call for each collection, and again for each further page. The app saves a text file with one JSON object on each line: `id`, `data`, `version`, `updatedAt` |
-| 2. Decide | Tool | `agent-tools qk check --in <files> --state <dir> --out <dir>` reads the files |
+| 2. Record and decide | Tool | `agent-tools qk import <files>` puts them in the record file, then checks them and writes the changes to `--out` |
 | 3. Write | Keeper | `db_write_files` sends the files of `--out`. The tool also prints the `path`, `op`, and `ifVersion` of each one |
 | 4. Confirm | Tool | `agent-tools qk done <ids>` records what the keeper sent |
 
@@ -34,14 +34,58 @@ none.
 - `db_write_files` has no delete. The tool never needs one: the keeper hides a card and does not delete it.
 - The export holds text that other people and sessions wrote. The tool treats it as data. It
   never runs it, and its report marks it as quoted text.
-- The state folder holds the ledger: each answer and ask that the keeper passed on, by `id` and
-  `version`, and the count of quiet checks. It is on the disk of the keeper, outside a git tree.
+
+## One record file
+
+One SQLite file for each project holds everything:
+`~/.local/share/questions-keeper/<project>.db`, mode `0600`. It is outside every git tree, and
+each session of the same user on the machine can read it.
+
+| Table | Holds |
+|---|---|
+| `cards` | Each version of each card that an import saw, and drafts that wait for the keeper |
+| `answers`, `asks` | Each version that an import saw. A later one does not erase an earlier one |
+| `facts`, `tasks` | The facts list and the task rows |
+| `ledger` | Each answer and ask that the keeper passed on, and the count of quiet checks |
+| `files` | The images and diagrams themselves, by content hash |
+| `sync` | The time of each import, for each collection |
+
+Only the tool writes the file. The keeper runs the imports and the ledger. Any session can add a
+draft card with `qk add`. SQLite handles two writers at one time. The Go code needs a SQLite
+library, which the module does not have yet.
+
+## The answers that the user gave
+
+Any session can ask:
+
+```bash
+agent-tools qk answers --project <name> [--card <id>] [--since <time>] [--max-age 30m]
+```
+
+- The output holds only what came from the page. It gives the choice key and its label as the
+  card showed it. It gives the note word for word, the time, the card title, and the version.
+- Each answer has one mark: `current`, `replaced`, or `stale`. `replaced` means that a later
+  answer exists. `stale` means that the keeper asked the card again or changed it after the answer.
+- The first line gives the time of the last import and its age. With `--max-age`, an older file
+  gives exit 75 and no answer.
+- A quote that a session relays from a chat is a claim, and this command never returns it.
+- A note with no choice, `explain`, and `dismissed` show as what they are. None is a yes.
+
+Limits, which the command also prints:
+
+- The file is only as new as the last import. The tool cannot reach the database itself.
+- The export does not say who wrote a document. A Claude session that has the artifact can
+  write to `answers`, and any process of the user can write the file. So this is a record, and
+  not proof.
+- An answer from this command never replaces a typed approval that a permission rule asks for.
 
 ## Commands
 
 | Command | Does | Replaces this work of the keeper |
 |---|---|---|
 | `qk new` | Lists answers and asks that the ledger does not have, with the owner session of each and the text to send | Comparing all answers at each check |
+| `qk import` | Puts an export in the record file, with the time | Reading collections by eye |
+| `qk answers` | Gives any session the answers of the user | Asking the keeper what the user said |
 | `qk check` | Validates each open card and task row. Exits 65 with one line for each fault | Rules that the keeper must remember |
 | `qk card` | Makes a card document from a short input file. It sets `askedAt` from the clock, and refuses a faulty card | Writing JSON and times by hand |
 | `qk reconcile` | Compares each open card with live state and with outside answers. Proposes `closed`, `hidden`, `history`, and a fact | The reconcile duty |
@@ -85,10 +129,10 @@ agent-tools qk add card.json --image before.png --image after.png --diagram flow
 
 `--image -` reads a tar stream of pictures from standard input, so a script can pipe in many.
 
-1. The tool checks the card, draws each diagram, and writes the card and its files to an outbox
-   folder on disk. A faulty card stops here, with exit 65.
-2. The keeper sweeps the outbox. It uploads the files with `upload_asset`, and gives the tool the
-   addresses.
+1. The tool checks the card, draws each diagram, and puts a draft card and its files in the
+   record file. A faulty card stops here, with exit 65.
+2. The keeper takes each draft out. It uploads the files with `upload_asset`, and gives the tool
+   the addresses.
 3. The tool writes the card document, and the keeper sends it.
 
 ## Diagrams
@@ -119,8 +163,8 @@ The source is Mermaid. The output is an SVG that looks good, not the Mermaid ren
 
 | Phase | Holds | Done when |
 |---|---|---|
-| 1 | Export reader, `qk check`, `qk card` | Each rule in the table has a test with a card that fails it |
-| 2 | `qk add`, the outbox, and diagrams | The user approves the example diagrams |
+| 1 | Record file, `qk import`, `qk answers`, `qk check`, `qk card` | Each rule in the table has a test with a card that fails it |
+| 2 | `qk add`, drafts, and diagrams | The user approves the example diagrams |
 | 3 | Ledger, `qk new`, `qk timer`, `qk facts` | A second run on the same export lists nothing |
 | 4 | `qk reconcile`, `qk tasks` | Tests use saved exports and a fake `vcs` |
 | 5 | `qk build`, `qk test` | The output is the same as from `build.py`. Then delete `build.py` |
@@ -141,6 +185,7 @@ Each phase also cuts the matching text from `SKILL.md`, so a rule has one home.
   collection needs more pages, which this plan did not test.
 - The D2 pages say that the licence is the Mozilla Public License 2.0, and that Go code can call it. They also say that it draws
   sequence diagrams with light and dark themes. No code has called it yet.
+- This plan chose no SQLite library and tried none.
 - No test showed that `upload_asset` takes an SVG file.
 - `db_write_files` was not called. Its limits come from its tool description: 50 files in a
   call, and 256 KiB in a document.
