@@ -96,6 +96,7 @@ agent-tools qk add card.json --image before.png --image after.png --diagram flow
 The source is Mermaid. The output is an SVG that looks good, not the Mermaid render.
 
 - The tool reads the Mermaid text in Go. The first set is `flowchart` and `sequenceDiagram`.
+- D2 does not read Mermaid. The tool turns what it read into a D2 diagram.
 - It draws with the layout and themes of the D2 library, with one house style, a light theme,
   and a dark theme.
 - Syntax that it does not read is an error with the line number. It never falls back to a
@@ -138,8 +139,8 @@ Each phase also cuts the matching text from `SKILL.md`, so a rule has one home.
 
 - The export file format comes from one `db_list` call with `as_file` on a test page. A larger
   collection needs more pages, which this plan did not test.
-- The D2 library is from general knowledge. Check that it draws both diagram types, and check
-  its licence, before phase 2.
+- The D2 pages say that the licence is the Mozilla Public License 2.0, and that Go code can call it. They also say that it draws
+  sequence diagrams with light and dark themes. No code has called it yet.
 - No test showed that `upload_asset` takes an SVG file.
 - `db_write_files` was not called. Its limits come from its tool description: 50 files in a
   call, and 256 KiB in a document.
