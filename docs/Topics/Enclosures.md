@@ -2,7 +2,8 @@
 
 Rules for a case that you model in code or in Computer-Aided Design (CAD) and then print. Each
 rule has the fault that taught it. Import this page only in a project with a case. The board has
-its own page, [Electronics-PCB.md](Electronics-PCB.md).
+its own page, [Electronics-PCB.md](Electronics-PCB.md). For approvals and shared machines, see
+[Team-Work.md](Team-Work.md).
 
 ## How far to trust this page
 
@@ -34,6 +35,15 @@ proof word.
 | Make a snap bead in runs on the straight sides, not as a closed ring | A closed ring can not give way at its curved ends | Model |
 | State the limits of each study: flex, shrink, and wear are not in a rigid model | A clip passed a beam estimate that no print tested | Model |
 | After each cut, look for walls under about 0.4 mm | A cut round a screw boss left a wall of 0.11 to 0.21 mm. It split | Print |
+| Print a coupon of the joint between the shells before you fix the case width | Thin rims tore off at two widths. No one has a proven fix yet | Print |
+| Move the case to clear a part. Never cut the model of a part to hide a clash | A cut part passes the check and not the build | Policy |
+| Take part places from the board files, never from typed copies | A cable check passed on old part places. The true result was a clash | Model |
+| Vary the length and fold of a flexible part before you move a board for it | A rigid model of it gave small false touches | Model |
+| Take drawing sizes from the model, and fail the build on a mismatch | A print drawing kept six old figures | Model |
+| Run each cut past the face that it meets | Cuts that ended on a face left hundreds of bodies with no volume | Model |
+| Count the bodies and the open edges of each exported mesh by script | A wider rim left a second, empty body in one shell | Model |
+| Check each moving part, cable, and plug on every frame of a motion | End poses passed while screws went through a shell | Model |
+| Cut a section through every snap clip | One clip had no hook | Model |
 
 ## Traps in `OpenSCAD`
 
@@ -62,6 +72,7 @@ The slicer does not print the model. Check its output.
 | Keep your own added pads out of the reference slice | The reference grew with the change, so each area number was wrong | Slice |
 | Close thin slits in the slicer one part at a time | The setting that fixed one shell fused 9 gaps on the other, one at a snap clip | Slice |
 | Check how much of each thin edge the brim touches | The slicer brim touched 4 to 8 percent of some thin strips | Slice |
+| Keep supports inside the shell apart from supports outside it, on every layer | Joined supports are hard to remove | Slice |
 
 ## Print: Supports and the plate
 
@@ -78,7 +89,7 @@ The slicer does not print the model. Check its output.
 
 | Rule | The fault that taught it | Proof |
 |---|---|---|
-| Never start a print without the yes of the owner | A print uses material and a machine that moves | Policy |
+| Never start a print without the yes of the owner. First check by camera: the plate sits in place with nothing on it, and the printer is idle | A print uses material and a machine that moves | Policy |
 | Drive a printer through one control path only | Two controllers can act on one machine at once | Policy |
 | Do not read a `complete` status as a good print. Look at the part | A part came loose and ran into strands. The printer still reported success | Print |
 | A camera that sends pictures does not judge them | The watch sent each picture and did not flag the moved part | Print |
@@ -110,3 +121,7 @@ printing. Print a test pair for each process.
 | Show the printed surface, built from the sliced file, beside the ideal model | The ideal render hides layer steps and support scars |
 | Mark each picture of a thing that does not exist yet | A render reads as a photo |
 | Do not claim light, fit, or strength from a render | A render proves none of them |
+| Rebuild meshes from the commit that you render, and name that commit | Films made from old meshes needed a second run |
+| Open each output. Do not trust the exit code | A step deleted a file, failed to make it again, and passed |
+| Give square views too, with titles that say what they show | A perspective view alone hides a fit |
+| Take positions in drawing scripts from the board files | A typed position showed a fault that did not exist |

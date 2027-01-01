@@ -19,7 +19,7 @@ The faults came from data sheets, design tools, and models.
 | Never claim a physical result. A person solders, measures, and orders | A model that passes each check still has no measured part |
 | Say what proves a value: a guess, files that agree, a data sheet, or a measured part. Write "verified" for the last one only | Two files agreed on a size that no person had measured |
 | A person gives the word to order. An agent does not order | An order costs money, and no one can undo it |
-| Give one writer to each design file | Git can not merge a binary design file |
+| Give one writer to each design file. Give shared files, such as libraries and scripts, to one lead | Git can not merge a binary design file, and two writers clash on a shared one |
 | When you test firmware on a model of a chip, say that a pass agrees with the model only | A model is one reading of the manual. Wake time, current, and bus timing need a board |
 
 ## Shared facts
@@ -33,6 +33,11 @@ The faults came from data sheets, design tools, and models.
 | Run in continuous integration (CI) each check that you trust | A clash check had 16 findings with no reason. The pipeline did not run it |
 | Give a written reason to each accepted finding. Fail on a finding with no reason | Of those 16 findings, 13 were real faults |
 | Plant a fault and see the check fail before you trust it | A check that never failed proves nothing |
+| Write derived limits back to the file that the board script reads | A later rebuild would restore the old keep-outs |
+| Compare keep-outs both ways: drawn but not needed, and needed but not drawn | Old areas stay, and new parts of the case have none |
+| Check heights with the real three-dimensional shape, not a box round the footprint | Boxes reported clashes at socket corners that the shapes do not have |
+| Record each clearance that rests on a model that no one has confirmed | One cable model was wrong, so one clearance is in doubt |
+| Prove that a check reads its input | Height layers with no name were never read. That check compared nothing |
 
 ## Choose parts and rails
 
@@ -65,9 +70,9 @@ The faults came from data sheets, design tools, and models.
 | Rule | The fault that taught it |
 |---|---|
 | Count the ways before you choose the connector | 14 ways could not carry the split. 24 ways hit the battery. 22 ways forced a shared serial bus |
-| Count the current of each contact, ground returns included. Use the lower rating when all contacts carry current | One supply contact had a margin of 9 mA |
+| Count the current of each contact, ground returns included. Use the data sheet of the exact socket, and its lower rating when all contacts carry current | One supply contact had a margin of 9 mA. A first table used the sheet of another socket series |
 | Check the pin count direction of both sockets, and the contact side of the cable | Two sockets counted in opposite directions. Pin n met pin 15 minus n |
-| Compare the cable with what the socket maker asks for | The chosen cable had less bare contact than the socket asks for |
+| Compare the cable with what the socket maker asks for: bare contact length, stiffener length, and thickness | The planned cable had 3 mm of bare contact and 4 mm of stiffener. The socket needs at least 3.5 and 4.5 |
 | Draw the cable route in the case model again after a part moves to the other face | A moved socket put the cable through other parts |
 | State a value as a guess when no data sheet gives it, such as the bend radius | The cable data sheet gave no bend radius |
 
@@ -77,8 +82,10 @@ The faults came from data sheets, design tools, and models.
 |---|---|
 | List the scripts that rebuild a board. Do not run them after hand work | A rebuild script strips the hand routing |
 | Count the open links before and after a new step in front of the autorouter | Wiring short links and ground vias first left about 95 links open |
-| Gate each board commit on the Design Rule Check (DRC) with zones filled again, and on the schematic match | A stale zone fill hides faults |
-| Accept no new warning type and no new mismatch with the schematic | Hundreds of old warnings hide a new one |
+| Gate each board commit on the Design Rule Check (DRC) of the saved file, with no new zone fill, and on the schematic match | The fab export does not fill zones again. A check that did passed, and the export held 5 errors |
+| Fill and save zones with one pinned version of the design tool | A fill with another patch release left 2 copper slivers |
+| Run the check at all severities, and drive the warnings to zero. Match library footprints to the board, and sync fields from the schematic | Over 100 old warnings on each board hid real faults |
+| Round track corners on a copy. Hand edit the board that is not rounded | Someone rounded the corners in place. The next edit first needed curve fitting to undo it |
 | Check the polarity and pin 1 marks after a silkscreen cleanup | A cleanup removed marks from 48 footprints, some of them polarity marks |
 | Commit a file upgrade of the design tool alone | A newer tool rewrites the file when it opens it |
 | Choose a design tool that can run its checks with no window | One tool had no command line, so no pipeline could check its rules |
@@ -93,4 +100,5 @@ one maker, a 0201 part forced the dearer tier.
 - [ ] Check that the board files, parts list, and placement files match the design.
 - [ ] A person checks each part turn in the placement preview of the maker.
 - [ ] Order the parts that you solder by hand on their own list.
+- [ ] Check each bought part, such as a cable, beside the data sheet of the part it mates with.
 - [ ] Close each open item, or get a written yes from the owner to accept it.
