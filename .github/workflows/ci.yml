@@ -106,6 +106,8 @@ jobs:
         run: hooks/check-design-shown.test.sh
       - name: Open-guesses stop hook
         run: hooks/check-open-guesses.test.sh
+      - name: Clearinghouse no-ask hook
+        run: hooks/clearinghouse-no-ask.test.sh
       - name: Red-check stop hook
         run: hooks/check-red-check.test.sh
       - name: Parallel-skills start hook

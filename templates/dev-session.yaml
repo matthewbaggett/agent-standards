@@ -116,7 +116,8 @@ sessions:
 
   # The metatron runs the skill /dev-metatron. It asks the user each question that a session
   # which must not block has recorded. It is the only session that waits on the user. Delete this
-  # entry to run without one: the clearinghouse then asks.
+  # entry to run without one. The clearinghouse never stops to ask: it then keeps each question
+  # in the queue for a questions keeper, and posts it on the issue.
   - key: metatron
     role: metatron
     title: "Example: metatron (/dev-metatron)"

@@ -249,8 +249,8 @@ Its gates are in [the skill](../../skills/dev-merger/SKILL.md).
   report. That list is not a permission to merge.
 - **A step that needs a yes never halts the loop.** Do not call `AskUserQuestion`. Post the
   question on the issue, in the `❓ Question:` form of this page, with no popup. Record it with
-  `bin/metatron.sh add`, and send `QUESTION <id>` to the metatron, or to the clearinghouse when
-  no metatron runs. Keep it on the task list, and go on with the other work. Trust the answer
+  `bin/metatron.sh add`, and send `QUESTION <id>` to the questions keeper, else to the metatron,
+  else to the clearinghouse. Keep it on the task list, and go on with the other work. Trust the answer
   that comes back. See [dev-metatron](../../skills/dev-metatron/SKILL.md).
 - **Check for the verb before you say that it is missing.** A project can pin an old `vcs`.
   Run `vcs help <noun>` from `$HOME`, which uses the version of the user. A missing verb is a

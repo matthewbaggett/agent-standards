@@ -61,6 +61,16 @@ One document per card, `questions/<id>`:
 - The page sends `Answer saved: <id>` or `Question asked: <id>` as a comment, which wakes the
   keeper. The database is the truth, not the comment. The timer below is the fallback.
 
+## Questions from a session
+
+A session that must not stop to ask, such as a clearinghouse, sends `QUESTION <id>`. Read it with
+`bin/metatron.sh show <id>`, and make one card from it. When the user answers, store the words with
+`bin/metatron.sh answer <id> --text "<words>"`, and send `ANSWER <id>` to the asker. In a project
+with no `bin/metatron.sh`, the message holds the whole question.
+
+A `guarded` step takes the `typed` route of [Blockers and remedies](#blockers-and-remedies): the
+card gives the line that the user types in the chat of the session that runs the step.
+
 ## Tasks
 
 The page shows a progress bar for each task. One document per task, `tasks/<id>`:

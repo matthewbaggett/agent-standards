@@ -46,7 +46,9 @@ hand-off page named by `handoff` in the room file, and opens a pull request for 
 Repeat on each tick until each pull request has a final state (closed, held, or merged):
 
 - **Merge** only through the merge queue, only under a grant, and only a pull request that is
-  open, not a draft, mergeable, and green on its live head. With no grant, ask the user.
+  open, not a draft, mergeable, and green on its live head. With no grant, queue a question,
+  hold the pull request, and go on. The clearinghouse never stops to ask. See [A clearinghouse
+  never stops to ask](../../CLAUDE.md#a-clearinghouse-never-stops-to-ask).
 - **Hold** a pull request that waits on the user. Put it back to draft first, then post one
   comment with the reason, who lifts the hold, and what lifts it.
 - **Supersede** a pull request whose owner has left. Take it over on a new branch from `main`.
@@ -54,7 +56,7 @@ Repeat on each tick until each pull request has a final state (closed, held, or 
 - **Never** merge a secret route, a repo setting, or a release without the user.
 - Answer each `QUESTION` line of a session. Your answer is final for that session. A session
   that waits for an answer is not idle. When the decision is the user's, add it to the decision
-  list and ask the user.
+  list and queue it.
 
 ## Step 4: Archive
 

@@ -93,7 +93,7 @@ Rules that never change:
     The first line says: pull request 134, head commit `1a2b3c4`, waits on CI, and the session
     now works on issue 98. The second says: the session has no pull request and no next task.
     Send a new line each time your state changes. Silence for more than {{idle_limit}} makes the
-    clearinghouse treat you as stalled. It then gives you work or asks the user. Do not end a
+    clearinghouse treat you as stalled. It then gives you work or queues a question. Do not end a
     turn to wait for it.
 
     **When you are idle, say you are free.** Tell the clearinghouse at once. Do not stay silent
@@ -140,7 +140,7 @@ Rules that never change:
     `covers:` field names the scope of an approval. Commit and push only that scope. When your
     pending change is larger than the scope, say so to the clearinghouse, and send it the
     difference. Do not commit or push the extra part. An answer of
-    `pending, asking the user` means the clearinghouse is asking. Keep working on something
+    `pending, queued` means the question waits for the user. Keep working on something
     else until the final answer arrives. If you are a junior, ask your lead. The lead answers
     from its brief, or sends the question on.
 15. **The project's own rules.** {{project_rules}}
@@ -345,7 +345,7 @@ clearinghouse: it keeps one watcher for every open pull request. A round only lo
 find a pull request that needs a worker. Send `STATE idle` between rounds (rule 11), with
 `next=` the time of the next round. Report each round to the clearinghouse:
 the repo, the sick pull requests, the workers started, and the blockers. Report a pull request
-that is green and mergeable, so the clearinghouse can ask the user. A cancelled run that a newer
+that is green and mergeable, so the clearinghouse can queue the merge question. A cancelled run that a newer
 push replaced is not a failure.
 
 ## Role metatron

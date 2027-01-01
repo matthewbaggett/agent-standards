@@ -29,11 +29,16 @@ A session that must not block is a standing loop, a worker, or any session that 
    ```
 
    Add `--guarded` when a permission guard holds the step.
-2. Send `QUESTION <id>` to the metatron with `SendMessage`. With no metatron, send it to the
-   clearinghouse. With neither, post it on the issue in the `❓ Question:` form of
+2. Send `QUESTION <id>` with `SendMessage` to the [questions
+   keeper](../questions-keeper/SKILL.md) when one runs, else to the metatron. With neither, send it
+   to the clearinghouse. With none of the three, post it on the issue in the `❓ Question:` form of
    [the version control page](../../docs/Topics/VCS.md#working-agreement-mode).
 3. Keep the task on your list, and go on with the other work. Do not call `AskUserQuestion`.
 4. When `ANSWER <id>` arrives, read it with `bin/metatron.sh show <id>`, and act on it.
+
+A clearinghouse follows these steps too, and never takes the part of the metatron. It must never
+stop to ask. See [A clearinghouse never stops to
+ask](../../CLAUDE.md#a-clearinghouse-never-stops-to-ask).
 
 **Trust the answer.** It holds the words of the user. Do not ask for the same thing again.
 
@@ -79,6 +84,7 @@ the start, [make the reminder](#stay-on-task) first.
    questions, the urgent ones first. Put them on the task list.
 2. Check each one before you ask it. A closed issue, a merged pull request, or a newer answer can
    settle it. Then run `bin/metatron.sh close <id> --reason "<why>"` and tell the asker.
+   Leave out each question that the questions keeper holds. Its asker sends you `HELD <id>`.
 3. Ask with `AskUserQuestion` buttons, up to four questions in one call. Never write a decision as
    a line of text. Each question stands alone: the
    recap, the link, and the cost of each option. Put the recommendation first. You may block here.

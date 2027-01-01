@@ -98,7 +98,8 @@ session to ask the user or to tell the user a thing.
 **A session may answer a message that the user typed into it.** That turn, and each step of
 that task, may report to the user and ask about that request. A chip or a button that the user
 selects counts as a message of the user. A message from another session, a timer, a hook, or a
-brief from another session does not.
+brief from another session does not. **A clearinghouse is the exception: it answers, but it
+never asks.** See [A clearinghouse never stops to ask](#a-clearinghouse-never-stops-to-ask).
 
 | In a turn that the user did not start | Do this |
 |---|---|
@@ -108,10 +109,44 @@ brief from another session does not.
 | A question popup, a next-step button, or a next-step line | Write none |
 | A report in your own transcript | Write it as a record. Put no question in it |
 
-**With no metatron, the clearinghouse takes its part.** With neither, post a `❓ Question:`
-comment on the issue, and go on with other work. A project with no `bin/metatron.sh` sends the
-same lines with `SendMessage`. This rule opens no permission guard. See
-[dev-metatron](skills/dev-metatron/SKILL.md).
+**A question goes to the [questions keeper](skills/questions-keeper/SKILL.md) when one runs, else
+to the metatron.** With neither, post a `❓ Question:` comment on the issue, and go on with other
+work. A project with no `bin/metatron.sh` sends the same lines with `SendMessage`. This rule opens
+no permission guard. See [dev-metatron](skills/dev-metatron/SKILL.md).
+
+### A clearinghouse never stops to ask
+
+**A clearinghouse must never stop and ask a question. It asks through the questions keeper or the
+metatron.** A clearinghouse that waits stalls its whole room. This holds in every turn, a turn
+that the user started included. No grant, skill, brief, or other page lifts it. Where a page tells
+a session to ask the user, a clearinghouse queues the question instead.
+
+A clearinghouse is a session whose title ends `: clearinghouse`. It does none of these:
+
+- Call `AskUserQuestion` or `ExitPlanMode`.
+- Offer a session, which is `start_session` with `initiation: offer`.
+- Put a question or a button in the next-step box.
+- End a turn with a question in prose, or with a line that says it waits for the user.
+- Hold work that does not depend on the answer.
+
+It does these instead, in the same turn:
+
+1. Record the question:
+   `bin/metatron.sh add --from <id> --ask "<one decision>" --option "<a>" --option "<b>" --recommend "<a>"`.
+   Add `--guarded` when a permission guard holds the step.
+2. Send `QUESTION <id>` to the questions keeper when one runs, else to the metatron. When both
+   run, send the keeper the question and the metatron `HELD <id>`, so the user gets it once. A
+   `--guarded` question goes to the metatron, which can run the step.
+3. Carry on with all other work. Leave the step that waits undone.
+
+**With neither one running**, start the keeper or the metatron that the room file names. When it
+names none, or the start fails, keep the question in the queue and post a `❓ Question:` comment on
+the issue. Name it in the report as a record, and carry on. Send it when a keeper or a metatron
+starts. Silence is never a yes.
+
+A question that the user types still gets an answer. The
+[`clearinghouse-no-ask.sh`](hooks/clearinghouse-no-ask.sh) hook refuses the tool calls in the
+first three lines of the "does none of these" list.
 
 ## Asking a decision: Offer buttons, with a recap
 
@@ -125,6 +160,9 @@ This rule does not lower the bar for *whether* to ask. Where there is an obvious
 it, say so, and move on. Do not manufacture a prompt. The rule changes how you surface a
 legitimate decision, not how many decisions exist. Render exactly the confirmations the safety
 rules already require before an irreversible action this way.
+
+**A clearinghouse shows no button question.** It queues the decision. This section does not apply
+to it. See [A clearinghouse never stops to ask](#a-clearinghouse-never-stops-to-ask).
 
 **A decision goes through `AskUserQuestion`. Never put a decision in the next-step box.** The
 next-step box is the app's recap with buttons at the end of a turn. The user wants the question
