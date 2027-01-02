@@ -146,4 +146,5 @@ value, and use, both themes when the design has them, and each contrast ratio.
 - The server takes a `POST` only from its own pages. Any program on the computer can still write
   a decision file. A file records a design choice only. It is never permission to merge, to
   publish, to delete, or to act on a device.
-- The tests cover the server and the round filter. They do not drive the panel in a browser.
+- The panel test needs Chromium or Chrome, and Node 22 or newer. On a computer without them it
+  prints `SKIP`. No test runs the panel in Firefox.
