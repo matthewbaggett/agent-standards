@@ -1,6 +1,6 @@
 ---
 name: questions-keeper
-description: Keep one private page where the user answers open decisions and asks their own questions, and pass each answer to the session that owns it. Use when a clearinghouse starts the questions keeper of its room, or the user asks for a questions page.
+description: Keep one private page where the user answers open decisions and asks their own questions, present sets of working swatch pages, and pass each answer to the session that owns it. Use when a clearinghouse starts the questions keeper of its room, or the user asks for a questions page.
 ---
 
 # Questions keeper
@@ -64,6 +64,29 @@ One document per card, `questions/<id>`:
 - The user answers the card with one selection. Each option says what happens when the user picks it.
 - No option says that the user typed something, or sends the user to another place.
 - The card has no `command`, and it is not an approval card.
+
+## Swatch sets: Ask with working pages
+
+A design question that the user must try goes in a swatch set, not on a card. The keeper holds
+the set and passes the answers on. The pages and the answer panel come from
+[Swatches.md](../../docs/Topics/Swatches.md). The keeper builds no swatch.
+
+| Step | What the keeper does |
+|---|---|
+| Set up | Make one set folder and one decisions folder. Start `tools/swatch/serve.py` on them in the background. Start the background call that ends on a save |
+| Take a swatch | A session sends `SWATCH <path>`. Link the file into the set folder with `ln -s <path> <set-folder>/` |
+| Check it | The question block has `id`, `title`, `asker`, `from`, and a pick for each question. No choice sends the user to a terminal or to another place |
+| Present it | Open `http://127.0.0.1:<port>/` in Firefox once. That page lists the whole set in one place, and it refreshes itself |
+| Pass it on | On a save, read the JSON file. Send it to the session in `from`, with each choice and note word for word, and the time |
+| Follow up | That session applies the answers and notes, sets `rev` and `changed`, and writes what it did in `outcome`. Ask for the outcome when none arrives |
+| Record it | Each answered item becomes a fact, as in [Facts](#facts) |
+
+- An item with no change and a clear answer leaves the next round by itself. Do not ask it
+  again on a card.
+- A note is part of the answer. The owner session acts on it, or the item stays open.
+- The set page works on the computer of the server only. It does not open from a phone or from
+  the private page. Do not put a `localhost` link on a card.
+- An approval never goes in a swatch. The rules of the next section hold.
 
 ## Approvals do not go on the page
 

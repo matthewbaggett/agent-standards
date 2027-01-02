@@ -40,7 +40,8 @@ The kit is in [`tools/swatch/`](../../tools/swatch/). It needs Python 3 and a br
 | `template.html` | The start of a swatch: a demo, numbered steps, choices, a play button, and the questions |
 | `serve.py` | Serves the swatch folder on `127.0.0.1`, reloads a changed page, and saves the answers |
 | `decide.js` | The answer panel. `serve.py` adds it to a page that holds a question block |
-| `swatch.test.sh` | The tests of the server and of the round filter |
+| `set.html` | The list of all swatches in the folder, at `/` on the server |
+| `swatch.test.sh` | The tests of the server, the round filter, and the panel |
 
 ## Run one round
 
@@ -92,6 +93,8 @@ with it. The server stops when the session ends.
 | `rev` | The version of the item. The default is 1 |
 | `changed` | One line that says what changed since the last round |
 | `settled` | `true` for an item that the user decided outside the panel |
+| `asker`, `from` | The name of the asking session, and its id. The save carries `from` |
+| `outcome` | One line that says what the asking session did with the answers |
 
 The panel starts empty. An item with no answer is not decided. Never read it as an
 approval or as your recommendation.
@@ -130,6 +133,15 @@ For each item that you change, do these three steps. Do not change an item that 
 
 An answer can change more than one page. Update each page that it touches. Say in `changed` how
 you read an answer that could mean two things, so that the user can reject your reading.
+
+## A set of swatches
+
+The server lists each page of its folder at `/`, in two groups: the pages that wait for an
+answer, and the pages with an answer. Each row shows who asks, the count of open items, the
+time of the last answer, and the outcome. The list refreshes itself, and a row opens its page.
+Several sessions can share one set: each one links its page into the folder. The questions
+keeper presents sets this way. See
+[the keeper skill](../../skills/questions-keeper/SKILL.md#swatch-sets-ask-with-working-pages).
 
 ## Commit an agreed swatch
 

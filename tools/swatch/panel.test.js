@@ -75,6 +75,10 @@ const firstMatch = (stream, pattern) => new Promise((resolve, reject) => {
     await check('the save holds the answer', saved.answers[0].value, 'blue');
     await load();
     await check('the next round hides each clear answer', shown(), '');
+    await send('Page.navigate', {url: `http://127.0.0.1:${port}/`});
+    await wait(1500);
+    await check('the list shows the answered page', run('document.querySelector("#done").textContent.includes("page.html")'), true);
+    await check('nothing waits', run('document.querySelector("#open").textContent'), 'Nothing waits for you.');
   } catch (e) {
     failed = 1;
     console.log('FAIL panel test: ' + e.message);

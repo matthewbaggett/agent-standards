@@ -85,6 +85,11 @@ class Serve(unittest.TestCase):
         self.assertEqual("accept", state["designs"]["d"]["decision"])
         self.assertEqual("a", state["answers"]["q"]["value"])
 
+    def test_the_set_is_listed_in_one_place(self):
+        self.assertIn("Waiting for your answer", self.call("GET", "/")[1])
+        listed = json.loads(self.call("GET", "/__list")[1])
+        self.assertEqual([("asks.html", "p")], [(p["name"], p["spec"]["id"]) for p in listed])
+
     def test_refusals(self):
         self.assertEqual(403, self.post("/__save", {"id": "p"}, origin="http://elsewhere.example")[0])
         self.assertEqual(403, self.call("POST", "/__save", "{}")[0])

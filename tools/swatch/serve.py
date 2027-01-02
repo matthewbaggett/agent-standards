@@ -65,6 +65,22 @@ RELOAD = """<script>
 </script>"""
 
 
+def pages():
+    """Each page of the folder that asks a question, with its question block."""
+    found = []
+    for page in sorted(ROOT.glob("*.html")):
+        build_if_stale(page.stem)
+        block = re.search(r'<script type="application/json" id="swatch-questions">(.*?)</script>',
+                          page.read_text(errors="replace"), re.S)
+        try:
+            spec = json.loads(block.group(1)) if block else None
+        except ValueError:
+            spec = None
+        if isinstance(spec, dict) and re.fullmatch(r"[a-z0-9-]{1,40}", str(spec.get("id", ""))):
+            found.append({"name": page.name, "spec": spec})
+    return found
+
+
 def build_if_stale(name):
     source, page, build = ROOT / "src" / f"{name}.src.html", ROOT / f"{name}.html", ROOT / "src" / "build.py"
     if build.is_file() and source.is_file() and (not page.is_file() or source.stat().st_mtime > page.stat().st_mtime):
@@ -86,7 +102,7 @@ def settled_so_far(ident):
     for _, _, data in sorted(saves, key=lambda s: s[:2]):
         for kind in state:
             for entry in data.get(kind, []):
-                state[kind][entry["id"]] = entry
+                state[kind][entry["id"]] = {**entry, "saved_at": data.get("saved_at", "")}
     return state
 
 
@@ -109,6 +125,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         url = urllib.parse.urlsplit(self.path)
         if url.path == "/__kit/decide.js":
             return self.reply((KIT / "decide.js").read_bytes(), "text/javascript; charset=utf-8")
+        if url.path == "/":
+            return self.reply((KIT / "set.html").read_bytes(), "text/html; charset=utf-8")
+        if url.path == "/__list":
+            return self.reply(json.dumps(pages()).encode(), "application/json")
         if url.path == "/__state":
             ident = urllib.parse.parse_qs(url.query).get("id", [""])[0]
             if not re.fullmatch(r"[a-z0-9-]{1,40}", ident):

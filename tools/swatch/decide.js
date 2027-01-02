@@ -24,7 +24,7 @@ function swatchRound(spec, past) {
 }
 
 if (typeof module !== 'undefined') module.exports = swatchRound;
-else (async () => {
+else if (document.getElementById('swatch-questions')) (async () => {
   const spec = JSON.parse(document.getElementById('swatch-questions').textContent);
   const key = 'decide:' + spec.id;
   const kept = JSON.parse(localStorage.getItem(key) || '{}');
@@ -181,7 +181,7 @@ else (async () => {
         note: root.querySelector(`[data-note="${q.id}"]`).value};
     });
     try {
-      const reply = await post('/__save', {id: spec.id, page: location.pathname, designs: designs.map(decided), answers, notes: notes()});
+      const reply = await post('/__save', {id: spec.id, from: spec.from, page: location.pathname, designs: designs.map(decided), answers, notes: notes()});
       if (!reply.ok) throw new Error(reply.status);
     } catch (e) {
       status.textContent = 'NOT saved. Is the server running?';
