@@ -1,7 +1,6 @@
-# Wraps scripts/pr-ui-gate.sh. See docs/Topics/UI-Screenshot-Gate.md. Check out with
-# `fetch-depth: 0` first, on a pull_request event. A public copy of this repository needs no
-# submodule in the calling project:
-#   uses: https://<forge>/Grey.ooo/agent-standards/actions/ui-screenshots@main
+# Wraps scripts/pr-ui-gate.sh. See docs/Topics/UI-Screenshot-Gate.md. On a pull_request
+# event, check out the project with `fetch-depth: 0`, then this repository into a folder of it:
+#   uses: ./.ui-gate/actions/ui-screenshots
 name: UI screenshots
 description: >-
   Fail a pull request that changes UI files and shows no screenshot or swatch. A draft fails

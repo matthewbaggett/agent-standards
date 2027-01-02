@@ -19,4 +19,11 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: https://git.grey.ooo/Grey.ooo/agent-standards/actions/ui-screenshots@main
+      # The gate, checked out beside the project. Forgejo also takes a full web address in
+      # `uses:`, but actionlint rejects that form.
+      - uses: actions/checkout@v4
+        with:
+          repository: Grey.ooo/agent-standards
+          ref: main
+          path: .ui-gate
+      - uses: ./.ui-gate/actions/ui-screenshots

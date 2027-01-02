@@ -10,8 +10,8 @@ continuous integration (CI) gate on this page fails one that does not. A draft f
 2. Copy [templates/ui-paths](../../templates/ui-paths) to `.ui-paths` and keep the lines that
    fit the project.
 
-The workflow needs no submodule and no secret. A repository with no `.ui-paths` fails, so a
-copied workflow cannot pass by naming nothing.
+The workflow checks out `agent-standards` itself, so it needs no submodule and no secret. A
+repository with no `.ui-paths` fails, so a copied workflow cannot pass by naming nothing.
 
 ## Declare the interface files
 
