@@ -1,0 +1,17 @@
+# The files of this repository that change what a user sees. The UI screenshot gate reads
+# this file: docs/Topics/UI-Screenshot-Gate.md in agent-standards.
+# One extended regular expression per line, matched against the path from the repository
+# root. A line that starts with ! excludes. Keep only the lines that fit this project.
+
+# The programs and the packages that draw windows.
+^cmd/
+^internal/ui/
+
+# Layouts, themes, pictures and swatches, wherever they are.
+\.(ui|glade|css|scss|qml|blp|svg|png|xpm|ico)$
+^(app/)?(templates|assets)/
+
+# Never UI.
+!_test\.go$
+!^docs/
+!^tests?/

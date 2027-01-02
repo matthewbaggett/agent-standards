@@ -1149,6 +1149,8 @@ Expectations:
   - **What counts as "visual":** any change to a template, stylesheet, or
     Stimulus, Turbo, or other front-end behavior. Anything a user would see or interact
     with differently. Pure back-end, API, test, or doc-only changes are exempt.
+  - **The proof is there from the first push.** A draft is no
+    exception. A CI gate fails a pull request that lacks it. See [UI-Screenshot-Gate.md](UI-Screenshot-Gate.md).
   - **Screenshots** for static or layout changes. Show before and after for changes to
     existing UI. Show one shot per new page or state for new UI (empty state, filled
     state, error and flash banners). Mark the changed region in each shot of a pair. See

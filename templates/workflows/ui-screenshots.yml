@@ -1,0 +1,29 @@
+# Template: copy to .forgejo/workflows/ in a project with a user interface, and add .ui-paths
+# (templates/ui-paths). See docs/Topics/UI-Screenshot-Gate.md. Keep it a workflow of its own,
+# so an edit of the description re-runs it without the rest of CI. Never skip a draft.
+name: UI screenshots
+
+on:
+  pull_request:
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled]
+
+concurrency:
+  group: ui-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshots:
+    name: UI screenshots
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # The gate, checked out beside the project. Forgejo also takes a full web address in
+      # `uses:`, but actionlint rejects that form.
+      - uses: actions/checkout@v4
+        with:
+          repository: Grey.ooo/agent-standards
+          ref: main
+          path: .ui-gate
+      - uses: ./.ui-gate/actions/ui-screenshots

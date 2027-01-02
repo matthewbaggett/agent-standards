@@ -1,0 +1,30 @@
+# Wraps scripts/pr-ui-gate.sh. See docs/Topics/UI-Screenshot-Gate.md. On a pull_request
+# event, check out the project with `fetch-depth: 0`, then this repository into a folder of it:
+#   uses: ./.ui-gate/actions/ui-screenshots
+name: UI screenshots
+description: >-
+  Fail a pull request that changes UI files and shows no screenshot or swatch. A draft fails
+  too. The repository names its UI files in .ui-paths.
+inputs:
+  token:
+    description: A token that can read this pull request. Defaults to the workflow's own token.
+    required: false
+    default: ${{ github.token }}
+  paths-file:
+    description: The file that names the UI paths.
+    required: false
+    default: .ui-paths
+runs:
+  using: composite
+  steps:
+    - name: UI changes show screenshots or swatches
+      shell: bash
+      env:
+        API_URL: ${{ github.server_url }}/api/v1
+        REPO: ${{ github.repository }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        BASE_REF: ${{ github.base_ref }}
+        TOKEN: ${{ inputs.token }}
+        UI_PATHS_FILE: ${{ inputs.paths-file }}
+        UI_PATHS_REQUIRED: "1"
+      run: bash "$GITHUB_ACTION_PATH/../../scripts/pr-ui-gate.sh" "origin/$BASE_REF" HEAD
