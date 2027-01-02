@@ -413,10 +413,10 @@ only when asked:
   interactive. This applies to explaining existing code just as much as to proposing new
   structure.
 
-- **Make swatches as portable HTML, and agree the design first.** A request for swatches gets
-  a browser presentation of self-contained HTML files. Each file can go into the repo as style and
-  design documentation. Build them, show them, and hold a few rounds of talk with the user about the
-  design choices. Do not commit a swatch or open a PR for it until the user agrees. See
+- **Ask a design question as a working page, and agree the design first.** Make each swatch a
+  self-contained HTML file that works. Use [`tools/swatch/`](tools/swatch/): the user selects
+  Accept or Reject and then `SAVE`, and a later round shows only the items that are open or
+  changed. Do not commit a swatch or open a PR for it until the user agrees. See
   [Swatches.md](docs/Topics/Swatches.md).
 
 - **Show the design in chat before you ask for approval.** A turn that asks the user to approve,

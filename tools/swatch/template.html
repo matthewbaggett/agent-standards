@@ -1,0 +1,48 @@
+<!doctype html><meta charset="utf-8"><title>Swatch: NAME THE DESIGN</title>
+<!-- A swatch for a design question: the real screen with a working demo on the left, numbered
+     steps that light up on the right, choices that change the demo, a "Play the whole process"
+     button, and the questions in the block below. See docs/Topics/Swatches.md. -->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#000;font:15px Tahoma,Inter,"Noto Sans",sans-serif;color:#222;user-select:none}
+#demo{position:absolute;left:24px;top:24px;width:560px;height:420px;background:#3a6ea5;color:#fff;padding:16px}
+#box{margin-top:12px;background:#fff;color:#222;border:1px solid #2a6fd6;border-left-width:4px;padding:8px;width:260px}
+#box.blue{background:#316ac5;color:#fff}
+#hint{position:absolute;left:610px;top:18px;width:420px;color:#ddd;font-size:14px;line-height:1.5}
+#hint h1{font-size:19px;color:#fff;margin-bottom:8px}
+#hint li{margin:0 0 6px 18px;padding:2px 6px}#hint li.on{background:#316ac5;color:#fff}
+#hint p{margin-top:10px}
+#hint button,#hint select{font:14px Tahoma,sans-serif;padding:3px 12px;margin:10px 8px 0 0}
+</style>
+<div id="demo">Draw the real screen here, and make it work.<div id="box">The thing being designed</div></div>
+<div id="hint"><h1>Name the design</h1>
+<ol>
+<li data-s="1">First thing the person does. What they see.</li>
+<li data-s="2">Next thing.</li>
+</ol>
+<p>How to cancel, and the edge cases.</p>
+<p>A choice to try: <select id="look"><option value="white">A. White</option><option value="blue">B. Blue</option></select></p>
+<button id="play">Play the whole process</button><button id="reset">Start again</button>
+</div>
+
+<!-- The questions. serve.py turns this into the panel with the SAVE button.
+     id: letters, digits, dashes. control: a <select> of this page to keep in step.
+     designs: one Accept / Reject card each, with the changes you can predict as ticks and a
+     feedback field. Without "designs", the page gets one card with the top-level "changes".
+     pick: your recommendation. chosen: what the person already decided. type "multi": ticks. -->
+<script type="application/json" id="swatch-questions">
+{"id": "example", "title": "Example: your decisions",
+ "designs": [{"id": "box", "title": "The box", "changes": ["Make it bigger", "Use the XP blue"]}],
+ "questions": [
+  {"id": "look", "text": "Which look?", "control": "#look", "pick": "white",
+   "options": [{"value": "white", "label": "A. White"}, {"value": "blue", "label": "B. Blue"}]},
+  {"id": "extras", "text": "Which extras?", "type": "multi", "pick": ["sound"], "options": ["sound", "motion"]}
+ ]}
+</script>
+<script>
+const $ = s => document.querySelector(s);
+const step = n => document.querySelectorAll('#hint li').forEach(e => e.classList.toggle('on', +e.dataset.s === n));
+$('#look').onchange = () => $('#box').className = $('#look').value === 'blue' ? 'blue' : '';
+$('#reset').onclick = () => step(0);
+$('#play').onclick = async () => { for (const n of [1, 2]) { step(n); await new Promise(r => setTimeout(r, 1200)); } };
+</script>
