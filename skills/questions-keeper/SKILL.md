@@ -83,6 +83,11 @@ the set and passes the answers on. The pages and the answer panel come from
 
 - An item with no change and a clear answer leaves the next round by itself. Do not ask it
   again on a card.
+- Never ask an unchanged item again. An answered item that stays open shows under "With the
+  asking session" until that session changes it.
+- After each answer, the list shows what happened: done, failed and why, or who has it. The
+  asking session writes that line in `outcome`.
+- A swatch holds no secret, no game data, and no art of a third party.
 - A note is part of the answer. The owner session acts on it, or the item stays open.
 - The set page works on the computer of the server only. It does not open from a phone or from
   the private page. Do not put a `localhost` link on a card.

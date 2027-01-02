@@ -9,32 +9,42 @@ td,th{text-align:left;vertical-align:top;padding:8px 10px;border-bottom:1px soli
 a{color:#0046d5;font-weight:bold}
 .n{font-weight:bold;white-space:nowrap}
 .none{padding:10px;color:#555}
+#next a{display:inline-block;margin-bottom:12px;background:#fff;padding:6px 14px;border:1px solid #003c74;border-radius:3px}
 </style>
+<p id="next"></p>
 <div class="win"><h1>Waiting for your answer</h1><div id="open"></div></div>
+<div class="win"><h1>With the asking session</h1><div id="held"></div></div>
 <div class="win"><h1>Answered</h1><div id="done"></div></div>
 <script src="/__kit/decide.js"></script>
 <script>
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;'}[c]));
 const get = async url => (await fetch(url, {cache: 'no-store'})).json();
 const table = (rows, empty) => rows.length
-  ? `<table><tr><th>Swatch</th><th>Asked by</th><th>Open</th><th>Last answer</th><th>Outcome</th></tr>${rows.join('')}</table>`
+  ? `<table><tr><th>Swatch</th><th>Asked by</th><th>Open</th><th>Last answer</th><th>What happened</th></tr>${rows.join('')}</table>`
   : `<p class="none">${empty}</p>`;
 let last = '';
 async function draw() {
-  const open = [], done = [];
+  const open = [], held = [], done = [];
   for (const page of await get('/__list')) {
     const past = await get('/__state?id=' + encodeURIComponent(page.spec.id));
     const round = swatchRound(page.spec, past);
     const count = round.designs.length + round.questions.length;
     const times = [...Object.values(past.designs), ...Object.values(past.answers)].map(e => e.saved_at || '').sort();
-    (count ? open : done).push(`<tr><td><a href="/${encodeURIComponent(page.name)}" target="_blank">${esc(page.spec.title || page.name)}</a></td>
+    const group = round.unanswered ? open : count ? held : done;
+    /* after an answer, always say who has it */
+    const outcome = page.spec.outcome || (!round.unanswered && times.length ? 'Saved. ' + (page.spec.asker || 'The session') + ' has it.' : '');
+    group.push(`<tr><td><a href="/${encodeURIComponent(page.name)}" target="_blank">${esc(page.spec.title || page.name)}</a></td>
       <td>${esc(page.spec.asker)}</td><td class="n">${count}</td><td>${esc((times.at(-1) || '').slice(0, 16).replace('T', ' '))}</td>
-      <td>${esc(page.spec.outcome)}</td></tr>`);
+      <td>${esc(outcome)}</td></tr>`);
   }
-  const now = open.join('') + '|' + done.join('');
+  const now = [open, held, done].map(rows => rows.join('')).join('|');
   if (now === last) return;
   last = now;
   document.getElementById('open').innerHTML = table(open, 'Nothing waits for you.');
+  document.getElementById('held').innerHTML = table(held, 'Nothing.');
+  /* one button to the next page with an open question */
+  const next = document.querySelector('#open a');
+  document.getElementById('next').innerHTML = next ? `<a href="${next.getAttribute('href')}" target="_blank">Next open question: ${next.innerHTML}</a>` : '';
   document.getElementById('done').innerHTML = table(done, 'Nothing yet.');
 }
 draw();

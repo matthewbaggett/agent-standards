@@ -121,7 +121,7 @@ The panel reads the earlier saves and hides each settled item.
 
 | Settled item | Open item |
 |---|---|
-| It has `"settled": true` or `chosen` | It has no answer |
+| It has `"settled": true` or `chosen` | It has no answer, or **None of these** |
 | Its last save at the same `rev` is a plain **Accept** | It has **Reject**, or **Accept** with a tick or feedback |
 | Its last save at the same `rev` is a chosen option with no note | It has **Another round**, or a note |
 
@@ -136,8 +136,9 @@ you read an answer that could mean two things, so that the user can reject your 
 
 ## A set of swatches
 
-The server lists each page of its folder at `/`, in two groups: the pages that wait for an
-answer, and the pages with an answer. Each row shows who asks, the count of open items, the
+The server lists each page of its folder at `/`, in three groups. They are the pages for the
+user, the pages for the asking session, and the settled pages. A button opens the next
+page with an open question. Each row shows who asks, the count of open items, the
 time of the last answer, and the outcome. The list refreshes itself, and a row opens its page.
 Several sessions can share one set: each one links its page into the folder. The questions
 keeper presents sets this way. See

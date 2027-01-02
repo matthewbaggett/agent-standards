@@ -20,7 +20,11 @@ function swatchRound(spec, past) {
   };
   const designs = allDesigns.filter(openDesign), questions = allQuestions.filter(openQuestion);
   const hidden = allDesigns.length + allQuestions.length - designs.length - questions.length;
-  return {designs, questions, hidden, rev, last};
+  /* An answered item that stays open waits for the asker. Do not ask it again until it changes. */
+  const said = e => !!e && !!(e.decision || [].concat(e.value ?? []).length || (e.changes || []).length ||
+    (e.feedback || '').trim() || (e.note || '').trim());
+  const unanswered = designs.filter(d => !said(last('designs', d))).length + questions.filter(q => !said(last('answers', q))).length;
+  return {designs, questions, hidden, unanswered, rev, last};
 }
 
 if (typeof module !== 'undefined') module.exports = swatchRound;
@@ -70,6 +74,7 @@ else if (document.getElementById('swatch-questions')) (async () => {
     if (single) options = [...options.filter(o => o.value === picks[0]).map(o => ({...o, show: 'Accept: ' + o.label})),
       ...options.filter(o => o.value !== picks[0]).map(o => ({...o, show: 'Instead: ' + o.label})),
       {value: 'other', label: 'Something else', show: 'Another round: something else (say below)'}];
+    else options = [...options, {value: 'other', label: 'None of these', show: 'Another round: none of these (say below)'}];
     return `<fieldset data-q="${esc(q.id)}"><legend>${esc(q.text)}</legend>${reason('answers', q)}` +
       options.map(o => `<label><input type="${type}" name="${esc(q.id)}" value="${esc(o.value)}" ${chosen.includes(o.value) ? 'checked' : ''}> ${esc(o.show || o.label)}${!single && picks.includes(o.value) ? ' <i>my pick</i>' : ''}</label>`).join('') +
       `<input type="text" placeholder="Note (a note asks for another round)" data-note="${esc(q.id)}" value="${esc(kept[q.k + ':note'] ?? '')}"></fieldset>`;

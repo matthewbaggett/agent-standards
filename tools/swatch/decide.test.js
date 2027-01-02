@@ -32,4 +32,7 @@ for (const [name, s, p, want] of cases) {
   }
 }
 assert.strictEqual(round({id: 'page'}, past()).designs[0].id, 'page');
+assert.strictEqual(round(spec, past()).unanswered, 2);
+assert.strictEqual(round(spec, past({decision: 'reject'}, {value: 'other'})).unanswered, 0);
+assert.strictEqual(round(spec, past({decision: null}, {value: null, note: ''})).unanswered, 2);
 process.exit(failed);
