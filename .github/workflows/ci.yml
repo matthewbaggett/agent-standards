@@ -114,6 +114,8 @@ jobs:
         run: hooks/parallel-skills.test.sh
       - name: Workteam skill wiring
         run: scripts/workteam.test.sh
+      - name: Swatch kit
+        run: tools/swatch/swatch.test.sh
       - name: This repo matches its own install
         run: bin/install.sh --check
 
