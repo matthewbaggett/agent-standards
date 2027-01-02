@@ -78,6 +78,7 @@ stops, and archives its own juniors at will.
 | janitor | No. It saves the work of others. See [The janitor](#the-janitor) | Always. It reports only, with no grant |
 | metatron | No. It asks the user, and searches for decisions that nobody queued. See [dev-metatron](../../skills/dev-metatron/SKILL.md) | Always |
 | patrol | No. Its workers do | Always |
+| docs-librarian | The library and the docs index only. See [The docs library](../../skills/dev-session/SKILL.md#the-docs-library) | Always |
 | custom | Set by its brief | Set by the entry |
 
 A custom role needs a `## Role <name>` section in a project copy of `briefs.md`. The Rustlancer

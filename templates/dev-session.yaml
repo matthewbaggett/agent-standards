@@ -102,6 +102,21 @@ sessions:
     notes: |
       Serve every lead and junior of the room.
 
+  # The docs librarian keeps docs/Library/ current: an index of all features with their state and
+  # dependencies, and a map of how they relate. It writes no feature code. Name another folder in
+  # `notes`. Delete this entry to run without one.
+  - key: docs-librarian
+    role: docs-librarian
+    title: "Example: docs librarian"
+    repo: Org/example
+    use_worktree: true
+    source_branch: main
+    context: fresh
+    start: always
+    brief: docs-librarian
+    notes: |
+      The library is in `docs/Library/`.
+
   # The merger runs the skill /dev-merger. It starts only when `merger.enabled` is true above.
   - key: merger
     role: merge-queue
