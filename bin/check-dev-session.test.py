@@ -189,7 +189,7 @@ class Roles(unittest.TestCase):
             extra.update(key="keeper", title="Example: keeper", role="keeper", brief="keeper")
             self.assertEqual(chk.check(room, briefs), [])
             order = [x.split()[1] for x in chk.dry_run(room, briefs, [], "", False) if x.startswith("== ") and "(" in x]
-            self.assertEqual(order, ["metatron", "lead", "validator", "keeper", "merger", "janitor", "patrol"])
+            self.assertEqual(order, ["metatron", "lead", "validator", "docs-librarian", "keeper", "merger", "janitor", "patrol"])
 
     def test_validator_brief_exists_and_holds_the_protocol(self):
         text = BRIEFS.read_text()

@@ -44,6 +44,7 @@ Put a project's own rules, such as visual evidence or a build keeper, in the roo
 | Patrol | Runs `/pr-patrol once` and `/triage-loop 1 once` over each repo, one repo at a time. It does not watch CI for you | A folder that holds no code of its own | No. Its workers do |
 | Metatron | Runs [`/dev-metatron`](../dev-metatron/SKILL.md). Asks the user each question that another session recorded, and sends the answer back. The only session that may block on the user | The main checkout. Read-only, except a guarded step that the user approved in its chat | No |
 | Janitor | Runs [`/dev-janitor`](../dev-janitor/SKILL.md) on a timer. Unblocks stopped sessions, saves their work, and archives what has finished. Archives nothing without `grants.sweep` | The main checkout. It reads other worktrees, and writes in one only to save its work | No |
+| Docs librarian | Keeps the feature library of the project current after each merge that changes a feature. Checks each claim in the code. Writes no feature code. See [The docs library](#the-docs-library) | Its own worktree, cut from `main` | The library and the docs index only |
 | Junior | Does one task that the lead defers. The lead starts, stops, and archives it at will. It is short-lived. See [Juniors](#juniors) | Its own worktree on the `work_host` | Yes, on its branch only |
 | Spike | Researches or prototypes one question | Its own worktree and branch | Yes, on its branch only |
 | Service | Owns a side repo such as a site or a server | That repo's own checkout | Yes, in that repo |
@@ -440,6 +441,26 @@ a set of issues whose files no other lane touches.
 A spike never pushes to `main` and never merges. Ask it for a write-up and a clear
 recommendation, not only code. When two spikes build the same thing, tell both. Pick one
 owner, and have the other hand over its design. The lead then upstreams the verified result.
+
+### The docs library
+
+The `docs-librarian` role keeps one library of all the features of the project, and of how they
+relate. A room runs one librarian. Delete its entry from the room file to run without it.
+
+The library is in `docs/Library/`. The notes of the session can name another folder.
+
+| Page | What it holds |
+|---|---|
+| `README.md` | An index of all features: each feature, its state, what it depends on, and a link to its doc. Also the commit that the library was last checked on, and the steps to keep it current |
+| `Map.md` | A map of how the features relate: a diagram of the links and of the shared parts |
+
+- **After each merge that changes a feature**, the librarian updates the index and the map.
+- **The code is the proof.** The librarian checks each claim in the code. A claim that it
+  can not check says so.
+- **Link, do not copy.** A fact has one home: the doc of the feature. The library links to it.
+- **No feature code.** A fault that the librarian finds goes into a tracker issue.
+- **One writer.** Only the librarian writes the library. A lead or a junior who changes a
+  feature updates the doc of that feature, and leaves the library alone.
 
 ## Validation
 
