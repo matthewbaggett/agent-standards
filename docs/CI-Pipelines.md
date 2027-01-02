@@ -45,7 +45,7 @@ flowchart LR
 
 ### Main gate: Job graph
 
-No job has a `needs` link. All 21 jobs start at once, so the graph has no edges. The groups
+No job has a `needs` link. All 22 jobs start at once, so the graph has no edges. The groups
 show the theme of each job.
 
 ```mermaid
@@ -66,6 +66,7 @@ flowchart TD
     installer["Installer"]:::job
     watch_pr["Pull request watcher"]:::job
     forgejo_scripts["Forgejo script pack"]:::job
+    swatch_kit["Swatch kit"]:::job
     notify_on_failure["Failure issue reporter"]:::job
     tracker_prose["Tracker prose scripts"]:::job
   end
@@ -93,7 +94,8 @@ that container.
 | `markdownlint` | Markdown structure | `php8.5-tools` | Runs `npx --yes markdownlint-cli2` |
 | `shell-lint` | ShellCheck | `php8.5-tools` | Runs `shellcheck` on each tracked shell script |
 | `vcs-guard` | Guard test table | None | Runs `hooks/vcs-guard.test.sh` with a cached Vale |
-| `installer` | Installer | None | Runs the install, hook, and script test tables. These include the stop hooks, and the check that stops a clearinghouse from asking. It also runs the room checker test and the question queue test. Ends with `bin/install.sh --check`. It also runs the swatch kit tests (`tools/swatch/swatch.test.sh`) |
+| `installer` | Installer | None | Runs the install, hook, and script test tables. These include the stop hooks, and the check that stops a clearinghouse from asking. It also runs the room checker test and the question queue test. Ends with `bin/install.sh --check` |
+| `swatch-kit` | Swatch kit | None | Adds Node 22 and a headless Chromium, then runs `tools/swatch/swatch.test.sh`. A skipped panel test fails the job |
 | `agent-tools` | agent-tools (Go) | None | Runs `gofmt`, `go vet`, `go build`, and `go test` in `tools`, with Vale as the oracle |
 | `actionlint` | actionlint | `php8.5-tools` | Lints `.github/workflows` and `templates/workflows` |
 | `frontmatter` | Skill/command frontmatter | None | Runs `scripts/check-frontmatter.sh` |

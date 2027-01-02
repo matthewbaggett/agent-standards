@@ -10,8 +10,9 @@ const path = require('node:path');
 const browser = [process.env.CHROMIUM, 'chromium', 'chromium-browser', 'google-chrome', 'google-chrome-stable']
   .find(name => name && spawnSync(name, ['--version']).status === 0);
 if (!browser || typeof WebSocket === 'undefined') {
-  console.log('SKIP panel test: ' + (browser ? 'this Node has no WebSocket' : 'no Chromium or Chrome'));
-  process.exit(0);
+  const need = process.env.SWATCH_REQUIRE_BROWSER === '1';
+  console.log((need ? 'FAIL' : 'SKIP') + ' panel test: ' + (browser ? 'this Node has no WebSocket' : 'no Chromium or Chrome'));
+  process.exit(need ? 1 : 0);
 }
 
 const PAGE = `<!doctype html><meta charset="utf-8">
